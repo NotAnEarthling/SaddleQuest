@@ -1,0 +1,140 @@
+"""Tests für das Physik-Modell (Schritt 2) — gegen von Hand nachgerechnete Werte.
+
+Handrechnung Referenzfall „flach, Rennrad":
+    v = 5 m/s, m = 85 kg, Crr = 0.005, CdA = 0.35, ρ = 1.225, g = 9.81
+    Rollen:  0.005 · 85 · 9.81 · cos(0) · 5      = 20.846 W
+    Luft:    0.5 · 1.225 · 0.35 · 5³             = 26.797 W
+    Steigung: 0                                   =  0     W
+    Summe                                         = 47.643 W
+
+Handrechnung „5 % Anstieg, Gravel compacted":
+    v = 3 m/s, m = 90 kg, Crr = 0.016, CdA = 0.42
+    θ = atan(0.05) → cos θ = 0.998752, sin θ = 0.049938
+    Rollen:  0.016 · 90 · 9.81 · 0.998752 · 3    =  42.326 W
+    Luft:    0.5 · 1.225 · 0.42 · 27             =   6.946 W
+    Steigung: 90 · 9.81 · 0.049938 · 3           = 132.270 W
+    Summe                                         = 181.542 W
+"""
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from saddlequest.core.constants import BikeType, Surface
+from saddlequest.core.models import TrackPoint
+from saddlequest.core.physics import (
+    PhysicsParams,
+    estimate_power_w,
+    estimate_ride_power,
+    params_for,
+)
+
+T0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+
+
+def _pt(seconds: float, lat: float, ele: float | None = None, speed: float | None = None):
+    return TrackPoint(
+        time=T0 + timedelta(seconds=seconds),
+        latitude_deg=lat,
+        longitude_deg=13.0,
+        elevation_m=ele,
+        speed_mps=speed,
+    )
+
+
+# --- estimate_power_w: handgerechnete Beispielwerte ---------------------------
+
+
+def test_flachfahrt_rennrad_handrechnung():
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    assert estimate_power_w(5.0, 0.0, params) == pytest.approx(47.643, abs=0.01)
+
+
+def test_anstieg_gravel_handrechnung():
+    params = PhysicsParams(total_mass_kg=90.0, crr=0.016, cda_m2=0.42)
+    assert estimate_power_w(3.0, 0.05, params) == pytest.approx(181.542, abs=0.01)
+
+
+def test_bergab_wird_auf_null_geklemmt():
+    # Steile Abfahrt: Hangabtrieb übersteigt Roll- + Luftwiderstand deutlich.
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    assert estimate_power_w(10.0, -0.08, params) == 0.0
+
+
+def test_stillstand_ist_null_watt():
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    assert estimate_power_w(0.0, 0.0, params) == 0.0
+
+
+def test_bergauf_kostet_mehr_als_flach():
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    assert estimate_power_w(5.0, 0.04, params) > estimate_power_w(5.0, 0.0, params)
+
+
+# --- params_for: Startwerte aus PROJECT.md §8 ---------------------------------
+
+
+def test_params_aus_radtyp_und_untergrund():
+    p = params_for(BikeType.GRAVEL, Surface.GRAVEL_COMPACTED, total_mass_kg=92.0)
+    assert p.crr == pytest.approx(0.016)
+    assert p.cda_m2 == pytest.approx(0.42)
+    assert p.total_mass_kg == 92.0
+
+
+def test_gravel_crr_hoeher_als_asphalt():
+    # Der Mechanismus hinter dem Gravel-Vorteil (§8 Korrektur 1).
+    road = params_for(BikeType.ROAD, Surface.ASPHALT, 85.0)
+    gravel = params_for(BikeType.GRAVEL, Surface.GRAVEL_ROUGH, 85.0)
+    assert gravel.crr > road.crr
+
+
+def test_ungueltiges_gewicht():
+    with pytest.raises(ValueError):
+        params_for(BikeType.ROAD, Surface.ASPHALT, 0.0)
+
+
+# --- estimate_ride_power: Trackpunkte -> Watt-Serie ---------------------------
+
+PARAMS = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+
+
+def test_erster_punkt_null_und_laenge_stimmt():
+    pts = [_pt(0, 52.0, 30.0), _pt(10, 52.00045, 30.0), _pt(20, 52.00090, 30.0)]
+    watts = estimate_ride_power(pts, PARAMS)
+    assert len(watts) == 3
+    assert watts[0] == 0.0
+    assert all(w >= 0 for w in watts)
+
+
+def test_flaches_segment_konsistent_mit_punktformel():
+    # 0.00045° Breitengrad ≈ 50.06 m in 10 s → v ≈ 5.006 m/s, flach.
+    pts = [_pt(0, 52.0, 30.0), _pt(10, 52.00045, 30.0)]
+    watts = estimate_ride_power(pts, PARAMS)
+    assert watts[1] == pytest.approx(estimate_power_w(5.006, 0.0, PARAMS), rel=0.01)
+
+
+def test_dateigeschwindigkeit_hat_vorrang():
+    # FIT liefert Geschwindigkeit direkt; sie schlägt das Positionsdelta.
+    pts = [_pt(0, 52.0, 30.0), _pt(10, 52.00045, 30.0, speed=8.0)]
+    watts = estimate_ride_power(pts, PARAMS)
+    assert watts[1] == pytest.approx(estimate_power_w(8.0, 0.0, PARAMS), rel=1e-6)
+
+
+def test_zeitluecke_gilt_als_pause():
+    pts = [_pt(0, 52.0, 30.0), _pt(120, 52.01, 30.0)]  # 120 s Lücke → Stopp
+    watts = estimate_ride_power(pts, PARAMS)
+    assert watts[1] == 0.0
+
+
+def test_steigung_wird_gegen_hoehenrauschen_gekappt():
+    # 5 m horizontal, 4 m "Höhensprung" → Rohsteigung 80 %, gekappt auf 30 %.
+    pts = [_pt(0, 52.0, 30.0), _pt(1, 52.000045, 34.0)]
+    watts = estimate_ride_power(pts, PARAMS)
+    capped = estimate_power_w(5.0094, 0.30, PARAMS)
+    assert watts[1] == pytest.approx(capped, rel=0.01)
+
+
+def test_ohne_hoehendaten_wird_flach_angenommen():
+    pts = [_pt(0, 52.0, None), _pt(10, 52.00045, None)]
+    watts = estimate_ride_power(pts, PARAMS)
+    assert watts[1] == pytest.approx(estimate_power_w(5.006, 0.0, PARAMS), rel=0.01)
