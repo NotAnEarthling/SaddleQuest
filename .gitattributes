@@ -1,0 +1,7 @@
+# Einheitliche LF-Zeilenenden (Projekt wird aus Windows UND WSL heraus bearbeitet)
+* text=auto eol=lf
+
+# Binärdateien
+*.fit binary
+*.png binary
+*.jpg binary

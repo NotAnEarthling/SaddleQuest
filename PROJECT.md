@@ -1,0 +1,589 @@
+# PROJECT.md — Saddlequest (Arbeitstitel)
+
+> **Name-Status:** „Saddlequest" gewählt. Web-Recherche zeigte keinen Radsport-Konflikt. **Vor
+> finaler Festlegung noch prüfen:** DPMA + EUIPO (Klassen 9 & 42, auch ähnlich klingende Marken),
+> Domains (.com/.de/.app), App-Store-Kollisionen (Apple/Google direkt suchen).
+>
+> Dieses Dokument ist die **Design-Bibel** des Projekts. Es beschreibt Vision, Prinzipien,
+> Mechaniken, technische Architektur und Roadmap. Es ist als Kontext-Dokument für Claude Code
+> gedacht: Bei Unsicherheit über *Was* und *Warum* ist dieses Dokument die Referenz.
+> Code-Details ändern sich; die **Prinzipien** in Abschnitt 3 ändern sich nicht.
+
+---
+
+## 1. Vision in einem Satz
+
+Eine App/Website, die echte Outdoor-Radfahrten (Gravel & Rennrad) in eine RPG-Heldenreise
+verwandelt, die den Fahrer **spielerisch, fair und gesund tatsächlich fitter macht** — mit
+einem Charakter, der kein Fantasie-Avatar ist, sondern ein **ehrlicher Spiegel des echten
+Menschen**.
+
+**Positionierungssatz:** *„Strava sagt dir, wie schnell du warst. Wir verwandeln deine echten
+Touren in eine Heldenreise, die dich tatsächlich besser macht — auch wenn du gerade erst
+anfängst."*
+
+**Der Spiegel-Gedanke (Kern der ganzen App):** Andere RPGs bieten Eskapismus — du wirst jemand
+anderes. Hier ist der Charakter *du selbst, sichtbar gemacht*. Deine echten Berge, deine echte
+Ausdauer, dein echtes Wachstum, in eine Gestalt gegossen. Das ist der Grund, warum alle anderen
+Design-Entscheidungen (Fairness, Ehrlichkeit, kein Pay-to-Win, gesundes Coaching) zusammenpassen
+statt sich zu widersprechen.
+
+---
+
+## 2. Marktlücke & Wettbewerb
+
+Recherche-Ergebnis: Die genaue Kombination existiert noch nicht. Bausteine sind verstreut:
+
+| Anbieter        | Was sie können                                   | Wo sie aufhören / unsere Chance                        |
+|-----------------|--------------------------------------------------|--------------------------------------------------------|
+| **Zwift**       | Cycling-„MMO", Avatar-Leveling, Unlockables      | Nur **indoor**, teure Hardware. Wir besitzen Outdoor.  |
+| **RIDO**        | Outdoor-Gamification, Coins/km, Challenges       | Coin-/Rabatt-System, **kein** RPG, kein Coaching.      |
+| **Wandrer**     | Outdoor-Gamification, Strava/Garmin-Import       | Reines **Exploration**-Spiel, kein Training, kein RPG. |
+| **Squadrats**   | Territorium-/Karten-Füll-Spiel                    | Kein Coaching, kein Charakter-Wachstum.                |
+| **Strava**      | Tracking, Segmente/KOM, Trainingsmetriken        | KOM belohnt die ohnehin Fitten; kein RPG-Layer.        |
+| **Gym-RPGs**    | Workout Quest, LEVELING, Habitica, BITLETICS     | Für Krafttraining; Cycling nur am Rande.               |
+
+**Unsere Lücke (drei Dinge zusammen, die keiner hat):**
+Outdoor-GPS-Tracking **+** echtes RPG-Charakter-Leveling **+** Quests als getarnter,
+strukturierter Trainingsplan (Coach).
+
+**Anti-KOM-Prinzip:** „KOM" (King/Queen of the Mountain) = Stravas schnellste Zeit auf einem
+Segment. Belohnt strukturell die Fittesten und demotiviert Einsteiger. Wir belohnen stattdessen
+**relativ zu dir selbst** und messen in **Ligen gleich-gegen-gleich**.
+
+---
+
+## 3. Eiserne Design-Prinzipien (NICHT verhandelbar)
+
+Diese Prinzipien überschreiben im Zweifel jede Feature-Idee.
+
+1. **Belohnung relativ zu dir selbst.** Effort wird gegen die *eigene* Schwelle gemessen, nie
+   absolut. Der Einsteiger, der sich am Berg zerlegt, verdient so viel wie der Profi auf lockerer
+   Runde. Das ist der Kern der Inklusion.
+2. **Der Charakter ist ein ehrlicher Spiegel.** Er zeigt echte Fitness — auch Rückschläge
+   (Detraining nach Pausen), gerahmt als *Kapitel der Reise*, nie als Versagen. Ein Spiegel, der
+   nur schmeichelt, verliert Glaubwürdigkeit; einer, der bestraft, verliert den Menschen.
+3. **Geld kauft Ausdruck, niemals Vorteil.** Zwei strikt getrennte Ökonomien (siehe §11).
+   Leistung/Rang/Fitness sind unkäuflich. Nur Kosmetik darf je Geld kosten.
+4. **Gesundes Coaching ist Pflicht, nicht Option.** Die App bremst Übertraining aktiv (Tages-XP-Cap,
+   erzwungene Erholungsfenster). Ruhetage sind belohnter Teil des Spiels, kein Streak-Bruch. Eine
+   App, die zu „nur noch eine Einheit" treibt, wäre schlechtes Coaching UND potenziell schädlich.
+5. **Ehrlichkeit über Grenzen.** GPS-only ist eine *Schätzung* (±15–20 %). Die App coacht und
+   motiviert; sie ersetzt keine Leistungsdiagnostik und keinen Sportmediziner. Das gehört auch in
+   die Außenkommunikation.
+6. **Anti-Features (bewusst NICHT bauen):** kein Live-3D-Multiplayer (Zwifts Feld), keine eigene
+   Routenplanung (Komoot/RWGPS anbinden statt nachbauen), kein KOM-Wettkampf (widerspricht dem
+   ganzen Pitch).
+
+---
+
+## 4. Zielgruppe & Brückenkopf-Strategie
+
+- **Ein Produkt für beide** (Gravel + Rennrad) — die Mechanik ist für beide identisch.
+- **Eine Erzählung für den Start:** Launch als *„App für Gravel-Abenteurer, die spielerisch besser
+  werden wollen"*. Gravel als Brückenkopf, weil: (a) Strava/RWGPS bilden Untergrund schlecht ab →
+  echtes Loch; (b) Gravel-Mindset (Erkundung/Reise) matcht nativ mit RPG-Narrativ; (c) wachsendes,
+  weniger gesättigtes Segment mit Zahlungsbereitschaft.
+- **Welle 2:** Rennradfahrer — nicht die KOM-Jäger (hält Strava), sondern die, die *strukturierter
+  trainieren* wollen, denen klassische Pläne zu trocken sind. Gleiche Coaching-Quest-Engine.
+
+---
+
+## 5. Progression: die zwei Achsen
+
+Der wichtigste Struktur-Entscheid. **Belohnung und Form strikt getrennt:**
+
+1. **Charakter-Level (permanent):** Wächst nur durch gesammelte XP, sinkt nie. Lebensleistung,
+   Identität, schaltet Loot/Skills/Questreihen frei. Der „mein Held wird größer"-Stolz.
+   → **Startet für ALLE bei 1** (frische Heldenreise).
+2. **Form-Stufe (lebendig):** Bildet die echte aktuelle Fitness ab. Steigt durch Training, *sinkt
+   bei Inaktivität* (Detraining = leichter „Rost"-Debuff, durch eine Fahrt abschüttelbar). Schafft
+   echte Stakes ohne Gemeinheit: Level & Items bleiben, nur die aktuelle Kampfkraft schwindet.
+
+Zwei Balken, zwei Gefühle: dauerhafter Stolz **+** lebendige Konsequenz.
+
+---
+
+## 6. Stufen-System (Form-Stufen)
+
+Sechs Stufen, hinterlegt real mit Leistung pro Kilo an der Schwelle (W/kg). Namen sind
+Arbeitstitel und jederzeit änderbar — die *Struktur* ist das Wichtige.
+
+1. **Neuling** – findet ins Sattel, baut Grundlage
+2. **Wanderer** – fährt regelmäßig, solide Basis
+3. **Pfadfinder** – strukturierte Ausdauer, ambitioniert
+4. **Veteran** – trainiert gezielt, wettkampfnah
+5. **Grenzgänger** – sehr hohe Leistung, Renn-Niveau
+6. **Legende** – Spitzenwerte, Profibereich
+
+**W/kg-Grenzen (an der Schwelle / FTP).** Startwerte, orientiert am Coggan-Power-Profil.
+**Geschlechts- und altersangepasst — nicht verhandelbar** (Prinzip #1: sonst werden fitte Frauen
+und ältere Fahrer fälschlich als „Neuling" gelabelt). Feinjustierung später mit echten Nutzerdaten
+(perzentilbasiert), aber diese Werte sind der solide, fachlich fundierte Start.
+
+*Basis-Bänder Männer (Referenz, ~20–34 J.):*
+
+| Stufe        | W/kg (Schwelle) |
+|--------------|-----------------|
+| Neuling      | < 2,5           |
+| Wanderer     | 2,5 – 3,1       |
+| Pfadfinder   | 3,1 – 3,7       |
+| Veteran      | 3,7 – 4,3       |
+| Grenzgänger  | 4,3 – 5,1       |
+| Legende      | > 5,1           |
+
+*Basis-Bänder Frauen (~15 % niedriger, physiologisch begründet):*
+
+| Stufe        | W/kg (Schwelle) |
+|--------------|-----------------|
+| Neuling      | < 2,1           |
+| Wanderer     | 2,1 – 2,6       |
+| Pfadfinder   | 2,6 – 3,1       |
+| Veteran      | 3,1 – 3,7       |
+| Grenzgänger  | 3,7 – 4,3       |
+| Legende      | > 4,3           |
+
+**Altersanpassung — als Mechanismus, nicht als 20 Tabellen.** Statt für jede Alterskohorte eigene
+Bänder zu pflegen: die tatsächlichen W/kg des Fahrers vor dem Vergleich mit einem **Age-Grading-
+Faktor** multiplizieren (Prinzip wie in der Masters-Leichtathletik). So braucht es nur *zwei* Basis-
+Tabellen (m/w) + eine Faktor-Kurve. Referenz 20–34 J. = 1,00. Startwerte (tunebar):
+
+| Altersband | Faktor |
+|------------|--------|
+| < 20       | 0,98   |
+| 20–34      | 1,00   |
+| 35–39      | 1,02   |
+| 40–44      | 1,05   |
+| 45–49      | 1,08   |
+| 50–54      | 1,12   |
+| 55–59      | 1,16   |
+| 60–64      | 1,21   |
+| 65+        | 1,27   |
+
+Beispiel: 55-Jähriger mit real 3,0 W/kg → age-graded 3,0 × 1,16 = 3,48 → Pfadfinder statt Wanderer.
+Genau die faire Einstufung, die das Inklusions-Prinzip verlangt.
+
+**Hysterese ist eingebaut:** Da die Form über den trägen 42-Tage-Schnitt läuft (§9), flackert
+niemand zwischen Stufen. Geschlecht & Geburtsjahr werden beim Onboarding abgefragt.
+
+**Unterstufen:** Jede Stufe → 3 Unterstufen (aufsteigend, z. B. *Wanderer III → II → I*), plus
+Fortschrittsbalken (Form-XP) innerhalb jeder Unterstufe. Ergibt **18 sichtbare Schritte** vom Start
+bis Legende I → ständig ein nahes nächstes Ziel, auch bei gleicher Hauptstufe. Muster wie
+League/Rocket League, dem Zielnutzer intuitiv bekannt.
+
+**Ligen:** Wettbewerb/Vergleich immer gleich-gegen-gleich (Neuling vs. Neuling). Löst das
+Anti-KOM-Problem konkret. **E-Bikes in eigener Liga** (siehe §8, Cheese-Vektoren).
+
+---
+
+## 7. Onboarding: die Aufnahmeprüfung
+
+- **Drei Wege rein** (Tür für alle offen halten): (a) Aufnahmeprüfung fahren, (b) Strava-/Garmin-
+  Historie importieren & schätzen, (c) über die ersten echten Fahrten kalibrieren.
+- **Die Aufnahmeprüfung = die ersten 3 Fahrten.** Der User fährt sie, wie er will (gemütlich /
+  sportlich / aggressiv). **Wichtig:** Einstufung erfolgt nicht nach dem *Durchschnitt*, sondern
+  nach den **besten Momenten** (beste 5-Min- & 20-Min-Anstrengung) → liest *Kapazität*, nicht
+  Tagestempo. So bleibt „fahr wie du willst" erhalten, ohne Fehleinstufung.
+- **Design-Regel: konservativ einstufen, schnell befördern.** Lieber eine Kerbe zu tief starten
+  und mit früher Beförderung positiv überraschen, als mit zu harten Quests überfordern. Das
+  Auto-Aufstiegssystem fängt gemütlich Gefahrene in den ersten Wochen ohnehin auf.
+- **Einstufung ≠ Tattoo:** Charakter-Level startet für alle bei 1; die Prüfung setzt nur die
+  Start-Form-Stufe (Quest-Schwierigkeit + Liga) und steigt automatisch mit echter Fitness.
+
+**Datenqualität / Sensoren — drei Genauigkeits-Stufen (Disclaimer als Ausrüstung, nicht Nörgelei):**
+- **Stufe 0 — nur Handy-/Track-GPS:** Tempo, Distanz, Höhenmeter, Zeit. Effort aus
+  steigungsbereinigtem Tempo geschätzt. Für *jeden* nutzbar, aber unschärfste Variante.
+- **Stufe 1 — + Herzfrequenz:** Großer Sprung, misst *innere* Belastung (TRIMP/hrTSS), wind-/
+  untergrund-unabhängig. Bester Preis-Leistungs-Sensor (30-€-Brustgurt).
+- **Stufe 2 — + Powermeter:** Goldstandard (TSS/FTP). Teuer, für Ambitionierte.
+
+In-App-Sprache thematisch: *„Rüste einen Herzfrequenz-Sensor aus, um tiefere Quests und präziseres
+Leveling freizuschalten."* → Upgrade-Gefühl statt Bettelbalken, und ehrlich (mehr Daten = besseres
+Training). Trittfrequenz ist für *Belastungsmessung* nebensächlich (nur Technik-Analyse).
+
+---
+
+## 8. Effort-Scoring (der technische Kern / Moat)
+
+GPS-only-Effort ist kein Pfusch, sondern **geschätzte Leistung aus Physik** (wie Stravas
+„Estimated Power"). Watt werden aus Geschwindigkeit + Steigung + angenommenem Gewicht
+zurückgerechnet.
+
+**Physik-Modell (nötige Leistung, um das Rad zu bewegen):**
+
+```
+P ≈ (Crr · m · g · cos θ) · v            # Rollwiderstand  (hängt vom UNTERGRUND ab → Gravel-Vorteil)
+  + (½ · ρ · CdA · v³)                    # Luftwiderstand  (wächst mit v³, dominiert bei Tempo)
+  + (m · g · sin θ · v)                    # Steigung        (bergauf +, bergab −)
+```
+
+- `v`, `θ` aus dem GPS-Track (Höhe/Distanz). `m` (Fahrer + Rad) beim Onboarding abfragen.
+  `Crr`, `CdA`, `ρ` = Annahmen aus Rad-/Untergrundtyp und Wetter. → geschätzte Watt pro Trackpunkt.
+- **Automatisch fair:** Bergab/Rollen wird per Physik ~0 W bewertet (Leistung auf 0 klemmen) →
+  kein XP-Farmen durch Bergabrollen. Steigung wird korrekt als hart erkannt, auch bei niedrigem Tempo.
+
+**Startwerte Crr / CdA (fachlich fundiert, tunebar).** `Crr` wird zur Laufzeit je nach
+OSM-Untergrund aus dieser Tabelle gewählt — genau der Mechanismus, der den Gravel-Vorteil einlöst.
+Bei GPS-only steckt ohnehin ±15–20 % Unschärfe drin → Nachkomma-Genauigkeit wäre Scheingenauigkeit.
+
+| Radtyp / Untergrund              | Crr           | CdA (m²)              |
+|----------------------------------|---------------|-----------------------|
+| Rennrad, Asphalt                 | ~0,005        | 0,35 (Ober-) / 0,30 (Unterlenker) |
+| Gravel, Schotter/compacted       | 0,012 – 0,020 | ~0,42 (aufrechter)    |
+| Gravel, grob / dirt              | 0,020 – 0,035 | ~0,42                 |
+| MTB, Trail                       | 0,015 – 0,025 | ~0,50                 |
+
+Konstanten: `ρ` (Luftdichte) ≈ 1,225 kg/m³ (Meereshöhe, 15 °C — später aus Wetter/Höhe verfeinerbar);
+`g` = 9,81 m/s². Der Radtyp kommt aus dem Profil (§13), der konkrete Untergrund je Abschnitt aus OSM.
+
+**Zwei Korrekturen, die über „fühlt sich fair an" entscheiden:**
+1. **Untergrund (Crr):** Auf Gravel arbeitet man bei niedrigerem Tempo härter. Mit Straßen-Crr würde
+   Gravel chronisch unterbewertet — der Fehler aller anderen. Crr nach Untergrund hochsetzen.
+2. **Wind:** Gegenwind = langsam aber hart → Modell unterschätzt. Wetter-/Wind-API über Ort+Zeit,
+   Luftterm korrigieren. (V2 — Verfeinerung, nicht make-or-break für V1.)
+
+**Untergrund-Erkennung:** NICHT aus dem GPS-Signal selbst, sondern **Track gegen OpenStreetMap
+legen** (`surface`-Tag: asphalt/gravel/compacted/dirt/…). Anteil Straße/Offroad/Mixed berechnen.
+Grenze: OSM ist crowdsourced (gut in DE/Ballungsraum, lückig auf Feldwegen). Fallback: Wegtyp
+`track`/`path` → wahrscheinlich unbefestigt. Reicht für Rollwiderstand + Quest-Verifikation +
+Gravel-Skill-Zählung.
+
+**Vom Watt-Schätzwert zum Score (löst Anti-KOM ein):** NICHT absolute Watt belohnen, sondern gegen
+die **persönliche Schwelle** (FTP aus den 3 Onboarding-Fahrten) messen → geglättet → TSS-artige
+Belastungszahl. Einsteiger am Berg → hoher Effort-Score trotz niedriger Watt.
+
+**Selbsteinschätzung (RPE) — rettet das sensor-freie Szenario:** Nach jeder Fahrt eine Frage:
+*„Wie hart war das?"* (1–10). Wissenschaftlich validiert (Anstrengung × Dauer). Drei Effekte:
+funktioniert ohne Sensoren; korrigiert & kalibriert den GPS-Schätzfehler über die Zeit (±15–20 %
+waschen sich raus); liefert Erholungs-Frühwarnwert (gleiche Quest fühlt sich schwerer an → Übermüdung).
+
+**Cheese-/Schwäche-Vektoren (ehrlich benannt):**
+- **E-Bike** (gefährlichster): Bike-Typ deklarieren + dauerhaft implausibles Tempo/Steigungs-
+  Verhältnis erkennen + eigene Liga.
+- **Windschatten/Gruppe:** GPS sieht weniger Arbeit nicht. Für Solo-Trainings-Nutzer meist
+  Randrauschen → als Unschärfe akzeptieren.
+- **GPS-Rauschen/Stopps:** Auto-Pause + Glättung + Spitzen kappen.
+- **Ehrliche Fehlergrenze:** GPS-only ±15–20 %. Weil alles gegen sich selbst + in Liga normalisiert
+  wird, waschen sich *gleiche* Fehler raus; kritisch sind *ungleiche* Fehler → genau die fangen
+  Untergrund- + Wind-Korrektur ab.
+
+---
+
+## 9. Adaptive Coaching-Engine
+
+Kein KI-Voodoo nötig — sauberes Zustandssystem, Trainingswissenschaft liefert die Logik.
+
+**Zwei Schleifen:**
+- **Schnell (täglich):** „Was soll ich heute tun?" — reagiert auf Tagesform. Serviert Quests.
+- **Langsam (Saison):** „Wo soll ich in 8 Wochen stehen?" — Periodisierung/Kampagne im Hintergrund,
+  gibt der schnellen Schleife die Richtung.
+
+**Drei versteckte Zahlen (Performance-Management-Modell, passt auf die zwei Achsen):**
+- **Form/Fitness** = langsamer 42-Tage-Schnitt der Belastung → treibt die **Form-Stufe**.
+- **Ermüdung/Fatigue** = schneller 7-Tage-Schnitt → wie müde man ist.
+- **Frische/Freshness** = Form − Ermüdung → **„Mana"** / Erholungszustand.
+
+Der Nutzer sieht nie diese Zahlen, sondern „Mana voll, ein Boss wartet" / „erschöpft, Zeit zum
+Regenerieren".
+
+**Tägliche Entscheidung als Gate-Logik:**
+1. **Gate 1 – Bereitschaft:** Frische tief / mehrere harte Tage → harte Quests gesperrt („Mana zu
+   niedrig"), nur Erholung/Zone 2 angeboten. *Zugleich das Sicherheitsventil gegen Übertraining.*
+2. **Gate 2 – Verteilung:** Ziel ~80 % locker / 20 % hart. Gestern hart → heute zwingend locker.
+   Zu viel locker → Intensitäts-Quest anbieten.
+3. **Gate 3 – Skalierung:** Quest-Typ steht, Dosis nach Form. „Hügel-Boss" = Neuling 3×3 Min,
+   Veteran 5×5 Min. Gleiche Quest, individuelle Dosis.
+4. **Gate 4 – Saison-Phase:** Erholungswoche alle 3–4 Wochen (echte Periodisierung), verpackt als
+   belohnte *„Rast-Saison"*, nie als Bestrafung.
+
+**Was die Engine NICHT tun darf:**
+- **Um die echte Fahrt herum planen, nicht die verordnete.** Spontane 100-km-Tour statt Quest? Reale
+  Belastung verbuchen, nächsten Tag neu planen. Kein „Quest verfehlt".
+- **Verpasste Tage kaskadieren nicht in Schuld.** Woche krank → Form still senken (Detraining ist
+  real), sanft wieder einsetzen. Kein Streak-Bruch-Drama, keine Bestrafung.
+
+**Grenze:** Engine nur so gut wie der Effort-Input. GPS-only + RPE ist robust für *Trainingssteuerung*,
+aber keine laborgenaue Diagnostik — und behauptet das auch nicht.
+
+---
+
+## 10. Quest-System (Herzstück des Coaching-Moats)
+
+Eine Quest = echte Trainingseinheit in ein Spielziel verpackt. Spielsprache verbirgt das
+Trainingsziel; die Mechanik *ist* echtes Coaching.
+
+**Vier Typen (decken zusammen einen Trainingsplan ab):**
+1. **Tages-/Einheiten-Quests (täglicher Hook):** abgestimmt auf Form + Erholung.
+   - *„Grundlagen-Patrouille"* → 60 Min Zone 2 (tarnt die wichtigste, langweiligste Trainingsart).
+   - *„Der Hügel-Boss"* → 4×4 Min am Anstieg nahe Schwelle (Intervalle als Bossfight).
+   - *„Sprint-Hinterhalt"* → 6×15 s all-out (Spitzenleistung).
+2. **Wochen-Quests (Konsistenz, gesund getaktet):** wöchentlich statt täglich, damit Ruhetage Teil
+   des Spiels bleiben. *„3 Patrouillen + 1 Bossfight diese Woche."*
+3. **Kampagnen/Story-Quests (Langzeit-Bindung):** mehrwöchige Bögen = Trainingsblöcke. *„Bergkönig-
+   reich-Kampagne"* = 6 Wochen Climbing-Fokus + Meilenstein. Löst das Branchen-Problem (Apps
+   verpuffen nach ~4 Wochen), weil immer ein größerer Bogen läuft.
+4. **Erkundungs-/Abenteuer-Quests (Gravel-Seele):** nicht leistungsbasiert. *„Befahre eine neue
+   Schotterstraße"* (via OSM + Historie verifizierbar), *„Erreiche diesen Aussichtspunkt"*.
+
+**Was eine Quest zu echtem Coaching macht (= Moat):**
+- **Adaptiv:** nächste Quest passend zu Form/Erholung/Verlauf. 3 harte Tage → kein 4. Bossfight,
+  sondern belohnte Erholungs-Quest (kein Streak-Bruch).
+- **Periodisierung:** echte Trainingslehre unsichtbar im Hintergrund (Belastung → Erholung →
+  Anpassung). Nutzer sieht Quests, System sieht Trainingsplan.
+- **Verifizierbar:** gegen echte Fahrtdaten geprüft (Untergrund, Zonen, Dauer). Keine Selbstauskunft,
+  kein Cheese.
+
+---
+
+## 11. Belohnungssystem
+
+**Fundament: zwei Ökonomien, die sich NIEMALS berühren:**
+1. **Verdienst-Ökonomie** (Form-Stufe, Ligen, Charakter-Level, Skill-Trees): **ausschließlich durch
+   echtes Fahren.** Unkäuflich. Integritätskern.
+2. **Ausdrucks-Ökonomie** (Kosmetik: Avatar-Looks, Bike-Lackierungen, Titel, Rahmen, Abzeichen):
+   auch erspielbar, aber *hier* darf später Geld fließen — ohne je einen Vorteil zu geben.
+
+**Merksatz: Geld kauft Ausdruck, niemals Vorteil.**
+
+**Was man fürs Quest-Abschließen bekommt:**
+- **XP** → Charakter-Level (permanente Stolz-Achse).
+- **Skillpunkte** → Trees (Climber / Sprinter / Rouleur), siehe §12.
+- **Weiche Währung** (Arbeitstitel „Proviant") → Kosmetik & Verbrauchsgegenstände.
+- **Loot-Truhen** → Dopamin-Kick, aber siehe Warnschild unten.
+
+**Der Ehrlichkeits-Knackpunkt — was „Stats" bedeuten dürfen:** Es gibt keine virtuelle Renn-Welt
+(bewusst rausgeschnitten). Ein Item kann die *echten* Watt nicht erhöhen — jeder „+10 % Bergauf"-
+Gegenstand wäre gelogen oder würde Ligen verfälschen. Deshalb: **Skill-Trees & Gear geben
+Spiel-Layer-Boni, keine Fake-Fitness.** Z. B. Climber-Tree schaltet climbing-Quests frei, gibt mehr
+XP auf Höhenmeter, eigene Berg-Kosmetik/Achievements. Macht die *Spielreise* reicher, nie real
+schneller. Einziger „Runaway" (mehr XP → schneller Charakter-Level) betrifft nur die Stolz-Achse,
+nicht die Ligen → harmlos.
+
+**Loot-Truhen — Warnschild:** Variable Belohnung ist psychologisch stark, aber **Zufalls-Truhen für
+echtes Geld = glücksspiel-nah** und in DE/EU regulatorisch heiß (Lootbox-Debatte, Jugendschutz).
+**Regel: Truhen werden verdient (durch Fahren), nie mit Bargeld gekauft.** Wenn Geld fließt, dann
+für *bekannte, direkt sichtbare* Kosmetik — kein Zufalls-Kauf.
+
+**Kandiszucker vs. Klebstoff:** Gear/Währung = Kandiszucker (nett, nicht bindend). Echter Klebstoff
+= drei unkäufliche Dinge: (1) fühlbare echte Fitness, (2) fortlaufende Story, (3) soziale
+Verbindlichkeit (Gilde). Kosmetik ist die Kirsche, nicht der Kuchen.
+
+---
+
+## 12. Skill-Trees & Auto-Skilling (Hybrid)
+
+Grundhaltung: **Auto-Skilling** — Punkte fließen automatisch in den Tree, in dem echte Leistung
+erbracht wurde (passt zum Spiegel-Prinzip: der Charakter spiegelt, wer man wirklich ist; man kann
+keine Climber-Punkte grinden, ohne zu klettern → Integrität bleibt).
+
+**Aber zwei kleine Wahl-Schichten obendrauf** (sonst verliert man Handlungsmacht + Aspiration):
+- **Fokus-Deklaration (Aspiration):** User setzt ein Ziel (*„Ich will Bergfahrer werden"*). Ändert
+  nicht, was er *kann*, sondern lenkt das **Quest-System** → bietet gezielt dosierte Kletter-Quests.
+  Er verdient die Climber-Punkte dann echt. Hier verschmelzen Auto-Skilling und Coaching: Wachstum
+  durch echte Leistung, aber in die angestrebte Richtung. Löst zugleich den Aspirations-Fall (reine
+  Automatik zementiert sonst die Komfortzone und widerspricht gutem Coaching, das an Schwächen führt).
+- **Perk-Auswahl *innerhalb* eines Trees (Handlungsmacht):** Punkt fließt automatisch in den
+  richtigen Tree, aber *wohin genau* im Tree wählt der User (z. B. Höhenmeter-XP-Bonus vs.
+  Berg-Kosmetik). Behält RPG-Gefühl ohne Falsch-Skill-Angst.
+
+Trees (Start): **Climber / Sprinter / Rouleur** (Bergziege / Sprinter / Ausdauer-Langstrecke).
+
+---
+
+## 13. Der Stall (Bike-Garage)
+
+- Profil-Anlage fragt Radtyp ab: **Rennrad / Gravel / MTB / E-Varianten.** Setzt Crr-/CdA-Startwerte
+  UND Liga-Zuordnung (E-Bikes separat).
+- **Mehrere Bikes im Stall** (V2): viele Leute haben Renn- *und* Gravelbike und wechseln je Fahrt.
+  Jedes Rad individuell gestaltbar (Lackierungen, Deko, Abzeichen) → Zuhause der Ausdrucks-Ökonomie.
+- **V1: ein Bike.**
+
+---
+
+## 14. Gesundheit & Verantwortung
+
+Weil die App nah an echtem Training ist, muss sie Übertraining aktiv **bremsen** statt belohnen:
+Tages-XP-Cap, erzwungene Erholungsfenster, kein Bestrafen von Ruhetagen, Erholungs-Gating (§9 Gate 1).
+Der „relativ zu dir + gesund getaktet"-Ansatz schützt davor. **Feature und Verantwortung zugleich.**
+Klare Kommunikation: coacht & motiviert, ersetzt keinen Sportmediziner.
+
+---
+
+## 15. Datenquellen & Integrationen
+
+- **V1-Import:** Garmin Connect + **FIT-/GPX-Upload**. (HF & Power kommen *gratis* mit, wenn in der
+  Datei enthalten — kein Sensor-Pairing bauen, nur lesen was da ist.)
+- **Strava bewusst NICHT zuerst:** API Ende 2024 stark verschärft (weniger Datenanzeige in
+  Drittapps, KI-Nutzung eingeschränkt, aggressive Filterung). Garmin/Komoot/Direktimport robuster.
+  Strava-Anbindung später prüfen, nicht als Fundament.
+- **Untergrund:** OpenStreetMap (`surface`-Tags), via lokalem Extrakt oder Overpass, Ergebnisse cachen.
+- **Wind (V2):** Open-Meteo (kostenlos, historische Stunden-Winddaten) über Ort + Zeit des Tracks.
+
+---
+
+## 16. Datenqualität, Transparenz & Nutzerbildung
+
+**Ein Modell, zwei Eingabe-Qualitäten (NICHT zwei Modelle).** Es gibt nur *eine* Physik (§8) — der
+Nutzer füttert sie nur besser oder schlechter. Wichtig fürs Framing: nie als „zwei Wahrheiten"
+darstellen, sondern als eine Berechnung mit mehr oder weniger präzisen Eingaben.
+
+**Progressive, optionale Datenerfassung (kein Pflicht-Formular beim Start).** Genauere Angaben
+verengen den Fehler, aber unterschiedlich stark:
+
+| Angabe | Hebel | Anmerkung |
+|--------|-------|-----------|
+| **Gewicht** (Fahrer + Rad + Gepäck) | **größter** | Steckt in Steigungs- *und* Rollterm, linear. → **Pflichtfeld.** |
+| **Reifen + Druck + Untergrund** | groß (v. a. Gravel) | Crr von „Kategorie" auf „ziemlich genau". Reifen-Rollwiderstände sind dokumentiert. |
+| **Körpergröße + Sitzposition** | mittel | schärft CdA (Stirnfläche). |
+| **Alter** | **null fürs Leistungsmodell** | zählt NUR für die Einstufung (Age-Grading §6), nicht für die Watt. Nicht verwechseln. |
+| **Rahmenmaterial/-form** | vernachlässigbar | verschwindet neben Position & Wind. Nice-to-have. |
+
+Start mit dem Minimum (Gewicht + Radtyp → Kategorie-Annahmen, funktioniert sofort). Weitere Angaben
+optional, thematisch als **Ausrüstung** verpackt: *„Trage deine Reifen ein, um deine Werte zu
+schärfen."* Genauigkeit = verdienbare Tiefe, nie Hürde. Ein genauer Nutzer bekommt eine ehrlich
+bessere Schätzung; ein fauler eine brauchbare.
+
+**Datenqualitäts-Stufe als sichtbares Bronze/Silber/Gold** (statt nackter „±15 %"-Fehleranzeige, die
+Vertrauen untergräbt). Bronze = Gewicht + Radtyp (Standardwerte). Gold = Reifen, Position, Sensor.
+Nutzer sieht seine Stufe + was das nächste Upgrade bringt → transparent *und* motivierend.
+Standardwerte müssen **einsehbar** sein (nicht versteckt), damit der Nutzer versteht, womit gerechnet
+wird.
+
+**Transparenz in BEIDE Richtungen (ehrlich bleiben).** Nicht nur „mehr Daten = besser", sondern auch
+offen: Selbst Gold stößt an Grenzen, die GPS-only strukturell nicht sieht — **Wind** (bis Wind-API),
+**Windschatten/Gruppe**, reale Tagesform. Näherungen drücken den Fehler evtl. von ±15–20 % auf
+~±10–12 %, aber die Restunschärfe bleibt strukturell. Nur ein Powermeter erreicht ±2 %. Diese
+Ehrlichkeit ist Teil des Produktversprechens, kein Kleingedrucktes.
+
+**Boden nass/trocken über Niederschlags-API:** technisch machbar (Open-Meteo liefert historischen
+Regen, dieselbe API wie Wind). Aber *kleine* Korrektur: Effekt physikalisch moderat, und „es regnete
+um 14 Uhr" ≠ „Boden war während der Fahrt nass" (Trocknung streut). → Nur mitnehmen, *wenn* die
+Wetter-API ohnehin für Wind gebaut wird (kostet dann fast nichts extra). Kein eigenes großes Feature.
+
+**Fahrrad-Wiki / Nutzerbildung (strategisch, nicht nur „nice"):** Fachjargon (FTP, Zone 2, Crr,
+Schwelle) ist genau die Barriere, die Einsteiger von strukturiertem Training fernhält — eine
+zugängliche Wiki senkt exakt die Hürde, die die ganze App senken will. *Sie bedient den Keil, sie
+schmückt ihn nicht.* Umsetzung gestaffelt:
+- **V1 (billig, sofort nützlich):** jeder Fachbegriff in der Oberfläche bekommt ein antippbares
+  Info-Feld mit 2-Satz-Erklärung. Kontextnah statt Enzyklopädie.
+- **V2+ (Content-Projekt, kein Code-Projekt):** ausgebaute Wiki mit gängigen Fachbegriffen, „was
+  bringt mir welche Dateneingabe", Trainingsgrundlagen. Wächst organisch aus den Info-Feldern.
+  Später ggf. community-gepflegt (passt zum Social-Layer).
+
+---
+
+## 17. Tech-Stack & Architektur
+
+**Entscheidung (begründet, kippbar):**
+- **Backend: Python + FastAPI.** Moat ist numerisch/geografisch; Python-Ökosystem hier führend:
+  `fitdecode`/`fitparse` (FIT), `gpxpy` (GPX), `shapely`/`numpy` (Geo + Physik). User kennt Python
+  bereits → weniger Reibung mit Claude Code. FastAPI: modern, getippt, async, gut dokumentiert.
+- **Datenbank: PostgreSQL + PostGIS.** „Track gegen OSM-Untergrund" ist ein geografischer Join →
+  genau PostGIS' Aufgabe (statt eigenem Geometrie-Code). Eine DB für alles (Nutzer, Fahrten,
+  Charakter-Zustand, Quests).
+- **Frontend: Vite + React + TypeScript** (SPA, spricht per API mit FastAPI). Bewusst *nicht*
+  Next.js (Server-Features unnötig, da Backend = FastAPI). Loveable Momente sind visuell (Spiegel,
+  wachsende Figur, Balken, Aufstieg-Dopamin) → braucht echte interaktive UI.
+- **Ehrlicher Preis:** zwei Sprachen (Python + TS). Alternative (alles-Python mit HTMX+Jinja) wäre
+  schneller/einsprachig, aber die reichen animierten UI-Momente — der Verkaufspunkt — sind damit
+  schwerer. Für *dieses* Produkt ist der Zwei-Sprachen-Preis es wert.
+
+**Architektur-Prinzip (wichtiger als der Stack):**
+> **Domänen-Kern als reines, getestetes Python-Modul** — getrennt von Web & DB. Effort-Scoring,
+> Trainingslast, Quest-Engine als saubere Funktionen (Fahrt rein → Zahlen raus), die nichts von
+> FastAPI oder Postgres wissen. Gründe: (1) Es ist der Moat → muss der bestgetestete Teil sein
+> (Unit-Tests: „diese Fahrt → dieser TSS"). (2) Klar abgegrenzte, getippte Funktionen mit Tests
+> sind das ideale Futter für Claude Code — weit weniger fehleranfällig als Feature-quer-durch-alle-
+> Schichten.
+
+**Umgebung (Windows-User):** Entwicklung **in WSL2** (Postgres/PostGIS + Python laufen reibungsloser,
+spart Windows-Pfad-/Treiber-Kämpfe). Docker Compose für Postgres lokal.
+
+**Deployment:** MLP → PaaS (Railway/Render). Später ggf. Hetzner-VPS (DE-Rechenzentrum, günstig, gute
+Latenz aus Brandenburg) mit Docker. V1-Sorge, nicht Tag 1.
+
+---
+
+## 18. MLP-Scope (Minimum **Loveable** Product)
+
+Nicht „das Kleinste, das funktioniert", sondern „das Kleinste, das man **liebt**". V1 muss den
+**Spiegel-Moment** liefern: echte Fahrt rein → sichtbares Wachstum einer Figur, die *dich* zeigt.
+
+**Größter Scope-Sparer:** V1 baut **keinen eigenen GPS-Tracker.** Fahrten werden *importiert*
+(Garmin, FIT/GPX). Spart die halbe Entwicklung (Aufzeichnung, Akku, Kartenrendering, Offline) →
+V1 web-first baubar. Die App ist die Spiel-/Coaching-Schicht *obendrauf*.
+
+**V1 muss zwingend können (loveable Kern):**
+- Import aus 1–2 Quellen (Garmin + FIT/GPX). Strava nicht zuerst.
+- Aufnahmeprüfung: 3 Fahrten → Form-Einstufung (aus Spitzen) + persönliche Schwelle.
+- Effort-Scoring: GPS-only-Formel + „Wie hart war's?"-RPE-Frage.
+- Zwei Achsen sichtbar: Charakter-Level + Form-Stufe mit Unterstufen & Balken.
+- Der Spiegel: Figur, die auto-skillt in die 3 Trees, + Fokus-Deklaration.
+- Adaptive Tages-Quests + eine Wochen-Konsistenz-Quest, inkl. Übertrainings-Bremse (Gate 1).
+- Grund-Belohnung: XP, Skillpunkte, Handvoll *verdienbarer* Kosmetik.
+- Untergrund-Erkennung (OSM) — die *eine* echte technische Arbeit in V1, weil sie den Gravel-Keil einlöst.
+
+**Bewusst vertagt (V2+):**
+- Social-/Gilden-/Raid-Layer (größter vertagter Brocken → V1 lehnt sich auf Fitness + Story als Kleber).
+- Wind-Korrektur-API.
+- Volle Story-Kampagnen (V1: höchstens leichter roter Faden).
+- Loot-Truhen, Marketplace, bezahlte Kosmetik (Monetarisierung nach bewiesener Bindung, nie davor).
+- Mehrere Bikes im Stall (V1: ein Bike).
+
+**Der Loveable-Test (erste Woche muss magisch sein):**
+3 Fahrten importieren → *„Du wurdest als Wanderer II eingestuft"* → zum ersten Mal die eigene Figur
+sehen (spiegelt eigene Berge/Ausdauer) → erste Quest, persönlich & machbar → abschließen → Figur
+wächst sichtbar. Sitzt dieser 7-Tage-Bogen, gibt es ein Produkt. Wenn nicht, hilft kein Feature.
+
+---
+
+## 19. Bau-Reihenfolge mit Claude Code
+
+Wichtiger als der Stack. Nicht bei der Oberfläche anfangen:
+
+1. **Domänen-Kern:** FIT/GPX rein → Effort-Score raus, **mit Unit-Tests.** Kein Web, keine DB.
+2. **OSM-Untergrund-Abgleich** (der eine harte Brocken; MLP-pragmatisch mit regionalem Extrakt oder
+   Overpass, Ergebnisse cachen).
+3. **DB + FastAPI drumherum**, die den Kern aufrufen.
+4. **React-Oberfläche zuletzt** — Spiegel gegen echte, schon funktionierende Daten bauen.
+
+Nach jedem Schritt etwas Lauffähiges & Testbares. Bei Quests gilt: lieber **ein** Quest-Typ, der
+sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist Tiefe, nicht Breite.**
+
+---
+
+## 20. Zukunftspläne (V2 und darüber hinaus)
+
+- **Social-Layer:** Gilden mit Chat; **asynchrone Raid-Bosse** (Community erklimmt zusammen X
+  Höhenmeter/Woche), wobei jeder Beitrag *relativ zum eigenen Level* skaliert (harte Einsteiger-
+  Einheit zählt wie lockere Profi-Einheit) → verstärkt den Inklusions-Keil. Ligen-Leaderboards
+  gleich-gegen-gleich statt absolut.
+- **Wind-Korrektur** (Open-Meteo) für präziseren Luftwiderstand.
+- **Volle Story-Kampagnen** mit saisonalen Inhalten, Regionen zum „Erobern" = echte Trainingsblöcke.
+- **Mehrere Bikes im Stall** + tiefere Bike-Individualisierung.
+- **Monetarisierung** (nach bewiesener Bindung): direkt sichtbare Kosmetik, ggf. Premium-Coaching-
+  Tiefe. Nie Pay-to-Win, nie Zufalls-Kauf-Truhen.
+- **Mobile App mit nativem Tracking** (falls Signal da ist): eigene Aufzeichnung als Ergänzung zum
+  Import — aber nur, wenn der Import-First-Ansatz seine Grenzen zeigt.
+- **Strava-Anbindung** erneut prüfen, sobald API-Lage/Reichweite es rechtfertigt.
+- **HRV-/Erholungsdaten** für präziseres Bereitschafts-Gating (Gate 1).
+- **Rennrad-Welle-2-Erzählung** aktiv ausrollen, sobald der Gravel-Brückenkopf steht.
+
+---
+
+## 21. Offene Entscheidungen / To-Decide
+
+- Finale Namen: Stufen, Währung („Proviant"?), Trees. (App-Titel = Saddlequest, Marke/Domain noch
+  final zu prüfen — siehe Kopfzeile.)
+- Feinjustierung der W/kg-Bänder & Age-Grading-Kurve mit echten Nutzerdaten (Basis-Startwerte stehen
+  in §6; perzentilbasierte Umstellung später) + exakte Grenzen der 18 Unterstufen.
+- Feinjustierung Crr/CdA mit echten Fahrten (Startwerte-Tabelle steht in §8).
+- Glättungs-/Fenster-Parameter fürs Effort-Scoring (Ausreißer, Auto-Pause).
+- OSM-Bezug für V1: regionaler Extrakt vs. Overpass-Live + Cache.
+- Go-to-Market: erste 100 Gravel-Nutzer (Brückenkopf) — Kanäle noch offen.
+- Genaues Monetarisierungsmodell (Free-Tier-Grenzen, was Premium umfasst).
+
+---
+
+*Ende PROJECT.md — lebendes Dokument, wächst mit dem Projekt. Prinzipien (§3) sind stabil;
+alles andere ist iterierbar.*

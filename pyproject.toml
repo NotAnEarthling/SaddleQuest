@@ -1,0 +1,24 @@
+[project]
+name = "saddlequest"
+version = "0.1.0"
+description = "Saddlequest — gamifizierter Outdoor-Radsport-Coach: Domänen-Kern (Effort-Scoring, Physik, Parser)"
+requires-python = ">=3.12"
+dependencies = [
+    "gpxpy>=1.6",
+    "fitdecode>=0.10",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
