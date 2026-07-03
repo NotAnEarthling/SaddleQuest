@@ -87,3 +87,37 @@ FTP_FROM_20MIN_FACTOR = 0.95
 #: typischerweise bei 120–125 % der Schwelle → Faktor ~0,83; §7: lieber eine
 #: Kerbe zu tief starten und früh befördern).
 FTP_FROM_5MIN_FACTOR = 0.80
+
+
+# --- Form-Stufen-Einstufung (PROJECT.md §6) ------------------------------------
+
+
+class Sex(Enum):
+    """Fürs Age-/Sex-Grading der Einstufung (beim Onboarding abgefragt, §6)."""
+
+    MALE = "male"
+    FEMALE = "female"
+
+
+#: Obergrenzen der Form-Stufen [W/kg an der Schwelle, age-graded], §6-Tabellen.
+#: 5 Grenzen trennen 6 Stufen (Neuling < erste Grenze, Legende > letzte).
+#: Frauen-Bänder ~15 % niedriger (physiologisch begründet). Startwerte —
+#: perzentilbasierte Feinjustierung mit echten Nutzerdaten später (§21).
+FORM_STUFE_UPPER_BOUNDS_WKG: dict[Sex, tuple[float, float, float, float, float]] = {
+    Sex.MALE: (2.5, 3.1, 3.7, 4.3, 5.1),
+    Sex.FEMALE: (2.1, 2.6, 3.1, 3.7, 4.3),
+}
+
+#: Age-Grading-Kurve (§6): (Mindestalter, Faktor), aufsteigend.
+#: Referenz 20–34 Jahre = 1,00; Prinzip wie Masters-Leichtathletik.
+AGE_GRADING_FACTORS: tuple[tuple[int, float], ...] = (
+    (0, 0.98),  # < 20
+    (20, 1.00),
+    (35, 1.02),
+    (40, 1.05),
+    (45, 1.08),
+    (50, 1.12),
+    (55, 1.16),
+    (60, 1.21),
+    (65, 1.27),
+)
