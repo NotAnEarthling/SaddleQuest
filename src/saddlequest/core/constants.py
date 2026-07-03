@@ -121,3 +121,13 @@ AGE_GRADING_FACTORS: tuple[tuple[int, float], ...] = (
     (60, 1.21),
     (65, 1.27),
 )
+
+
+# --- Performance-Management (PROJECT.md §9) ------------------------------------
+
+#: Zeitkonstante der Form/Fitness [Tage] — träger 42-Tage-Schnitt,
+#: treibt die Form-Stufe (und liefert die Hysterese aus §6 gratis mit).
+FITNESS_TIME_CONSTANT_DAYS = 42
+
+#: Zeitkonstante der Ermüdung/Fatigue [Tage] — schneller 7-Tage-Schnitt.
+FATIGUE_TIME_CONSTANT_DAYS = 7
