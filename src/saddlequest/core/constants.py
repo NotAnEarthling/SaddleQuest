@@ -69,3 +69,21 @@ MAX_SEGMENT_GAP_S = 15.0
 #: Steigungs-Kappung gegen GPS-/Höhenrauschen bei sehr kurzen Segmenten
 #: (30 % entspricht bereits extremem Rampen-Gelände). [Verhältnis Δh/Distanz]
 MAX_ABS_GRADE = 0.30
+
+
+# --- Aufnahmeprüfung / FTP-Schätzung (PROJECT.md §7) ---------------------------
+# Einstufung nach den BESTEN Momenten (Kapazität), nicht nach dem Durchschnitt.
+
+#: Kurzes Bestwert-Fenster [s] — beste 5-Minuten-Anstrengung.
+BEST_EFFORT_SHORT_WINDOW_S = 300
+
+#: Langes Bestwert-Fenster [s] — beste 20-Minuten-Anstrengung.
+BEST_EFFORT_LONG_WINDOW_S = 1200
+
+#: FTP ≈ 95 % der besten 20-Min-Leistung (Standard der Trainingslehre).
+FTP_FROM_20MIN_FACTOR = 0.95
+
+#: Fallback ohne 20-Min-Anstrengung: bewusst konservativ (5-Min-Leistung liegt
+#: typischerweise bei 120–125 % der Schwelle → Faktor ~0,83; §7: lieber eine
+#: Kerbe zu tief starten und früh befördern).
+FTP_FROM_5MIN_FACTOR = 0.80

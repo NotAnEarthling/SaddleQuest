@@ -22,6 +22,7 @@ from datetime import datetime
 
 from .models import Ride
 from .physics import PhysicsParams, estimate_ride_power
+from .series import resample_1hz, rolling_mean
 
 #: Glättungsfenster für die normalisierte Leistung [s] — Standardwert der
 #: Trainingslehre; tunebar (PROJECT.md §21: Glättungs-Parameter offen).
@@ -56,10 +57,10 @@ def effort_score(
     if len(times) < 2:
         raise ValueError("Mindestens zwei Zeitstempel nötig")
 
-    per_second = _resample_1hz(power_w, times)
+    per_second = resample_1hz(power_w, times)
     duration_s = float(len(per_second))
 
-    smoothed = _rolling_mean(per_second, SMOOTHING_WINDOW_S)
+    smoothed = rolling_mean(per_second, SMOOTHING_WINDOW_S)
     normalized_power = (sum(p**4 for p in smoothed) / len(smoothed)) ** 0.25
     intensity_factor = normalized_power / ftp_w
     score = (duration_s * normalized_power * intensity_factor) / (ftp_w * 3600.0) * 100.0
@@ -80,31 +81,3 @@ def effort_score_for_ride(ride: Ride, params: PhysicsParams, ftp_w: float) -> Ef
     return effort_score(watts, times, ftp_w)
 
 
-def _resample_1hz(power_w: Sequence[float], times: Sequence[datetime]) -> list[float]:
-    """Bringt die Segment-Watt auf eine 1-Hz-Serie.
-
-    Jede Sekunde eines Segments trägt dessen Leistung; Segmente mit
-    nicht-positiver Dauer werden übersprungen. Sekundenbruchteile werden
-    auf ganze Sekunden gerundet — bei ±15–20 % Modellunschärfe unkritisch.
-    """
-    series: list[float] = []
-    for i in range(1, len(times)):
-        seconds = round((times[i] - times[i - 1]).total_seconds())
-        if seconds <= 0:
-            continue
-        series.extend([power_w[i]] * seconds)
-    if not series:
-        raise ValueError("Fahrt hat keine positive Dauer")
-    return series
-
-
-def _rolling_mean(values: list[float], window: int) -> list[float]:
-    """Rolling Average über die letzten `window` Werte (kürzer am Serienanfang)."""
-    result: list[float] = []
-    running_sum = 0.0
-    for i, v in enumerate(values):
-        running_sum += v
-        if i >= window:
-            running_sum -= values[i - window]
-        result.append(running_sum / min(i + 1, window))
-    return result
