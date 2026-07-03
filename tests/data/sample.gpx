@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="saddlequest-test"
+     xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+  <trk>
+    <name>Testfahrt Grunewald</name>
+    <trkseg>
+      <trkpt lat="52.520000" lon="13.405000">
+        <ele>34.0</ele>
+        <time>2026-07-01T10:00:00Z</time>
+        <extensions>
+          <gpxtpx:TrackPointExtension>
+            <gpxtpx:hr>120</gpxtpx:hr>
+          </gpxtpx:TrackPointExtension>
+        </extensions>
+      </trkpt>
+      <trkpt lat="52.520450" lon="13.405000">
+        <ele>36.0</ele>
+        <time>2026-07-01T10:00:10Z</time>
+        <extensions>
+          <gpxtpx:TrackPointExtension>
+            <gpxtpx:hr>128</gpxtpx:hr>
+          </gpxtpx:TrackPointExtension>
+        </extensions>
+      </trkpt>
+      <trkpt lat="52.520900" lon="13.405000">
+        <ele>39.0</ele>
+        <time>2026-07-01T10:00:20Z</time>
+        <extensions>
+          <gpxtpx:TrackPointExtension>
+            <gpxtpx:hr>134</gpxtpx:hr>
+          </gpxtpx:TrackPointExtension>
+        </extensions>
+      </trkpt>
+      <trkpt lat="52.521350" lon="13.405000">
+        <ele>41.5</ele>
+        <time>2026-07-01T10:00:30Z</time>
+      </trkpt>
+      <trkpt lat="52.521800" lon="13.405000">
+        <ele>42.0</ele>
+        <time>2026-07-01T10:00:40Z</time>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>
