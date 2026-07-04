@@ -12,6 +12,8 @@ reine Funktion abgetrennt und damit ohne Netz testbar.
 from __future__ import annotations
 
 import json
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
@@ -87,10 +89,28 @@ def fetch_ways(
             data=query.encode("utf-8"),
             headers={"User-Agent": "saddlequest-dev/0.1 (Untergrund-Abgleich)"},
         )
-        with urllib.request.urlopen(request, timeout=timeout_s) as response:
-            raw = response.read().decode("utf-8")
+        raw = _fetch_with_retry(request, timeout_s)
         data = json.loads(raw)
         cache_dir.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(raw, encoding="utf-8")
 
     return ways_from_overpass_json(data)
+
+
+#: Overpass ist ein geteilter Gratis-Dienst: 429 (Rate-Limit) und 504
+#: (überlastet) sind Normalbetrieb und werden mit Wartezeit erneut versucht.
+_RETRY_STATUS = (429, 504)
+_RETRY_WAIT_S = 30.0
+_MAX_ATTEMPTS = 4
+
+
+def _fetch_with_retry(request: urllib.request.Request, timeout_s: float) -> str:
+    for attempt in range(1, _MAX_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout_s) as response:
+                return response.read().decode("utf-8")
+        except urllib.error.HTTPError as err:
+            if err.code not in _RETRY_STATUS or attempt == _MAX_ATTEMPTS:
+                raise
+            time.sleep(_RETRY_WAIT_S * attempt)
+    raise AssertionError("unreachable")
