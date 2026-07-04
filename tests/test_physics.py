@@ -158,6 +158,28 @@ def test_geraetegeschwindigkeit_wird_nicht_verworfen():
     assert watts[1] == pytest.approx(estimate_power_w(8.0, 0.0, PARAMS), rel=1e-6)
 
 
+def test_untergrund_ueberschreibt_crr_pro_segment():
+    # Zwei gleiche Segmente (8 m/s aus Datei, flach): Asphalt vs. grober Schotter.
+    pts = [
+        _pt(0, 52.0, 30.0),
+        _pt(10, 52.0008, 30.0, speed=8.0),
+        _pt(20, 52.0016, 30.0, speed=8.0),
+    ]
+    surfaces = [None, Surface.ASPHALT, Surface.GRAVEL_ROUGH]
+    watts = estimate_ride_power(pts, PARAMS, surfaces=surfaces)
+    asphalt = estimate_power_w(8.0, 0.0, PhysicsParams(85.0, 0.005, 0.35))
+    rough = estimate_power_w(8.0, 0.0, PhysicsParams(85.0, 0.0275, 0.35))
+    assert watts[1] == pytest.approx(asphalt, rel=1e-6)
+    assert watts[2] == pytest.approx(rough, rel=1e-6)
+    assert watts[2] > watts[1]  # der Gravel-Vorteil, ganz konkret
+
+
+def test_surfaces_laenge_muss_passen():
+    pts = [_pt(0, 52.0, 30.0), _pt(10, 52.00045, 30.0)]
+    with pytest.raises(ValueError, match="genauso lang"):
+        estimate_ride_power(pts, PARAMS, surfaces=[None])
+
+
 def test_gps_jitter_wird_geglaettet():
     # 1-Hz-Jitter: abwechselnd ~4 m und ~8 m pro Sekunde (real konstant ~6 m/s).
     # Ungeglättet läge der Schnitt wegen des konvexen v³-Terms ~20 % zu hoch;

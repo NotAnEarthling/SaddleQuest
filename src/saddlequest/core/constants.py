@@ -96,6 +96,14 @@ SPEED_JITTER_TOLERANCE_MPS = 4.0
 MAX_PLAUSIBLE_ACCEL_MPS2 = 3.0
 
 
+# --- Untergrund-Abgleich gegen OSM (PROJECT.md §8) -----------------------------
+
+#: Maximaler Abstand Trackpunkt -> OSM-Weg [m], um den Untergrund zu übernehmen.
+#: Muss GPS-Versatz (±10-15 m) plus OSM-Geometrie-Ungenauigkeit abdecken,
+#: ohne parallel verlaufende Wege zu verwechseln.
+MATCH_TOLERANCE_M = 25.0
+
+
 # --- Aufnahmeprüfung / FTP-Schätzung (PROJECT.md §7) ---------------------------
 # Einstufung nach den BESTEN Momenten (Kapazität), nicht nach dem Durchschnitt.
 

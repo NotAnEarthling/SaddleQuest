@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .constants import (
     AIR_DENSITY_KGPM3,
@@ -78,11 +78,17 @@ def estimate_power_w(speed_mps: float, grade: float, params: PhysicsParams) -> f
 
 
 def estimate_ride_power(
-    points: Sequence[TrackPoint], params: PhysicsParams
+    points: Sequence[TrackPoint],
+    params: PhysicsParams,
+    surfaces: Sequence[Surface | None] | None = None,
 ) -> list[float]:
     """Geschätzte Watt pro Trackpunkt (Wert i beschreibt das Segment i-1 → i).
 
     - Erster Punkt: 0 W (kein Segment davor).
+    - `surfaces` (optional, ein Eintrag je Punkt, z. B. aus
+      `surfaces.match_surfaces`): überschreibt den Crr je Segment mit dem
+      Startwert des erkannten Untergrunds (§8 — der Gravel-Vorteil);
+      None-Einträge fallen auf params.crr zurück.
     - Geschwindigkeit: aus der Datei, falls vorhanden (FIT, gerätegefiltert),
       sonst aus Positionsdeltas — dann über SPEED_SMOOTHING_WINDOW_S geglättet,
       weil 1-Hz-GPS-Jitter den konvexen v³-Luftterm sonst systematisch aufbläst.
@@ -92,6 +98,9 @@ def estimate_ride_power(
       GPS-/Höhenrauschen; ohne Höhendaten wird flach angenommen.
     - Zeitlücken > MAX_SEGMENT_GAP_S gelten als Stopp/Pause → 0 W.
     """
+    if surfaces is not None and len(surfaces) != len(points):
+        raise ValueError("surfaces muss genauso lang sein wie points")
+
     watts = [0.0]
     # Glättungsfenster: jüngste (dt, distanz, start-höhe)-Segmente bis
     # SPEED_SMOOTHING_WINDOW_S. Geschwindigkeit UND Steigung werden übers
@@ -101,7 +110,7 @@ def estimate_ride_power(
     window_dt = 0.0
     window_dist = 0.0
 
-    for prev, curr in zip(points, points[1:]):
+    for i, (prev, curr) in enumerate(zip(points, points[1:]), start=1):
         dt_s = (curr.time - prev.time).total_seconds()
         if dt_s <= 0 or dt_s > MAX_SEGMENT_GAP_S:
             watts.append(0.0)
@@ -155,7 +164,11 @@ def estimate_ride_power(
         else:
             grade = 0.0
 
-        watts.append(estimate_power_w(speed_mps, grade, params))
+        seg_params = params
+        if surfaces is not None and surfaces[i] is not None:
+            seg_params = replace(params, crr=CRR_DEFAULTS[surfaces[i]])
+
+        watts.append(estimate_power_w(speed_mps, grade, seg_params))
     return watts
 
 
