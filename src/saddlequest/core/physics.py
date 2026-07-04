@@ -11,6 +11,7 @@ kein XP-Farmen durch Abfahrten (PROJECT.md §8 „Automatisch fair").
 from __future__ import annotations
 
 import math
+from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -20,7 +21,11 @@ from .constants import (
     CRR_DEFAULTS,
     GRAVITY_MPS2,
     MAX_ABS_GRADE,
+    MAX_PLAUSIBLE_ACCEL_MPS2,
+    MAX_PLAUSIBLE_SPEED_MPS,
     MAX_SEGMENT_GAP_S,
+    SPEED_JITTER_TOLERANCE_MPS,
+    SPEED_SMOOTHING_WINDOW_S,
     BikeType,
     Surface,
 )
@@ -78,30 +83,74 @@ def estimate_ride_power(
     """Geschätzte Watt pro Trackpunkt (Wert i beschreibt das Segment i-1 → i).
 
     - Erster Punkt: 0 W (kein Segment davor).
-    - Geschwindigkeit: aus der Datei, falls vorhanden (FIT), sonst aus
-      Positionsdelta / Zeitdelta (GPX).
+    - Geschwindigkeit: aus der Datei, falls vorhanden (FIT, gerätegefiltert),
+      sonst aus Positionsdeltas — dann über SPEED_SMOOTHING_WINDOW_S geglättet,
+      weil 1-Hz-GPS-Jitter den konvexen v³-Luftterm sonst systematisch aufbläst.
+    - Segmente schneller als MAX_PLAUSIBLE_SPEED_MPS sind GPS-Artefakte
+      („Teleport" nach Signalverlust) → 0 W, Glättungsfenster wird geleert.
     - Steigung: Höhendelta / Distanz, gekappt auf ±MAX_ABS_GRADE gegen
       GPS-/Höhenrauschen; ohne Höhendaten wird flach angenommen.
     - Zeitlücken > MAX_SEGMENT_GAP_S gelten als Stopp/Pause → 0 W.
     """
     watts = [0.0]
+    # Glättungsfenster: jüngste (dt, distanz, start-höhe)-Segmente bis
+    # SPEED_SMOOTHING_WINDOW_S. Geschwindigkeit UND Steigung werden übers
+    # Fenster gerechnet — ganzzahlige Höhenwerte (Komoot) springen sonst bei
+    # 1-s-Segmenten um ganze Meter und erzeugen 20-30 % Scheinsteigung.
+    window: deque[tuple[float, float, float | None]] = deque()
+    window_dt = 0.0
+    window_dist = 0.0
+
     for prev, curr in zip(points, points[1:]):
         dt_s = (curr.time - prev.time).total_seconds()
         if dt_s <= 0 or dt_s > MAX_SEGMENT_GAP_S:
             watts.append(0.0)
+            window.clear()
+            window_dt = window_dist = 0.0
             continue
 
         distance_m = _haversine_m(
             prev.latitude_deg, prev.longitude_deg, curr.latitude_deg, curr.longitude_deg
         )
-        speed_mps = curr.speed_mps if curr.speed_mps is not None else distance_m / dt_s
+
+        if curr.speed_mps is not None:
+            # Gerätegeschwindigkeit (FIT) ist gefiltert; Steigung pro Segment.
+            speed_mps = curr.speed_mps
+            grade_dist_m = distance_m
+            grade_start_ele = prev.elevation_m
+        else:
+            raw_speed = distance_m / dt_s
+            if raw_speed > MAX_PLAUSIBLE_SPEED_MPS:
+                watts.append(0.0)
+                window.clear()
+                window_dt = window_dist = 0.0
+                continue
+            if window_dt > 0 and raw_speed > (
+                window_dist / window_dt
+                + SPEED_JITTER_TOLERANCE_MPS
+                + MAX_PLAUSIBLE_ACCEL_MPS2 * dt_s
+            ):
+                # GPS-Ausreißer (Drift/Einzelpunkt-Versatz): unplausibler
+                # Tempo-Sprung → 0 W; Fenster bleibt als Referenz erhalten.
+                watts.append(0.0)
+                continue
+            window.append((dt_s, distance_m, prev.elevation_m))
+            window_dt += dt_s
+            window_dist += distance_m
+            while len(window) > 1 and window_dt - window[0][0] >= SPEED_SMOOTHING_WINDOW_S:
+                old_dt, old_dist, _ = window.popleft()
+                window_dt -= old_dt
+                window_dist -= old_dist
+            speed_mps = window_dist / window_dt
+            grade_dist_m = window_dist
+            grade_start_ele = window[0][2]
 
         if (
-            distance_m > 0
-            and prev.elevation_m is not None
+            grade_dist_m > 0
+            and grade_start_ele is not None
             and curr.elevation_m is not None
         ):
-            grade = (curr.elevation_m - prev.elevation_m) / distance_m
+            grade = (curr.elevation_m - grade_start_ele) / grade_dist_m
             grade = max(-MAX_ABS_GRADE, min(MAX_ABS_GRADE, grade))
         else:
             grade = 0.0

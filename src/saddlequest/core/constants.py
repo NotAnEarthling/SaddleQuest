@@ -70,6 +70,31 @@ MAX_SEGMENT_GAP_S = 15.0
 #: (30 % entspricht bereits extremem Rampen-Gelände). [Verhältnis Δh/Distanz]
 MAX_ABS_GRADE = 0.30
 
+#: Obergrenze plausibler GPS-abgeleiteter Geschwindigkeit [m/s] (~100 km/h).
+#: Schnellere Segmente sind GPS-Artefakte („Teleport" nach Signalverlust)
+#: und werden mit 0 W gewertet. Befund der Phase-B-Validierung mit echten
+#: Komoot-1-Hz-Aufzeichnungen (Spitzen bis 10^11 W ohne diese Grenze).
+MAX_PLAUSIBLE_SPEED_MPS = 28.0
+
+#: Fenster zur Glättung GPS-abgeleiteter Geschwindigkeit [s]. 1-Hz-GPS hat
+#: Positions-Jitter im Meterbereich; ungeglättet bläst der konvexe v³-Term
+#: die Luftwiderstands-Leistung systematisch auf (§8: „Glättung + Spitzen
+#: kappen"). Geräte-Geschwindigkeit aus FIT-Dateien bleibt ungeglättet.
+SPEED_SMOOTHING_WINDOW_S = 5.0
+
+#: Ausreißer-Erkennung für GPS-Segmente: Ein Segment gilt als Artefakt, wenn
+#: sein Roh-Tempo das geglättete Tempo um mehr als Jitter-Toleranz plus
+#: plausible Beschleunigung übersteigt → 0 W. Phase-B-Befund: Drift im Stand /
+#: Einzelpunkt-Versatz bleibt unter der Teleport-Grenze, erzeugt aber
+#: sekundenweise >2000-W-Spitzen.
+
+#: Normales 1-Hz-Positionsrauschen [m/s] — Sprünge in dieser Höhe sind Jitter,
+#: kein Ausreißer (werden vom Glättungsfenster weggemittelt).
+SPEED_JITTER_TOLERANCE_MPS = 4.0
+
+#: Maximal plausible echte Beschleunigung eines Radfahrers [m/s²].
+MAX_PLAUSIBLE_ACCEL_MPS2 = 3.0
+
 
 # --- Aufnahmeprüfung / FTP-Schätzung (PROJECT.md §7) ---------------------------
 # Einstufung nach den BESTEN Momenten (Kapazität), nicht nach dem Durchschnitt.

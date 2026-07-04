@@ -28,3 +28,6 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Persönliche Validierungs-Fahrten (echte GPS-Tracks, enthalten Standortdaten)
+tests/data/2026-*

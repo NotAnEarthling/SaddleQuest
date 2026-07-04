@@ -138,3 +138,38 @@ def test_ohne_hoehendaten_wird_flach_angenommen():
     pts = [_pt(0, 52.0, None), _pt(10, 52.00045, None)]
     watts = estimate_ride_power(pts, PARAMS)
     assert watts[1] == pytest.approx(estimate_power_w(5.006, 0.0, PARAMS), rel=0.01)
+
+
+# --- GPS-Artefakte (Befunde der Phase-B-Validierung mit echten Aufzeichnungen) --
+
+
+def test_gps_teleport_wird_verworfen():
+    # ~1000 m Sprung in 1 s (Signal-Wiederfindung) → Artefakt → 0 W statt Mega-Watt.
+    pts = [_pt(0, 52.0, 30.0), _pt(1, 52.009, 30.0)]
+    watts = estimate_ride_power(pts, PARAMS)
+    assert watts[1] == 0.0
+
+
+def test_geraetegeschwindigkeit_wird_nicht_verworfen():
+    # Kommt die Geschwindigkeit aus der Datei (FIT), greift der Teleport-Guard
+    # nicht — das Positionsdelta ist dann irrelevant.
+    pts = [_pt(0, 52.0, 30.0), _pt(1, 52.009, 30.0, speed=8.0)]
+    watts = estimate_ride_power(pts, PARAMS)
+    assert watts[1] == pytest.approx(estimate_power_w(8.0, 0.0, PARAMS), rel=1e-6)
+
+
+def test_gps_jitter_wird_geglaettet():
+    # 1-Hz-Jitter: abwechselnd ~4 m und ~8 m pro Sekunde (real konstant ~6 m/s).
+    # Ungeglättet läge der Schnitt wegen des konvexen v³-Terms ~20 % zu hoch;
+    # geglättet muss er nahe der 6-m/s-Leistung liegen.
+    pts = []
+    lat = 52.0
+    for i in range(21):
+        pts.append(_pt(i, lat, 30.0))
+        lat += 0.000036 if i % 2 == 0 else 0.000072
+    watts = estimate_ride_power(pts, PARAMS)
+    steady = estimate_power_w(6.0, 0.0, PARAMS)
+    settled = watts[6:]
+    assert sum(settled) / len(settled) == pytest.approx(steady, rel=0.05)
+    for w in settled:
+        assert w == pytest.approx(steady, rel=0.25)
