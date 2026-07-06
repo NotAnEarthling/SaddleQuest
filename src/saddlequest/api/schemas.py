@@ -47,6 +47,34 @@ class RideOut(BaseModel):
     surface_shares: dict[str, float]
 
 
+class QuestOut(BaseModel):
+    """Tages-Quest (§9/§10): Spielsprache außen, Trainingsziel im workout-Feld."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    quest_type: str
+    title: str
+    narrative: str
+    workout: str
+    duration_min: int | None
+    intervals: tuple[int, int] | None
+    reason: str
+
+
+class WeeklyQuestOut(BaseModel):
+    title: str
+    narrative: str
+    rides_target: int
+    hard_rides_target: int
+    rides_done: int
+    hard_rides_done: int
+
+
+class QuestsOut(BaseModel):
+    daily: QuestOut
+    weekly: WeeklyQuestOut | None
+
+
 class StatusOut(BaseModel):
     """Der Spiegel in Zahlen: Schwelle, Stufe, Formkurve (§5/§6/§9)."""
 

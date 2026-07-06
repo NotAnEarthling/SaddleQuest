@@ -24,6 +24,7 @@ from ..core.ftp import BestEfforts, best_effort_w, estimate_ftp_w
 from ..core.parsers import parse_ride
 from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
 from ..core.pmc import current_fitness
+from ..core.quests import daily_quest, weekly_progress, weekly_quest
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
@@ -134,13 +135,47 @@ def user_status(user: UserRow) -> dict:
             ftp, user.rider_weight_kg, Sex(user.sex), age_years
         ).name
 
-    daily_load: dict[date, float] = defaultdict(float)
-    for r in rides:
-        if r.effort_score is not None:
-            daily_load[r.start_time.date()] += r.effort_score
+    daily_load = _daily_load(rides)
     if daily_load:
         snapshot = current_fitness(daily_load)
         status["fitness"] = snapshot.fitness
         status["fatigue"] = snapshot.fatigue
         status["freshness"] = snapshot.freshness
     return status
+
+
+def user_quests(user: UserRow, today: date | None = None) -> dict:
+    """Tages- und Wochen-Quest für den Quest-Endpoint (§9/§10)."""
+    today = today or date.today()
+    rides = list(user.rides)
+    daily_load = _daily_load(rides)
+
+    stufe = None
+    ftp = user_ftp_w(rides)
+    if ftp is not None:
+        age_years = today.year - user.birth_year
+        stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
+
+    quest = daily_quest(daily_load, today, stufe)
+    result: dict = {"daily": quest, "weekly": None}
+    if stufe is not None:
+        weekly = weekly_quest(stufe)
+        progress = weekly_progress(daily_load, today)
+        result["weekly"] = {
+            "title": weekly.title,
+            "narrative": weekly.narrative,
+            "rides_target": weekly.rides_target,
+            "hard_rides_target": weekly.hard_rides_target,
+            "rides_done": progress.rides_done,
+            "hard_rides_done": progress.hard_rides_done,
+        }
+    return result
+
+
+def _daily_load(rides: Sequence[RideRow]) -> dict[date, float]:
+    """Effort-Score-Summe je Kalendertag (UTC) — Futter für PMC und Quest-Engine."""
+    daily: dict[date, float] = defaultdict(float)
+    for r in rides:
+        if r.effort_score is not None:
+            daily[r.start_time.date()] += r.effort_score
+    return dict(daily)

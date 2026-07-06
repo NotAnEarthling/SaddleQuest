@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..db.models import Ride, User
 from ..db.session import get_session
 from . import services
-from .schemas import RideOut, StatusOut, UserCreate, UserOut
+from .schemas import QuestsOut, RideOut, StatusOut, UserCreate, UserOut
 
 router = APIRouter()
 
@@ -77,3 +77,17 @@ def list_rides(user_id: int, session: Session = Depends(get_session)) -> list[Ri
 def get_status(user_id: int, session: Session = Depends(get_session)) -> dict:
     user = _user_or_404(session, user_id)
     return services.user_status(user)
+
+
+@router.get("/users/{user_id}/quests/today", response_model=QuestsOut)
+def get_quests_today(user_id: int, session: Session = Depends(get_session)) -> dict:
+    """„Was soll ich heute tun?" — die tägliche Coaching-Entscheidung (§9)."""
+    user = _user_or_404(session, user_id)
+    quests = services.user_quests(user)
+    quests["daily"] = {
+        **{f: getattr(quests["daily"], f) for f in (
+            "title", "narrative", "workout", "duration_min", "intervals", "reason"
+        )},
+        "quest_type": quests["daily"].quest_type.value,
+    }
+    return quests

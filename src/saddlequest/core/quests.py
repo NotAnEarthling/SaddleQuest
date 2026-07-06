@@ -1,0 +1,238 @@
+"""Quest-Engine: die tägliche Coaching-Entscheidung als Gate-Logik (PROJECT.md §9/§10).
+
+Eine Quest = echte Trainingseinheit in ein Spielziel verpackt. Die Engine ist
+ein sauberes Zustandssystem, kein KI-Voodoo: Trainingswissenschaft liefert die
+Regeln, die Spielsprache verbirgt sie.
+
+Gates (§9), in dieser Reihenfolge geprüft:
+1. Bereitschaft: Frische tief oder zwei harte Tage → harte Quests gesperrt,
+   Erholung wird BELOHNT statt Streak gebrochen (Übertrainings-Bremse, §14).
+2. Verteilung: ~80 % locker / 20 % hart. Gestern hart → heute zwingend locker.
+3. Skalierung: gleiche Quest, individuelle Dosis nach Form-Stufe
+   (Hügel-Boss: Neuling 3×3 min, Veteran 5×5 min).
+4. Saison: Erholungswoche als „Rast-Saison" (Flag vom Aufrufer, V1-einfach).
+
+Lieber EIN Quest-Typ, der sich wie echtes Coaching anfühlt, als zehn wie eine
+Checkliste (§19) — deshalb genau drei Tages-Quests plus Aufnahmeprüfung.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date, timedelta
+from enum import Enum
+
+from .classification import FormStufe
+from .constants import (
+    FRESHNESS_BLOCK_THRESHOLD,
+    HARD_DAY_SCORE,
+    HARD_SHARE_TARGET,
+    MIN_FRESHNESS_GATE_HISTORY_DAYS,
+)
+from .pmc import fitness_history
+
+
+class QuestType(Enum):
+    ONBOARDING = "onboarding"
+    RECOVERY = "recovery"
+    ZONE2_PATROL = "zone2_patrol"
+    HILL_BOSS = "hill_boss"
+
+
+@dataclass(frozen=True, slots=True)
+class Quest:
+    """Eine Tages-Quest: Spielsprache außen, echtes Trainingsziel innen."""
+
+    quest_type: QuestType
+    title: str
+    narrative: str  # was der Spieler liest
+    workout: str  # das unverpackte Trainingsziel (fürs Info-Feld, §16)
+    duration_min: int | None
+    intervals: tuple[int, int] | None  # (Anzahl, Minuten je Intervall)
+    reason: str  # warum die Engine so entschieden hat (Mana-Sprache)
+
+
+@dataclass(frozen=True, slots=True)
+class WeeklyQuest:
+    """Wochen-Konsistenz-Quest (§10 Typ 2): wöchentlich statt täglich,
+    damit Ruhetage Teil des Spiels bleiben."""
+
+    title: str
+    narrative: str
+    rides_target: int
+    hard_rides_target: int
+
+
+@dataclass(frozen=True, slots=True)
+class WeeklyProgress:
+    rides_done: int
+    hard_rides_done: int
+
+
+# --- Gate 3: Dosierung nach Form-Stufe (tunebare Starttabellen, §9) -------------
+
+#: Grundlagen-Patrouille: Zone-2-Dauer [min] je Form-Stufe.
+ZONE2_DURATION_MIN: dict[FormStufe, int] = {
+    FormStufe.NEULING: 45,
+    FormStufe.WANDERER: 60,
+    FormStufe.PFADFINDER: 75,
+    FormStufe.VETERAN: 90,
+    FormStufe.GRENZGAENGER: 90,
+    FormStufe.LEGENDE: 90,
+}
+
+#: Hügel-Boss: (Intervalle, Minuten je Intervall) je Form-Stufe —
+#: §9-Beispiel wörtlich: Neuling 3×3, Veteran 5×5.
+HILL_BOSS_DOSAGE: dict[FormStufe, tuple[int, int]] = {
+    FormStufe.NEULING: (3, 3),
+    FormStufe.WANDERER: (4, 3),
+    FormStufe.PFADFINDER: (4, 4),
+    FormStufe.VETERAN: (5, 5),
+    FormStufe.GRENZGAENGER: (5, 5),
+    FormStufe.LEGENDE: (6, 5),
+}
+
+
+def daily_quest(
+    daily_load: Mapping[date, float],
+    today: date,
+    stufe: FormStufe | None,
+    rest_week: bool = False,
+) -> Quest:
+    """Die tägliche Entscheidung: „Was soll ich heute tun?" (§9, schnelle Schleife).
+
+    `daily_load`: Effort-Scores je Tag (heutige Fahrten zählen nicht in die
+    Entscheidung). `stufe` None = noch keine Schwelle → Aufnahmeprüfung (§7).
+    """
+    if stufe is None:
+        return _onboarding()
+
+    yesterday = today - timedelta(days=1)
+    past = {d: v for d, v in daily_load.items() if d < today}
+
+    if rest_week:
+        return _recovery(
+            reason="Rast-Saison: Diese Woche zählt Erholung als Fortschritt (§9 Gate 4)."
+        )
+
+    # Gate 1 — Bereitschaft (Übertrainings-Bremse). Der Frische-Gate greift
+    # erst mit genug Historie: die Kennzahlen starten bei 0/0, in den ersten
+    # Wochen wäre die Frische strukturell negativ und würde alles sperren.
+    history_days = (yesterday - min(past)).days + 1 if past else 0
+    if history_days >= MIN_FRESHNESS_GATE_HISTORY_DAYS:
+        padded = dict(past)
+        padded.setdefault(yesterday, 0.0)
+        snapshot = fitness_history(padded)[-1]
+        if snapshot.freshness < FRESHNESS_BLOCK_THRESHOLD:
+            return _recovery(reason="Mana zu niedrig — erst regenerieren, dann kämpfen.")
+
+    load_yesterday = past.get(yesterday, 0.0)
+    load_day_before = past.get(yesterday - timedelta(days=1), 0.0)
+    if load_yesterday >= HARD_DAY_SCORE and load_day_before >= HARD_DAY_SCORE:
+        return _recovery(reason="Zwei harte Tage in Folge — der Held braucht ein Lager.")
+
+    # Gate 2 — Verteilung (~80/20).
+    if load_yesterday >= HARD_DAY_SCORE:
+        return _zone2(stufe, reason="Gestern war hart — heute zählt die Grundlage.")
+
+    last_week = [past.get(today - timedelta(days=i), 0.0) for i in range(1, 8)]
+    active = [v for v in last_week if v > 0]
+    hard = [v for v in active if v >= HARD_DAY_SCORE]
+    if active and len(hard) / len(active) >= HARD_SHARE_TARGET:
+        return _zone2(stufe, reason="Genug Härte diese Woche — 80/20 hält dich gesund.")
+
+    # Gate 3 — Mana voll, Härteanteil frei: der Boss wartet.
+    return _hill_boss(stufe, reason="Mana voll — ein Boss wartet.")
+
+
+def weekly_quest(stufe: FormStufe) -> WeeklyQuest:
+    """Wochen-Konsistenz-Quest, dosiert nach Stufe (§10: „3 Patrouillen + 1 Bossfight")."""
+    rides = 3 if stufe <= FormStufe.WANDERER else 4
+    return WeeklyQuest(
+        title="Wochen-Feldzug",
+        narrative=f"Bestreite {rides} Ausfahrten diese Woche — eine davon als Bossfight.",
+        rides_target=rides,
+        hard_rides_target=1,
+    )
+
+
+def weekly_progress(daily_load: Mapping[date, float], today: date) -> WeeklyProgress:
+    """Fortschritt der laufenden Woche (Montag bis heute), aus den Tages-Scores."""
+    monday = today - timedelta(days=today.weekday())
+    week_loads = [v for d, v in daily_load.items() if monday <= d <= today and v > 0]
+    return WeeklyProgress(
+        rides_done=len(week_loads),
+        hard_rides_done=sum(1 for v in week_loads if v >= HARD_DAY_SCORE),
+    )
+
+
+# --- Die vier Quests (Spielsprache außen, Trainingslehre innen) ------------------
+
+
+def _onboarding() -> Quest:
+    return Quest(
+        quest_type=QuestType.ONBOARDING,
+        title="Die Aufnahmeprüfung",
+        narrative=(
+            "Fahre eine Runde von mindestens 20 Minuten — wie DU willst: "
+            "gemütlich, sportlich oder mit allem, was du hast. "
+            "Deine besten Momente zählen, nicht dein Durchschnitt."
+        ),
+        workout="Freie Fahrt ≥ 20 min; Einstufung über beste 5-/20-Min-Leistung (§7).",
+        duration_min=20,
+        intervals=None,
+        reason="Noch keine Schwelle bekannt — erst einmal kennenlernen.",
+    )
+
+
+def _recovery(reason: str) -> Quest:
+    return Quest(
+        quest_type=QuestType.RECOVERY,
+        title="Rast am Lagerfeuer",
+        narrative=(
+            "Heute wird regeneriert: Ruhetag — oder höchstens 30 Minuten "
+            "lockeres Ausrollen. Die Rast füllt dein Mana; sie IST der Fortschritt."
+        ),
+        workout="Ruhetag oder ≤ 30 min ganz locker (deutlich unter Zone 2).",
+        duration_min=30,
+        intervals=None,
+        reason=reason,
+    )
+
+
+def _zone2(stufe: FormStufe, reason: str) -> Quest:
+    minutes = ZONE2_DURATION_MIN[stufe]
+    return Quest(
+        quest_type=QuestType.ZONE2_PATROL,
+        title="Grundlagen-Patrouille",
+        narrative=(
+            f"Patrouilliere {minutes} Minuten in ruhigem Tempo durch dein Revier — "
+            "so, dass du dich noch unterhalten könntest. Unspektakulär? "
+            "Genau davon werden Helden stark."
+        ),
+        workout=f"{minutes} min Zone 2 (Dauerleistung deutlich unter der Schwelle).",
+        duration_min=minutes,
+        intervals=None,
+        reason=reason,
+    )
+
+
+def _hill_boss(stufe: FormStufe, reason: str) -> Quest:
+    count, minutes = HILL_BOSS_DOSAGE[stufe]
+    return Quest(
+        quest_type=QuestType.HILL_BOSS,
+        title="Der Hügel-Boss",
+        narrative=(
+            f"Stelle dich dem Boss: {count}×{minutes} Minuten hart am Anstieg "
+            f"(oder gegen den Wind), dazwischen je {minutes} Minuten verschnaufen. "
+            "Er ist genau so stark, wie du heute sein kannst."
+        ),
+        workout=(
+            f"{count}×{minutes} min nahe der Schwelle, Pausen {minutes} min locker "
+            "(klassische Schwellen-Intervalle)."
+        ),
+        duration_min=None,
+        intervals=(count, minutes),
+        reason=reason,
+    )

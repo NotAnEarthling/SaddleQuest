@@ -156,6 +156,26 @@ AGE_GRADING_FACTORS: tuple[tuple[int, float], ...] = (
 )
 
 
+# --- Quest-Engine: Gate-Schwellwerte (PROJECT.md §9, tunebar) -------------------
+
+#: Ab diesem Tages-Effort-Score gilt ein Tag als „hart" (Referenz: 1 h an der
+#: Schwelle = 100). Steuert Gate 1 (zwei harte Tage) und Gate 2 (80/20).
+HARD_DAY_SCORE = 80.0
+
+#: Frische („Mana"), unter der harte Quests gesperrt werden (Gate 1 —
+#: die Übertrainings-Bremse aus §14). Einheit wie der Effort-Score.
+FRESHNESS_BLOCK_THRESHOLD = -10.0
+
+#: Ziel-Härteanteil der Trainingstage (~80 % locker / 20 % hart, Gate 2).
+HARD_SHARE_TARGET = 0.2
+
+#: Mindest-Historie [Tage], bevor der Frische-Gate greift. Die Kennzahlen
+#: starten bei 0/0 — in den ersten Wochen ist die Frische strukturell negativ
+#: und bedeutungslos (klassisches PMC-Verhalten). Bis dahin schützen die
+#: einfachen Regeln (zwei harte Tage, gestern hart).
+MIN_FRESHNESS_GATE_HISTORY_DAYS = 14
+
+
 # --- Performance-Management (PROJECT.md §9) ------------------------------------
 
 #: Zeitkonstante der Form/Fitness [Tage] — träger 42-Tage-Schnitt,

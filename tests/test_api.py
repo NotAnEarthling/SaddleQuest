@@ -132,3 +132,23 @@ def test_falsches_dateiformat_422(client):
     user = _create_user(client)
     response = _upload(client, user["id"], "fahrt.tcx", b"<xml/>")
     assert response.status_code == 422
+
+
+# --- Quests ------------------------------------------------------------------------
+
+
+def test_quests_ohne_fahrten_aufnahmepruefung(client):
+    user = _create_user(client)
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] == "onboarding"
+    assert quests["weekly"] is None
+
+
+def test_quests_mit_schwelle_liefern_tages_und_wochenquest(client):
+    user = _create_user(client)
+    assert _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).status_code == 201
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] in ("recovery", "zone2_patrol", "hill_boss")
+    assert quests["daily"]["reason"]
+    assert quests["weekly"]["rides_target"] >= 3
+    assert quests["weekly"]["rides_done"] >= 0
