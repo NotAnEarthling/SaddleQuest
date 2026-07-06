@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..core.constants import BikeType, Sex
+from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex
 
 
 class UserCreate(BaseModel):
@@ -44,7 +44,14 @@ class RideOut(BaseModel):
     normalized_power_w: float | None
     intensity_factor: float | None
     effort_score: float | None
+    rpe: int | None
     surface_shares: dict[str, float]
+
+
+class RpeIn(BaseModel):
+    """Antwort auf „Wie hart war das?" (§8) — CR10-Skala."""
+
+    rpe: int = Field(ge=RPE_MIN, le=RPE_MAX)
 
 
 class QuestOut(BaseModel):
@@ -90,3 +97,5 @@ class StatusOut(BaseModel):
     total_xp: float
     xp_into_level: float
     xp_for_next_level: float
+    #: RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral/zu wenig Daten.
+    rpe_calibration: float

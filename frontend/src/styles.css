@@ -203,6 +203,29 @@ details summary {
   font-size: 0.85rem;
 }
 
+.rpe-scale {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin: 0.6rem 0;
+}
+
+.rpe-btn {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 8px;
+  border: 1px solid var(--card-edge);
+  background: var(--bg);
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rpe-btn:hover {
+  background: var(--accent);
+  color: #1a1405;
+}
+
 .bar-value {
   width: 3rem;
   text-align: right;

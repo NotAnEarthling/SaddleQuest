@@ -45,6 +45,14 @@ export function listRides(id: number): Promise<Ride[]> {
   return request<Ride[]>(`/users/${id}/rides`);
 }
 
+export function setRideRpe(userId: number, rideId: number, rpe: number): Promise<Ride> {
+  return request<Ride>(`/users/${userId}/rides/${rideId}/rpe`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rpe }),
+  });
+}
+
 export function uploadRide(id: number, file: File, useOsm: boolean): Promise<Ride> {
   const form = new FormData();
   form.append("file", file);

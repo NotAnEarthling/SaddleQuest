@@ -134,6 +134,8 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [useOsm, setUseOsm] = useState(true);
+  // Fahrt, für die gerade „Wie hart war das?" (§8) gefragt wird.
+  const [rpeAsk, setRpeAsk] = useState<Ride | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -164,12 +166,24 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
     setUploading(true);
     setError(null);
     try {
-      await api.uploadRide(userId, file, useOsm);
+      const ride = await api.uploadRide(userId, file, useOsm);
       await refresh();
+      setRpeAsk(ride);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleRpe(ride: Ride, rpe: number) {
+    setError(null);
+    try {
+      await api.setRideRpe(userId, ride.id, rpe);
+      setRpeAsk(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -198,6 +212,29 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
       </header>
 
       {error && <p className="error">{error}</p>}
+
+      {rpeAsk && (
+        <section className="card quest">
+          <h2>🔥 Wie hart war das?</h2>
+          <p>
+            {rpeAsk.name ?? "Deine Fahrt"} · {Math.round(rpeAsk.duration_s / 60)} min — dein
+            Gefühl zählt: 1 = ganz locker, 10 = alles gegeben.
+          </p>
+          <div className="rpe-scale">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <button key={n} className="rpe-btn" onClick={() => void handleRpe(rpeAsk, n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          <p className="reason">
+            Deine Antwort schärft die Belastungs-Schätzung — GPS allein sieht nicht alles.
+          </p>
+          <button className="linkish" onClick={() => setRpeAsk(null)}>
+            später beantworten
+          </button>
+        </section>
+      )}
 
       {status && (
         <section className="card">
@@ -296,6 +333,7 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                 <th>km</th>
                 <th>Dauer</th>
                 <th>Score</th>
+                <th>RPE</th>
               </tr>
             </thead>
             <tbody>
@@ -306,6 +344,15 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                   <td>{(ride.distance_m / 1000).toFixed(1)}</td>
                   <td>{Math.round(ride.duration_s / 60)} min</td>
                   <td>{ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}</td>
+                  <td>
+                    {ride.rpe !== null ? (
+                      ride.rpe
+                    ) : (
+                      <button className="linkish" onClick={() => setRpeAsk(ride)}>
+                        beantworten
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

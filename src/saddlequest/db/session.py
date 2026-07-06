@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 
 from .models import Base
@@ -24,7 +24,22 @@ def make_engine(database_url: str | None = None) -> Engine:
         connect_args["check_same_thread"] = False
     engine = create_engine(url, connect_args=connect_args)
     Base.metadata.create_all(engine)
+    _ensure_new_columns(engine)
     return engine
+
+
+def _ensure_new_columns(engine: Engine) -> None:
+    """Mini-Migration: create_all legt nur TABELLEN an, keine neuen Spalten.
+
+    Ergänzt nachträglich eingeführte, nullable Spalten in bestehenden DBs per
+    ALTER TABLE (funktioniert in SQLite und Postgres gleich). Bewusst simpel —
+    ersetzt Alembic erst, sobald sich das Schema unter echten Nutzern bewegt.
+    """
+    inspector = inspect(engine)
+    existing = {col["name"] for col in inspector.get_columns("rides")}
+    if "rpe" not in existing:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE rides ADD COLUMN rpe INTEGER"))
 
 
 def get_session():

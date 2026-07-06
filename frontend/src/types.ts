@@ -24,6 +24,8 @@ export interface Ride {
   normalized_power_w: number | null;
   intensity_factor: number | null;
   effort_score: number | null;
+  // Selbsteinschätzung „Wie hart war das?" (1–10, §8); null = unbeantwortet.
+  rpe: number | null;
   surface_shares: Record<string, number>;
 }
 
@@ -40,6 +42,8 @@ export interface Status {
   total_xp: number;
   xp_into_level: number;
   xp_for_next_level: number;
+  // RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral.
+  rpe_calibration: number;
 }
 
 export interface DailyQuest {

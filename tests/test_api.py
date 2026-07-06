@@ -141,6 +141,53 @@ def test_falsches_dateiformat_422(client):
     assert response.status_code == 422
 
 
+# --- RPE („Wie hart war das?", §8) ---------------------------------------------------
+
+
+def test_rpe_setzen_und_lesen(client):
+    user = _create_user(client)
+    ride = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
+    assert ride["rpe"] is None
+
+    response = client.patch(f"/users/{user['id']}/rides/{ride['id']}/rpe", json={"rpe": 7})
+    assert response.status_code == 200
+    assert response.json()["rpe"] == 7
+
+    rides = client.get(f"/users/{user['id']}/rides").json()
+    assert rides[0]["rpe"] == 7
+
+
+def test_rpe_validierung_und_404(client):
+    user = _create_user(client)
+    ride = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
+    # CR10-Skala: nur 1–10 ist eine gültige Antwort.
+    for invalid in (0, 11):
+        response = client.patch(
+            f"/users/{user['id']}/rides/{ride['id']}/rpe", json={"rpe": invalid}
+        )
+        assert response.status_code == 422
+    assert client.patch(f"/users/{user['id']}/rides/999/rpe", json={"rpe": 5}).status_code == 404
+
+
+def test_rpe_kalibriert_die_coaching_last(client):
+    user = _create_user(client)
+    # Unter CALIBRATION_MIN_RIDES beantworteten Fahrten bleibt der Faktor neutral.
+    ride = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
+    client.patch(f"/users/{user['id']}/rides/{ride['id']}/rpe", json={"rpe": 10})
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["rpe_calibration"] == 1.0
+    xp_before = status["total_xp"]
+
+    # Drei beantwortete Fahrten, alle „viel härter erlebt als geschätzt":
+    # Faktor steigt (geklammert), XP bleiben unangetastet (§5 „sinkt nie").
+    for _ in range(2):
+        extra = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
+        client.patch(f"/users/{user['id']}/rides/{extra['id']}/rpe", json={"rpe": 10})
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert 1.0 < status["rpe_calibration"] <= 1.2
+    assert status["total_xp"] == pytest.approx(3 * xp_before)
+
+
 # --- Quests ------------------------------------------------------------------------
 
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..db.models import Ride, User
 from ..db.session import get_session
 from . import services
-from .schemas import QuestsOut, RideOut, StatusOut, UserCreate, UserOut
+from .schemas import QuestsOut, RideOut, RpeIn, StatusOut, UserCreate, UserOut
 
 router = APIRouter()
 
@@ -62,6 +62,24 @@ async def upload_ride(
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
     session.add(ride)
+    session.commit()
+    session.refresh(ride)
+    return ride
+
+
+@router.patch("/users/{user_id}/rides/{ride_id}/rpe", response_model=RideOut)
+def set_ride_rpe(
+    user_id: int,
+    ride_id: int,
+    payload: RpeIn,
+    session: Session = Depends(get_session),
+) -> Ride:
+    """„Wie hart war das?" (§8) — nachträglich änderbar, falls man sich vertippt."""
+    user = _user_or_404(session, user_id)
+    ride = session.get(Ride, ride_id)
+    if ride is None or ride.user_id != user.id:
+        raise HTTPException(status_code=404, detail=f"Fahrt {ride_id} nicht gefunden")
+    ride.rpe = payload.rpe
     session.commit()
     session.refresh(ride)
     return ride

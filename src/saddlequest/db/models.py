@@ -50,6 +50,8 @@ class Ride(Base):
     normalized_power_w: Mapped[float | None]
     intensity_factor: Mapped[float | None]
     effort_score: Mapped[float | None]
+    #: Selbsteinschätzung „Wie hart war das?" (1–10, §8); None = noch nicht beantwortet.
+    rpe: Mapped[int | None]
     #: Untergrund-Anteile, z. B. {"asphalt": 0.87, "gravel_compacted": 0.12, "unmatched": 0.01}
     surface_shares: Mapped[dict] = mapped_column(JSON, default=dict)
 

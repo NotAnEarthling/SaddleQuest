@@ -26,6 +26,7 @@ from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
 from ..core.pmc import current_fitness
 from ..core.progression import character_progress
 from ..core.quests import daily_quest, weekly_progress, weekly_quest
+from ..core.rpe import calibration_factor, srpe_score
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
@@ -118,7 +119,10 @@ def user_status(user: UserRow) -> dict:
     """Beide Achsen (§5) plus Formkurve für den Status-Endpoint:
     Charakter-Level (permanent) und Form-Stufe/Schwelle (lebendig)."""
     rides = list(user.rides)
+    # XP laufen über die ROHE Last: die Stolz-Achse darf durch eine
+    # RPE-Nachkalibrierung nie rückwirkend schrumpfen (§5 „sinkt nie").
     progress = character_progress(_daily_load(rides))
+    calibration = user_calibration(rides)
     status: dict = {
         "ride_count": len(rides),
         "ftp_w": None,
@@ -131,6 +135,7 @@ def user_status(user: UserRow) -> dict:
         "total_xp": progress.total_xp,
         "xp_into_level": progress.xp_into_level,
         "xp_for_next_level": progress.xp_for_next_level,
+        "rpe_calibration": calibration,
     }
 
     ftp = user_ftp_w(rides)
@@ -142,7 +147,9 @@ def user_status(user: UserRow) -> dict:
             ftp, user.rider_weight_kg, Sex(user.sex), age_years
         ).name
 
-    daily_load = _daily_load(rides)
+    # Coaching-Kennzahlen über die RPE-kalibrierte Last (§8: RPE korrigiert
+    # den GPS-Schätzfehler über die Zeit).
+    daily_load = _daily_load(rides, calibration)
     if daily_load:
         snapshot = current_fitness(daily_load)
         status["fitness"] = snapshot.fitness
@@ -152,10 +159,13 @@ def user_status(user: UserRow) -> dict:
 
 
 def user_quests(user: UserRow, today: date | None = None) -> dict:
-    """Tages- und Wochen-Quest für den Quest-Endpoint (§9/§10)."""
+    """Tages- und Wochen-Quest für den Quest-Endpoint (§9/§10).
+
+    Die Gates entscheiden über die RPE-kalibrierte Last — wer die Fahrten
+    härter erlebt, als das GPS-Modell schätzt, bekommt früher Erholung."""
     today = today or date.today()
     rides = list(user.rides)
-    daily_load = _daily_load(rides)
+    daily_load = _daily_load(rides, user_calibration(rides))
 
     stufe = None
     ftp = user_ftp_w(rides)
@@ -179,10 +189,23 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
     return result
 
 
-def _daily_load(rides: Sequence[RideRow]) -> dict[date, float]:
-    """Effort-Score-Summe je Kalendertag (UTC) — Futter für PMC und Quest-Engine."""
+def user_calibration(rides: Sequence[RideRow]) -> float:
+    """RPE-Kalibrier-Faktor des Nutzers (§8) aus allen beantworteten Fahrten."""
+    pairs = [
+        (srpe_score(r.rpe, r.duration_s), r.effort_score)
+        for r in rides
+        if r.rpe is not None and r.effort_score is not None
+    ]
+    return calibration_factor(pairs)
+
+
+def _daily_load(rides: Sequence[RideRow], calibration: float = 1.0) -> dict[date, float]:
+    """Effort-Score-Summe je Kalendertag (UTC) — Futter für PMC und Quest-Engine.
+
+    `calibration` skaliert die Last für Coaching-Zwecke; XP-Rechnungen rufen
+    ohne Faktor auf (rohe Scores, §5)."""
     daily: dict[date, float] = defaultdict(float)
     for r in rides:
         if r.effort_score is not None:
-            daily[r.start_time.date()] += r.effort_score
+            daily[r.start_time.date()] += r.effort_score * calibration
     return dict(daily)
