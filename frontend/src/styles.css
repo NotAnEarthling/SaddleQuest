@@ -178,6 +178,31 @@ details summary {
   background: var(--fatigue);
 }
 
+.bar-xp {
+  background: var(--accent);
+}
+
+.bar-value-wide {
+  width: 5.5rem;
+}
+
+.level-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.level-big {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.level-total {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .bar-value {
   width: 3rem;
   text-align: right;

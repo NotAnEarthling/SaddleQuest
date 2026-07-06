@@ -76,7 +76,7 @@ class QuestsOut(BaseModel):
 
 
 class StatusOut(BaseModel):
-    """Der Spiegel in Zahlen: Schwelle, Stufe, Formkurve (§5/§6/§9)."""
+    """Der Spiegel in Zahlen: beide Achsen (§5) plus Formkurve (§6/§9)."""
 
     ride_count: int
     ftp_w: float | None
@@ -85,3 +85,8 @@ class StatusOut(BaseModel):
     fitness: float | None
     fatigue: float | None
     freshness: float | None
+    # Permanente Achse (§5): Level sinkt nie, XP nur durch echtes Fahren (§11).
+    level: int
+    total_xp: float
+    xp_into_level: float
+    xp_for_next_level: float

@@ -35,6 +35,11 @@ export interface Status {
   fitness: number | null;
   fatigue: number | null;
   freshness: number | null;
+  // Permanente Achse (§5): Level sinkt nie, XP nur durch echtes Fahren.
+  level: number;
+  total_xp: number;
+  xp_into_level: number;
+  xp_for_next_level: number;
 }
 
 export interface DailyQuest {

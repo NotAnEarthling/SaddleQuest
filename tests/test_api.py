@@ -106,6 +106,9 @@ def test_kurze_fahrt_ohne_ftp(client):
     assert status["ride_count"] == 1
     assert status["ftp_w"] is None
     assert status["form_stufe"] is None
+    # Ohne Score keine XP — aber die permanente Achse startet sichtbar bei Level 1 (§5).
+    assert status["level"] == 1
+    assert status["total_xp"] == 0.0
 
 
 def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
@@ -120,6 +123,10 @@ def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
     status = client.get(f"/users/{user['id']}/status").json()
     assert status["ftp_w"] == pytest.approx(0.95 * ride["best_20min_w"], rel=1e-6)
     assert status["form_stufe"] is not None
+    # Zweite Achse: der Effort-Score der Fahrt landet als XP auf der Stolz-Achse (§5/§11).
+    assert status["total_xp"] == pytest.approx(ride["effort_score"])
+    assert status["level"] >= 1
+    assert 0.0 <= status["xp_into_level"] < status["xp_for_next_level"]
     # Erste harte Einheit aus dem Stand: Ermüdung > Form -> Mana negativ (§9).
     assert status["fatigue"] > status["fitness"] > 0
     assert status["freshness"] < 0

@@ -202,6 +202,27 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
       {status && (
         <section className="card">
           <h2>Dein Spiegel</h2>
+          <div className="level-row">
+            <span className="level-big">⭐ Level {status.level}</span>
+            <span className="level-total">{Math.round(status.total_xp)} XP gesamt</span>
+          </div>
+          <div className="bar-row">
+            <span className="bar-label">Nächstes Level</span>
+            <div className="bar-track">
+              <div
+                className="bar-fill bar-xp"
+                style={{
+                  width: `${Math.max(
+                    2,
+                    Math.min(100, (status.xp_into_level / status.xp_for_next_level) * 100),
+                  )}%`,
+                }}
+              />
+            </div>
+            <span className="bar-value bar-value-wide">
+              {Math.round(status.xp_into_level)}/{Math.round(status.xp_for_next_level)} XP
+            </span>
+          </div>
           {status.ftp_w ? (
             <p>
               Schwelle <strong>{Math.round(status.ftp_w)} W</strong>

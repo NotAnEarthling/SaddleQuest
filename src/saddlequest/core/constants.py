@@ -176,6 +176,48 @@ HARD_SHARE_TARGET = 0.2
 MIN_FRESHNESS_GATE_HISTORY_DAYS = 14
 
 
+# --- Charakter-Level & XP (PROJECT.md §5/§11/§14) --------------------------------
+# Die permanente Stolz-Achse: wächst nur, sinkt nie. XP kommen ausschließlich
+# aus echtem Fahren (Verdienst-Ökonomie, §11) — 1 XP = 1 Effort-Score-Punkt,
+# damit die Belohnung automatisch das Anti-KOM-Prinzip erbt (§3.1).
+
+#: Tages-XP-Cap (§14, Übertrainings-Bremse): mehr als ~2 Schwellen-Stunden
+#: Belastung an einem Tag bringen keine weiteren XP. Bewusst hoch genug für
+#: eine lange, gesunde Tagestour; bremst nur das „noch eine Einheit"-Farmen.
+DAILY_XP_CAP = 200.0
+
+#: Level-Kurve: kumulierte XP, um Level L zu erreichen =
+#: XP_LEVEL_BASE · (L−1)^XP_LEVEL_EXPONENT. Level 2 nach einer soliden Fahrt
+#: (~100 XP, früher Dopamin-Moment), Level 10 nach ~2700 XP (~2–3 Monate
+#: regelmäßigen Fahrens). Startwerte, tunebar mit echten Nutzerdaten (§21).
+XP_LEVEL_BASE = 100.0
+XP_LEVEL_EXPONENT = 1.5
+
+
+# --- RPE / Selbsteinschätzung (PROJECT.md §8) ------------------------------------
+# „Wie hart war das?" (1–10) nach jeder Fahrt — validierte Session-RPE-Methode
+# (Foster: Anstrengung × Dauer). Rettet das sensorfreie Szenario und wäscht
+# den GPS-Schätzfehler (±15–20 %) über die Zeit raus.
+
+#: Gültiger RPE-Bereich (CR10-Skala).
+RPE_MIN = 1
+RPE_MAX = 10
+
+#: RPE-Wert, der „an der Schwelle" entspricht (CR10: 7 ≈ „sehr hart, ~1 h
+#: haltbar"). Eicht die Session-RPE-Last auf die Effort-Score-Skala:
+#: 60 min × RPE 7 ≙ 100 Punkte (1 Schwellen-Stunde).
+RPE_THRESHOLD = 7.0
+
+#: Mindestanzahl Fahrten mit RPE-Angabe UND GPS-Score, bevor der
+#: Kalibrier-Faktor greift — vorher wäre es Rauschen, kein Signal.
+CALIBRATION_MIN_RIDES = 3
+
+#: Klammer für den Kalibrier-Faktor: GPS-only bleibt die Basis (±15–20 %
+#: Unschärfe, §8) — RPE korrigiert innerhalb dieser Fehlergrenze, ersetzt
+#: die Physik aber nicht.
+CALIBRATION_CLAMP = (0.8, 1.2)
+
+
 # --- Performance-Management (PROJECT.md §9) ------------------------------------
 
 #: Zeitkonstante der Form/Fitness [Tage] — träger 42-Tage-Schnitt,

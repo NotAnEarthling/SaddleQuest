@@ -24,6 +24,7 @@ from ..core.ftp import BestEfforts, best_effort_w, estimate_ftp_w
 from ..core.parsers import parse_ride
 from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
 from ..core.pmc import current_fitness
+from ..core.progression import character_progress
 from ..core.quests import daily_quest, weekly_progress, weekly_quest
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
@@ -114,8 +115,10 @@ def user_ftp_w(rides: Sequence[RideRow]) -> float | None:
 
 
 def user_status(user: UserRow) -> dict:
-    """Schwelle, Einstufung und Formkurve für den Status-Endpoint."""
+    """Beide Achsen (§5) plus Formkurve für den Status-Endpoint:
+    Charakter-Level (permanent) und Form-Stufe/Schwelle (lebendig)."""
     rides = list(user.rides)
+    progress = character_progress(_daily_load(rides))
     status: dict = {
         "ride_count": len(rides),
         "ftp_w": None,
@@ -124,6 +127,10 @@ def user_status(user: UserRow) -> dict:
         "fitness": None,
         "fatigue": None,
         "freshness": None,
+        "level": progress.level,
+        "total_xp": progress.total_xp,
+        "xp_into_level": progress.xp_into_level,
+        "xp_for_next_level": progress.xp_for_next_level,
     }
 
     ftp = user_ftp_w(rides)
