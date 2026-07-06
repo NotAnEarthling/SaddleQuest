@@ -1,0 +1,146 @@
+"""Service-Schicht: verdrahtet API/DB mit dem reinen Kern — keine eigene Fachlogik."""
+
+from __future__ import annotations
+
+import tempfile
+from collections import defaultdict
+from collections.abc import Sequence
+from datetime import date
+from pathlib import Path
+
+from ..adapters.overpass import fetch_ways
+from ..core.classification import classify_form_stufe, graded_wkg
+from ..core.constants import (
+    BEST_EFFORT_LONG_WINDOW_S,
+    BEST_EFFORT_SHORT_WINDOW_S,
+    CDA_DEFAULTS,
+    CRR_DEFAULTS,
+    BikeType,
+    Sex,
+    Surface,
+)
+from ..core.effort import effort_score
+from ..core.ftp import BestEfforts, best_effort_w, estimate_ftp_w
+from ..core.parsers import parse_ride
+from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
+from ..core.pmc import current_fitness
+from ..core.surfaces import match_surfaces, surface_shares
+from ..db.models import Ride as RideRow
+from ..db.models import User as UserRow
+
+
+def physics_params_for(user: UserRow) -> PhysicsParams:
+    """Physik-Parameter aus dem Profil; Basis-Crr = Asphalt für unzugeordnete Punkte."""
+    return PhysicsParams(
+        total_mass_kg=user.rider_weight_kg + user.bike_weight_kg,
+        crr=CRR_DEFAULTS[Surface.ASPHALT],
+        cda_m2=CDA_DEFAULTS[BikeType(user.bike_type)],
+    )
+
+
+def process_upload(
+    user: UserRow,
+    filename: str,
+    data: bytes,
+    use_osm: bool,
+    osm_cache_dir: Path,
+) -> RideRow:
+    """Hochgeladene FIT-/GPX-Datei -> verbuchte Fahrt mit Kennzahlen.
+
+    Score wird gegen die FTP inkl. dieser Fahrt gerechnet (beim Onboarding
+    gibt es noch keine ältere Schwelle). None, solange keine 5-Min-Anstrengung
+    existiert.
+    """
+    suffix = Path(filename or "").suffix.lower()
+    if suffix not in (".gpx", ".fit"):
+        raise ValueError(f"Nicht unterstütztes Dateiformat: {suffix!r} (erwartet .gpx oder .fit)")
+
+    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    try:
+        tmp.write(data)
+        tmp.close()
+        ride = parse_ride(tmp.name)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+    points = ride.points
+    times = [p.time for p in points]
+
+    surfaces = None
+    shares: dict[str, float] = {}
+    if use_osm:
+        ways = fetch_ways(points, osm_cache_dir)
+        surfaces = match_surfaces(points, ways)
+        shares = {
+            (s.value if s is not None else "unmatched"): round(v, 4)
+            for s, v in surface_shares(surfaces).items()
+        }
+
+    watts = estimate_ride_power(points, physics_params_for(user), surfaces=surfaces)
+
+    # Bestands-Fahrten VOR dem Anlegen der neuen Zeile lesen — sonst löst der
+    # Lazy-Load ein Autoflush mit der noch nicht persistierten Zeile aus.
+    existing_rides = list(user.rides)
+
+    row = RideRow(
+        user=user,
+        name=ride.name,
+        source_format=ride.source_format or suffix.lstrip("."),
+        start_time=ride.start_time,
+        duration_s=ride.duration.total_seconds(),
+        distance_m=track_distance_m(points),
+        best_5min_w=best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S),
+        best_20min_w=best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S),
+        surface_shares=shares,
+    )
+
+    ftp = user_ftp_w([*existing_rides, row])
+    if ftp is not None:
+        score = effort_score(watts, times, ftp)
+        row.normalized_power_w = score.normalized_power_w
+        row.intensity_factor = score.intensity_factor
+        row.effort_score = score.score
+    return row
+
+
+def user_ftp_w(rides: Sequence[RideRow]) -> float | None:
+    """FTP aus den gespeicherten Bestwerten aller Fahrten (§7); None ohne Datenbasis."""
+    best_5 = max((r.best_5min_w for r in rides if r.best_5min_w is not None), default=None)
+    best_20 = max((r.best_20min_w for r in rides if r.best_20min_w is not None), default=None)
+    if best_5 is None and best_20 is None:
+        return None
+    return estimate_ftp_w(BestEfforts(best_5min_w=best_5, best_20min_w=best_20))
+
+
+def user_status(user: UserRow) -> dict:
+    """Schwelle, Einstufung und Formkurve für den Status-Endpoint."""
+    rides = list(user.rides)
+    status: dict = {
+        "ride_count": len(rides),
+        "ftp_w": None,
+        "wkg_age_graded": None,
+        "form_stufe": None,
+        "fitness": None,
+        "fatigue": None,
+        "freshness": None,
+    }
+
+    ftp = user_ftp_w(rides)
+    if ftp is not None:
+        age_years = date.today().year - user.birth_year
+        status["ftp_w"] = ftp
+        status["wkg_age_graded"] = graded_wkg(ftp, user.rider_weight_kg, age_years)
+        status["form_stufe"] = classify_form_stufe(
+            ftp, user.rider_weight_kg, Sex(user.sex), age_years
+        ).name
+
+    daily_load: dict[date, float] = defaultdict(float)
+    for r in rides:
+        if r.effort_score is not None:
+            daily_load[r.start_time.date()] += r.effort_score
+    if daily_load:
+        snapshot = current_fitness(daily_load)
+        status["fitness"] = snapshot.fitness
+        status["fatigue"] = snapshot.fatigue
+        status["freshness"] = snapshot.freshness
+    return status

@@ -1,0 +1,56 @@
+"""SQLAlchemy-Tabellen: Nutzerprofil und verbuchte Fahrten.
+
+Bewusst schmal (MLP): genau die Felder, die Onboarding (§7), Einstufung (§6)
+und Formkurve (§9) brauchen. Die Watt-Serien selbst werden nicht gespeichert —
+nur die abgeleiteten Kennzahlen; die Rohdatei kann jederzeit neu verrechnet
+werden, wenn sich Modell-Konstanten ändern.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import JSON, ForeignKey, String
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    rider_weight_kg: Mapped[float]  # Fahrer allein — für die W/kg-Einstufung (§6)
+    bike_weight_kg: Mapped[float]  # separat, geht nur in die Physik-Gesamtmasse ein
+    bike_type: Mapped[str] = mapped_column(String(16))  # BikeType.value
+    sex: Mapped[str] = mapped_column(String(8))  # Sex.value
+    birth_year: Mapped[int]  # fürs Age-Grading; zählt NIE im Watt-Modell (§16)
+
+    rides: Mapped[list["Ride"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class Ride(Base):
+    __tablename__ = "rides"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    source_format: Mapped[str] = mapped_column(String(8))
+    start_time: Mapped[datetime]  # UTC (naiv gespeichert)
+    duration_s: Mapped[float]
+    distance_m: Mapped[float]
+    best_5min_w: Mapped[float | None]  # None: Fahrt kürzer als das Fenster
+    best_20min_w: Mapped[float | None]
+    # None, solange noch keine FTP schätzbar ist (alle Fahrten < 5 min):
+    normalized_power_w: Mapped[float | None]
+    intensity_factor: Mapped[float | None]
+    effort_score: Mapped[float | None]
+    #: Untergrund-Anteile, z. B. {"asphalt": 0.87, "gravel_compacted": 0.12, "unmatched": 0.01}
+    surface_shares: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    user: Mapped[User] = relationship(back_populates="rides")

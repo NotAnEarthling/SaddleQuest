@@ -1,0 +1,134 @@
+"""End-zu-End-Tests der API: Nutzer -> Upload -> Kennzahlen -> Status.
+
+Läuft komplett offline: SQLite-Datei pro Test, Uploads mit use_osm=false
+(der OSM-Abgleich hat eigene Tests; hier zählt die Verdrahtung der Schicht).
+"""
+
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from saddlequest.api import create_app
+
+SAMPLE_GPX = Path(__file__).parent / "data" / "sample.gpx"
+
+NILS = {
+    "name": "Nils",
+    "rider_weight_kg": 66.4,
+    "bike_weight_kg": 14.2,
+    "bike_type": "road",
+    "sex": "male",
+    "birth_year": 1995,
+}
+
+
+@pytest.fixture()
+def client(tmp_path):
+    app = create_app(
+        database_url=f"sqlite:///{tmp_path / 'test.db'}",
+        osm_cache_dir=tmp_path / "cache",
+    )
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _create_user(client) -> dict:
+    response = client.post("/users", json=NILS)
+    assert response.status_code == 201
+    return response.json()
+
+
+def _long_gpx_bytes(duration_s: int = 1500, step_s: int = 10) -> bytes:
+    """Synthetische Fahrt: konstant ~5,57 m/s (20 km/h) nach Norden, flach."""
+    t0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    trkpts = []
+    for i in range(duration_s // step_s + 1):
+        lat = 52.0 + i * 0.0005
+        stamp = (t0 + timedelta(seconds=i * step_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        trkpts.append(
+            f'<trkpt lat="{lat:.6f}" lon="13.0"><ele>30.0</ele><time>{stamp}</time></trkpt>'
+        )
+    gpx = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">'
+        f"<trk><name>Synthetik</name><trkseg>{''.join(trkpts)}</trkseg></trk></gpx>"
+    )
+    return gpx.encode("utf-8")
+
+
+def _upload(client, user_id: int, filename: str, data: bytes):
+    return client.post(
+        f"/users/{user_id}/rides",
+        params={"use_osm": "false"},
+        files={"file": (filename, data, "application/octet-stream")},
+    )
+
+
+# --- Nutzer ---------------------------------------------------------------------
+
+
+def test_nutzer_anlegen_und_lesen(client):
+    user = _create_user(client)
+    assert user["id"] == 1
+    fetched = client.get("/users/1").json()
+    assert fetched["name"] == "Nils"
+    assert fetched["bike_type"] == "road"
+
+
+def test_unbekannter_nutzer_404(client):
+    assert client.get("/users/99").status_code == 404
+    assert client.get("/users/99/status").status_code == 404
+    assert _upload(client, 99, "x.gpx", b"<gpx/>").status_code == 404
+
+
+def test_ungueltiges_profil_422(client):
+    payload = dict(NILS, rider_weight_kg=0)
+    assert client.post("/users", json=payload).status_code == 422
+
+
+# --- Fahrten-Upload ----------------------------------------------------------------
+
+
+def test_kurze_fahrt_ohne_ftp(client):
+    user = _create_user(client)
+    response = _upload(client, user["id"], SAMPLE_GPX.name, SAMPLE_GPX.read_bytes())
+    assert response.status_code == 201
+    ride = response.json()
+    # 40 s Fahrt: keine 5-Min-Anstrengung -> keine FTP -> kein Score (ehrlich statt geraten).
+    assert ride["best_5min_w"] is None
+    assert ride["effort_score"] is None
+    assert ride["duration_s"] == pytest.approx(40.0)
+    assert ride["distance_m"] == pytest.approx(200, rel=0.05)
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["ride_count"] == 1
+    assert status["ftp_w"] is None
+    assert status["form_stufe"] is None
+
+
+def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
+    user = _create_user(client)
+    response = _upload(client, user["id"], "training.gpx", _long_gpx_bytes())
+    assert response.status_code == 201
+    ride = response.json()
+    assert ride["best_20min_w"] > 0
+    assert ride["effort_score"] > 0
+    assert ride["normalized_power_w"] > 0
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["ftp_w"] == pytest.approx(0.95 * ride["best_20min_w"], rel=1e-6)
+    assert status["form_stufe"] is not None
+    # Erste harte Einheit aus dem Stand: Ermüdung > Form -> Mana negativ (§9).
+    assert status["fatigue"] > status["fitness"] > 0
+    assert status["freshness"] < 0
+
+    rides = client.get(f"/users/{user['id']}/rides").json()
+    assert len(rides) == 1
+
+
+def test_falsches_dateiformat_422(client):
+    user = _create_user(client)
+    response = _upload(client, user["id"], "fahrt.tcx", b"<xml/>")
+    assert response.status_code == 422

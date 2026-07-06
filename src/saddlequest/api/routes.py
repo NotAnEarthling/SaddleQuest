@@ -1,0 +1,79 @@
+"""HTTP-Endpoints: Nutzer anlegen, Fahrten hochladen, Status (der Spiegel)."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from sqlalchemy.orm import Session
+
+from ..db.models import Ride, User
+from ..db.session import get_session
+from . import services
+from .schemas import RideOut, StatusOut, UserCreate, UserOut
+
+router = APIRouter()
+
+
+def _user_or_404(session: Session, user_id: int) -> User:
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail=f"Nutzer {user_id} nicht gefunden")
+    return user
+
+
+@router.post("/users", response_model=UserOut, status_code=201)
+def create_user(payload: UserCreate, session: Session = Depends(get_session)) -> User:
+    user = User(
+        name=payload.name,
+        rider_weight_kg=payload.rider_weight_kg,
+        bike_weight_kg=payload.bike_weight_kg,
+        bike_type=payload.bike_type.value,
+        sex=payload.sex.value,
+        birth_year=payload.birth_year,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.get("/users/{user_id}", response_model=UserOut)
+def get_user(user_id: int, session: Session = Depends(get_session)) -> User:
+    return _user_or_404(session, user_id)
+
+
+@router.post("/users/{user_id}/rides", response_model=RideOut, status_code=201)
+async def upload_ride(
+    user_id: int,
+    file: UploadFile,
+    request: Request,
+    use_osm: bool = True,
+    session: Session = Depends(get_session),
+) -> Ride:
+    user = _user_or_404(session, user_id)
+    data = await file.read()
+    try:
+        ride = services.process_upload(
+            user,
+            filename=file.filename or "",
+            data=data,
+            use_osm=use_osm,
+            osm_cache_dir=request.app.state.osm_cache_dir,
+        )
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+    session.add(ride)
+    session.commit()
+    session.refresh(ride)
+    return ride
+
+
+@router.get("/users/{user_id}/rides", response_model=list[RideOut])
+def list_rides(user_id: int, session: Session = Depends(get_session)) -> list[Ride]:
+    user = _user_or_404(session, user_id)
+    return sorted(user.rides, key=lambda r: r.start_time)
+
+
+@router.get("/users/{user_id}/status", response_model=StatusOut)
+def get_status(user_id: int, session: Session = Depends(get_session)) -> dict:
+    user = _user_or_404(session, user_id)
+    return services.user_status(user)

@@ -1,0 +1,18 @@
+# Lokale Infrastruktur (PROJECT.md §17): Postgres mit PostGIS-Image,
+# damit der spätere Umstieg auf Geo-Queries keinen Image-Wechsel braucht.
+# Start:  docker compose up -d db
+# Dann:   SADDLEQUEST_DATABASE_URL=postgresql+psycopg://saddlequest:saddlequest@localhost:5432/saddlequest
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: saddlequest
+      POSTGRES_USER: saddlequest
+      POSTGRES_PASSWORD: saddlequest
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

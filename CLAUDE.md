@@ -19,6 +19,12 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
   uv liegt in `~/.local/bin`). Hinweis: uv-venvs enthalten kein pip.
 - Installation: `uv pip install --python .venv/bin/python -e ".[dev]"`
 - Tests: `.venv/bin/python -m pytest`
+- API-Server (Dev): `.venv/bin/uvicorn --factory saddlequest.api:create_app --reload`
+- Datenbank: `SADDLEQUEST_DATABASE_URL` (Default: SQLite `./saddlequest.db`).
+  Postgres via `docker compose up -d db`, dann
+  `SADDLEQUEST_DATABASE_URL=postgresql+psycopg://saddlequest:saddlequest@localhost:5432/saddlequest`
+  (Extra installieren: `.[postgres]`). PostGIS bewusst vertagt — der Geo-Join
+  Track↔OSM ist in core/surfaces.py in reinem Python gelöst.
 
 ## Konventionen
 

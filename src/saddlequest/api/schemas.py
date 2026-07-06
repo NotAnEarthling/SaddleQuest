@@ -1,0 +1,59 @@
+"""Pydantic-Schemata der API (Ein-/Ausgabe-Verträge)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..core.constants import BikeType, Sex
+
+
+class UserCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    rider_weight_kg: float = Field(gt=0, description="Fahrergewicht allein [kg]")
+    bike_weight_kg: float = Field(default=10.0, gt=0)
+    bike_type: BikeType
+    sex: Sex
+    birth_year: int = Field(ge=1900, le=2100)
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    rider_weight_kg: float
+    bike_weight_kg: float
+    bike_type: str
+    sex: str
+    birth_year: int
+
+
+class RideOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str | None
+    source_format: str
+    start_time: datetime
+    duration_s: float
+    distance_m: float
+    best_5min_w: float | None
+    best_20min_w: float | None
+    normalized_power_w: float | None
+    intensity_factor: float | None
+    effort_score: float | None
+    surface_shares: dict[str, float]
+
+
+class StatusOut(BaseModel):
+    """Der Spiegel in Zahlen: Schwelle, Stufe, Formkurve (§5/§6/§9)."""
+
+    ride_count: int
+    ftp_w: float | None
+    wkg_age_graded: float | None
+    form_stufe: str | None
+    fitness: float | None
+    fatigue: float | None
+    freshness: float | None

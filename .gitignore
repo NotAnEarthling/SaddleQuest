@@ -34,3 +34,6 @@ tests/data/2026-*
 
 # Lokaler Overpass-/OSM-Cache
 cache/
+
+# Lokale Dev-Datenbank (SQLite)
+*.db
