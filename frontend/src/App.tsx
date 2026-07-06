@@ -1,0 +1,313 @@
+// Der Spiegel (PROJECT.md §18): Status, Tages-Quest, Wochen-Feldzug, Fahrten.
+
+import { useCallback, useEffect, useState } from "react";
+import * as api from "./api";
+import type { NewUser, Quests, Ride, Status, User } from "./types";
+
+const STUFEN_NAMEN: Record<string, string> = {
+  NEULING: "Neuling",
+  WANDERER: "Wanderer",
+  PFADFINDER: "Pfadfinder",
+  VETERAN: "Veteran",
+  GRENZGAENGER: "Grenzgänger",
+  LEGENDE: "Legende",
+};
+
+const QUEST_ICONS: Record<string, string> = {
+  onboarding: "🗺️",
+  recovery: "🏕️",
+  zone2_patrol: "🐎",
+  hill_boss: "⚔️",
+};
+
+const STORAGE_KEY = "saddlequest.userId";
+
+export default function App() {
+  const [userId, setUserId] = useState<number | null>(() => {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? Number(stored) : null;
+  });
+
+  if (userId === null) {
+    return (
+      <Onboarding
+        onCreated={(user) => {
+          localStorage.setItem(STORAGE_KEY, String(user.id));
+          setUserId(user.id);
+        }}
+      />
+    );
+  }
+  return (
+    <Dashboard
+      userId={userId}
+      onReset={() => {
+        localStorage.removeItem(STORAGE_KEY);
+        setUserId(null);
+      }}
+    />
+  );
+}
+
+// --- Onboarding -------------------------------------------------------------------
+
+function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const payload: NewUser = {
+      name: String(data.get("name")),
+      rider_weight_kg: Number(data.get("rider_weight_kg")),
+      bike_weight_kg: Number(data.get("bike_weight_kg")),
+      bike_type: String(data.get("bike_type")),
+      sex: String(data.get("sex")),
+      birth_year: Number(data.get("birth_year")),
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      onCreated(await api.createUser(payload));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="onboarding">
+      <h1>🚴 Saddlequest</h1>
+      <p className="tagline">
+        Deine echten Touren werden eine Heldenreise. Erzähl uns, wer da in den Sattel steigt.
+      </p>
+      <form onSubmit={handleSubmit} className="card form">
+        <label>
+          Name
+          <input name="name" required maxLength={80} placeholder="Held:in" />
+        </label>
+        <label>
+          Dein Gewicht (kg) — der größte Hebel fürs Watt-Modell
+          <input name="rider_weight_kg" type="number" step="0.1" min="30" max="200" required />
+        </label>
+        <label>
+          Radgewicht (kg)
+          <input name="bike_weight_kg" type="number" step="0.1" min="5" max="30" defaultValue="10" />
+        </label>
+        <label>
+          Radtyp
+          <select name="bike_type" defaultValue="gravel">
+            <option value="road">Rennrad</option>
+            <option value="gravel">Gravel</option>
+            <option value="mtb">MTB</option>
+          </select>
+        </label>
+        <label>
+          Geschlecht (für die faire Einstufung)
+          <select name="sex" defaultValue="male">
+            <option value="male">männlich</option>
+            <option value="female">weiblich</option>
+          </select>
+        </label>
+        <label>
+          Geburtsjahr (fürs Age-Grading — nie fürs Watt-Modell)
+          <input name="birth_year" type="number" min="1900" max="2100" required />
+        </label>
+        <button type="submit" disabled={busy}>
+          {busy ? "Erstelle…" : "Heldenreise beginnen"}
+        </button>
+        {error && <p className="error">{error}</p>}
+      </form>
+    </main>
+  );
+}
+
+// --- Dashboard --------------------------------------------------------------------
+
+function Dashboard({ userId, onReset }: { userId: number; onReset: () => void }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [quests, setQuests] = useState<Quests | null>(null);
+  const [rides, setRides] = useState<Ride[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [useOsm, setUseOsm] = useState(true);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [u, s, q, r] = await Promise.all([
+        api.getUser(userId),
+        api.getStatus(userId),
+        api.getQuests(userId),
+        api.listRides(userId),
+      ]);
+      setUser(u);
+      setStatus(s);
+      setQuests(q);
+      setRides(r);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  async function handleUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      await api.uploadRide(userId, file, useOsm);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  if (!user) {
+    return (
+      <main className="dashboard">
+        <p>{error ?? "Lade…"}</p>
+        {error && <button onClick={onReset}>Neu anfangen</button>}
+      </main>
+    );
+  }
+
+  const stufe = status?.form_stufe ? (STUFEN_NAMEN[status.form_stufe] ?? status.form_stufe) : null;
+
+  return (
+    <main className="dashboard">
+      <header>
+        <h1>🚴 Saddlequest</h1>
+        <div className="hero">
+          <span className="hero-name">{user.name}</span>
+          <span className={`badge ${stufe ? "badge-stufe" : "badge-neu"}`}>
+            {stufe ?? "Noch nicht eingestuft"}
+          </span>
+          <button className="linkish" onClick={onReset}>anderes Profil</button>
+        </div>
+      </header>
+
+      {error && <p className="error">{error}</p>}
+
+      {status && (
+        <section className="card">
+          <h2>Dein Spiegel</h2>
+          {status.ftp_w ? (
+            <p>
+              Schwelle <strong>{Math.round(status.ftp_w)} W</strong>
+              {" · "}
+              <strong>{status.wkg_age_graded?.toFixed(2)} W/kg</strong> (age-graded)
+              {" · "}
+              {status.ride_count} {status.ride_count === 1 ? "Fahrt" : "Fahrten"}
+            </p>
+          ) : (
+            <p>Noch keine Schwelle — fahre die Aufnahmeprüfung (mind. 20 Minuten am Stück).</p>
+          )}
+          {status.fitness !== null && status.fatigue !== null && status.freshness !== null && (
+            <div className="bars">
+              <Bar label="Form" value={status.fitness} max={barMax(status)} tone="form" />
+              <Bar label="Ermüdung" value={status.fatigue} max={barMax(status)} tone="fatigue" />
+              <p className={status.freshness >= 0 ? "mana mana-ok" : "mana mana-low"}>
+                Mana: {status.freshness >= 0 ? "voll genug" : "im Minus"} (
+                {status.freshness.toFixed(1)})
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {quests && (
+        <section className="card quest">
+          <h2>
+            {QUEST_ICONS[quests.daily.quest_type] ?? "📜"} Heutige Quest: {quests.daily.title}
+          </h2>
+          <p>{quests.daily.narrative}</p>
+          <p className="reason">{quests.daily.reason}</p>
+          <details>
+            <summary>Was steckt dahinter?</summary>
+            <p>{quests.daily.workout}</p>
+          </details>
+        </section>
+      )}
+
+      {quests?.weekly && (
+        <section className="card">
+          <h2>🏹 {quests.weekly.title}</h2>
+          <p>{quests.weekly.narrative}</p>
+          <p>
+            Fortschritt: <strong>{quests.weekly.rides_done}/{quests.weekly.rides_target}</strong>{" "}
+            Ausfahrten · <strong>{quests.weekly.hard_rides_done}/{quests.weekly.hard_rides_target}</strong>{" "}
+            Bossfights
+          </p>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>Fahrt importieren</h2>
+        <label className="upload">
+          <input type="file" accept=".gpx,.fit" onChange={handleUpload} disabled={uploading} />
+          {uploading ? "Verarbeite Fahrt…" : "GPX- oder FIT-Datei wählen"}
+        </label>
+        <label className="osm-toggle">
+          <input type="checkbox" checked={useOsm} onChange={(e) => setUseOsm(e.target.checked)} />
+          Untergrund via OpenStreetMap erkennen (braucht Internet)
+        </label>
+      </section>
+
+      {rides.length > 0 && (
+        <section className="card">
+          <h2>Fahrtenlog</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Datum</th>
+                <th>Name</th>
+                <th>km</th>
+                <th>Dauer</th>
+                <th>Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...rides].reverse().map((ride) => (
+                <tr key={ride.id}>
+                  <td>{new Date(ride.start_time).toLocaleDateString("de-DE")}</td>
+                  <td>{ride.name ?? "—"}</td>
+                  <td>{(ride.distance_m / 1000).toFixed(1)}</td>
+                  <td>{Math.round(ride.duration_s / 60)} min</td>
+                  <td>{ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </main>
+  );
+}
+
+function barMax(status: Status): number {
+  return Math.max(20, status.fitness ?? 0, status.fatigue ?? 0);
+}
+
+function Bar({ label, value, max, tone }: { label: string; value: number; max: number; tone: string }) {
+  const percent = Math.max(2, Math.min(100, (value / max) * 100));
+  return (
+    <div className="bar-row">
+      <span className="bar-label">{label}</span>
+      <div className="bar-track">
+        <div className={`bar-fill bar-${tone}`} style={{ width: `${percent}%` }} />
+      </div>
+      <span className="bar-value">{value.toFixed(1)}</span>
+    </div>
+  );
+}

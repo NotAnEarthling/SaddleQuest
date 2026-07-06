@@ -20,6 +20,9 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
 - Installation: `uv pip install --python .venv/bin/python -e ".[dev]"`
 - Tests: `.venv/bin/python -m pytest`
 - API-Server (Dev): `.venv/bin/uvicorn --factory saddlequest.api:create_app --reload`
+- Frontend (Dev, unter **Windows**, nicht WSL — Node läuft dort nativ):
+  `cd frontend && npm install && npm run dev` → http://localhost:5173
+  (Vite-Proxy leitet /api an die FastAPI in WSL weiter; beide Server parallel starten)
 - Datenbank: `SADDLEQUEST_DATABASE_URL` (Default: SQLite `./saddlequest.db`).
   Postgres via `docker compose up -d db`, dann
   `SADDLEQUEST_DATABASE_URL=postgresql+psycopg://saddlequest:saddlequest@localhost:5432/saddlequest`

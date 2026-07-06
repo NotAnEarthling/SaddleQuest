@@ -1,0 +1,230 @@
+:root {
+  color-scheme: dark;
+  --bg: #14161f;
+  --card: #1e2230;
+  --card-edge: #2c3245;
+  --text: #e8e6df;
+  --muted: #9aa0b5;
+  --accent: #e8a33d;
+  --form: #4caf82;
+  --fatigue: #d0654a;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0.5rem 0;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.6rem;
+}
+
+.tagline {
+  color: var(--muted);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  border-radius: 12px;
+  padding: 1rem 1.2rem;
+  margin: 1rem 0;
+}
+
+.form label {
+  display: block;
+  margin-bottom: 0.8rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.form input,
+.form select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--card-edge);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+button {
+  background: var(--accent);
+  color: #1a1405;
+  border: none;
+  border-radius: 8px;
+  padding: 0.6rem 1.2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+button.linkish {
+  background: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.hero-name {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.badge {
+  border-radius: 999px;
+  padding: 0.2rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.badge-stufe {
+  background: var(--accent);
+  color: #1a1405;
+  font-weight: 600;
+}
+
+.badge-neu {
+  background: var(--card-edge);
+  color: var(--muted);
+}
+
+.error {
+  color: #ff8a7a;
+}
+
+.quest {
+  border-color: var(--accent);
+}
+
+.reason {
+  color: var(--muted);
+  font-style: italic;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.bars {
+  margin-top: 0.8rem;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+
+.bar-label {
+  width: 5.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.bar-track {
+  flex: 1;
+  height: 10px;
+  background: var(--bg);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bar-form {
+  background: var(--form);
+}
+
+.bar-fatigue {
+  background: var(--fatigue);
+}
+
+.bar-value {
+  width: 3rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+
+.mana {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+}
+
+.mana-ok {
+  color: var(--form);
+}
+
+.mana-low {
+  color: var(--fatigue);
+}
+
+.upload input[type="file"] {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.osm-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--card-edge);
+}
+
+th {
+  color: var(--muted);
+  font-weight: 500;
+}

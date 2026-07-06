@@ -37,3 +37,7 @@ cache/
 
 # Lokale Dev-Datenbank (SQLite)
 *.db
+
+# Frontend
+node_modules/
+frontend/dist/

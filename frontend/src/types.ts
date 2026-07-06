@@ -1,0 +1,62 @@
+// TypeScript-Spiegel der Pydantic-Schemata (api/schemas.py).
+
+export interface User {
+  id: number;
+  name: string;
+  rider_weight_kg: number;
+  bike_weight_kg: number;
+  bike_type: string;
+  sex: string;
+  birth_year: number;
+}
+
+export type NewUser = Omit<User, "id">;
+
+export interface Ride {
+  id: number;
+  name: string | null;
+  source_format: string;
+  start_time: string;
+  duration_s: number;
+  distance_m: number;
+  best_5min_w: number | null;
+  best_20min_w: number | null;
+  normalized_power_w: number | null;
+  intensity_factor: number | null;
+  effort_score: number | null;
+  surface_shares: Record<string, number>;
+}
+
+export interface Status {
+  ride_count: number;
+  ftp_w: number | null;
+  wkg_age_graded: number | null;
+  form_stufe: string | null;
+  fitness: number | null;
+  fatigue: number | null;
+  freshness: number | null;
+}
+
+export interface DailyQuest {
+  quest_type: string;
+  title: string;
+  narrative: string;
+  workout: string;
+  duration_min: number | null;
+  intervals: [number, number] | null;
+  reason: string;
+}
+
+export interface WeeklyQuest {
+  title: string;
+  narrative: string;
+  rides_target: number;
+  hard_rides_target: number;
+  rides_done: number;
+  hard_rides_done: number;
+}
+
+export interface Quests {
+  daily: DailyQuest;
+  weekly: WeeklyQuest | null;
+}
