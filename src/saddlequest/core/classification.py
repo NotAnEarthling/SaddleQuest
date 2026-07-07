@@ -15,6 +15,7 @@ das Physik-Modell rechnet dagegen mit dem Gesamtgewicht inkl. Rad.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import IntEnum
 
 from .constants import AGE_GRADING_FACTORS, FORM_STUFE_UPPER_BOUNDS_WKG, Sex
@@ -65,3 +66,47 @@ def classify_form_stufe(
         if wkg < upper:
             return stufe
     return FormStufe.LEGENDE
+
+
+@dataclass(frozen=True, slots=True)
+class SubStufe:
+    """Unterstufe innerhalb der Form-Stufe (§6): 18 sichtbare Schritte.
+
+    `division` zählt absteigend wie in League/Rocket League: 3 = III
+    (Einstieg in die Stufe), 1 = I (kurz vor dem Aufstieg). `progress`
+    ist der Form-XP-Balken innerhalb der Unterstufe (0–1).
+    """
+
+    stufe: FormStufe
+    division: int  # 3 | 2 | 1
+    progress: float  # 0..1
+
+
+def _band_bounds(stufe: FormStufe, sex: Sex) -> tuple[float, float]:
+    """W/kg-Unter-/Obergrenze der Stufe. Randregeln (Startwerte, §21):
+    Neuling beginnt bei 0; Legende (nach oben offen) bekommt einen
+    synthetischen Deckel in der Breite des Grenzgänger-Bands, damit auch
+    dort III→II→I erlebbar bleibt (darüber: Legende I, Balken voll)."""
+    upper_bounds = FORM_STUFE_UPPER_BOUNDS_WKG[sex]
+    lower = 0.0 if stufe is FormStufe.NEULING else upper_bounds[stufe - 2]
+    if stufe is FormStufe.LEGENDE:
+        upper = upper_bounds[-1] + (upper_bounds[-1] - upper_bounds[-2])
+    else:
+        upper = upper_bounds[stufe - 1]
+    return lower, upper
+
+
+def classify_sub_stufe(
+    ftp_w: float, rider_weight_kg: float, sex: Sex, age_years: int
+) -> SubStufe:
+    """Stufe + Unterstufe + Form-XP-Balken — immer ein nahes nächstes Ziel (§6)."""
+    stufe = classify_form_stufe(ftp_w, rider_weight_kg, sex, age_years)
+    lower, upper = _band_bounds(stufe, sex)
+    wkg = graded_wkg(ftp_w, rider_weight_kg, age_years)
+    frac = min(1.0, max(0.0, (wkg - lower) / (upper - lower)))
+    third = min(2, int(frac * 3))  # 0 | 1 | 2 innerhalb des Bands
+    return SubStufe(
+        stufe=stufe,
+        division=3 - third,
+        progress=min(1.0, frac * 3 - third),
+    )

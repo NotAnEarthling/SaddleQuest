@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from ..adapters.overpass import fetch_ways
-from ..core.classification import classify_form_stufe, graded_wkg
+from ..core.classification import classify_form_stufe, classify_sub_stufe, graded_wkg
 from ..core.constants import (
     BEST_EFFORT_LONG_WINDOW_S,
     BEST_EFFORT_SHORT_WINDOW_S,
@@ -138,6 +138,8 @@ def user_status(user: UserRow) -> dict:
         "ftp_w": None,
         "wkg_age_graded": None,
         "form_stufe": None,
+        "form_division": None,
+        "form_progress": None,
         "fitness": None,
         "fatigue": None,
         "freshness": None,
@@ -155,9 +157,10 @@ def user_status(user: UserRow) -> dict:
         age_years = date.today().year - user.birth_year
         status["ftp_w"] = ftp
         status["wkg_age_graded"] = graded_wkg(ftp, user.rider_weight_kg, age_years)
-        status["form_stufe"] = classify_form_stufe(
-            ftp, user.rider_weight_kg, Sex(user.sex), age_years
-        ).name
+        sub = classify_sub_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
+        status["form_stufe"] = sub.stufe.name
+        status["form_division"] = sub.division
+        status["form_progress"] = round(sub.progress, 4)
 
     # Coaching-Kennzahlen über die RPE-kalibrierte Last (§8: RPE korrigiert
     # den GPS-Schätzfehler über die Zeit).

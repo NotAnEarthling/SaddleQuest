@@ -123,6 +123,9 @@ def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
     status = client.get(f"/users/{user['id']}/status").json()
     assert status["ftp_w"] == pytest.approx(0.95 * ride["best_20min_w"], rel=1e-6)
     assert status["form_stufe"] is not None
+    # 18 Unterstufen (§6): Division III–I plus Form-XP-Balken innerhalb der Stufe.
+    assert status["form_division"] in (1, 2, 3)
+    assert 0.0 <= status["form_progress"] <= 1.0
     # Zweite Achse: der Effort-Score der Fahrt landet als XP auf der Stolz-Achse (§5/§11).
     assert status["total_xp"] == pytest.approx(ride["effort_score"])
     assert status["level"] >= 1

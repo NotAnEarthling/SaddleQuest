@@ -97,6 +97,9 @@ class StatusOut(BaseModel):
     ftp_w: float | None
     wkg_age_graded: float | None
     form_stufe: str | None
+    #: Unterstufe (§6): 3 = III (Einstieg) … 1 = I; dazu Form-XP-Balken 0–1.
+    form_division: int | None
+    form_progress: float | None
     fitness: float | None
     fatigue: float | None
     freshness: float | None

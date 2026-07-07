@@ -6,6 +6,7 @@ from saddlequest.core.classification import (
     FormStufe,
     age_grading_factor,
     classify_form_stufe,
+    classify_sub_stufe,
     graded_wkg,
 )
 from saddlequest.core.constants import Sex
@@ -96,3 +97,56 @@ def test_ungueltige_eingaben():
         graded_wkg(0.0, 70.0, 30)
     with pytest.raises(ValueError):
         graded_wkg(200.0, 0.0, 30)
+
+
+# --- Unterstufen (§6): 18 sichtbare Schritte -----------------------------------
+
+
+def _sub(wkg: float):
+    """Unterstufe für ein Ziel-W/kg (70 kg, 30 J. → Age-Faktor 1,00)."""
+    return classify_sub_stufe(wkg * 70.0, 70.0, Sex.MALE, 30)
+
+
+@pytest.mark.parametrize(
+    ("wkg", "stufe", "division"),
+    [
+        # Wanderer-Band (2,5–3,1) in Dritteln: III / II / I
+        (2.55, FormStufe.WANDERER, 3),
+        (2.80, FormStufe.WANDERER, 2),
+        (3.05, FormStufe.WANDERER, 1),
+        # Bandanfang = frisch aufgestiegen -> III mit leerem Balken
+        (2.50, FormStufe.WANDERER, 3),
+        # Neuling zählt ab 0 W/kg (Startwert-Randregel)
+        (1.80, FormStufe.NEULING, 1),
+        # Legende: synthetischer Deckel (5,1 + 0,8) hält III->II->I erlebbar
+        (5.20, FormStufe.LEGENDE, 3),
+        (7.00, FormStufe.LEGENDE, 1),
+    ],
+)
+def test_unterstufen_teilen_das_band_in_drittel(wkg, stufe, division):
+    sub = _sub(wkg)
+    assert sub.stufe is stufe
+    assert sub.division == division
+
+
+def test_unterstufe_stimmt_mit_hauptstufe_ueberein():
+    for wkg in (1.0, 2.6, 3.3, 4.0, 4.8, 5.5, 8.0):
+        assert _sub(wkg).stufe is classify_form_stufe(wkg * 70.0, 70.0, Sex.MALE, 30)
+
+
+def test_form_xp_balken_laeuft_von_0_bis_1():
+    # Frisch aufgestiegen: Balken leer; Band-Mitte des Drittels: halb voll.
+    assert _sub(2.50).progress == pytest.approx(0.0)
+    assert _sub(2.60).progress == pytest.approx(0.5)
+    # Jenseits des Legende-Deckels: Balken bleibt voll statt überzulaufen.
+    assert _sub(9.99).progress == 1.0
+
+
+def test_form_xp_waechst_monoton_mit_wkg():
+    def rank(wkg: float) -> float:
+        sub = _sub(wkg)
+        return (sub.stufe * 100) - (sub.division * 10) + sub.progress
+
+    wkgs = [1.0 + i * 0.05 for i in range(120)]  # 1,0 … 6,95 W/kg
+    ranks = [rank(w) for w in wkgs]
+    assert ranks == sorted(ranks)

@@ -38,6 +38,9 @@ export interface Status {
   ftp_w: number | null;
   wkg_age_graded: number | null;
   form_stufe: string | null;
+  // Unterstufe (§6): 3 = III (Einstieg) … 1 = I; Form-XP-Balken 0–1.
+  form_division: number | null;
+  form_progress: number | null;
   fitness: number | null;
   fatigue: number | null;
   freshness: number | null;

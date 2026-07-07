@@ -31,6 +31,9 @@ const SKILL_TREES = [
 
 const STORAGE_KEY = "saddlequest.userId";
 
+// Unterstufen (§6) zählen absteigend wie in League/Rocket League: III -> II -> I.
+const ROEMISCH: Record<number, string> = { 1: "I", 2: "II", 3: "III" };
+
 export default function App() {
   const [userId, setUserId] = useState<number | null>(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -216,7 +219,11 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
     );
   }
 
-  const stufe = status?.form_stufe ? (STUFEN_NAMEN[status.form_stufe] ?? status.form_stufe) : null;
+  const stufe = status?.form_stufe
+    ? `${STUFEN_NAMEN[status.form_stufe] ?? status.form_stufe}${
+        status.form_division ? ` ${ROEMISCH[status.form_division]}` : ""
+      }`
+    : null;
 
   return (
     <main className="dashboard">
@@ -332,6 +339,18 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
             </p>
           ) : (
             <p>Noch keine Schwelle — fahre die Aufnahmeprüfung (mind. 20 Minuten am Stück).</p>
+          )}
+          {status.form_progress !== null && (
+            <div className="bar-row">
+              <span className="bar-label">Form-XP</span>
+              <div className="bar-track">
+                <div
+                  className="bar-fill bar-form"
+                  style={{ width: `${Math.max(2, status.form_progress * 100)}%` }}
+                />
+              </div>
+              <span className="bar-value">{Math.round(status.form_progress * 100)} %</span>
+            </div>
           )}
           {status.fitness !== null && status.fatigue !== null && status.freshness !== null && (
             <div className="bars">
