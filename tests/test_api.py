@@ -188,6 +188,51 @@ def test_rpe_kalibriert_die_coaching_last(client):
     assert status["total_xp"] == pytest.approx(3 * xp_before)
 
 
+# --- Skill-Trees & Fokus (§12) -------------------------------------------------------
+
+
+def test_flache_fahrt_skillt_den_rouleur(client):
+    user = _create_user(client)
+    ride = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
+    # Flach + gleichmäßig: alles landet beim Rouleur, nichts bei Climber/Sprinter.
+    assert ride["skill_points"]["rouleur"] == pytest.approx(ride["effort_score"], rel=0.01)
+    assert ride["skill_points"]["climber"] == 0.0
+    assert ride["skill_points"]["sprinter"] == 0.0
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["skills"]["rouleur"] > 0
+    assert status["focus"] is None
+
+
+def test_fokus_setzen_wechseln_und_loeschen(client):
+    user = _create_user(client)
+    response = client.patch(f"/users/{user['id']}/focus", json={"focus": "sprinter"})
+    assert response.status_code == 200
+    assert response.json()["focus"] == "sprinter"
+
+    assert client.patch(f"/users/{user['id']}/focus", json={"focus": "quatsch"}).status_code == 422
+
+    response = client.patch(f"/users/{user['id']}/focus", json={"focus": None})
+    assert response.json()["focus"] is None
+
+
+def test_sprinter_fokus_lenkt_die_tagesquest(client):
+    user = _create_user(client)
+    assert _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).status_code == 201
+
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    hard_default = quests["daily"]["quest_type"]
+
+    client.patch(f"/users/{user['id']}/focus", json={"focus": "sprinter"})
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    # Der Fokus lenkt nur den harten Slot: wenn heute Härte erlaubt ist,
+    # wird aus dem Hügel-Boss der Sprint-Hinterhalt — Gates bleiben Gates.
+    if hard_default == "hill_boss":
+        assert quests["daily"]["quest_type"] == "sprint_ambush"
+    else:
+        assert quests["daily"]["quest_type"] == hard_default
+
+
 # --- Quests ------------------------------------------------------------------------
 
 

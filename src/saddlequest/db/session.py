@@ -35,11 +35,19 @@ def _ensure_new_columns(engine: Engine) -> None:
     ALTER TABLE (funktioniert in SQLite und Postgres gleich). Bewusst simpel —
     ersetzt Alembic erst, sobald sich das Schema unter echten Nutzern bewegt.
     """
+    new_columns: dict[str, dict[str, str]] = {
+        "rides": {"rpe": "INTEGER", "skill_points": "JSON"},
+        "users": {"focus": "VARCHAR(16)"},
+    }
     inspector = inspect(engine)
-    existing = {col["name"] for col in inspector.get_columns("rides")}
-    if "rpe" not in existing:
-        with engine.begin() as connection:
-            connection.execute(text("ALTER TABLE rides ADD COLUMN rpe INTEGER"))
+    for table, columns in new_columns.items():
+        existing = {col["name"] for col in inspector.get_columns(table)}
+        for column, ddl_type in columns.items():
+            if column not in existing:
+                with engine.begin() as connection:
+                    connection.execute(
+                        text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}")
+                    )
 
 
 def get_session():

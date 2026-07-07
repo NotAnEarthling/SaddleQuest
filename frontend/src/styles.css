@@ -226,6 +226,39 @@ details summary {
   color: #1a1405;
 }
 
+.bar-skill {
+  background: var(--form);
+}
+
+.focus-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0.2rem;
+  flex-wrap: wrap;
+}
+
+.focus-btn {
+  border-radius: 999px;
+  border: 1px solid var(--card-edge);
+  background: var(--bg);
+  color: inherit;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.focus-btn:hover {
+  border-color: var(--accent);
+}
+
+.focus-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1405;
+  font-weight: 600;
+}
+
 .bar-value {
   width: 3rem;
   text-align: right;

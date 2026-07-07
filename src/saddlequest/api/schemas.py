@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex
+from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex, SkillTree
 
 
 class UserCreate(BaseModel):
@@ -28,6 +28,13 @@ class UserOut(BaseModel):
     bike_type: str
     sex: str
     birth_year: int
+    focus: str | None
+
+
+class FocusIn(BaseModel):
+    """Fokus-Deklaration (§12): „Ich will … werden" — None löscht den Fokus."""
+
+    focus: SkillTree | None
 
 
 class RideOut(BaseModel):
@@ -46,6 +53,7 @@ class RideOut(BaseModel):
     effort_score: float | None
     rpe: int | None
     surface_shares: dict[str, float]
+    skill_points: dict[str, float]
 
 
 class RpeIn(BaseModel):
@@ -99,3 +107,6 @@ class StatusOut(BaseModel):
     xp_for_next_level: float
     #: RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral/zu wenig Daten.
     rpe_calibration: float
+    #: Auto-Skilling (§12): Gesamt-Skillpunkte je Tree + erklärter Fokus.
+    skills: dict[str, float]
+    focus: str | None

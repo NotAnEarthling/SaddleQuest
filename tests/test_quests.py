@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 
 from saddlequest.core.classification import FormStufe
+from saddlequest.core.constants import SkillTree
 from saddlequest.core.quests import (
     QuestType,
     daily_quest,
@@ -57,6 +58,28 @@ def test_rast_saison_flag_gewinnt():
     quest = daily_quest({}, TODAY, FormStufe.VETERAN, rest_week=True)
     assert quest.quest_type is QuestType.RECOVERY
     assert "Rast-Saison" in quest.reason
+
+
+# --- Fokus-Deklaration (§12): lenkt den harten Slot, nie die Gates -----------------
+
+
+def test_sprinter_fokus_bekommt_den_hinterhalt():
+    quest = daily_quest({}, TODAY, FormStufe.WANDERER, focus=SkillTree.SPRINTER)
+    assert quest.quest_type is QuestType.SPRINT_AMBUSH
+    assert "5×15" in quest.workout  # Dosierung nach Stufe (Wanderer: 5 Antritte)
+
+
+def test_andere_foki_bekommen_den_boss():
+    for focus in (SkillTree.CLIMBER, SkillTree.ROULEUR, None):
+        quest = daily_quest({}, TODAY, FormStufe.WANDERER, focus=focus)
+        assert quest.quest_type is QuestType.HILL_BOSS
+
+
+def test_fokus_ueberstimmt_keine_gates():
+    # Zwei harte Tage in Folge: auch ein Sprinter-Fokus erzwingt keine Härte.
+    loads = _loads((1, 90.0), (2, 85.0))
+    quest = daily_quest(loads, TODAY, FormStufe.WANDERER, focus=SkillTree.SPRINTER)
+    assert quest.quest_type is QuestType.RECOVERY
 
 
 # --- Gate 2: Verteilung 80/20 ------------------------------------------------------

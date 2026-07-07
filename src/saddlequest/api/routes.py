@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..db.models import Ride, User
 from ..db.session import get_session
 from . import services
-from .schemas import QuestsOut, RideOut, RpeIn, StatusOut, UserCreate, UserOut
+from .schemas import FocusIn, QuestsOut, RideOut, RpeIn, StatusOut, UserCreate, UserOut
 
 router = APIRouter()
 
@@ -39,6 +39,20 @@ def create_user(payload: UserCreate, session: Session = Depends(get_session)) ->
 @router.get("/users/{user_id}", response_model=UserOut)
 def get_user(user_id: int, session: Session = Depends(get_session)) -> User:
     return _user_or_404(session, user_id)
+
+
+@router.patch("/users/{user_id}/focus", response_model=UserOut)
+def set_focus(
+    user_id: int,
+    payload: FocusIn,
+    session: Session = Depends(get_session),
+) -> User:
+    """Fokus-Deklaration (§12): lenkt die Quest-Auswahl, nie das Auto-Skilling."""
+    user = _user_or_404(session, user_id)
+    user.focus = payload.focus.value if payload.focus else None
+    session.commit()
+    session.refresh(user)
+    return user
 
 
 @router.post("/users/{user_id}/rides", response_model=RideOut, status_code=201)

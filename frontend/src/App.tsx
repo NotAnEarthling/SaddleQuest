@@ -18,7 +18,15 @@ const QUEST_ICONS: Record<string, string> = {
   recovery: "🏕️",
   zone2_patrol: "🐎",
   hill_boss: "⚔️",
+  sprint_ambush: "⚡",
 };
+
+// Die drei Skill-Trees (§12) — Punkte vergibt allein das Auto-Skilling.
+const SKILL_TREES = [
+  { key: "climber", label: "Climber", icon: "🏔️" },
+  { key: "sprinter", label: "Sprinter", icon: "⚡" },
+  { key: "rouleur", label: "Rouleur", icon: "🛞" },
+] as const;
 
 const STORAGE_KEY = "saddlequest.userId";
 
@@ -187,6 +195,17 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
     }
   }
 
+  async function handleFocus(tree: string) {
+    setError(null);
+    try {
+      // Klick auf den aktiven Fokus löscht ihn wieder.
+      await api.setFocus(userId, status?.focus === tree ? null : tree);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   if (!user) {
     return (
       <main className="dashboard">
@@ -260,6 +279,43 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
               {Math.round(status.xp_into_level)}/{Math.round(status.xp_for_next_level)} XP
             </span>
           </div>
+          <div className="bars">
+            {SKILL_TREES.map((tree) => {
+              const value = status.skills[tree.key] ?? 0;
+              const max = Math.max(1, ...SKILL_TREES.map((t) => status.skills[t.key] ?? 0));
+              return (
+                <div className="bar-row" key={tree.key}>
+                  <span className="bar-label">
+                    {tree.icon} {tree.label}
+                  </span>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill bar-skill"
+                      style={{ width: `${(value / max) * 100}%` }}
+                    />
+                  </div>
+                  <span className="bar-value">{Math.round(value)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="focus-row">
+            <span className="bar-label">Fokus</span>
+            {SKILL_TREES.map((tree) => (
+              <button
+                key={tree.key}
+                className={`focus-btn ${status.focus === tree.key ? "focus-active" : ""}`}
+                onClick={() => void handleFocus(tree.key)}
+              >
+                {tree.icon} {tree.label}
+              </button>
+            ))}
+          </div>
+          <p className="reason">
+            {status.focus
+              ? "Dein Fokus lenkt die harten Quests — Punkte fließen weiter dorthin, wo du wirklich fährst."
+              : "Optional: Erkläre einen Fokus (ich will … werden) — er lenkt, welche Bosse dich finden."}
+          </p>
           {status.ftp_w ? (
             <p>
               Schwelle <strong>{Math.round(status.ftp_w)} W</strong>

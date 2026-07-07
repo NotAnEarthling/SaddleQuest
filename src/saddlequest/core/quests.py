@@ -13,7 +13,9 @@ Gates (§9), in dieser Reihenfolge geprüft:
 4. Saison: Erholungswoche als „Rast-Saison" (Flag vom Aufrufer, V1-einfach).
 
 Lieber EIN Quest-Typ, der sich wie echtes Coaching anfühlt, als zehn wie eine
-Checkliste (§19) — deshalb genau drei Tages-Quests plus Aufnahmeprüfung.
+Checkliste (§19) — deshalb drei Quest-Slots (Erholung/Grundlage/hart) plus
+Aufnahmeprüfung; im harten Slot wählt die Fokus-Deklaration (§12) zwischen
+Hügel-Boss und Sprint-Hinterhalt.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from .constants import (
     HARD_DAY_SCORE,
     HARD_SHARE_TARGET,
     MIN_FRESHNESS_GATE_HISTORY_DAYS,
+    SkillTree,
 )
 from .pmc import fitness_history
 
@@ -38,6 +41,7 @@ class QuestType(Enum):
     RECOVERY = "recovery"
     ZONE2_PATROL = "zone2_patrol"
     HILL_BOSS = "hill_boss"
+    SPRINT_AMBUSH = "sprint_ambush"
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,17 +97,33 @@ HILL_BOSS_DOSAGE: dict[FormStufe, tuple[int, int]] = {
     FormStufe.LEGENDE: (6, 5),
 }
 
+#: Sprint-Hinterhalt: Anzahl 15-s-Antritte je Form-Stufe (§10-Beispiel: 6×15 s).
+SPRINT_DOSAGE: dict[FormStufe, int] = {
+    FormStufe.NEULING: 4,
+    FormStufe.WANDERER: 5,
+    FormStufe.PFADFINDER: 6,
+    FormStufe.VETERAN: 6,
+    FormStufe.GRENZGAENGER: 8,
+    FormStufe.LEGENDE: 8,
+}
+
 
 def daily_quest(
     daily_load: Mapping[date, float],
     today: date,
     stufe: FormStufe | None,
     rest_week: bool = False,
+    focus: SkillTree | None = None,
 ) -> Quest:
     """Die tägliche Entscheidung: „Was soll ich heute tun?" (§9, schnelle Schleife).
 
     `daily_load`: Effort-Scores je Tag (heutige Fahrten zählen nicht in die
     Entscheidung). `stufe` None = noch keine Schwelle → Aufnahmeprüfung (§7).
+    `focus` (§12): lenkt NUR den harten Quest-Slot — Sprinter-Fokus bekommt
+    den Sprint-Hinterhalt, Climber den Hügel-Boss; Rouleur ebenfalls den
+    Hügel-Boss (Schwellenarbeit hebt die FTP, sein eigentliches Terrain sind
+    die langen Patrouillen). Die Gates selbst bleiben unantastbar: der Fokus
+    ändert nie, OB hart gefahren wird — nur WAS.
     """
     if stufe is None:
         return _onboarding()
@@ -142,7 +162,9 @@ def daily_quest(
     if active and len(hard) / len(active) >= HARD_SHARE_TARGET:
         return _zone2(stufe, reason="Genug Härte diese Woche — 80/20 hält dich gesund.")
 
-    # Gate 3 — Mana voll, Härteanteil frei: der Boss wartet.
+    # Gate 3 — Mana voll, Härteanteil frei: der harte Slot, gelenkt vom Fokus (§12).
+    if focus is SkillTree.SPRINTER:
+        return _sprint_ambush(stufe, reason="Mana voll — dein Sprinter-Fokus ruft.")
     return _hill_boss(stufe, reason="Mana voll — ein Boss wartet.")
 
 
@@ -213,6 +235,26 @@ def _zone2(stufe: FormStufe, reason: str) -> Quest:
         ),
         workout=f"{minutes} min Zone 2 (Dauerleistung deutlich unter der Schwelle).",
         duration_min=minutes,
+        intervals=None,
+        reason=reason,
+    )
+
+
+def _sprint_ambush(stufe: FormStufe, reason: str) -> Quest:
+    sprints = SPRINT_DOSAGE[stufe]
+    return Quest(
+        quest_type=QuestType.SPRINT_AMBUSH,
+        title="Sprint-Hinterhalt",
+        narrative=(
+            f"Lauere unterwegs {sprints} Gegnern auf: {sprints}×15 Sekunden "
+            "Vollsprint aus dem Hinterhalt, dazwischen mindestens 4 Minuten "
+            "ganz locker rollen. Alles geben — kurz, dafür komplett."
+        ),
+        workout=(
+            f"{sprints}×15 s maximaler Sprint, Pausen ≥ 4 min locker "
+            "(anaerobe Kapazität; Gesamtbelastung bewusst klein)."
+        ),
+        duration_min=None,
         intervals=None,
         reason=reason,
     )

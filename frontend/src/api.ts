@@ -45,6 +45,14 @@ export function listRides(id: number): Promise<Ride[]> {
   return request<Ride[]>(`/users/${id}/rides`);
 }
 
+export function setFocus(userId: number, focus: string | null): Promise<User> {
+  return request<User>(`/users/${userId}/focus`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ focus }),
+  });
+}
+
 export function setRideRpe(userId: number, rideId: number, rpe: number): Promise<Ride> {
   return request<Ride>(`/users/${userId}/rides/${rideId}/rpe`, {
     method: "PATCH",

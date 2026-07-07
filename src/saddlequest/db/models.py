@@ -28,6 +28,9 @@ class User(Base):
     bike_type: Mapped[str] = mapped_column(String(16))  # BikeType.value
     sex: Mapped[str] = mapped_column(String(8))  # Sex.value
     birth_year: Mapped[int]  # fürs Age-Grading; zählt NIE im Watt-Modell (§16)
+    #: Fokus-Deklaration (§12): SkillTree.value oder None — lenkt nur die
+    #: Quest-Auswahl, nie die Punkte-Vergabe (die bleibt Auto-Skilling).
+    focus: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -54,5 +57,8 @@ class Ride(Base):
     rpe: Mapped[int | None]
     #: Untergrund-Anteile, z. B. {"asphalt": 0.87, "gravel_compacted": 0.12, "unmatched": 0.01}
     surface_shares: Mapped[dict] = mapped_column(JSON, default=dict)
+    #: Auto-Skilling (§12): Skillpunkte je Tree, z. B. {"climber": 12.5, "rouleur": 30.1};
+    #: leer, solange keine FTP bekannt ist (dann gibt es auch keinen Score).
+    skill_points: Mapped[dict] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(back_populates="rides")

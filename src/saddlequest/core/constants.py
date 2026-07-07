@@ -218,6 +218,33 @@ CALIBRATION_MIN_RIDES = 3
 CALIBRATION_CLAMP = (0.8, 1.2)
 
 
+# --- Skill-Trees & Auto-Skilling (PROJECT.md §12) --------------------------------
+# Punkte fließen automatisch in den Tree, in dem ECHTE Leistung erbracht wurde
+# (Spiegel-Prinzip: man kann keine Climber-Punkte grinden, ohne zu klettern).
+
+
+class SkillTree(Enum):
+    """Die drei Start-Trees (§12): Bergziege / Sprinter / Ausdauer-Langstrecke."""
+
+    CLIMBER = "climber"
+    SPRINTER = "sprinter"
+    ROULEUR = "rouleur"
+
+
+#: Ab diesem Vielfachen der FTP zählt ein Moment als Sprint-/anaerobe Spitze
+#: (Trainingslehre: >150 % FTP ≈ anaerobe Kapazität, nur sekundenweise haltbar).
+SPRINT_INTENSITY_FACTOR = 1.5
+
+#: Glättungsfenster für die Sprint-Erkennung [s] — kurz genug, dass 15-s-
+#: Antritte sichtbar bleiben (das 30-s-NP-Fenster würde sie wegmitteln).
+SPRINT_SMOOTHING_WINDOW_S = 5
+
+#: Totband für die Höhenmeter-Summierung [m]: Anstiege zählen erst, wenn sie
+#: das typische GPS-Höhenrauschen übersteigen — sonst „klettert" jede flache
+#: Fahrt Dutzende Phantom-Höhenmeter zusammen.
+ASCENT_DEADBAND_M = 3.0
+
+
 # --- Performance-Management (PROJECT.md §9) ------------------------------------
 
 #: Zeitkonstante der Form/Fitness [Tage] — träger 42-Tage-Schnitt,

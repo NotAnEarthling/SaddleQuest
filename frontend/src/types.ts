@@ -8,9 +8,11 @@ export interface User {
   bike_type: string;
   sex: string;
   birth_year: number;
+  // Fokus-Deklaration (§12); wird nach dem Anlegen im Spiegel gewählt.
+  focus: string | null;
 }
 
-export type NewUser = Omit<User, "id">;
+export type NewUser = Omit<User, "id" | "focus">;
 
 export interface Ride {
   id: number;
@@ -27,6 +29,8 @@ export interface Ride {
   // Selbsteinschätzung „Wie hart war das?" (1–10, §8); null = unbeantwortet.
   rpe: number | null;
   surface_shares: Record<string, number>;
+  // Auto-Skilling (§12): Punkte je Tree aus dieser Fahrt.
+  skill_points: Record<string, number>;
 }
 
 export interface Status {
@@ -44,6 +48,9 @@ export interface Status {
   xp_for_next_level: number;
   // RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral.
   rpe_calibration: number;
+  // Auto-Skilling (§12): Gesamt-Skillpunkte je Tree + erklärter Fokus.
+  skills: Record<string, number>;
+  focus: string | null;
 }
 
 export interface DailyQuest {

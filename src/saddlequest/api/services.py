@@ -17,6 +17,7 @@ from ..core.constants import (
     CRR_DEFAULTS,
     BikeType,
     Sex,
+    SkillTree,
     Surface,
 )
 from ..core.effort import effort_score
@@ -27,6 +28,7 @@ from ..core.pmc import current_fitness
 from ..core.progression import character_progress
 from ..core.quests import daily_quest, weekly_progress, weekly_quest
 from ..core.rpe import calibration_factor, srpe_score
+from ..core.skills import skill_points, skill_shares
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
@@ -79,7 +81,8 @@ def process_upload(
             for s, v in surface_shares(surfaces).items()
         }
 
-    watts = estimate_ride_power(points, physics_params_for(user), surfaces=surfaces)
+    params = physics_params_for(user)
+    watts = estimate_ride_power(points, params, surfaces=surfaces)
 
     # Bestands-Fahrten VOR dem Anlegen der neuen Zeile lesen — sonst löst der
     # Lazy-Load ein Autoflush mit der noch nicht persistierten Zeile aus.
@@ -103,6 +106,13 @@ def process_upload(
         row.normalized_power_w = score.normalized_power_w
         row.intensity_factor = score.intensity_factor
         row.effort_score = score.score
+        # Auto-Skilling (§12): der Score der Fahrt fließt dahin, wo die
+        # Leistung erbracht wurde — Kletterarbeit, Sprints, Rest.
+        shares = skill_shares(points, watts, times, ftp, params.total_mass_kg)
+        row.skill_points = {
+            tree.value: round(value, 2)
+            for tree, value in skill_points(score.score, shares).items()
+        }
     return row
 
 
@@ -136,6 +146,8 @@ def user_status(user: UserRow) -> dict:
         "xp_into_level": progress.xp_into_level,
         "xp_for_next_level": progress.xp_for_next_level,
         "rpe_calibration": calibration,
+        "skills": _skill_totals(rides),
+        "focus": user.focus,
     }
 
     ftp = user_ftp_w(rides)
@@ -166,6 +178,7 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
     today = today or date.today()
     rides = list(user.rides)
     daily_load = _daily_load(rides, user_calibration(rides))
+    focus = SkillTree(user.focus) if user.focus else None
 
     stufe = None
     ftp = user_ftp_w(rides)
@@ -173,7 +186,7 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
-    quest = daily_quest(daily_load, today, stufe)
+    quest = daily_quest(daily_load, today, stufe, focus=focus)
     result: dict = {"daily": quest, "weekly": None}
     if stufe is not None:
         weekly = weekly_quest(stufe)
@@ -187,6 +200,16 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
             "hard_rides_done": progress.hard_rides_done,
         }
     return result
+
+
+def _skill_totals(rides: Sequence[RideRow]) -> dict[str, float]:
+    """Gesamt-Skillpunkte je Tree (§12) — Summe über alle verbuchten Fahrten."""
+    totals = {tree.value: 0.0 for tree in SkillTree}
+    for ride in rides:
+        for tree, value in (ride.skill_points or {}).items():
+            if tree in totals:
+                totals[tree] += value
+    return {tree: round(value, 1) for tree, value in totals.items()}
 
 
 def user_calibration(rides: Sequence[RideRow]) -> float:
