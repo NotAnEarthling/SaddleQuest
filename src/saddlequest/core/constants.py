@@ -194,6 +194,17 @@ XP_LEVEL_BASE = 100.0
 XP_LEVEL_EXPONENT = 1.5
 
 
+# --- Sensor-Daten (PROJECT.md §15) ------------------------------------------------
+# Kein Sensor-Pairing — nur lesen, was die Datei enthält. Ein Powermeter ist
+# der Goldstandard (±2 % statt ±15–20 % GPS-Schätzung) und ersetzt dann die
+# Physik-Schätzung komplett.
+
+#: Mindestanteil der Trackpunkte mit Power-Wert, damit die aufgezeichnete
+#: Serie als Score-Quelle gilt — vereinzelte Werte (defekter Sensor,
+#: Fremd-Export) sollen die Physik-Schätzung nicht verdrängen.
+POWER_COVERAGE_MIN = 0.8
+
+
 # --- RPE / Selbsteinschätzung (PROJECT.md §8) ------------------------------------
 # „Wie hart war das?" (1–10) nach jeder Fahrt — validierte Session-RPE-Methode
 # (Foster: Anstrengung × Dauer). Rettet das sensorfreie Szenario und wäscht

@@ -55,6 +55,9 @@ class Ride(Base):
     effort_score: Mapped[float | None]
     #: Selbsteinschätzung „Wie hart war das?" (1–10, §8); None = noch nicht beantwortet.
     rpe: Mapped[int | None]
+    #: Woher die Watt-Serie kam (§15): "power" = Powermeter (Goldstandard),
+    #: "gps" = Physik-Schätzung. Transparenz statt Schein-Präzision.
+    score_source: Mapped[str | None] = mapped_column(String(8), nullable=True)
     #: Untergrund-Anteile, z. B. {"asphalt": 0.87, "gravel_compacted": 0.12, "unmatched": 0.01}
     surface_shares: Mapped[dict] = mapped_column(JSON, default=dict)
     #: Auto-Skilling (§12): Skillpunkte je Tree, z. B. {"climber": 12.5, "rouleur": 30.1};

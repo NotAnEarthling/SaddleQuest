@@ -52,6 +52,8 @@ class RideOut(BaseModel):
     intensity_factor: float | None
     effort_score: float | None
     rpe: int | None
+    #: Watt-Quelle (§15): "power" = Powermeter (Goldstandard), "gps" = Schätzung.
+    score_source: str | None
     surface_shares: dict[str, float]
     skill_points: dict[str, float]
 

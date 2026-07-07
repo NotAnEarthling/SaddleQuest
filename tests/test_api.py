@@ -58,6 +58,25 @@ def _long_gpx_bytes(duration_s: int = 1500, step_s: int = 10) -> bytes:
     return gpx.encode("utf-8")
 
 
+def _power_gpx_bytes(duration_s: int = 1500, step_s: int = 10, watts: float = 200.0) -> bytes:
+    """Synthetische Fahrt MIT Powermeter: konstante Watt in den GPX-Extensions."""
+    t0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    trkpts = []
+    for i in range(duration_s // step_s + 1):
+        lat = 52.0 + i * 0.0005
+        stamp = (t0 + timedelta(seconds=i * step_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        trkpts.append(
+            f'<trkpt lat="{lat:.6f}" lon="13.0"><ele>30.0</ele><time>{stamp}</time>'
+            f"<extensions><power>{watts:.0f}</power></extensions></trkpt>"
+        )
+    gpx = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">'
+        f"<trk><name>Powermeter</name><trkseg>{''.join(trkpts)}</trkseg></trk></gpx>"
+    )
+    return gpx.encode("utf-8")
+
+
 def _upload(client, user_id: int, filename: str, data: bytes):
     return client.post(
         f"/users/{user_id}/rides",
@@ -119,6 +138,7 @@ def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
     assert ride["best_20min_w"] > 0
     assert ride["effort_score"] > 0
     assert ride["normalized_power_w"] > 0
+    assert ride["score_source"] == "gps"  # ohne Sensor: Physik-Schätzung (§15)
 
     status = client.get(f"/users/{user['id']}/status").json()
     assert status["ftp_w"] == pytest.approx(0.95 * ride["best_20min_w"], rel=1e-6)
@@ -136,6 +156,22 @@ def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
 
     rides = client.get(f"/users/{user['id']}/rides").json()
     assert len(rides) == 1
+
+
+def test_powermeter_daten_ersetzen_die_schaetzung(client):
+    user = _create_user(client)
+    response = _upload(client, user["id"], "power.gpx", _power_gpx_bytes(watts=200.0))
+    assert response.status_code == 201
+    ride = response.json()
+    # §15 Stufe 2: aufgezeichnete Watt sind der Goldstandard — die Bestwerte
+    # kommen exakt aus der Messung, nicht aus der Physik-Schätzung.
+    assert ride["score_source"] == "power"
+    assert ride["best_20min_w"] == pytest.approx(200.0, rel=0.01)
+    assert ride["normalized_power_w"] == pytest.approx(200.0, rel=0.01)
+    assert ride["effort_score"] > 0
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["ftp_w"] == pytest.approx(0.95 * 200.0, rel=0.01)
 
 
 def test_falsches_dateiformat_422(client):

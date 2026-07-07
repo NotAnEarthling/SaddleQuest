@@ -28,6 +28,7 @@ from ..core.pmc import current_fitness
 from ..core.progression import character_progress
 from ..core.quests import daily_quest, weekly_progress, weekly_quest
 from ..core.rpe import calibration_factor, srpe_score
+from ..core.sensors import has_usable_power, recorded_power_w
 from ..core.skills import skill_points, skill_shares
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
@@ -81,8 +82,15 @@ def process_upload(
             for s, v in surface_shares(surfaces).items()
         }
 
+    # §15: Powermeter-Daten sind der Goldstandard und ersetzen die
+    # Physik-Schätzung komplett — gleiche Pipeline, bessere Eingabe (§16).
     params = physics_params_for(user)
-    watts = estimate_ride_power(points, params, surfaces=surfaces)
+    if has_usable_power(points):
+        watts = recorded_power_w(points)
+        score_source = "power"
+    else:
+        watts = estimate_ride_power(points, params, surfaces=surfaces)
+        score_source = "gps"
 
     # Bestands-Fahrten VOR dem Anlegen der neuen Zeile lesen — sonst löst der
     # Lazy-Load ein Autoflush mit der noch nicht persistierten Zeile aus.
@@ -92,6 +100,7 @@ def process_upload(
         user=user,
         name=ride.name,
         source_format=ride.source_format or suffix.lstrip("."),
+        score_source=score_source,
         start_time=ride.start_time,
         duration_s=ride.duration.total_seconds(),
         distance_m=track_distance_m(points),

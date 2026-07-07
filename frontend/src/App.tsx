@@ -414,6 +414,7 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                 <th>km</th>
                 <th>Dauer</th>
                 <th>Score</th>
+                <th>Quelle</th>
                 <th>RPE</th>
               </tr>
             </thead>
@@ -425,6 +426,9 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                   <td>{(ride.distance_m / 1000).toFixed(1)}</td>
                   <td>{Math.round(ride.duration_s / 60)} min</td>
                   <td>{ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}</td>
+                  <td title={ride.score_source === "power" ? "Powermeter (Goldstandard)" : "Physik-Schätzung aus GPS"}>
+                    {ride.score_source === "power" ? "⚡ Watt" : "GPS"}
+                  </td>
                   <td>
                     {ride.rpe !== null ? (
                       ride.rpe

@@ -28,6 +28,8 @@ export interface Ride {
   effort_score: number | null;
   // Selbsteinschätzung „Wie hart war das?" (1–10, §8); null = unbeantwortet.
   rpe: number | null;
+  // Watt-Quelle (§15): "power" = Powermeter (Goldstandard), "gps" = Schätzung.
+  score_source: string | null;
   surface_shares: Record<string, number>;
   // Auto-Skilling (§12): Punkte je Tree aus dieser Fahrt.
   skill_points: Record<string, number>;
