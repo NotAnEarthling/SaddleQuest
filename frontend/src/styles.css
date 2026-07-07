@@ -259,6 +259,29 @@ details summary {
   font-weight: 600;
 }
 
+.mirror-layout {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.mirror-figure {
+  flex: 0 0 160px;
+  width: 160px;
+  height: 160px;
+}
+
+.mirror-data {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .mirror-layout {
+    flex-direction: column;
+  }
+}
+
 .bar-value {
   width: 3rem;
   text-align: right;

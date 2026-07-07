@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
+import MirrorFigure from "./MirrorFigure";
 import type { NewUser, Quests, Ride, Status, User } from "./types";
 
 const STUFEN_NAMEN: Record<string, string> = {
@@ -258,6 +259,9 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
       {status && (
         <section className="card">
           <h2>Dein Spiegel</h2>
+          <div className="mirror-layout">
+            <MirrorFigure status={status} />
+            <div className="mirror-data">
           <div className="level-row">
             <span className="level-big">⭐ Level {status.level}</span>
             <span className="level-total">{Math.round(status.total_xp)} XP gesamt</span>
@@ -316,6 +320,8 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
               ? "Dein Fokus lenkt die harten Quests — Punkte fließen weiter dorthin, wo du wirklich fährst."
               : "Optional: Erkläre einen Fokus (ich will … werden) — er lenkt, welche Bosse dich finden."}
           </p>
+            </div>
+          </div>
           {status.ftp_w ? (
             <p>
               Schwelle <strong>{Math.round(status.ftp_w)} W</strong>
