@@ -11,6 +11,12 @@
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
+.explored-badge {
+  margin-left: 0.5rem;
+  font-size: 0.7em;
+  vertical-align: middle;
+}
+
 * {
   box-sizing: border-box;
 }

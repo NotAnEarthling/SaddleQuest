@@ -11,6 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from saddlequest.api import create_app
+from saddlequest.core.constants import Surface
+from saddlequest.core.surfaces import SurfaceWay
 
 SAMPLE_GPX = Path(__file__).parent / "data" / "sample.gpx"
 
@@ -337,3 +339,59 @@ def test_quests_mit_schwelle_liefern_tages_und_wochenquest(client):
     assert quests["daily"]["reason"]
     assert quests["weekly"]["rides_target"] >= 3
     assert quests["weekly"]["rides_done"] >= 0
+
+
+# --- Erkundungs-Quests (§10 Typ 4) --------------------------------------------------
+
+
+def _gravel_ways():
+    """Ein Schotterweg entlang der synthetischen Nordfahrt (lat 52.0..52.075, lon 13.0)."""
+    line = tuple((52.0 + i * 0.0005, 13.0) for i in range(151))
+    return [SurfaceWay(points=line, surface=Surface.GRAVEL_COMPACTED)]
+
+
+def _upload_osm(client, user_id: int, filename: str, data: bytes):
+    return client.post(
+        f"/users/{user_id}/rides",
+        params={"use_osm": "true"},
+        files={"file": (filename, data, "application/octet-stream")},
+    )
+
+
+def test_erkundungs_quest_ist_immer_offen(client):
+    # Leistungsunabhängig: schon vor der ersten Fahrt bietet der Coach das Abenteuer an.
+    user = _create_user(client)
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    exploration = quests["exploration"]
+    assert exploration["quest"]["quest_type"] == "exploration"
+    assert exploration["explored_cell_count"] == 0
+    assert exploration["last_new_gravel_m"] is None
+    assert exploration["completed"] is False
+
+
+def test_ohne_osm_kein_neuer_schotter(client):
+    # use_osm=false → Untergrund nicht verifizierbar → new_gravel_m bleibt null.
+    user = _create_user(client)
+    ride = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
+    assert ride["new_gravel_m"] is None
+
+
+def test_neuer_schotter_wird_gezaehlt_und_in_der_historie_gemerkt(client, monkeypatch):
+    monkeypatch.setattr(
+        "saddlequest.api.services.fetch_ways", lambda points, cache_dir: _gravel_ways()
+    )
+    user = _create_user(client)
+
+    first = _upload_osm(client, user["id"], "schotter.gpx", _long_gpx_bytes()).json()
+    assert first["new_gravel_m"] > 300  # ~8 km Schotter, klar über der Schwelle
+    assert first["surface_shares"].get("gravel_compacted", 0) > 0.9
+
+    # Zweite Fahrt über exakt dieselbe Straße: die Historie greift, nichts Neues.
+    second = _upload_osm(client, user["id"], "nochmal.gpx", _long_gpx_bytes()).json()
+    assert second["new_gravel_m"] == 0.0
+
+    # Der Quest-Endpoint spiegelt Historie + letzten Fund.
+    exploration = client.get(f"/users/{user['id']}/quests/today").json()["exploration"]
+    assert exploration["explored_cell_count"] > 0
+    assert exploration["last_new_gravel_m"] == 0.0  # letzte Fahrt fand nichts Neues
+    assert exploration["completed"] is False

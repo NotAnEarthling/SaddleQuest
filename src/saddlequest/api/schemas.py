@@ -57,6 +57,8 @@ class RideOut(BaseModel):
     score_source: str | None
     surface_shares: dict[str, float]
     skill_points: dict[str, float]
+    #: Neu befahrener Schotter dieser Fahrt [m] (§10 Typ 4); null ohne OSM-Abgleich.
+    new_gravel_m: float | None
 
 
 class RpeIn(BaseModel):
@@ -88,9 +90,23 @@ class WeeklyQuestOut(BaseModel):
     hard_rides_done: int
 
 
+class ExplorationOut(BaseModel):
+    """Erkundungs-Quest (§10 Typ 4): immer offen, leistungsunabhängig (additiv,
+    nicht im Tages-Slot). Plus Fortschritt: entdeckte Zellen + letzter Fund."""
+
+    quest: QuestOut
+    #: Anzahl schon befahrener Gravel-Rasterzellen (Entdecker-Stolz).
+    explored_cell_count: int
+    #: Neu befahrener Schotter der letzten OSM-Fahrt [m]; null ohne solche Fahrt.
+    last_new_gravel_m: float | None
+    #: Hat die letzte OSM-Fahrt die Schwelle geknackt?
+    completed: bool
+
+
 class QuestsOut(BaseModel):
     daily: QuestOut
     weekly: WeeklyQuestOut | None
+    exploration: ExplorationOut | None
 
 
 class StatusOut(BaseModel):

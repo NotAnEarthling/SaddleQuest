@@ -15,12 +15,14 @@ from ..core.constants import (
     BEST_EFFORT_SHORT_WINDOW_S,
     CDA_DEFAULTS,
     CRR_DEFAULTS,
+    EXPLORATION_MIN_NEW_GRAVEL_M,
     BikeType,
     Sex,
     SkillTree,
     Surface,
 )
 from ..core.effort import effort_score
+from ..core.exploration import gravel_exploration
 from ..core.ftp import BestEfforts, best_effort_w, estimate_ftp_w
 from ..core.hr import (
     estimate_lthr,
@@ -33,7 +35,7 @@ from ..core.parsers import parse_ride
 from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
 from ..core.pmc import current_fitness
 from ..core.progression import character_progress
-from ..core.quests import daily_quest, weekly_progress, weekly_quest
+from ..core.quests import daily_quest, exploration_quest, weekly_progress, weekly_quest
 from ..core.rpe import calibration_factor, srpe_score
 from ..core.sensors import has_usable_power, recorded_power_w
 from ..core.skills import skill_points, skill_shares
@@ -89,6 +91,19 @@ def process_upload(
             for s, v in surface_shares(surfaces).items()
         }
 
+    # Erkundungs-Quest (§10 Typ 4): neuen Schotter gegen OSM-Untergrund UND die
+    # persönliche Historie prüfen. Ohne OSM-Abgleich nicht verifizierbar → None.
+    new_gravel_m = None
+    if surfaces is not None:
+        visited = {tuple(cell) for cell in (user.explored_cells or [])}
+        exploration = gravel_exploration(points, surfaces, visited)
+        new_gravel_m = exploration.new_gravel_m
+        if exploration.discovered_cells:
+            # Historie monoton erweitern; JSON speichert Listen, keine Tupel/Sets.
+            user.explored_cells = sorted(
+                list(cell) for cell in visited | exploration.discovered_cells
+            )
+
     # Score-Quelle nach Genauigkeit (§15): Powermeter (misst Watt direkt) >
     # Herzfrequenz (innere Last) > GPS-Physik-Schätzung. Watt braucht es immer
     # für Bestwerte/FTP/Einstufung/Skills — HF liefert nur den besseren
@@ -123,6 +138,7 @@ def process_upload(
         best_20min_w=best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S),
         best_20min_hr=best_20min_hr,
         surface_shares=shares,
+        new_gravel_m=new_gravel_m,
     )
 
     ftp = user_ftp_w([*existing_rides, row])
@@ -234,7 +250,7 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
     quest = daily_quest(daily_load, today, stufe, focus=focus)
-    result: dict = {"daily": quest, "weekly": None}
+    result: dict = {"daily": quest, "weekly": None, "exploration": _exploration_status(user, rides)}
     if stufe is not None:
         weekly = weekly_quest(stufe)
         progress = weekly_progress(daily_load, today)
@@ -247,6 +263,28 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
             "hard_rides_done": progress.hard_rides_done,
         }
     return result
+
+
+def _exploration_status(user: UserRow, rides: Sequence[RideRow]) -> dict:
+    """Erkundungs-Quest (§10 Typ 4): immer offen, leistungsunabhängig — additiv
+    neben dem Trainings-Slot, NICHT in der 80/20-Gate-Kaskade. Der Fortschritt
+    ist die Historie (entdeckte Zellen) plus der Fund der letzten OSM-Fahrt."""
+    # „Zuletzt" = jüngste Fahrt; die id bricht Gleichstände bei gleichem
+    # start_time nach Upload-Reihenfolge (mehrere Fahrten am selben Tag).
+    last_new = next(
+        (
+            r.new_gravel_m
+            for r in sorted(rides, key=lambda r: (r.start_time, r.id), reverse=True)
+            if r.new_gravel_m is not None
+        ),
+        None,
+    )
+    return {
+        "quest": exploration_quest(),
+        "explored_cell_count": len(user.explored_cells or []),
+        "last_new_gravel_m": round(last_new, 1) if last_new is not None else None,
+        "completed": bool(last_new is not None and last_new >= EXPLORATION_MIN_NEW_GRAVEL_M),
+    }
 
 
 def _skill_totals(rides: Sequence[RideRow]) -> dict[str, float]:

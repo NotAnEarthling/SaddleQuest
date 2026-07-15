@@ -31,6 +31,10 @@ class User(Base):
     #: Fokus-Deklaration (§12): SkillTree.value oder None — lenkt nur die
     #: Quest-Auswahl, nie die Punkte-Vergabe (die bleibt Auto-Skilling).
     focus: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    #: Erkundungs-Historie (§10 Typ 4): schon befahrene Gravel-Rasterzellen als
+    #: [lat_idx, lon_idx]-Paare (JSON kennt keine Tupel/Sets). Wächst monoton;
+    #: verhindert, dass dieselbe Schotterstraße zweimal als „neu" zählt.
+    explored_cells: Mapped[list] = mapped_column(JSON, default=list)
 
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -66,5 +70,8 @@ class Ride(Base):
     #: Auto-Skilling (§12): Skillpunkte je Tree, z. B. {"climber": 12.5, "rouleur": 30.1};
     #: leer, solange keine FTP bekannt ist (dann gibt es auch keinen Score).
     skill_points: Mapped[dict] = mapped_column(JSON, default=dict)
+    #: Neu befahrener Schotter dieser Fahrt [m] (§10 Typ 4) — gegen OSM-Untergrund
+    #: UND die Historie verifiziert. None ohne OSM-Abgleich, 0.0 = nichts Neues.
+    new_gravel_m: Mapped[float | None] = mapped_column(nullable=True)
 
     user: Mapped[User] = relationship(back_populates="rides")

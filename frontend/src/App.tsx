@@ -20,6 +20,7 @@ const QUEST_ICONS: Record<string, string> = {
   zone2_patrol: "🐎",
   hill_boss: "⚔️",
   sprint_ambush: "⚡",
+  exploration: "🧭",
 };
 
 // Die drei Skill-Trees (§12) — Punkte vergibt allein das Auto-Skilling.
@@ -397,6 +398,33 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
         </section>
       )}
 
+      {quests?.exploration && (
+        <section className="card quest">
+          <h2>
+            {QUEST_ICONS.exploration} {quests.exploration.quest.title}
+            {quests.exploration.completed && (
+              <span className="badge badge-stufe explored-badge">✓ entdeckt</span>
+            )}
+          </h2>
+          <p>{quests.exploration.quest.narrative}</p>
+          <p className="reason">{quests.exploration.quest.reason}</p>
+          <p>
+            Bisher erkundet: <strong>{quests.exploration.explored_cell_count}</strong>{" "}
+            Schotter-Felder
+            {quests.exploration.last_new_gravel_m !== null && (
+              <>
+                {" · "}zuletzt{" "}
+                <strong>{Math.round(quests.exploration.last_new_gravel_m)} m</strong> Neuland
+              </>
+            )}
+          </p>
+          <details>
+            <summary>Was steckt dahinter?</summary>
+            <p>{quests.exploration.quest.workout}</p>
+          </details>
+        </section>
+      )}
+
       <section className="card">
         <h2>Fahrt importieren</h2>
         <label className="upload">
@@ -421,6 +449,7 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                 <th>Dauer</th>
                 <th>Score</th>
                 <th>Quelle</th>
+                <th>Neuland</th>
                 <th>RPE</th>
               </tr>
             </thead>
@@ -446,6 +475,9 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                       : ride.score_source === "hr"
                         ? "❤️ HF"
                         : "GPS"}
+                  </td>
+                  <td title="Neu befahrener Schotter (§10)">
+                    {ride.new_gravel_m ? `🧭 ${Math.round(ride.new_gravel_m)} m` : "—"}
                   </td>
                   <td>
                     {ride.rpe !== null ? (

@@ -41,8 +41,9 @@ def _ensure_new_columns(engine: Engine) -> None:
             "skill_points": "JSON",
             "score_source": "VARCHAR(8)",
             "best_20min_hr": "FLOAT",
+            "new_gravel_m": "FLOAT",
         },
-        "users": {"focus": "VARCHAR(16)"},
+        "users": {"focus": "VARCHAR(16)", "explored_cells": "JSON"},
     }
     inspector = inspect(engine)
     for table, columns in new_columns.items():

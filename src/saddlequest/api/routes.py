@@ -116,10 +116,12 @@ def get_quests_today(user_id: int, session: Session = Depends(get_session)) -> d
     """„Was soll ich heute tun?" — die tägliche Coaching-Entscheidung (§9)."""
     user = _user_or_404(session, user_id)
     quests = services.user_quests(user)
-    quests["daily"] = {
-        **{f: getattr(quests["daily"], f) for f in (
-            "title", "narrative", "workout", "duration_min", "intervals", "reason"
-        )},
-        "quest_type": quests["daily"].quest_type.value,
-    }
+    quest_fields = ("title", "narrative", "workout", "duration_min", "intervals", "reason")
+
+    def _flatten(quest) -> dict:
+        return {**{f: getattr(quest, f) for f in quest_fields}, "quest_type": quest.quest_type.value}
+
+    quests["daily"] = _flatten(quests["daily"])
+    if quests.get("exploration") is not None:
+        quests["exploration"]["quest"] = _flatten(quests["exploration"]["quest"])
     return quests

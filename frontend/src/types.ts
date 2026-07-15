@@ -34,6 +34,8 @@ export interface Ride {
   surface_shares: Record<string, number>;
   // Auto-Skilling (§12): Punkte je Tree aus dieser Fahrt.
   skill_points: Record<string, number>;
+  // Neu befahrener Schotter dieser Fahrt [m] (§10 Typ 4); null ohne OSM-Abgleich.
+  new_gravel_m: number | null;
 }
 
 export interface Status {
@@ -80,7 +82,16 @@ export interface WeeklyQuest {
   hard_rides_done: number;
 }
 
+// Erkundungs-Quest (§10 Typ 4): immer offen, leistungsunabhängig (additiv).
+export interface Exploration {
+  quest: DailyQuest;
+  explored_cell_count: number;
+  last_new_gravel_m: number | null;
+  completed: boolean;
+}
+
 export interface Quests {
   daily: DailyQuest;
   weekly: WeeklyQuest | null;
+  exploration: Exploration | null;
 }
