@@ -60,7 +60,7 @@ def test_parse_ride_dispatch_gpx():
 
 
 def test_parse_ride_unbekanntes_format(tmp_path):
-    bogus = tmp_path / "fahrt.tcx"
+    bogus = tmp_path / "fahrt.kml"  # .gpx/.fit/.tcx sind unterstützt, .kml nicht
     bogus.write_text("<xml/>")
     with pytest.raises(ValueError, match="Nicht unterstütztes Dateiformat"):
         parse_ride(bogus)

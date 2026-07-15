@@ -428,8 +428,8 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
       <section className="card">
         <h2>Fahrt importieren</h2>
         <label className="upload">
-          <input type="file" accept=".gpx,.fit" onChange={handleUpload} disabled={uploading} />
-          {uploading ? "Verarbeite Fahrt…" : "GPX- oder FIT-Datei wählen"}
+          <input type="file" accept=".gpx,.fit,.tcx" onChange={handleUpload} disabled={uploading} />
+          {uploading ? "Verarbeite Fahrt…" : "GPX-, FIT- oder TCX-Datei wählen"}
         </label>
         <label className="osm-toggle">
           <input type="checkbox" checked={useOsm} onChange={(e) => setUseOsm(e.target.checked)} />

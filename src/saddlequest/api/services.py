@@ -67,8 +67,10 @@ def process_upload(
     existiert.
     """
     suffix = Path(filename or "").suffix.lower()
-    if suffix not in (".gpx", ".fit"):
-        raise ValueError(f"Nicht unterstütztes Dateiformat: {suffix!r} (erwartet .gpx oder .fit)")
+    if suffix not in (".gpx", ".fit", ".tcx"):
+        raise ValueError(
+            f"Nicht unterstütztes Dateiformat: {suffix!r} (erwartet .gpx, .fit oder .tcx)"
+        )
 
     tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
     try:

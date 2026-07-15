@@ -8,7 +8,8 @@ Physik-Modul — eine Verantwortung pro Modul.
 
 from __future__ import annotations
 
-from datetime import timezone
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from pathlib import Path
 
 import fitdecode
@@ -28,7 +29,11 @@ def parse_ride(path: str | Path) -> Ride:
         return parse_gpx(path)
     if suffix == ".fit":
         return parse_fit(path)
-    raise ValueError(f"Nicht unterstütztes Dateiformat: {suffix!r} (erwartet .gpx oder .fit)")
+    if suffix == ".tcx":
+        return parse_tcx(path)
+    raise ValueError(
+        f"Nicht unterstütztes Dateiformat: {suffix!r} (erwartet .gpx, .fit oder .tcx)"
+    )
 
 
 def parse_gpx(path: str | Path) -> Ride:
@@ -96,6 +101,96 @@ def parse_fit(path: str | Path) -> Ride:
         raise ValueError(f"FIT-Datei enthält keine verwertbaren record-Messages: {path}")
     points.sort(key=lambda tp: tp.time)
     return Ride(points=tuple(points), name=None, source_format="fit")
+
+
+def parse_tcx(path: str | Path) -> Ride:
+    """Liest eine TCX-Datei ein (Garmin Training Center XML, z. B. iGPSPORT-Export).
+
+    Positionen stehen bereits in Grad (keine Semicircles). Geschwindigkeit/Power
+    liegen — wie bei GPX — in den Trackpoint-Extensions (Garmin TPX: Speed, Watts).
+    Namespace-tolerant über den lokalen Tag-Namen, unabhängig vom Präfix.
+    """
+    tree = ET.parse(path)
+    points: list[TrackPoint] = []
+    for elem in tree.getroot().iter():
+        if _local_tag(elem.tag) != "Trackpoint":
+            continue
+        tp = _tcx_trackpoint(elem)
+        if tp is not None:
+            points.append(tp)
+
+    if not points:
+        raise ValueError(f"TCX-Datei enthält keine verwertbaren Trackpunkte: {path}")
+    points.sort(key=lambda tp: tp.time)
+    return Ride(points=tuple(points), name=None, source_format="tcx")
+
+
+def _tcx_trackpoint(elem) -> TrackPoint | None:
+    """Ein <Trackpoint> -> TrackPoint; None ohne Zeit/Position (fürs Scoring wertlos)."""
+    time = lat = lon = None
+    elevation = speed = power = None
+    hr: int | None = None
+    for child in elem:
+        tag = _local_tag(child.tag)
+        if tag == "Time" and child.text:
+            time = _parse_tcx_time(child.text)
+        elif tag == "Position":
+            for pos in child:
+                ptag = _local_tag(pos.tag)
+                if ptag == "LatitudeDegrees":
+                    lat = _float_or_none(pos.text)
+                elif ptag == "LongitudeDegrees":
+                    lon = _float_or_none(pos.text)
+        elif tag == "AltitudeMeters":
+            elevation = _float_or_none(child.text)
+        elif tag == "HeartRateBpm":
+            for value in child:
+                if _local_tag(value.tag) == "Value" and value.text:
+                    hr = int(float(value.text))
+        elif tag == "Extensions":
+            # Garmin ActivityExtension (TPX): Speed [m/s] und Watts.
+            for ext in child.iter():
+                etag = _local_tag(ext.tag)
+                if ext.text is None:
+                    continue
+                if speed is None and etag == "Speed":
+                    speed = _float_or_none(ext.text)
+                elif power is None and etag == "Watts":
+                    power = _float_or_none(ext.text)
+
+    if time is None or lat is None or lon is None:
+        return None
+    return TrackPoint(
+        time=_as_utc(time),
+        latitude_deg=lat,
+        longitude_deg=lon,
+        elevation_m=elevation,
+        speed_mps=speed,
+        heart_rate_bpm=hr,
+        power_w=power,
+    )
+
+
+def _local_tag(tag: str) -> str:
+    """Lokaler Tag-Name ohne Namespace ('{ns}Trackpoint' -> 'Trackpoint')."""
+    return tag.rsplit("}", 1)[-1]
+
+
+def _parse_tcx_time(text: str) -> datetime:
+    """ISO-8601-Zeit; abschließendes 'Z' wird für fromisoformat normalisiert."""
+    text = text.strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    return datetime.fromisoformat(text)
+
+
+def _float_or_none(text: str | None) -> float | None:
+    if text is None or not text.strip():
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
 
 
 def _as_utc(dt):
