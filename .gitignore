@@ -31,6 +31,9 @@ Thumbs.db
 
 # Persönliche Validierungs-Fahrten (echte GPS-Tracks, enthalten Standortdaten)
 tests/data/2026-*
+# Echte Geräte-FIT-Dateien (Standortdaten) — Tests laufen synthetisch; echte
+# .fit dienen nur der lokalen Integrationsprüfung (test_fit::test_echte_...)
+tests/data/*.fit
 
 # Ausführbare Dateien / Installer gehören nicht ins Repo (z. B. versehentlich abgelegt)
 *.exe
