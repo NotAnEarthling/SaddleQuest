@@ -77,6 +77,25 @@ def _power_gpx_bytes(duration_s: int = 1500, step_s: int = 10, watts: float = 20
     return gpx.encode("utf-8")
 
 
+def _hr_gpx_bytes(duration_s: int = 1500, step_s: int = 10, bpm: int = 150) -> bytes:
+    """Synthetische Fahrt MIT Herzfrequenz (Brustgurt), aber OHNE Powermeter."""
+    t0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    trkpts = []
+    for i in range(duration_s // step_s + 1):
+        lat = 52.0 + i * 0.0005
+        stamp = (t0 + timedelta(seconds=i * step_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        trkpts.append(
+            f'<trkpt lat="{lat:.6f}" lon="13.0"><ele>30.0</ele><time>{stamp}</time>'
+            f"<extensions><hr>{bpm}</hr></extensions></trkpt>"
+        )
+    gpx = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">'
+        f"<trk><name>Brustgurt</name><trkseg>{''.join(trkpts)}</trkseg></trk></gpx>"
+    )
+    return gpx.encode("utf-8")
+
+
 def _upload(client, user_id: int, filename: str, data: bytes):
     return client.post(
         f"/users/{user_id}/rides",
@@ -172,6 +191,34 @@ def test_powermeter_daten_ersetzen_die_schaetzung(client):
 
     status = client.get(f"/users/{user['id']}/status").json()
     assert status["ftp_w"] == pytest.approx(0.95 * 200.0, rel=0.01)
+
+
+def test_herzfrequenz_liefert_innere_last(client):
+    user = _create_user(client)
+    response = _upload(client, user["id"], "brustgurt.gpx", _hr_gpx_bytes(bpm=150))
+    assert response.status_code == 201
+    ride = response.json()
+    # §15 Stufe 1: HF vorhanden, kein Powermeter -> Last kommt aus hrTSS.
+    assert ride["score_source"] == "hr"
+    assert ride["best_20min_hr"] == pytest.approx(150.0, rel=0.01)
+    assert ride["effort_score"] > 0
+    # W/kg-Einstufung braucht weiter Watt aus der Physik — die bleibt erhalten.
+    assert ride["best_20min_w"] > 0
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    # LTHR ~ 0,97 x beste 20-Min-HF (Startwert-Faktor).
+    assert status["lthr_bpm"] == pytest.approx(0.97 * 150.0, rel=0.01)
+    assert status["form_stufe"] is not None
+
+
+def test_kurze_hf_fahrt_faellt_ehrlich_auf_gps_zurueck(client):
+    # HF-Fahrt ohne 20-Min-Fenster -> keine LTHR schätzbar -> GPS statt Raten.
+    user = _create_user(client)
+    long_ride = _upload(client, user["id"], "lang.gpx", _long_gpx_bytes())
+    assert long_ride.status_code == 201  # liefert die FTP
+    short_hr = _upload(client, user["id"], "kurz.gpx", _hr_gpx_bytes(duration_s=300))
+    assert short_hr.status_code == 201
+    assert short_hr.json()["score_source"] == "gps"
 
 
 def test_falsches_dateiformat_422(client):

@@ -22,6 +22,13 @@ from ..core.constants import (
 )
 from ..core.effort import effort_score
 from ..core.ftp import BestEfforts, best_effort_w, estimate_ftp_w
+from ..core.hr import (
+    estimate_lthr,
+    has_usable_hr,
+    hr_intensity,
+    hr_series,
+    hr_tss,
+)
 from ..core.parsers import parse_ride
 from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
 from ..core.pmc import current_fitness
@@ -82,15 +89,23 @@ def process_upload(
             for s, v in surface_shares(surfaces).items()
         }
 
-    # §15: Powermeter-Daten sind der Goldstandard und ersetzen die
-    # Physik-Schätzung komplett — gleiche Pipeline, bessere Eingabe (§16).
+    # Score-Quelle nach Genauigkeit (§15): Powermeter (misst Watt direkt) >
+    # Herzfrequenz (innere Last) > GPS-Physik-Schätzung. Watt braucht es immer
+    # für Bestwerte/FTP/Einstufung/Skills — HF liefert nur den besseren
+    # LAST-Score, ersetzt aber keine W/kg.
     params = physics_params_for(user)
     if has_usable_power(points):
         watts = recorded_power_w(points)
         score_source = "power"
     else:
         watts = estimate_ride_power(points, params, surfaces=surfaces)
-        score_source = "gps"
+        score_source = "hr" if has_usable_hr(points) else "gps"
+
+    # Beste 20-Min-HF für die spätere LTHR-Schätzung (§15), sofern HF da ist.
+    hr_vals = hr_series(points)
+    best_20min_hr = (
+        best_effort_w(hr_vals, times, BEST_EFFORT_LONG_WINDOW_S) if hr_vals is not None else None
+    )
 
     # Bestands-Fahrten VOR dem Anlegen der neuen Zeile lesen — sonst löst der
     # Lazy-Load ein Autoflush mit der noch nicht persistierten Zeile aus.
@@ -106,21 +121,34 @@ def process_upload(
         distance_m=track_distance_m(points),
         best_5min_w=best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S),
         best_20min_w=best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S),
+        best_20min_hr=best_20min_hr,
         surface_shares=shares,
     )
 
     ftp = user_ftp_w([*existing_rides, row])
     if ftp is not None:
-        score = effort_score(watts, times, ftp)
-        row.normalized_power_w = score.normalized_power_w
-        row.intensity_factor = score.intensity_factor
-        row.effort_score = score.score
-        # Auto-Skilling (§12): der Score der Fahrt fließt dahin, wo die
-        # Leistung erbracht wurde — Kletterarbeit, Sprints, Rest.
+        score = effort_score(watts, times, ftp)  # Watt-Score (Power oder Physik)
+        # HF ersetzt den LAST-Score, wenn keine Power-Messung vorliegt und eine
+        # LTHR schätzbar ist. Ohne LTHR (noch keine 20-Min-HF) ehrlich zurück
+        # auf die GPS-Schätzung — kein Raten (§15).
+        lthr = user_lthr([*existing_rides, row])
+        if score_source == "hr" and lthr is not None:
+            row.effort_score = hr_tss(points, times, lthr)
+            row.intensity_factor = hr_intensity(points, times, lthr)
+            row.normalized_power_w = None
+        else:
+            if score_source == "hr":
+                score_source = "gps"
+                row.score_source = "gps"
+            row.normalized_power_w = score.normalized_power_w
+            row.intensity_factor = score.intensity_factor
+            row.effort_score = score.score
+        # Auto-Skilling (§12): der Last-Score fließt dahin, wo die Leistung
+        # erbracht wurde (Kletterarbeit/Sprints/Rest) — Anteile aus den Watt.
         shares = skill_shares(points, watts, times, ftp, params.total_mass_kg)
         row.skill_points = {
             tree.value: round(value, 2)
-            for tree, value in skill_points(score.score, shares).items()
+            for tree, value in skill_points(row.effort_score, shares).items()
         }
     return row
 
@@ -134,6 +162,12 @@ def user_ftp_w(rides: Sequence[RideRow]) -> float | None:
     return estimate_ftp_w(BestEfforts(best_5min_w=best_5, best_20min_w=best_20))
 
 
+def user_lthr(rides: Sequence[RideRow]) -> float | None:
+    """Schwellen-HF [bpm] aus der besten 20-Min-HF aller Fahrten (§15); None ohne HF."""
+    best = max((r.best_20min_hr for r in rides if r.best_20min_hr is not None), default=None)
+    return estimate_lthr(best) if best is not None else None
+
+
 def user_status(user: UserRow) -> dict:
     """Beide Achsen (§5) plus Formkurve für den Status-Endpoint:
     Charakter-Level (permanent) und Form-Stufe/Schwelle (lebendig)."""
@@ -145,6 +179,7 @@ def user_status(user: UserRow) -> dict:
     status: dict = {
         "ride_count": len(rides),
         "ftp_w": None,
+        "lthr_bpm": user_lthr(rides),
         "wkg_age_graded": None,
         "form_stufe": None,
         "form_division": None,

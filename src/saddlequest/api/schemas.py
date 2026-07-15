@@ -48,6 +48,7 @@ class RideOut(BaseModel):
     distance_m: float
     best_5min_w: float | None
     best_20min_w: float | None
+    best_20min_hr: float | None
     normalized_power_w: float | None
     intensity_factor: float | None
     effort_score: float | None
@@ -97,6 +98,8 @@ class StatusOut(BaseModel):
 
     ride_count: int
     ftp_w: float | None
+    #: Schwellen-Herzfrequenz [bpm] (§15); None ohne HF-Aufzeichnung.
+    lthr_bpm: float | None
     wkg_age_graded: float | None
     form_stufe: str | None
     #: Unterstufe (§6): 3 = III (Einstieg) … 1 = I; dazu Form-XP-Balken 0–1.

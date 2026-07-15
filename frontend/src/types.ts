@@ -28,7 +28,8 @@ export interface Ride {
   effort_score: number | null;
   // Selbsteinschätzung „Wie hart war das?" (1–10, §8); null = unbeantwortet.
   rpe: number | null;
-  // Watt-Quelle (§15): "power" = Powermeter (Goldstandard), "gps" = Schätzung.
+  best_20min_hr: number | null;
+  // Score-Quelle (§15): "power" = Powermeter, "hr" = Herzfrequenz, "gps" = Schätzung.
   score_source: string | null;
   surface_shares: Record<string, number>;
   // Auto-Skilling (§12): Punkte je Tree aus dieser Fahrt.
@@ -38,6 +39,8 @@ export interface Ride {
 export interface Status {
   ride_count: number;
   ftp_w: number | null;
+  // Schwellen-Herzfrequenz [bpm] (§15); null ohne HF-Aufzeichnung.
+  lthr_bpm: number | null;
   wkg_age_graded: number | null;
   form_stufe: string | null;
   // Unterstufe (§6): 3 = III (Einstieg) … 1 = I; Form-XP-Balken 0–1.

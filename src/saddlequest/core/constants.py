@@ -204,6 +204,15 @@ XP_LEVEL_EXPONENT = 1.5
 #: Fremd-Export) sollen die Physik-Schätzung nicht verdrängen.
 POWER_COVERAGE_MIN = 0.8
 
+#: Dasselbe für Herzfrequenz (§15 Stufe 1): erst ab dieser Abdeckung gilt die
+#: HF-Aufzeichnung als belastbare Quelle für die innere Last (hrTSS).
+HR_COVERAGE_MIN = 0.8
+
+#: Schwellen-HF (LTHR) aus der besten 20-Min-HF-Anstrengung (§15/§7-Analogie).
+#: Die beste 20-Min-Herzfrequenz liegt leicht über der 1-h-Schwellen-HF;
+#: Faktor als Startwert (§21), tunebar mit echten Nutzerdaten.
+LTHR_FROM_20MIN_FACTOR = 0.97
+
 
 # --- RPE / Selbsteinschätzung (PROJECT.md §8) ------------------------------------
 # „Wie hart war das?" (1–10) nach jeder Fahrt — validierte Session-RPE-Methode

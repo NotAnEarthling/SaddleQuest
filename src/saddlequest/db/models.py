@@ -49,6 +49,9 @@ class Ride(Base):
     distance_m: Mapped[float]
     best_5min_w: Mapped[float | None]  # None: Fahrt kürzer als das Fenster
     best_20min_w: Mapped[float | None]
+    #: Beste 20-Min-Herzfrequenz [bpm] (§15) — Basis der LTHR-Schätzung;
+    #: None, wenn die Fahrt keine (ausreichende) HF-Aufzeichnung hat.
+    best_20min_hr: Mapped[float | None] = mapped_column(nullable=True)
     # None, solange noch keine FTP schätzbar ist (alle Fahrten < 5 min):
     normalized_power_w: Mapped[float | None]
     intensity_factor: Mapped[float | None]

@@ -336,6 +336,12 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
               <strong>{status.wkg_age_graded?.toFixed(2)} W/kg</strong> (age-graded)
               {" · "}
               {status.ride_count} {status.ride_count === 1 ? "Fahrt" : "Fahrten"}
+              {status.lthr_bpm ? (
+                <>
+                  {" · "}
+                  <strong>❤️ {Math.round(status.lthr_bpm)} bpm</strong> Schwellen-HF
+                </>
+              ) : null}
             </p>
           ) : (
             <p>Noch keine Schwelle — fahre die Aufnahmeprüfung (mind. 20 Minuten am Stück).</p>
@@ -426,8 +432,20 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                   <td>{(ride.distance_m / 1000).toFixed(1)}</td>
                   <td>{Math.round(ride.duration_s / 60)} min</td>
                   <td>{ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}</td>
-                  <td title={ride.score_source === "power" ? "Powermeter (Goldstandard)" : "Physik-Schätzung aus GPS"}>
-                    {ride.score_source === "power" ? "⚡ Watt" : "GPS"}
+                  <td
+                    title={
+                      ride.score_source === "power"
+                        ? "Powermeter (Goldstandard)"
+                        : ride.score_source === "hr"
+                          ? "Herzfrequenz (innere Last)"
+                          : "Physik-Schätzung aus GPS"
+                    }
+                  >
+                    {ride.score_source === "power"
+                      ? "⚡ Watt"
+                      : ride.score_source === "hr"
+                        ? "❤️ HF"
+                        : "GPS"}
                   </td>
                   <td>
                     {ride.rpe !== null ? (

@@ -36,7 +36,12 @@ def _ensure_new_columns(engine: Engine) -> None:
     ersetzt Alembic erst, sobald sich das Schema unter echten Nutzern bewegt.
     """
     new_columns: dict[str, dict[str, str]] = {
-        "rides": {"rpe": "INTEGER", "skill_points": "JSON", "score_source": "VARCHAR(8)"},
+        "rides": {
+            "rpe": "INTEGER",
+            "skill_points": "JSON",
+            "score_source": "VARCHAR(8)",
+            "best_20min_hr": "FLOAT",
+        },
         "users": {"focus": "VARCHAR(16)"},
     }
     inspector = inspect(engine)
