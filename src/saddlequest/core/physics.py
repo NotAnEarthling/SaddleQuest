@@ -118,7 +118,7 @@ def estimate_ride_power(
             window_dt = window_dist = 0.0
             continue
 
-        distance_m = _haversine_m(
+        distance_m = haversine_m(
             prev.latitude_deg, prev.longitude_deg, curr.latitude_deg, curr.longitude_deg
         )
 
@@ -175,12 +175,12 @@ def estimate_ride_power(
 def track_distance_m(points: Sequence[TrackPoint]) -> float:
     """Gesamtdistanz eines Tracks [m] (Haversine über die Punktfolge)."""
     return sum(
-        _haversine_m(a.latitude_deg, a.longitude_deg, b.latitude_deg, b.longitude_deg)
+        haversine_m(a.latitude_deg, a.longitude_deg, b.latitude_deg, b.longitude_deg)
         for a, b in zip(points, points[1:])
     )
 
 
-def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Großkreis-Distanz zweier Koordinaten [m]."""
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = phi2 - phi1

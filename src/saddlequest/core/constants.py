@@ -273,3 +273,28 @@ FITNESS_TIME_CONSTANT_DAYS = 42
 
 #: Zeitkonstante der Ermüdung/Fatigue [Tage] — schneller 7-Tage-Schnitt.
 FATIGUE_TIME_CONSTANT_DAYS = 7
+
+
+# --- Erkundungs-Quests (PROJECT.md §10 Typ 4) ----------------------------------
+# Die Gravel-Seele als verifizierbares Abenteuer: NICHT leistungsbasiert,
+# sondern gegen OSM-Untergrund (core/surfaces.py) UND die persönliche Historie
+# schon befahrener Zellen geprüft. Keine Selbstauskunft, kein Cheese (§10).
+
+#: Untergrundklassen, die als „Schotter/unbefestigt" für die Erkundung zählen —
+#: die Gravel-Seele. Asphalt und „kein Weg zugeordnet" (None) zählen NICHT
+#: (Letzteres wäre nicht verifizierbar → Cheese-Tür).
+GRAVEL_SURFACES: frozenset[Surface] = frozenset(
+    {Surface.GRAVEL_COMPACTED, Surface.GRAVEL_ROUGH, Surface.TRAIL}
+)
+
+#: Kantenlänge der Entdeckungs-Rasterzelle [m]. Grob genug, dass GPS-Versatz
+#: (±10–15 m, vgl. MATCH_TOLERANCE_M) dieselbe Straße zuverlässig derselben
+#: Zelle zuordnet; fein genug, dass eine echte neue Straße neue Zellen trifft.
+#: Startwert (§21).
+EXPLORATION_CELL_M = 50.0
+
+#: Mindestlänge NEU befahrenen Schotters [m], damit eine Erkundungs-Quest als
+#: erfüllt gilt — kurz genug für einen echten Abstecher, lang genug gegen
+#: Zufallstreffer am Wegrand (ein einzelner gequerter Feldweg zählt nicht).
+#: Startwert (§21).
+EXPLORATION_MIN_NEW_GRAVEL_M = 300.0

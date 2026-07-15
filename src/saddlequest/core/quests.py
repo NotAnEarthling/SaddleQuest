@@ -27,6 +27,7 @@ from enum import Enum
 
 from .classification import FormStufe
 from .constants import (
+    EXPLORATION_MIN_NEW_GRAVEL_M,
     FRESHNESS_BLOCK_THRESHOLD,
     HARD_DAY_SCORE,
     HARD_SHARE_TARGET,
@@ -42,6 +43,7 @@ class QuestType(Enum):
     ZONE2_PATROL = "zone2_patrol"
     HILL_BOSS = "hill_boss"
     SPRINT_AMBUSH = "sprint_ambush"
+    EXPLORATION = "exploration"
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,6 +188,34 @@ def weekly_progress(daily_load: Mapping[date, float], today: date) -> WeeklyProg
     return WeeklyProgress(
         rides_done=len(week_loads),
         hard_rides_done=sum(1 for v in week_loads if v >= HARD_DAY_SCORE),
+    )
+
+
+def exploration_quest() -> Quest:
+    """Die Erkundungs-Quest (§10 Typ 4): NICHT leistungsbasiert, immer offen.
+
+    Die Gravel-Seele als Abenteuer NEBEN dem Trainingsplan — sie konkurriert
+    nicht mit dem harten Slot (Hügel-Boss/Sprint-Hinterhalt), weil sie nichts
+    über Frische/Härte aussagt. Erfüllt wird sie leistungsunabhängig durch
+    NEUEN Schotter; die Verifikation gegen OSM-Untergrund + Historie liegt in
+    core/exploration.py (Keine Selbstauskunft, kein Cheese).
+    """
+    meters = int(EXPLORATION_MIN_NEW_GRAVEL_M)
+    return Quest(
+        quest_type=QuestType.EXPLORATION,
+        title="Terra incognita",
+        narrative=(
+            "Verlasse die bekannten Pfade: Befahre eine Schotterstraße, auf der "
+            "du noch nie warst. Kein Tempo, keine Intervalle — nur Entdeckung. "
+            f"Mindestens {meters} Meter unerforschtes Terrain zählen als Fund."
+        ),
+        workout=(
+            f"≥ {meters} m unbefahrener Schotter, per OSM-Untergrund + Historie "
+            "verifiziert (leistungsunabhängig, §10)."
+        ),
+        duration_min=None,
+        intervals=None,
+        reason="Die Gravel-Seele ruft — Abenteuer zählt hier so viel wie Leistung (§10).",
     )
 
 
