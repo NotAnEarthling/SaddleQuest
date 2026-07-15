@@ -32,6 +32,9 @@ Thumbs.db
 # Persönliche Validierungs-Fahrten (echte GPS-Tracks, enthalten Standortdaten)
 tests/data/2026-*
 
+# Ausführbare Dateien / Installer gehören nicht ins Repo (z. B. versehentlich abgelegt)
+*.exe
+
 # Lokaler Overpass-/OSM-Cache
 cache/
 
