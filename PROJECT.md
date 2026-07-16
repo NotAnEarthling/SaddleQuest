@@ -419,6 +419,33 @@ Klare Kommunikation: coacht & motiviert, ersetzt keinen Sportmediziner.
 - **Untergrund:** OpenStreetMap (`surface`-Tags), via lokalem Extrakt oder Overpass, Ergebnisse cachen.
 - **Wind (V2):** Open-Meteo (kostenlos, historische Stunden-Winddaten) über Ort + Zeit des Tracks.
 
+### 15.1 Annahmekriterien für Uploads (Stand 16.07.2026)
+
+**Keine Dubletten — zweistufig geprüft.** Dieselbe Fahrt darf nie zweimal zählen (sonst sind XP und
+Formkurve per Mehrfach-Upload erschleichbar, was §3 „Leistung/Rang/Fitness sind unkäuflich" bricht):
+1. **Datei-Hash** über den Rohinhalt → fängt exakt dieselbe Datei.
+2. **(Nutzer + Startzeit)** → fängt *dieselbe Fahrt aus anderer Quelle*, z. B. einmal als Komoot-GPX
+   und einmal als BSC300T-FIT exportiert: andere Bytes, gleiche Fahrt.
+
+Beides ist nötig — der Hash allein übersieht Fall 2; die Startzeit allein wäre bei zwei echten
+Fahrten mit identischer Startsekunde falsch-positiv (praktisch unmöglich, theoretisch scharf).
+
+**Rückwirkungs-Grenze: maximal 1 Monat (erst ab Release, nicht in der Testphase).** Ältere Fahrten
+werden beim Upload **abgelehnt**: *„Die Fahrt ist zu lange her. Maximal 1 Monat rückwirkend."*
+Entschieden am 16.07.2026: Ablehnung statt Teil-Verbuchung — eine abgelehnte Fahrt zählt für
+nichts, auch nicht für Charakter-Level oder Form-Stufe.
+
+**Kein Alters-Sonderfall fürs Coaching nötig:** Dass alte Fahrten den *aktuellen Körperzustand*
+nicht verfälschen, regelt der PMC von selbst — Ermüdung zerfällt mit τ=7 d, Form mit τ=42 d
+(`core/pmc.py`). Eine harte „zählt nicht"-Regel wäre schlechter: Sie spränge, wo die Physiologie
+gleitet. Die Quest-Engine entscheidet ohnehin über die zerfallene Last.
+
+**OFFEN (vor Release zu klären):** Die harte Ablehnung sperrt Wiedereinsteiger aus — wer seit sechs
+Wochen nicht gefahren ist, kann sich nicht einstufen lassen, bevor er einmal frisch fährt. Nils'
+ursprüngliche Idee sah dafür eine Ausnahme für die **ersten 3 Fahrten** (Aufnahmeprüfung, §7) vor.
+Zu entscheiden: Ausnahme beim Onboarding — oder ist „fahr einmal, dann reden wir" die ehrlichere
+Aufnahmeprüfung?
+
 ---
 
 ## 16. Datenqualität, Transparenz & Nutzerbildung
