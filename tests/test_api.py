@@ -48,9 +48,15 @@ def _create_user(client) -> dict:
     return response.json()
 
 
-def _long_gpx_bytes(duration_s: int = 1500, step_s: int = 10) -> bytes:
-    """Synthetische Fahrt: konstant ~5,57 m/s (20 km/h) nach Norden, flach."""
-    t0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+def _long_gpx_bytes(
+    duration_s: int = 1500, step_s: int = 10, start: datetime | None = None
+) -> bytes:
+    """Synthetische Fahrt: konstant ~5,57 m/s (20 km/h) nach Norden, flach.
+
+    `start` erlaubt eine Fahrt in definiertem Abstand zu heute — noetig fuer
+    alles, was mit dem PMC-Zerfall zu tun hat (der misst gegen date.today()).
+    """
+    t0 = start or datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
     trkpts = []
     for i in range(duration_s // step_s + 1):
         lat = 52.0 + i * 0.0005
@@ -159,7 +165,11 @@ def test_kurze_fahrt_ohne_ftp(client):
 
 def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
     user = _create_user(client)
-    response = _upload(client, user["id"], "training.gpx", _long_gpx_bytes())
+    # Fahrt von HEUTE: die Formkurve-Behauptung unten ("aus dem Stand") gilt nur
+    # ohne Zerfall. Mit fester Fixture-Vergangenheit war der Test zeitblind — er
+    # bestand nur, solange current_fitness faelschlich am Fahrttag einfror.
+    heute = datetime.now(timezone.utc) - timedelta(hours=1)
+    response = _upload(client, user["id"], "training.gpx", _long_gpx_bytes(start=heute))
     assert response.status_code == 201
     ride = response.json()
     assert ride["best_20min_w"] > 0
@@ -345,6 +355,33 @@ def test_quests_mit_schwelle_liefern_tages_und_wochenquest(client):
     assert quests["daily"]["reason"]
     assert quests["weekly"]["rides_target"] >= 3
     assert quests["weekly"]["rides_done"] >= 0
+
+
+def test_alte_fahrt_spiegel_zeigt_erholung_statt_ermuedung(client):
+    """Regression (16.07.2026, an echten Daten gefunden).
+
+    Eine einzelne Fahrt von vor sechs Wochen zeigte im Spiegel Ermuedung 21,9
+    und Frische −18,2 — den Stand vom Fahrttag, eingefroren: `current_fitness`
+    endete am letzten Tag MIT Eintrag, statt bis heute mit Last 0 aufzufuellen.
+    Die Quest-Engine fuellt selbst auf und bot voellig richtig einen Boss an —
+    Spiegel und Coach widersprachen sich also offen. §3 verlangt einen
+    ehrlichen Spiegel, §5 sinkende Form bei Inaktivitaet.
+
+    Der Test faehrt gegen date.today(), darum die Fahrt relativ dazu.
+    """
+    user = _create_user(client)
+    lange_her = datetime.now(timezone.utc) - timedelta(days=42)
+    upload = _upload(client, user["id"], "alt.gpx", _long_gpx_bytes(start=lange_her))
+    assert upload.status_code == 201
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["fatigue"] < 1.0  # 6 Wochen: Ermuedung praktisch weg (tau 7 d)
+    assert status["freshness"] > 0  # erholt -> Mana da
+    assert 0 < status["fitness"] < upload.json()["effort_score"] / 42  # Detraining
+
+    # Und der Kern der Sache: Spiegel und Coach duerfen sich nicht widersprechen.
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] != "recovery"
 
 
 # --- Erkundungs-Quests (§10 Typ 4) --------------------------------------------------

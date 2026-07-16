@@ -20,14 +20,15 @@ def _constant_days(load: float, n_days: int, start: date = D0):
 
 
 def test_erster_tag_handrechnung():
-    snap = current_fitness({D0: 100.0})
+    # today = Fahrttag: der Stand direkt nach der Fahrt, ohne Zerfall.
+    snap = current_fitness({D0: 100.0}, today=D0)
     assert snap.fitness == pytest.approx(100.0 / 42.0)
     assert snap.fatigue == pytest.approx(100.0 / 7.0)
     assert snap.freshness == pytest.approx(100.0 / 42.0 - 100.0 / 7.0)
 
 
 def test_konstante_last_konvergiert_gegen_last():
-    snap = current_fitness(_constant_days(100.0, 300))
+    snap = current_fitness(_constant_days(100.0, 300), today=D0 + timedelta(days=299))
     assert snap.fitness == pytest.approx(100.0, abs=0.5)
     assert snap.fatigue == pytest.approx(100.0, abs=0.5)
     assert snap.freshness == pytest.approx(0.0, abs=0.5)
@@ -35,9 +36,37 @@ def test_konstante_last_konvergiert_gegen_last():
 
 def test_ermuedung_reagiert_schneller_als_form():
     # Nach einer harten Woche aus dem Stand: fatigue >> fitness → Mana negativ.
-    snap = current_fitness(_constant_days(100.0, 7))
+    snap = current_fitness(_constant_days(100.0, 7), today=D0 + timedelta(days=6))
     assert snap.fatigue > snap.fitness
     assert snap.freshness < 0
+
+
+def test_current_fitness_zerfaellt_bis_heute():
+    """Regression: eine alte Fahrt darf nicht ewig muede machen.
+
+    Gefunden am 16.07.2026 an echten Daten: Nils hatte GENAU eine Fahrt vom
+    04.06. hochgeladen; der Spiegel zeigte Ermuedung 21,9 und Frische −18,2 —
+    die Werte vom Fahrttag, 42 Tage eingefroren. `current_fitness` endete am
+    letzten Tag MIT Eintrag, statt bis heute mit Last 0 aufzufuellen. Die
+    Quest-Engine rechnete derweil richtig (sie fuellt selbst auf) und bot einen
+    Boss an — Spiegel und Coach widersprachen sich offen.
+    """
+    fahrt = D0
+    heute = D0 + timedelta(days=42)
+    frisch = current_fitness({fahrt: 150.0}, today=fahrt)
+    heute_snap = current_fitness({fahrt: 150.0}, today=heute)
+
+    assert heute_snap.fatigue < frisch.fatigue  # Ermuedung klingt ab
+    assert heute_snap.fitness < frisch.fitness  # Detraining (§5), still
+    assert heute_snap.freshness > 0  # nach 6 Wochen Pause: erholt, Mana da
+    assert frisch.freshness < 0  # am Fahrttag: verausgabt
+
+
+def test_heutige_fahrt_zaehlt_im_spiegel():
+    """Der Stand NACH der Tageslast — anders als die Quest-Entscheidung,
+    die die heutige Fahrt bewusst ausklammert."""
+    snap = current_fitness({D0: 100.0}, today=D0)
+    assert snap.fatigue == pytest.approx(100.0 / 7.0)
 
 
 def test_pause_senkt_form_still_und_fuellt_mana():

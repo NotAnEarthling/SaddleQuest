@@ -66,6 +66,22 @@ def fitness_history(daily_load: Mapping[date, float]) -> list[FitnessSnapshot]:
     return history
 
 
-def current_fitness(daily_load: Mapping[date, float]) -> FitnessSnapshot:
-    """Komfortfunktion: der jüngste Kennzahlen-Stand."""
-    return fitness_history(daily_load)[-1]
+def current_fitness(
+    daily_load: Mapping[date, float], today: date | None = None
+) -> FitnessSnapshot:
+    """Der Stand HEUTE — inklusive Detraining seit der letzten Fahrt.
+
+    `fitness_history` endet am letzten Tag MIT Eintrag. Wer sechs Wochen nicht
+    gefahren ist, stünde damit ewig auf den Werten seiner letzten Fahrt: frisch
+    verausgabt, Frische tief negativ. Deshalb wird bis `today` mit Last 0
+    aufgefüllt — erst dadurch klingt die Ermüdung ab und die Form sinkt still
+    (§3: „ehrlicher Spiegel … auch Rückschläge (Detraining nach Pausen)";
+    §5: Form-Stufe „sinkt bei Inaktivität").
+
+    Fahrten von heute zählen mit: gefragt ist der Stand nach der Tageslast.
+    Die Quest-Engine will bewusst etwas anderes (Entscheidung OHNE die heutige
+    Fahrt) und füllt darum selbst bis gestern auf — siehe quests.daily_quest.
+    """
+    padded = dict(daily_load)
+    padded.setdefault(today or date.today(), 0.0)
+    return fitness_history(padded)[-1]

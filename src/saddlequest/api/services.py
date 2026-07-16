@@ -186,9 +186,10 @@ def user_lthr(rides: Sequence[RideRow]) -> float | None:
     return estimate_lthr(best) if best is not None else None
 
 
-def user_status(user: UserRow) -> dict:
+def user_status(user: UserRow, today: date | None = None) -> dict:
     """Beide Achsen (§5) plus Formkurve für den Status-Endpoint:
     Charakter-Level (permanent) und Form-Stufe/Schwelle (lebendig)."""
+    today = today or date.today()
     rides = list(user.rides)
     # XP laufen über die ROHE Last: die Stolz-Achse darf durch eine
     # RPE-Nachkalibrierung nie rückwirkend schrumpfen (§5 „sinkt nie").
@@ -216,7 +217,7 @@ def user_status(user: UserRow) -> dict:
 
     ftp = user_ftp_w(rides)
     if ftp is not None:
-        age_years = date.today().year - user.birth_year
+        age_years = today.year - user.birth_year
         status["ftp_w"] = ftp
         status["wkg_age_graded"] = graded_wkg(ftp, user.rider_weight_kg, age_years)
         sub = classify_sub_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
@@ -228,7 +229,10 @@ def user_status(user: UserRow) -> dict:
     # den GPS-Schätzfehler über die Zeit).
     daily_load = _daily_load(rides, calibration)
     if daily_load:
-        snapshot = current_fitness(daily_load)
+        # `today` mitgeben: sonst zeigt der Spiegel den Stand der LETZTEN Fahrt
+        # statt den von heute — nach einer Pause also Ermuedung, die laengst
+        # abgeklungen ist (§3 „ehrlicher Spiegel", §5 Detraining).
+        snapshot = current_fitness(daily_load, today)
         status["fitness"] = snapshot.fitness
         status["fatigue"] = snapshot.fatigue
         status["freshness"] = snapshot.freshness
