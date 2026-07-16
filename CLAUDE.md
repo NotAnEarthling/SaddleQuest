@@ -27,7 +27,30 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
   Postgres via `docker compose up -d db`, dann
   `SADDLEQUEST_DATABASE_URL=postgresql+psycopg://saddlequest:saddlequest@localhost:5432/saddlequest`
   (Extra installieren: `.[postgres]`). PostGIS bewusst vertagt — der Geo-Join
-  Track↔OSM ist in core/surfaces.py in reinem Python gelöst.
+  Track↔OSM ist in core/surfaces.py in reinem Python gelöst; das Image ist
+  darum schlichtes `postgres:16-alpine`. Der DB-Port ist nur auf `127.0.0.1`
+  gebunden (lokal nutzbar, aus dem Netz/Tailnet nicht).
+
+## Deployment (Raspberry Pi, ARM64)
+
+Produktiv läuft alles in Docker auf einem Raspberry Pi 3 B+ (1 GB RAM),
+erreichbar über Tailscale: **http://Saddlequest-PI:8080**
+
+- Stack: `docker compose up -d --build` (Services: `db`, `backend`, `web`)
+- **Single-Origin, kein CORS:** `web` (nginx) liefert das gebaute Frontend *und*
+  proxyt `/api/*` ans Backend. Der Slash am Ende von `proxy_pass`
+  (`frontend/nginx.conf`) **strippt das `/api`-Prefix** — der Router selbst hat
+  bewusst keins. Das ist exakt das, was der Vite-Dev-Proxy per `rewrite` tut.
+- Frontend wird zweistufig gebaut: Node nur in der Build-Stufe (Heap gedeckelt),
+  zur Laufzeit läuft nur nginx. Auf 1 GB RAM braucht es **echten Disk-Swap**
+  (zram allein genügt nicht — das ist nur komprimiertes RAM).
+- **Continuous Deployment per Polling, nicht per Webhook:** Der Pi hängt hinter
+  CGNAT, ein externer Forgejo kann ihn nicht erreichen. `deploy/autodeploy.sh`
+  (systemd-Timer, alle 2 min) prüft `origin/main` und baut bei Änderung neu —
+  nur ausgehende Verbindungen, kein offener Port, kein Dritt-Relay.
+  Logs: `journalctl -u saddlequest-deploy -f --no-pager`
+- Migrationen: aktuell `create_all` + `_ensure_new_columns` (db/session.py).
+  **Alembic ist der nächste geplante Schritt**, bevor sich echte Daten ansammeln.
 
 ## Konventionen
 

@@ -23,7 +23,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    # Kein Port nach aussen: nur der Backend-Container spricht mit der DB.
+    ports:
+      # NUR auf Loopback gebunden: der Dev-Workflow (WSL, siehe CLAUDE.md)
+      # verbindet sich auf localhost:5432 — aus dem Netz bzw. dem Tailnet ist
+      # die DB damit trotzdem nicht erreichbar.
+      - "127.0.0.1:5432:5432"
 
   backend:
     build: .
