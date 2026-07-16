@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from saddlequest.api import create_app
 from saddlequest.core.constants import Surface
 from saddlequest.core.surfaces import SurfaceWay
+from saddlequest.db.migrate import upgrade_head
 
 SAMPLE_GPX = Path(__file__).parent / "data" / "sample.gpx"
 
@@ -28,8 +29,13 @@ NILS = {
 
 @pytest.fixture()
 def client(tmp_path):
+    # Das Schema kommt aus den Migrationen, nicht mehr aus create_all: derselbe
+    # Weg wie produktiv auf dem Pi (Compose-Service `migrate`). Damit faehrt
+    # jeder Testlauf die Migrationen einmal echt durch.
+    database_url = f"sqlite:///{tmp_path / 'test.db'}"
+    upgrade_head(database_url)
     app = create_app(
-        database_url=f"sqlite:///{tmp_path / 'test.db'}",
+        database_url=database_url,
         osm_cache_dir=tmp_path / "cache",
     )
     with TestClient(app) as test_client:

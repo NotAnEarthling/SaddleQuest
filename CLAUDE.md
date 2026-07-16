@@ -24,6 +24,9 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
   `cd frontend && npm install && npm run dev` → http://localhost:5173
   (Vite-Proxy leitet /api an die FastAPI in WSL weiter; beide Server parallel starten)
 - Datenbank: `SADDLEQUEST_DATABASE_URL` (Default: SQLite `./saddlequest.db`).
+  **Das Schema gehört Alembic** — `make_engine()` verbindet nur noch, es legt
+  nichts mehr an. Vor dem ersten Serverstart auf einer frischen DB einmal
+  `.venv/bin/python -m saddlequest.db.migrate` (idempotent, danach No-Op).
   Postgres via `docker compose up -d db`, dann
   `SADDLEQUEST_DATABASE_URL=postgresql+psycopg://saddlequest:saddlequest@localhost:5432/saddlequest`
   (Extra installieren: `.[postgres]`). PostGIS bewusst vertagt — der Geo-Join
@@ -49,8 +52,14 @@ erreichbar über Tailscale: **http://Saddlequest-PI:8080**
   (systemd-Timer, alle 2 min) prüft `origin/main` und baut bei Änderung neu —
   nur ausgehende Verbindungen, kein offener Port, kein Dritt-Relay.
   Logs: `journalctl -u saddlequest-deploy -f --no-pager`
-- Migrationen: aktuell `create_all` + `_ensure_new_columns` (db/session.py).
-  **Alembic ist der nächste geplante Schritt**, bevor sich echte Daten ansammeln.
+- **Migrationen (Alembic):** Der One-Shot-Service `migrate` fährt beim Deploy
+  `python -m saddlequest.db.migrate`; er hängt an `db: service_healthy`, und
+  `backend` startet erst, wenn er *erfolgreich durch* ist
+  (`service_completed_successfully`). Schlägt eine Migration fehl, läuft die
+  App gar nicht erst an — sichtbar in `docker compose ps`.
+  Migrationen liegen **im Paket** (`src/saddlequest/db/migrations/`), weil der
+  Dockerfile nur `pyproject.toml` und `src/` kopiert; die `alembic.ini` im Root
+  ist reines Dev-Werkzeug fürs Autogenerate und bewusst nicht im Image.
 
 ## Konventionen
 
@@ -58,4 +67,13 @@ erreichbar über Tailscale: **http://Saddlequest-PI:8080**
   `src/saddlequest/core/constants.py` — klar benannt, mit Quelle/Begründung
   als Kommentar. Es sind fundierte Startwerte, keine Endwahrheiten (PROJECT.md §8/§21).
 - Alles im Kern rein funktional und mit pytest-Unit-Tests abgedeckt.
+- **Schema-Änderung = Modell + Revision, nie nur eins von beiden.** Nach einer
+  Änderung an `db/models.py`:
+  `.venv/bin/alembic revision --autogenerate -m "…"`, die erzeugte Datei lesen
+  (Autogenerate erkennt Renames nicht — es sieht drop+add und würde Daten
+  wegwerfen), dann `.venv/bin/python -m saddlequest.db.migrate`.
+  `tests/test_migrations.py` diffed die migrierte DB gegen `Base.metadata` und
+  schlägt fehl, sobald beides auseinanderläuft. Migrationen müssen auf SQLite
+  *und* Postgres laufen: für ALTER-Operationen `op.batch_alter_table` benutzen
+  (`render_as_batch=True` steht in `env.py`), SQLite kennt kein ALTER COLUMN.
 - Commits nach jedem abgeschlossenen Schritt, aussagekräftige Messages.

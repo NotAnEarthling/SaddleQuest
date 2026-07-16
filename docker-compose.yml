@@ -29,8 +29,26 @@ services:
       # die DB damit trotzdem nicht erreichbar.
       - "127.0.0.1:5432:5432"
 
+  # One-Shot: faehrt die Alembic-Migrationen und beendet sich. Bewusst ein
+  # eigener Service statt eines Backend-Entrypoints — schlaegt eine Migration
+  # fehl, startet das Backend GAR NICHT erst (statt mit restart: unless-stopped
+  # im Crashloop gegen eine halbe DB zu laufen), und der Fehler steht sichtbar
+  # in `docker compose ps`. Teilt sich das Backend-Image (gleicher Tag, gleicher
+  # Build-Context) -> auf dem Pi ein Cache-Treffer, kein zweiter Build.
+  migrate:
+    build: .
+    image: saddlequest-backend
+    restart: "no"
+    command: ["python", "-m", "saddlequest.db.migrate"]
+    environment:
+      SADDLEQUEST_DATABASE_URL: postgresql+psycopg://saddlequest:${POSTGRES_PASSWORD:-saddlequest}@db:5432/saddlequest
+    depends_on:
+      db:
+        condition: service_healthy
+
   backend:
     build: .
+    image: saddlequest-backend
     restart: unless-stopped
     environment:
       SADDLEQUEST_DATABASE_URL: postgresql+psycopg://saddlequest:${POSTGRES_PASSWORD:-saddlequest}@db:5432/saddlequest
@@ -38,8 +56,10 @@ services:
       # OSM-/Overpass-Cache ueberlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache
     depends_on:
-      db:
-        condition: service_healthy
+      # Nicht mehr direkt an der DB: `migrate` haengt schon an db/service_healthy
+      # und muss zusaetzlich DURCH sein, bevor die App Tabellen erwartet.
+      migrate:
+        condition: service_completed_successfully
 
   web:
     build: ./frontend
