@@ -124,6 +124,9 @@ class StatusOut(BaseModel):
     fitness: float | None
     fatigue: float | None
     freshness: float | None
+    #: Mana als Anteil 0..1 — die einzige Form, in der die Frische dem Nutzer
+    #: gezeigt wird (§9). Bezug ist die eigene Form, nicht eine feste Skala (§3).
+    mana: float | None
     # Permanente Achse (§5): Level sinkt nie, XP nur durch echtes Fahren (§11).
     level: int
     total_xp: float

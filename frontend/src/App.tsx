@@ -363,10 +363,26 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
             <div className="bars">
               <Bar label="Form" value={status.fitness} max={barMax(status)} tone="form" />
               <Bar label="Ermüdung" value={status.fatigue} max={barMax(status)} tone="fatigue" />
-              <p className={status.freshness >= 0 ? "mana mana-ok" : "mana mana-low"}>
-                Mana: {status.freshness >= 0 ? "voll genug" : "im Minus"} (
-                {status.freshness.toFixed(1)})
-              </p>
+              {status.mana !== null && (
+                <>
+                  {/* Mana als Balken statt Roh-Zahl: die Frische ist eine
+                      unbeschränkte Differenz, "0,8" sagt niemandem etwas (§9).
+                      Der Anteil kommt fertig aus dem Kern (pmc.mana_share). */}
+                  <div className="bar-row">
+                    <span className="bar-label">Mana</span>
+                    <div className="bar-track">
+                      <div
+                        className={`bar-fill ${status.mana >= 0.5 ? "bar-mana" : "bar-mana-low"}`}
+                        style={{ width: `${Math.max(2, status.mana * 100)}%` }}
+                      />
+                    </div>
+                    <span className="bar-value">{Math.round(status.mana * 100)} %</span>
+                  </div>
+                  <p className={status.mana >= 0.5 ? "mana mana-ok" : "mana mana-low"}>
+                    {manaWort(status.mana)}
+                  </p>
+                </>
+              )}
             </div>
           )}
         </section>
@@ -496,6 +512,16 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
       )}
     </main>
   );
+}
+
+// Spielsprache statt Kennzahl (§9): Der Balken zeigt die Tendenz, das Wort die
+// Bedeutung. 50 % = Frische 0, das ist der neutrale Trainingszustand — nicht
+// "halb leer".
+function manaWort(mana: number): string {
+  if (mana >= 0.85) return "Mana voll — ein Boss wartet.";
+  if (mana >= 0.5) return "Mana gefüllt — du bist bereit.";
+  if (mana >= 0.25) return "Mana zehrt — halte es locker.";
+  return "Mana leer — Zeit für die Rast am Lagerfeuer.";
 }
 
 function barMax(status: Status): number {

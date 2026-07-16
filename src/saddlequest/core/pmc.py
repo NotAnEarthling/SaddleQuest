@@ -66,6 +66,31 @@ def fitness_history(daily_load: Mapping[date, float]) -> list[FitnessSnapshot]:
     return history
 
 
+def mana_share(snapshot: FitnessSnapshot) -> float:
+    """Frische als Mana-Anteil 0..1 — die einzige Form, in der sie sichtbar wird.
+
+    Die Frische selbst ist eine DIFFERENZ (Form − Ermüdung), unbeschränkt und
+    ohne natürliche Obergrenze: Eine „0,8" sagt einem Menschen nichts (§9: „Der
+    Nutzer sieht diese Zahlen nie direkt").
+
+    Bezugsgröße ist die eigene Form, nicht eine feste Skala (§3 Prinzip 1:
+    „Belohnung relativ zu dir selbst"). Sonst klebte ein Einsteiger mit Form 3,5
+    ewig bei der Hälfte, während dieselbe Anzeige für einen Veteranen mit Form 60
+    ausschlägt — die Anzeige würde Fitness messen statt Erholung.
+
+        Ermüdung 0          → Mana 1,0  (voll ausgeruht: mehr geht nicht)
+        Ermüdung = Form     → Mana 0,5  (Frische 0: neutral, das Trainingsmittel)
+        Ermüdung = 2 × Form → Mana 0,0  (ausgelaugt)
+
+    Ohne Form (noch nichts gefahren oder alles zerfallen) gibt es nichts zu
+    verbrauchen: ausgeruht = 1,0, sofern auch keine Ermüdung da ist.
+    """
+    if snapshot.fitness <= 0.0:
+        return 1.0 if snapshot.fatigue <= 0.0 else 0.0
+    share = 1.0 - snapshot.fatigue / (2.0 * snapshot.fitness)
+    return min(1.0, max(0.0, share))
+
+
 def current_fitness(
     daily_load: Mapping[date, float], today: date | None = None
 ) -> FitnessSnapshot:

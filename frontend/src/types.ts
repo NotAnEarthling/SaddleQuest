@@ -51,6 +51,9 @@ export interface Status {
   fitness: number | null;
   fatigue: number | null;
   freshness: number | null;
+  // Mana als Anteil 0..1 — die einzige Form, in der die Frische sichtbar wird
+  // (§9). Bezugsgröße ist die eigene Form, nicht eine feste Skala (§3).
+  mana: number | null;
   // Permanente Achse (§5): Level sinkt nie, XP nur durch echtes Fahren.
   level: number;
   total_xp: number;

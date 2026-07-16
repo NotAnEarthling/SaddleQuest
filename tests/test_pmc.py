@@ -10,7 +10,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from saddlequest.core.pmc import current_fitness, fitness_history
+from saddlequest.core.pmc import FitnessSnapshot, current_fitness, fitness_history, mana_share
 
 D0 = date(2026, 7, 1)
 
@@ -87,6 +87,37 @@ def test_fehlende_tage_zaehlen_als_null():
     history = fitness_history({D0: 100.0, D0 + timedelta(days=2): 0.0})
     assert len(history) == 3
     assert history[1].fitness < history[0].fitness
+
+
+def _snap(fitness: float, fatigue: float) -> FitnessSnapshot:
+    return FitnessSnapshot(day=D0, fitness=fitness, fatigue=fatigue, freshness=fitness - fatigue)
+
+
+def test_mana_ankerpunkte():
+    # Die drei definierenden Punkte der Skala (§9-Anzeige).
+    assert mana_share(_snap(50.0, 0.0)) == pytest.approx(1.0)  # ausgeruht
+    assert mana_share(_snap(50.0, 50.0)) == pytest.approx(0.5)  # Frische 0 = neutral
+    assert mana_share(_snap(50.0, 100.0)) == pytest.approx(0.0)  # ausgelaugt
+
+
+def test_mana_ist_relativ_zur_eigenen_form():
+    """§3 Prinzip 1: relativ zu dir selbst.
+
+    Einsteiger und Veteran, beide gleich weit erholt (Ermuedung = halbe Form),
+    muessen dasselbe Mana sehen — sonst misst die Anzeige Fitness statt Erholung.
+    """
+    einsteiger = mana_share(_snap(3.5, 1.75))
+    veteran = mana_share(_snap(60.0, 30.0))
+    assert einsteiger == pytest.approx(veteran)
+    assert einsteiger == pytest.approx(0.75)
+
+
+def test_mana_bleibt_im_intervall():
+    assert mana_share(_snap(10.0, 999.0)) == 0.0  # kein negatives Mana
+    assert mana_share(_snap(10.0, -0.0)) == 1.0  # nie ueber voll
+    # Ohne Form gibt es nichts zu verbrauchen (neuer Held / alles zerfallen).
+    assert mana_share(_snap(0.0, 0.0)) == 1.0
+    assert mana_share(_snap(0.0, 5.0)) == 0.0
 
 
 def test_leere_historie_fehler():

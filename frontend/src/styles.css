@@ -184,6 +184,16 @@ details summary {
   background: var(--fatigue);
 }
 
+/* Mana: gefüllt in Form-Farbe, im Zehren in Ermüdungs-Farbe — dieselbe
+   Farbsprache wie die Aura der Spiegel-Figur (MirrorFigure.tsx). */
+.bar-mana {
+  background: var(--form);
+}
+
+.bar-mana-low {
+  background: var(--fatigue);
+}
+
 .bar-xp {
   background: var(--accent);
 }

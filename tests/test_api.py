@@ -190,6 +190,8 @@ def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
     # Erste harte Einheit aus dem Stand: Ermüdung > Form -> Mana negativ (§9).
     assert status["fatigue"] > status["fitness"] > 0
     assert status["freshness"] < 0
+    # Sichtbar wird die Frische nur als Anteil 0..1 (§9: nie als Roh-Zahl).
+    assert status["mana"] == pytest.approx(0.0, abs=1e-9)  # verausgabt
 
     rides = client.get(f"/users/{user['id']}/rides").json()
     assert len(rides) == 1
@@ -378,6 +380,7 @@ def test_alte_fahrt_spiegel_zeigt_erholung_statt_ermuedung(client):
     assert status["fatigue"] < 1.0  # 6 Wochen: Ermuedung praktisch weg (tau 7 d)
     assert status["freshness"] > 0  # erholt -> Mana da
     assert 0 < status["fitness"] < upload.json()["effort_score"] / 42  # Detraining
+    assert status["mana"] > 0.9  # ausgeruht: der Balken steht fast voll
 
     # Und der Kern der Sache: Spiegel und Coach duerfen sich nicht widersprechen.
     quests = client.get(f"/users/{user['id']}/quests/today").json()

@@ -33,7 +33,7 @@ from ..core.hr import (
 )
 from ..core.parsers import parse_ride
 from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
-from ..core.pmc import current_fitness
+from ..core.pmc import current_fitness, mana_share
 from ..core.progression import character_progress
 from ..core.quests import daily_quest, exploration_quest, weekly_progress, weekly_quest
 from ..core.rpe import calibration_factor, srpe_score
@@ -206,6 +206,7 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         "fitness": None,
         "fatigue": None,
         "freshness": None,
+        "mana": None,
         "level": progress.level,
         "total_xp": progress.total_xp,
         "xp_into_level": progress.xp_into_level,
@@ -236,6 +237,9 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         status["fitness"] = snapshot.fitness
         status["fatigue"] = snapshot.fatigue
         status["freshness"] = snapshot.freshness
+        # Die Frische wird nur als Anteil 0..1 gezeigt — roh sagt eine
+        # Differenz wie „0,8" niemandem etwas (§9).
+        status["mana"] = round(mana_share(snapshot), 4)
     return status
 
 
