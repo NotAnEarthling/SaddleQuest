@@ -1,0 +1,15 @@
+[Unit]
+Description=Saddlequest: bei neuem Commit auf origin/main neu bauen und starten
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Anpassen, falls der Pi-User nicht "pi" heisst oder das Repo woanders liegt.
+User=pi
+Environment=REPO=/home/pi/Saddlequest
+Environment=BRANCH=main
+ExecStart=/home/pi/Saddlequest/deploy/autodeploy.sh
+# Der Build kann auf einem Pi 3 B+ dauern — lieber grosszuegig.
+TimeoutStartSec=1800

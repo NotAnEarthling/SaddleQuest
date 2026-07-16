@@ -1,18 +1,50 @@
-# Lokale Infrastruktur (PROJECT.md §17): Postgres mit PostGIS-Image,
-# damit der spätere Umstieg auf Geo-Queries keinen Image-Wechsel braucht.
-# Start:  docker compose up -d db
-# Dann:   SADDLEQUEST_DATABASE_URL=postgresql+psycopg://saddlequest:saddlequest@localhost:5432/saddlequest
+# Saddlequest-Stack (PROJECT.md §17). Single-Origin: nginx liefert das Frontend
+# und proxyt /api ans Backend -> kein CORS.
+#
+# Start:   docker compose up -d --build
+# Logs:    docker compose logs -f backend
+# Erreichbar: http://<pi>:8080  (via Tailscale)
+#
+# Passwort ueberschreiben: POSTGRES_PASSWORD in .env (nicht im Repo).
 services:
   db:
-    image: postgis/postgis:16-3.4
+    # Bewusst KEIN PostGIS: der Geo-Abgleich laeuft in Python (core/surfaces.py,
+    # core/exploration.py). Alpine spart auf dem Pi Platz und RAM.
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: saddlequest
       POSTGRES_USER: saddlequest
-      POSTGRES_PASSWORD: saddlequest
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-saddlequest}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saddlequest -d saddlequest"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Kein Port nach aussen: nur der Backend-Container spricht mit der DB.
+
+  backend:
+    build: .
+    restart: unless-stopped
+    environment:
+      SADDLEQUEST_DATABASE_URL: postgresql+psycopg://saddlequest:${POSTGRES_PASSWORD:-saddlequest}@db:5432/saddlequest
+    volumes:
+      # OSM-/Overpass-Cache ueberlebt Rebuilds (spart Requests + Rate-Limits).
+      - osmcache:/app/cache
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
 
 volumes:
   pgdata:
+  osmcache:

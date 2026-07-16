@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Pull-basiertes Continuous Deployment fuer den Raspberry Pi.
+#
+# Warum Polling statt Webhook: der Pi haengt hinter CGNAT — ein externer
+# Forgejo kann ihn NICHT erreichen. Hier baut nur der Pi Verbindungen nach
+# aussen auf. Kein offener Port, kein Webhook-Secret, kein Dritt-Relay.
+#
+# Einrichten (auf dem Pi):
+#   chmod +x ~/Saddlequest/deploy/autodeploy.sh
+#   sudo cp ~/Saddlequest/deploy/saddlequest-deploy.{service,timer} /etc/systemd/system/
+#   sudo systemctl enable --now saddlequest-deploy.timer
+# Pruefen:
+#   systemctl list-timers saddlequest-deploy
+#   journalctl -u saddlequest-deploy -f
+set -euo pipefail
+
+REPO="${REPO:-$HOME/Saddlequest}"
+BRANCH="${BRANCH:-main}"
+
+cd "$REPO"
+
+# Nichts tun, solange origin/main sich nicht bewegt hat.
+git fetch --quiet origin "$BRANCH"
+local_rev="$(git rev-parse HEAD)"
+remote_rev="$(git rev-parse "origin/${BRANCH}")"
+
+if [ "$local_rev" = "$remote_rev" ]; then
+    exit 0
+fi
+
+echo "Update gefunden: ${local_rev:0:7} -> ${remote_rev:0:7}"
+
+# --ff-only: lieber hart scheitern als auf dem Server mergen.
+git pull --ff-only origin "$BRANCH"
+
+# Baut nur, was sich geaendert hat (Layer-Cache): ohne Frontend-Aenderung
+# laeuft npm gar nicht erst.
+docker compose up -d --build
+
+# Alte Layer wegraeumen — die SD-Karte ist klein.
+docker image prune -f
+
+echo "Deploy fertig: $(git rev-parse --short HEAD)"

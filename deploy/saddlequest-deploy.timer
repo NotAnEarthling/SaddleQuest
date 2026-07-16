@@ -1,0 +1,14 @@
+[Unit]
+Description=Saddlequest: alle 2 Minuten auf neue Commits pruefen
+
+[Timer]
+# 1 min nach dem Boot, danach alle 2 min. Der Lauf ist billig (ein git fetch),
+# solange sich nichts geaendert hat.
+OnBootSec=1min
+OnUnitActiveSec=2min
+# Verpasste Laeufe (Pi war aus) direkt nachholen.
+Persistent=true
+Unit=saddlequest-deploy.service
+
+[Install]
+WantedBy=timers.target

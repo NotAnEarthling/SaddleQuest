@@ -1,0 +1,5 @@
+# node_modules niemals in den Build-Context: gross, plattformabhaengig
+# (Windows-Binaries taugen im Linux/ARM-Container nicht) und wird per npm ci neu geholt.
+node_modules/
+dist/
+.vite/

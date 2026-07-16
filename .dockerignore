@@ -1,0 +1,21 @@
+# Haelt den Build-Context klein — wichtig auf dem Pi (SD-Karte, wenig RAM).
+.git/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Tests + echte Fahrten (tests/data enthaelt grosse .fit/.gpx) gehoeren nicht ins Image
+tests/
+
+# Frontend hat einen eigenen Build-Context (./frontend)
+frontend/
+
+# Laufzeit-Kram
+cache/
+*.db
+.env
