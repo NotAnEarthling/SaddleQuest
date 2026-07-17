@@ -240,9 +240,9 @@ def _onboarding(rides_done: int = 0) -> Quest:
     """
     offen = max(0, ONBOARDING_RIDES - rides_done)
     fortschritt = (
-        f"Noch {offen} von {ONBOARDING_RIDES} Fahrten."
+        f"Noch {offen} von {ONBOARDING_RIDES} Fahrten — es zählen nur Runden ab 20 Minuten."
         if offen > 1
-        else "Noch eine Fahrt — danach wirst du eingestuft."
+        else "Noch eine Runde ab 20 Minuten — danach wirst du eingestuft."
     )
     return Quest(
         quest_type=QuestType.ONBOARDING,
@@ -251,7 +251,10 @@ def _onboarding(rides_done: int = 0) -> Quest:
             f"Fahre {ONBOARDING_RIDES} Runden von je mindestens 20 Minuten — "
             "wie DU willst: gemütlich, sportlich oder mit allem, was du hast. "
             "Deine besten Momente zählen, nicht dein Durchschnitt. "
-            f"({rides_done} von {ONBOARDING_RIDES} geschafft.)"
+            f"({rides_done} von {ONBOARDING_RIDES} geschafft.) "
+            "Kürzere Fahrten werden verbucht und bringen XP, zählen für die "
+            "Prüfung aber nicht: Unter 20 Minuten lässt sich deine Schwelle "
+            "nicht ablesen."
         ),
         workout=(
             f"{ONBOARDING_RIDES}× freie Fahrt ≥ 20 min; Einstufung über die beste "

@@ -275,6 +275,48 @@ def test_einstufung_erst_nach_drei_fahrten(client):
     assert quests["daily"]["quest_type"] != "onboarding"
 
 
+def test_kurze_fahrten_bestehen_die_aufnahmepruefung_nicht(client):
+    """Der Quest-Text verspricht 20 Minuten — dann muss er sie auch verlangen.
+
+    Nils lud am 16.07.2026 eine 4-Minuten-Fahrt hoch und sie wurde als
+    Pruefungs-Fahrt gezaehlt: Die erste Fassung zaehlte stumpf Fahrten, egal wie
+    lang. Drei Vier-Minuten-Runden haetten eingestuft — ohne jede
+    20-Min-Anstrengung, aus der §7 die Kapazitaet liest.
+    """
+    user = _create_user(client)
+    for i in range(ONBOARDING_RIDES + 1):
+        kurz = _upload(
+            client,
+            user["id"],
+            f"kurz{i}.gpx",
+            _long_gpx_bytes(duration_s=240, start=PRUEFUNG_START + timedelta(days=i)),
+        )
+        assert kurz.status_code == 201  # verbucht wird sie: echtes Fahren (§5)
+        assert kurz.json()["best_20min_w"] is None  # aber ohne 20-Min-Fenster
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["ride_count"] == ONBOARDING_RIDES + 1
+    assert status["form_stufe"] is None, "4-Minuten-Runden stufen niemanden ein"
+
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] == "onboarding"
+    assert "0 von 3" in quests["daily"]["narrative"]  # keine zaehlt mit
+
+
+def test_lange_fahrt_zaehlt_kurze_nicht(client):
+    """Gemischt: nur die 20-Min-Runden fuellen den Pruefungs-Zaehler."""
+    user = _create_user(client)
+    _upload(client, user["id"], "lang.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
+    _upload(
+        client,
+        user["id"],
+        "kurz.gpx",
+        _long_gpx_bytes(duration_s=240, start=PRUEFUNG_START + timedelta(days=1)),
+    )
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert "1 von 3" in quests["daily"]["narrative"]  # nicht 2
+
+
 def test_aufnahmepruefung_zaehlt_sichtbar_mit(client):
     """Wer weiss, dass noch zwei Fahrten fehlen, hat ein Ziel."""
     user = _create_user(client)
@@ -284,7 +326,7 @@ def test_aufnahmepruefung_zaehlt_sichtbar_mit(client):
     _upload(client, user["id"], "p0.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
     quests = client.get(f"/users/{user['id']}/quests/today").json()
     assert "1 von 3" in quests["daily"]["narrative"]
-    assert quests["daily"]["reason"] == "Noch 2 von 3 Fahrten."
+    assert "Noch 2 von 3 Fahrten" in quests["daily"]["reason"]
 
 
 def test_powermeter_daten_ersetzen_die_schaetzung(client):

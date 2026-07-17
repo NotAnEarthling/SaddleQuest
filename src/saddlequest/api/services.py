@@ -270,6 +270,25 @@ def process_upload(
     return row
 
 
+def qualifying_rides(rides: Sequence[RideRow]) -> list[RideRow]:
+    """Fahrten, die für die Aufnahmeprüfung zählen: mindestens 20 Minuten (§7).
+
+    Die Quest verlangt wörtlich „Runden von je mindestens 20 Minuten", und §7
+    stuft über die beste 5-/20-Min-Anstrengung ein. Drei Vier-Minuten-Runden
+    ergeben keine 20-Min-Anstrengung und damit keine Kapazitäts-Aussage — sie
+    dürfen die Prüfung nicht bestehen.
+
+    `best_20min_w is None` heißt genau das: Die Fahrt war zu kurz für das
+    20-Min-Fenster (core/scoring.best_effort_w). Kein zweiter Schwellenwert,
+    der auseinanderlaufen könnte.
+
+    Kurze Fahrten werden trotzdem verbucht und bringen XP, sobald eine Schwelle
+    bekannt ist — eine 10-Minuten-Runde ist echtes Fahren (§5). Sie zählt nur
+    nicht als Prüfungs-Fahrt.
+    """
+    return [r for r in rides if r.best_20min_w is not None]
+
+
 def ftp_for_classification(rides: Sequence[RideRow]) -> float | None:
     """FTP für die EINSTUFUNG — None, solange die Aufnahmeprüfung läuft (§7).
 
@@ -279,10 +298,10 @@ def ftp_for_classification(rides: Sequence[RideRow]) -> float | None:
     Getrennt von `user_ftp_w`, weil die FTP zwei Aufgaben hat. Fürs SCORING
     wird sie ab der ersten Fahrt gebraucht — sonst gäbe es keinen Effort-Score
     und damit keine XP, und §5 verlangt die Stolz-Achse ab Fahrt eins. Für die
-    EINSTUFUNG dagegen fordert §7 drei Fahrten: „konservativ einstufen, schnell
-    befördern".
+    EINSTUFUNG dagegen fordert §7 drei Fahrten à 20 Minuten: „konservativ
+    einstufen, schnell befördern".
     """
-    if len(rides) < ONBOARDING_RIDES:
+    if len(qualifying_rides(rides)) < ONBOARDING_RIDES:
         return None
     return user_ftp_w(rides)
 
@@ -379,7 +398,11 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
-    quest = daily_quest(daily_load, today, stufe, focus=focus, rides_done=len(rides))
+    # Nur die 20-Min-Fahrten zaehlen fuer die Pruefung — genau das verspricht
+    # der Quest-Text (§7).
+    quest = daily_quest(
+        daily_load, today, stufe, focus=focus, rides_done=len(qualifying_rides(rides))
+    )
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
