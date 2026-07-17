@@ -73,6 +73,9 @@ async def upload_ride(
             use_osm=use_osm,
             osm_cache_dir=request.app.state.osm_cache_dir,
         )
+    except services.DuplicateRideError as err:
+        # 409, nicht 422: die Datei ist nicht kaputt, sie ist nur nicht neu (§15.1).
+        raise HTTPException(status_code=409, detail=str(err)) from err
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
     session.add(ride)

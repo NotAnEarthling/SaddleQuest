@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, ForeignKey, String
+from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -44,10 +44,25 @@ class User(Base):
 class Ride(Base):
     __tablename__ = "rides"
 
+    #: Dieselbe Fahrt darf nie zweimal zaehlen (§15.1) — sonst waeren XP und
+    #: Formkurve per Mehrfach-Upload erschleichbar (§3: unkaeuflich). Die
+    #: Anwendung prueft vorher und antwortet freundlich mit 409; diese
+    #: Constraints sind der Riegel dahinter, der auch bei zwei gleichzeitigen
+    #: Uploads haelt. Namen explizit, weil SQLite sie im Batch-Modus braucht.
+    __table_args__ = (
+        UniqueConstraint("user_id", "file_hash", name="uq_rides_user_file_hash"),
+        UniqueConstraint("user_id", "start_time", name="uq_rides_user_start_time"),
+    )
+
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     source_format: Mapped[str] = mapped_column(String(8))
+    #: SHA-256 der hochgeladenen Rohdatei (Hex) — faengt die exakt gleiche Datei.
+    #: Dieselbe Fahrt aus anderer Quelle (Komoot-GPX vs. BSC300T-FIT) hat einen
+    #: anderen Hash, aber dieselbe Startzeit; darum beide Constraints (§15.1).
+    #: None fuer Fahrten, die vor der Einfuehrung verbucht wurden.
+    file_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     start_time: Mapped[datetime]  # UTC (naiv gespeichert)
     duration_s: Mapped[float]
     distance_m: Mapped[float]

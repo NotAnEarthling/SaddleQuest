@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import tempfile
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from ..adapters.overpass import fetch_ways
@@ -53,6 +55,29 @@ def physics_params_for(user: UserRow) -> PhysicsParams:
     )
 
 
+def _naive_utc(moment: datetime) -> datetime:
+    """Zeitzonenbewusst -> naives UTC, so wie die DB es speichert (models.py).
+
+    Die Parser liefern aware-Zeiten, die Spalte `rides.start_time` ist
+    zeitzonenlos. SQLite wirft die Zone beim Schreiben stillschweigend weg —
+    beim Zurücklesen kommt ein naives Datum. Ein Vergleich `aware == naive` ist
+    in Python NIE wahr, die Dubletten-Prüfung liefe also immer ins Leere.
+    Darum hier einmal sauber umrechnen, statt sich auf das Verhalten des
+    Dialekts zu verlassen (Postgres reagiert darauf anders als SQLite).
+    """
+    if moment.tzinfo is None:
+        return moment
+    return moment.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+class DuplicateRideError(Exception):
+    """Diese Fahrt ist schon verbucht (§15.1).
+
+    Bewusst KEIN ValueError: Die Datei ist nicht ungültig, sie ist bloß nicht
+    neu. Die API macht daraus 409 (Conflict) statt 422.
+    """
+
+
 def process_upload(
     user: UserRow,
     filename: str,
@@ -65,12 +90,21 @@ def process_upload(
     Score wird gegen die FTP inkl. dieser Fahrt gerechnet (beim Onboarding
     gibt es noch keine ältere Schwelle). None, solange keine 5-Min-Anstrengung
     existiert.
+
+    Wirft DuplicateRideError, wenn die Fahrt schon verbucht ist (§15.1).
     """
     suffix = Path(filename or "").suffix.lower()
     if suffix not in (".gpx", ".fit", ".tcx"):
         raise ValueError(
             f"Nicht unterstütztes Dateiformat: {suffix!r} (erwartet .gpx, .fit oder .tcx)"
         )
+
+    # Stufe 1: identische Datei. Der Hash kostet nichts und braucht kein Parsen —
+    # der billigste Abbruch, bevor irgendeine Arbeit anfällt.
+    file_hash = hashlib.sha256(data).hexdigest()
+    existing_rides = list(user.rides)
+    if any(r.file_hash == file_hash for r in existing_rides):
+        raise DuplicateRideError("Diese Datei wurde bereits hochgeladen.")
 
     tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
     try:
@@ -79,6 +113,16 @@ def process_upload(
         ride = parse_ride(tmp.name)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
+
+    # Stufe 2: dieselbe Fahrt aus anderer Quelle (Komoot-GPX vs. BSC300T-FIT) —
+    # andere Bytes, gleiche Startzeit. Vor dem OSM-Abgleich prüfen: der ist auf
+    # dem Pi der teuerste Teil (Minuten), und für eine Dublette wäre er umsonst.
+    start_time = _naive_utc(ride.start_time)
+    if any(r.start_time == start_time for r in existing_rides):
+        raise DuplicateRideError(
+            "Diese Fahrt ist bereits verbucht (gleiche Startzeit) — "
+            "vermutlich dieselbe Ausfahrt aus einer anderen Quelle."
+        )
 
     points = ride.points
     times = [p.time for p in points]
@@ -124,16 +168,16 @@ def process_upload(
         best_effort_w(hr_vals, times, BEST_EFFORT_LONG_WINDOW_S) if hr_vals is not None else None
     )
 
-    # Bestands-Fahrten VOR dem Anlegen der neuen Zeile lesen — sonst löst der
-    # Lazy-Load ein Autoflush mit der noch nicht persistierten Zeile aus.
-    existing_rides = list(user.rides)
-
+    # `existing_rides` wurde oben für die Dubletten-Prüfung gelesen — und muss
+    # ohnehin VOR dem Anlegen der neuen Zeile stehen, sonst löst der Lazy-Load
+    # ein Autoflush mit der noch nicht persistierten Zeile aus.
     row = RideRow(
         user=user,
         name=ride.name,
         source_format=ride.source_format or suffix.lstrip("."),
+        file_hash=file_hash,
         score_source=score_source,
-        start_time=ride.start_time,
+        start_time=start_time,
         duration_s=ride.duration.total_seconds(),
         distance_m=track_distance_m(points),
         best_5min_w=best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S),

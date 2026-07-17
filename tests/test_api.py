@@ -72,9 +72,14 @@ def _long_gpx_bytes(
     return gpx.encode("utf-8")
 
 
-def _power_gpx_bytes(duration_s: int = 1500, step_s: int = 10, watts: float = 200.0) -> bytes:
+def _power_gpx_bytes(
+    duration_s: int = 1500,
+    step_s: int = 10,
+    watts: float = 200.0,
+    start: datetime | None = None,
+) -> bytes:
     """Synthetische Fahrt MIT Powermeter: konstante Watt in den GPX-Extensions."""
-    t0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    t0 = start or datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
     trkpts = []
     for i in range(duration_s // step_s + 1):
         lat = 52.0 + i * 0.0005
@@ -91,9 +96,14 @@ def _power_gpx_bytes(duration_s: int = 1500, step_s: int = 10, watts: float = 20
     return gpx.encode("utf-8")
 
 
-def _hr_gpx_bytes(duration_s: int = 1500, step_s: int = 10, bpm: int = 150) -> bytes:
+def _hr_gpx_bytes(
+    duration_s: int = 1500,
+    step_s: int = 10,
+    bpm: int = 150,
+    start: datetime | None = None,
+) -> bytes:
     """Synthetische Fahrt MIT Herzfrequenz (Brustgurt), aber OHNE Powermeter."""
-    t0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    t0 = start or datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
     trkpts = []
     for i in range(duration_s // step_s + 1):
         lat = 52.0 + i * 0.0005
@@ -236,7 +246,14 @@ def test_kurze_hf_fahrt_faellt_ehrlich_auf_gps_zurueck(client):
     user = _create_user(client)
     long_ride = _upload(client, user["id"], "lang.gpx", _long_gpx_bytes())
     assert long_ride.status_code == 201  # liefert die FTP
-    short_hr = _upload(client, user["id"], "kurz.gpx", _hr_gpx_bytes(duration_s=300))
+    # Anderer Tag: zwei Fahrten desselben Nutzers koennen nie gleichzeitig
+    # starten — die Dubletten-Pruefung (§15.1) wuerde das zu Recht ablehnen.
+    short_hr = _upload(
+        client,
+        user["id"],
+        "kurz.gpx",
+        _hr_gpx_bytes(duration_s=300, start=datetime(2026, 7, 2, 10, 0, 0, tzinfo=timezone.utc)),
+    )
     assert short_hr.status_code == 201
     assert short_hr.json()["score_source"] == "gps"
 
@@ -286,8 +303,15 @@ def test_rpe_kalibriert_die_coaching_last(client):
 
     # Drei beantwortete Fahrten, alle „viel härter erlebt als geschätzt":
     # Faktor steigt (geklammert), XP bleiben unangetastet (§5 „sinkt nie").
-    for _ in range(2):
-        extra = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
+    # Gleiche Runde an verschiedenen Tagen — identisch waere eine Dublette (§15.1),
+    # und identische Scores braucht die XP-Behauptung unten trotzdem.
+    for tag in (2, 3):
+        extra = _upload(
+            client,
+            user["id"],
+            "training.gpx",
+            _long_gpx_bytes(start=datetime(2026, 7, tag, 10, 0, 0, tzinfo=timezone.utc)),
+        ).json()
         client.patch(f"/users/{user['id']}/rides/{extra['id']}/rpe", json={"rpe": 10})
     status = client.get(f"/users/{user['id']}/status").json()
     assert 1.0 < status["rpe_calibration"] <= 1.2
@@ -387,6 +411,65 @@ def test_alte_fahrt_spiegel_zeigt_erholung_statt_ermuedung(client):
     assert quests["daily"]["quest_type"] != "recovery"
 
 
+# --- Dubletten (§15.1) ---------------------------------------------------------------
+
+
+def test_gleiche_datei_zweimal_wird_abgelehnt(client):
+    """Zweimal dieselbe Fahrt = doppelte XP — das waere §3 (Leistung unkaeuflich)."""
+    user = _create_user(client)
+    data = _long_gpx_bytes()
+    assert _upload(client, user["id"], "tour.gpx", data).status_code == 201
+
+    zweiter = _upload(client, user["id"], "tour.gpx", data)
+    assert zweiter.status_code == 409  # nicht 422: die Datei ist nicht kaputt
+    assert "bereits hochgeladen" in zweiter.json()["detail"]
+    assert len(client.get(f"/users/{user['id']}/rides").json()) == 1
+
+
+def test_umbenannte_datei_wird_auch_abgelehnt(client):
+    """Der Hash haengt am Inhalt, nicht am Dateinamen."""
+    user = _create_user(client)
+    data = _long_gpx_bytes()
+    assert _upload(client, user["id"], "tour.gpx", data).status_code == 201
+    assert _upload(client, user["id"], "ganz_andere.gpx", data).status_code == 409
+
+
+def test_gleiche_fahrt_aus_anderer_quelle_wird_abgelehnt(client):
+    """Der Fall, den der Hash NICHT faengt (§15.1, Stufe 2).
+
+    Dieselbe Ausfahrt einmal als Komoot-GPX, einmal vom BSC300T exportiert:
+    andere Bytes (hier: andere Laenge/Schrittweite), gleiche Startzeit.
+    """
+    user = _create_user(client)
+    start = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    assert _upload(client, user["id"], "komoot.gpx", _long_gpx_bytes(start=start)).status_code == 201
+
+    anders = _long_gpx_bytes(duration_s=1800, step_s=5, start=start)
+    zweiter = _upload(client, user["id"], "bsc300t.gpx", anders)
+    assert zweiter.status_code == 409
+    assert "gleiche Startzeit" in zweiter.json()["detail"]
+    assert len(client.get(f"/users/{user['id']}/rides").json()) == 1
+
+
+def test_verschiedene_fahrten_bleiben_erlaubt(client):
+    """Der Schutz darf echte Fahrten nicht blockieren."""
+    user = _create_user(client)
+    erste = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    zweite = datetime(2026, 7, 2, 10, 0, 0, tzinfo=timezone.utc)
+    assert _upload(client, user["id"], "mo.gpx", _long_gpx_bytes(start=erste)).status_code == 201
+    assert _upload(client, user["id"], "di.gpx", _long_gpx_bytes(start=zweite)).status_code == 201
+    assert len(client.get(f"/users/{user['id']}/rides").json()) == 2
+
+
+def test_dubletten_gelten_pro_nutzer(client):
+    """Zwei Menschen duerfen dieselbe Tour fahren — der Schutz ist persoenlich."""
+    user_a = _create_user(client)
+    user_b = client.post("/users", json=dict(NILS, name="Andere")).json()
+    data = _long_gpx_bytes()
+    assert _upload(client, user_a["id"], "tour.gpx", data).status_code == 201
+    assert _upload(client, user_b["id"], "tour.gpx", data).status_code == 201
+
+
 # --- Erkundungs-Quests (§10 Typ 4) --------------------------------------------------
 
 
@@ -432,8 +515,15 @@ def test_neuer_schotter_wird_gezaehlt_und_in_der_historie_gemerkt(client, monkey
     assert first["new_gravel_m"] > 300  # ~8 km Schotter, klar über der Schwelle
     assert first["surface_shares"].get("gravel_compacted", 0) > 0.9
 
-    # Zweite Fahrt über exakt dieselbe Straße: die Historie greift, nichts Neues.
-    second = _upload_osm(client, user["id"], "nochmal.gpx", _long_gpx_bytes()).json()
+    # Zweite Fahrt über exakt dieselbe Straße, anderer Tag: die Historie greift,
+    # nichts Neues. (Dieselbe Datei nochmal waere eine Dublette, §15.1 — hier
+    # geht es um dieselbe STRECKE, nicht dieselbe Fahrt.)
+    second = _upload_osm(
+        client,
+        user["id"],
+        "nochmal.gpx",
+        _long_gpx_bytes(start=datetime(2026, 7, 2, 10, 0, 0, tzinfo=timezone.utc)),
+    ).json()
     assert second["new_gravel_m"] == 0.0
 
     # Der Quest-Endpoint spiegelt Historie + letzten Fund.
