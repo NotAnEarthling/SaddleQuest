@@ -12,6 +12,48 @@ from .schemas import FocusIn, QuestsOut, RideOut, RpeIn, StatusOut, UserCreate, 
 
 router = APIRouter()
 
+#: Größte akzeptierte Upload-Datei [Bytes].
+#:
+#: Gemessen, nicht geraten: Eine echte 724-KB-Komoot-GPX (5445 Punkte) belegt
+#: beim Parsen ~14 MB — Faktor ~20 zwischen Datei und Arbeitsspeicher. Der Pi 3
+#: B+ hat 1 GB RAM für Postgres, Backend und nginx zusammen; nginx' bisheriges
+#: `client_max_body_size 32m` entspräche also ~630 MB Spitze und risse den
+#: Stack mit — ganz ohne Angreifer, eine lange Tour würde reichen.
+#:
+#: 16 MB sind bei ~136 Byte je Trackpunkt rund 32 Stunden 1-Hz-Aufzeichnung,
+#: also jede reale Einzelfahrt bis weit ins Ultra-Format hinein (die größte
+#: echte Datei im Projekt: 724 KB). Spitze dabei ~320 MB: eng, aber überlebbar.
+#: nginx deckelt denselben Wert an der Kante — dort kostet die Ablehnung nichts,
+#: weil der Körper gar nicht erst bis Python durchkommt. Die Grenze hier gilt
+#: für den Dev-Server und jeden Weg, der nginx nicht durchläuft.
+MAX_UPLOAD_BYTES = 16 * 1024 * 1024
+
+_UPLOAD_CHUNK_BYTES = 1024 * 1024
+
+
+async def _read_limited(file: UploadFile) -> bytes:
+    """Liest die hochgeladene Datei, bricht oberhalb von MAX_UPLOAD_BYTES ab.
+
+    Stückweise statt `await file.read()` am Stück: Sonst läge die Datei
+    vollständig im Speicher, bevor die Grenze überhaupt geprüft werden könnte.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    while chunk := await file.read(_UPLOAD_CHUNK_BYTES):
+        total += len(chunk)
+        if total > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    f"Die Datei ist größer als {MAX_UPLOAD_BYTES // 1024 // 1024} MB. "
+                    "Das reicht für jede reale Ausfahrt — sieht die Datei richtig "
+                    "aus, exportiere sie bitte als einzelne Fahrt statt als "
+                    "gesammelte Historie."
+                ),
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
 
 def _user_or_404(session: Session, user_id: int) -> User:
     user = session.get(User, user_id)
@@ -64,7 +106,7 @@ async def upload_ride(
     session: Session = Depends(get_session),
 ) -> Ride:
     user = _user_or_404(session, user_id)
-    data = await file.read()
+    data = await _read_limited(file)
     try:
         ride = services.process_upload(
             user,
@@ -76,6 +118,10 @@ async def upload_ride(
     except services.DuplicateRideError as err:
         # 409, nicht 422: die Datei ist nicht kaputt, sie ist nur nicht neu (§15.1).
         raise HTTPException(status_code=409, detail=str(err)) from err
+    except services.NonCyclingActivityError as err:
+        # 422, nicht 409: die Datei ist neu und wohlgeformt — sie ist bloß keine
+        # Radfahrt (§3). Kein Zustandskonflikt, sondern falscher Inhalt.
+        raise HTTPException(status_code=422, detail=str(err)) from err
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
     session.add(ride)

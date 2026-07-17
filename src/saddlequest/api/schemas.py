@@ -43,6 +43,12 @@ class RideOut(BaseModel):
     id: int
     name: str | None
     source_format: str
+    #: Sportart, wie die Datei sie deklarierte (Rohwert, z. B. "racebike");
+    #: null = keine Angabe oder unbekanntes Vokabular, als Rad durchgewunken.
+    #: Nicht-Rad wird gar nicht erst verbucht (§3). Bewusst nicht im Spiegel
+    #: gezeigt — der Wert dient der Prüfung, ob die Annahme „Unbekanntes ist
+    #: Rad" in freier Wildbahn trägt (§21), nicht dem Nutzer.
+    sport: str | None
     start_time: datetime
     duration_s: float
     distance_m: float

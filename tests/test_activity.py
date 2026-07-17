@@ -118,7 +118,9 @@ def test_wanderung_wird_am_tempo_erkannt():
     reason = non_cycling_reason(ride)
     assert reason is not None
     assert "schnellsten Minute" in reason
-    assert "5.4 km/h" in reason  # der gemessene Wert steht im Text (§16)
+    # Der gemessene Wert steht im Text (§16: Standardwerte einsehbar), und zwar
+    # mit deutschem Dezimalkomma.
+    assert "5,4 km/h" in reason
 
 
 def test_echte_fahrt_kommt_durch():

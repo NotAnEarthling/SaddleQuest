@@ -58,6 +58,18 @@ class Ride(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     source_format: Mapped[str] = mapped_column(String(8))
+    #: Sportart, wie die Datei sie deklarierte — ROHWERT, unnormalisiert
+    #: ("racebike", "mtb_easy", "Biking", "cycling"). None = die Datei sagte
+    #: nichts, oder die Fahrt wurde vor der Einführung verbucht.
+    #: Warum überhaupt speichern, wo Nicht-Rad doch abgelehnt wird (§3,
+    #: core/activity.py)? Weil die Spalte nicht konstant ist: Ihr dritter
+    #: Zustand — NULL, also „unbekanntes Vokabular durchgewunken" — ist die
+    #: einzige Datenbasis, um zu prüfen, ob die Annahme „Unbekanntes ist Rad"
+    #: in freier Wildbahn trägt. Ohne sie ließe sich die Stichwortliste nur
+    #: blind erweitern (§21: Feinjustierung mit echten Nutzerdaten). Später
+    #: zugleich das E-Bike-Signal (Komoot "e_racebike", Strava "EBikeRide"),
+    #: das §8/§13 für die eigene Liga brauchen.
+    sport: Mapped[str | None] = mapped_column(String(32), nullable=True)
     #: SHA-256 der hochgeladenen Rohdatei (Hex) — faengt die exakt gleiche Datei.
     #: Dieselbe Fahrt aus anderer Quelle (Komoot-GPX vs. BSC300T-FIT) hat einen
     #: anderen Hash, aber dieselbe Startzeit; darum beide Constraints (§15.1).

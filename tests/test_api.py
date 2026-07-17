@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from saddlequest.api import create_app
+from saddlequest.api.routes import MAX_UPLOAD_BYTES
 from saddlequest.core.constants import ONBOARDING_RIDES, Surface
 from saddlequest.core.surfaces import SurfaceWay
 from saddlequest.db.migrate import upgrade_head
@@ -710,3 +711,125 @@ def test_nachgereichte_aeltere_fahrt_bekommt_ihr_neuland(client, monkeypatch):
     per_id = {r["id"]: r for r in client.get(f"/users/{user['id']}/rides").json()}
     assert per_id[mai_ride["id"]]["new_gravel_m"] > 300
     assert per_id[juni_ride["id"]]["new_gravel_m"] == 0.0
+
+
+# --- Nicht-Rad wird abgelehnt (§3 „ehrlicher Spiegel") -------------------------
+
+
+def _langsam_gpx_bytes(
+    duration_s: int = 2040,
+    step_s: int = 10,
+    speed_mps: float = 1.4,
+    trk_type: str | None = None,
+    start: datetime | None = None,
+) -> bytes:
+    """Wanderung: 34 Minuten bei ~5 km/h — genau der Fall, der als Fahrt durchkam.
+
+    `trk_type` setzt <trk><type> (Komoot-Sportart); None laesst es weg und
+    zwingt damit den Tempo-Riegel, allein zu entscheiden.
+    """
+    t0 = start or datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
+    step_deg = speed_mps * step_s / 111_320.0
+    trkpts = []
+    for i in range(duration_s // step_s + 1):
+        lat = 52.0 + i * step_deg
+        stamp = (t0 + timedelta(seconds=i * step_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        trkpts.append(
+            f'<trkpt lat="{lat:.6f}" lon="13.0"><ele>30.0</ele><time>{stamp}</time></trkpt>'
+        )
+    typ = f"<type>{trk_type}</type>" if trk_type else ""
+    gpx = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">'
+        f"<trk><name>Wanderung</name>{typ}<trkseg>{''.join(trkpts)}</trkseg></trk></gpx>"
+    )
+    return gpx.encode("utf-8")
+
+
+def test_deklarierte_wanderung_wird_abgelehnt(client):
+    user = _create_user(client)
+    response = _upload(client, user["id"], "wanderung.gpx", _langsam_gpx_bytes(trk_type="hike"))
+    # 422, nicht 409: die Datei ist neu und wohlgeformt, nur inhaltlich falsch.
+    assert response.status_code == 422
+    assert "hike" in response.json()["detail"]
+
+
+def test_wanderung_ohne_sportart_wird_am_tempo_erkannt(client):
+    # Die Luecke des offenen Vokabulars: GPX ohne <type>. Nur die Physik bleibt.
+    user = _create_user(client)
+    response = _upload(client, user["id"], "wanderung.gpx", _langsam_gpx_bytes())
+    assert response.status_code == 422
+    assert "km/h" in response.json()["detail"]
+
+
+def test_abgelehnte_wanderung_wird_gar_nicht_verbucht(client):
+    # Der eigentliche Bug: Die Wanderung bestand eine der drei Pruefungsrunden
+    # (§7) — 34 Minuten reichen fuers 20-Min-Fenster, also lieferte sie einen
+    # best_20min_w und galt als qualifiziert. Jetzt existiert sie erst gar nicht.
+    user = _create_user(client)
+    _upload(client, user["id"], "wanderung.gpx", _langsam_gpx_bytes(trk_type="hike"))
+    assert client.get(f"/users/{user['id']}/rides").json() == []
+    assert client.get(f"/users/{user['id']}/status").json()["ride_count"] == 0
+
+
+def test_wanderung_verbrennt_kein_neuland(client, monkeypatch):
+    # §10 Typ 4: Zu Fuss begangene Zellen wuerden dauerhaft in
+    # user.explored_cells landen — auch fuer spaetere echte Fahrten. Die
+    # Ablehnung muss VOR jeder Nebenwirkung greifen, nicht erst danach.
+    monkeypatch.setattr(
+        "saddlequest.api.services.fetch_ways", lambda points, cache_dir: _gravel_ways()
+    )
+    user = _create_user(client)
+    antwort = client.post(
+        f"/users/{user['id']}/rides",
+        params={"use_osm": "true"},
+        files={
+            "file": (
+                "wanderung.gpx",
+                _langsam_gpx_bytes(trk_type="hike"),
+                "application/octet-stream",
+            )
+        },
+    )
+    assert antwort.status_code == 422
+    # Danach eine echte Fahrt auf demselben Terrain: Sie muss das Neuland
+    # bekommen — die Wanderung darf es ihr nicht weggenommen haben.
+    fahrt = _upload_osm(client, user["id"], "echt.gpx", _long_gpx_bytes()).json()
+    assert fahrt["new_gravel_m"] > 300
+
+
+def test_echte_fahrt_behaelt_ihre_sportart(client):
+    user = _create_user(client)
+    daten = _long_gpx_bytes().replace(
+        b"<trk><name>Synthetik</name>", b"<trk><name>Synthetik</name><type>racebike</type>"
+    )
+    ride = _upload(client, user["id"], "tour.gpx", daten).json()
+    assert ride["sport"] == "racebike"
+
+
+def test_fahrt_ohne_sportart_kommt_durch(client):
+    # Unbekannt/keine Angabe + plausibles Tempo -> annehmen, sport bleibt null.
+    user = _create_user(client)
+    ride = _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).json()
+    assert ride["sport"] is None
+
+
+def test_zu_grosse_datei_wird_abgelehnt(client, monkeypatch):
+    # Grenze heruntergesetzt statt 16 MB durch den TestClient zu schieben: Die
+    # Mechanik ist dieselbe, der echte Wert ist in routes.py hergeleitet.
+    monkeypatch.setattr("saddlequest.api.routes.MAX_UPLOAD_BYTES", 1024)
+    user = _create_user(client)
+    response = _upload(client, user["id"], "riesig.gpx", b"x" * 2048)
+    assert response.status_code == 413
+
+
+def test_datei_an_der_groessengrenze_kommt_durch(client, monkeypatch):
+    monkeypatch.setattr("saddlequest.api.routes.MAX_UPLOAD_BYTES", len(_long_gpx_bytes()))
+    user = _create_user(client)
+    assert _upload(client, user["id"], "gerade_so.gpx", _long_gpx_bytes()).status_code == 201
+
+
+def test_groessengrenze_ist_gesetzt():
+    # Haelt den Wert an die Herleitung: ~20x RAM-Verstaerkung beim Parsen, 1 GB
+    # auf dem Pi. Muss zu client_max_body_size in frontend/nginx.conf passen.
+    assert MAX_UPLOAD_BYTES == 16 * 1024 * 1024

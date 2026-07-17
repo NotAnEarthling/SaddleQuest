@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from ..adapters.overpass import fetch_ways
+from ..core.activity import non_cycling_reason
 from ..core.classification import classify_form_stufe, classify_sub_stufe, graded_wkg
 from ..core.constants import (
     BEST_EFFORT_LONG_WINDOW_S,
@@ -125,6 +126,23 @@ class DuplicateRideError(Exception):
     """
 
 
+class NonCyclingActivityError(Exception):
+    """Die Datei ist eine Aktivität, aber keine Radfahrt (§3, core/activity.py).
+
+    Ablehnen statt annehmen-und-ausschließen — anders als bei zu kurzen
+    Fahrten. Eine 10-Minuten-Runde ist echtes Fahren (§5) und wird nur von der
+    Einstufung ausgenommen (`qualifying_rides`), behält aber alles andere.
+    Für eine Wanderung gibt es diesen Mittelweg nicht: Sie müsste aus
+    Einstufung, FTP, Effort-Score, Skillpunkten, Formkurve, Wochen-Quest UND
+    Erkundung heraus — was übrig bliebe, wäre eine Zeile ohne Aussage, und
+    jede dieser Ausschluss-Stellen wäre eine, die man künftig vergessen kann.
+
+    KEIN 409 wie bei der Dublette: „Conflict" hieße, es kollidiert mit
+    vorhandenem Zustand. Diese Datei ist wohlgeformt und neu — sie ist bloß
+    inhaltlich nicht das, was Saddlequest verbucht. Die API macht daraus 422.
+    """
+
+
 def process_upload(
     user: UserRow,
     filename: str,
@@ -138,7 +156,8 @@ def process_upload(
     gibt es noch keine ältere Schwelle). None, solange keine 5-Min-Anstrengung
     existiert.
 
-    Wirft DuplicateRideError, wenn die Fahrt schon verbucht ist (§15.1).
+    Wirft DuplicateRideError, wenn die Fahrt schon verbucht ist (§15.1),
+    und NonCyclingActivityError, wenn es gar keine Radfahrt ist (§3).
     """
     suffix = Path(filename or "").suffix.lower()
     if suffix not in (".gpx", ".fit", ".tcx"):
@@ -160,6 +179,15 @@ def process_upload(
         ride = parse_ride(tmp.name)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
+
+    # Ist das überhaupt eine Radfahrt? Vor allem anderen nach dem Parsen: „das
+    # ist kein Radfahren" ist eine grundsätzlichere Aussage als „das kenne ich
+    # schon", und der teure OSM-Abgleich wäre für eine Wanderung ohnehin
+    # verschwendet. Nebenwirkungen (explored_cells!) dürfen davor nicht
+    # passieren — zu Fuß entdecktes Terrain bliebe sonst dauerhaft verbrannt.
+    reason = non_cycling_reason(ride)
+    if reason is not None:
+        raise NonCyclingActivityError(reason)
 
     # Stufe 2: dieselbe Fahrt aus anderer Quelle (Komoot-GPX vs. BSC300T-FIT) —
     # andere Bytes, gleiche Startzeit. Vor dem OSM-Abgleich prüfen: der ist auf
@@ -222,6 +250,7 @@ def process_upload(
         user=user,
         name=ride.name,
         source_format=ride.source_format or suffix.lstrip("."),
+        sport=ride.sport,
         file_hash=file_hash,
         score_source=score_source,
         start_time=start_time,

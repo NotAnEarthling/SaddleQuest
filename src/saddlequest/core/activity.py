@@ -148,10 +148,11 @@ def non_cycling_reason(ride: Ride) -> str | None:
 
     best = best_minute_speed_mps(ride.points)
     if best is not None and best < CYCLING_MIN_BEST_MINUTE_MPS:
+        kmh = f"{best * 3.6:.1f}".replace(".", ",")  # deutsches Dezimalkomma
         return (
-            f"Die Aktivität kommt in ihrer schnellsten Minute auf "
-            f"{best * 3.6:.1f} km/h — das ist Schrittgeschwindigkeit, kein "
-            "Radfahren. Sieht nach einer Wanderung oder einem Lauf aus; als "
-            "Fahrt verbucht würde sie deine Einstufung verfälschen."
+            f"Die Aktivität kommt in ihrer schnellsten Minute auf {kmh} km/h — "
+            "das ist Schrittgeschwindigkeit, kein Radfahren. Sieht nach einer "
+            "Wanderung oder einem Lauf aus; als Fahrt verbucht würde sie deine "
+            "Einstufung verfälschen."
         )
     return None
