@@ -8,16 +8,25 @@ export interface User {
   bike_type: string;
   sex: string;
   birth_year: number;
-  // Fokus-Deklaration (§12); wird nach dem Anlegen im Spiegel gewählt.
+  // Fokus-Deklaration (§12): der Wunsch, nicht die Messung. Lenkt nur, welche
+  // Quests kommen — nie das Auto-Skilling.
   focus: string | null;
 }
 
-export type NewUser = Omit<User, "id" | "focus">;
+export type NewUser = Omit<User, "id" | "focus"> & {
+  // Optional schon beim Anlegen: Der Wunsch ist da, bevor die erste Fahrt
+  // hochgeladen ist. Wirkt aber erst NACH der Aufnahmeprüfung (§7) — deren
+  // Quest ist fix, damit die Einstufung vergleichbar bleibt.
+  focus?: string | null;
+};
 
 export interface Ride {
   id: number;
   name: string | null;
   source_format: string;
+  // Sportart laut Datei (Rohwert, z. B. "racebike"); null = keine Angabe oder
+  // unbekanntes Vokabular. Nicht-Rad wird gar nicht erst verbucht (§3).
+  sport: string | null;
   start_time: string;
   duration_s: number;
   distance_m: number;
@@ -61,9 +70,15 @@ export interface Status {
   xp_for_next_level: number;
   // RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral.
   rpe_calibration: number;
-  // Auto-Skilling (§12): Gesamt-Skillpunkte je Tree + erklärter Fokus.
+  // Auto-Skilling (§12): Gesamt-Skillpunkte je Tree. GEMESSEN, nicht gewählt —
+  // Punkte fließen dahin, wo echte Arbeit erbracht wurde.
   skills: Record<string, number>;
+  // Erklärter Fokus (§12): der Wunsch. null = nicht festgelegt.
   focus: string | null;
+  // Wohin die Arbeit bisher floss — als Vorschlag, damit statt eines leeren
+  // Formulars etwas dasteht. Beobachtung, keine Vorschrift; null, solange es
+  // nichts zu beobachten gibt.
+  suggested_focus: string | null;
 }
 
 export interface DailyQuest {

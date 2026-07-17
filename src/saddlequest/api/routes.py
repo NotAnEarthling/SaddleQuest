@@ -71,6 +71,8 @@ def create_user(payload: UserCreate, session: Session = Depends(get_session)) ->
         bike_type=payload.bike_type.value,
         sex=payload.sex.value,
         birth_year=payload.birth_year,
+        # Optional (§12): Wer sich noch nicht festlegen will, faengt ohne an.
+        focus=payload.focus.value if payload.focus else None,
     )
     session.add(user)
     session.commit()

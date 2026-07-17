@@ -6,7 +6,12 @@ import pytest
 
 from saddlequest.core.constants import GRAVITY_MPS2, SkillTree
 from saddlequest.core.models import TrackPoint
-from saddlequest.core.skills import skill_points, skill_shares, total_ascent_m
+from saddlequest.core.skills import (
+    skill_points,
+    skill_shares,
+    suggested_focus,
+    total_ascent_m,
+)
 
 T0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
 
@@ -113,3 +118,38 @@ def test_skillpunkte_verteilen_den_effort_score():
     assert points[SkillTree.SPRINTER] == pytest.approx(8.0)
     assert points[SkillTree.ROULEUR] == pytest.approx(48.0)
     assert sum(points.values()) == pytest.approx(80.0)
+
+
+# --- Fokus-Vorschlag (§12) -----------------------------------------------------
+
+
+def test_vorschlag_ist_der_staerkste_tree():
+    # Nils' echte Runden: flach, gleichmaessig -> Rouleur dominiert deutlich.
+    punkte = {SkillTree.CLIMBER: 12.0, SkillTree.SPRINTER: 8.0, SkillTree.ROULEUR: 44.0}
+    assert suggested_focus(punkte) is SkillTree.ROULEUR
+
+
+def test_vorschlag_ist_nicht_die_schwaeche():
+    # Welche Schwaeche man abstellen will, ist ein Wunsch — den misst niemand.
+    # Der Vorschlag beobachtet die Neigung, er erzieht nicht.
+    punkte = {SkillTree.CLIMBER: 50.0, SkillTree.SPRINTER: 1.0, SkillTree.ROULEUR: 3.0}
+    assert suggested_focus(punkte) is SkillTree.CLIMBER
+
+
+def test_ohne_fahrten_kein_vorschlag():
+    # Frischer Account: nichts beobachtet -> nichts vorschlagen (kein Raten).
+    punkte = {SkillTree.CLIMBER: 0.0, SkillTree.SPRINTER: 0.0, SkillTree.ROULEUR: 0.0}
+    assert suggested_focus(punkte) is None
+    assert suggested_focus({}) is None
+
+
+def test_gleichstand_bleibt_deterministisch():
+    # Sonst spraenge der Vorschlag bei jedem Aufruf — der Nutzer haelt das fuer
+    # einen Fehler, nicht fuer eine Beobachtung.
+    punkte = {SkillTree.CLIMBER: 10.0, SkillTree.SPRINTER: 10.0, SkillTree.ROULEUR: 10.0}
+    assert suggested_focus(punkte) is SkillTree.CLIMBER
+    assert suggested_focus(punkte) is SkillTree.CLIMBER
+
+
+def test_fehlende_trees_stuerzen_nicht_ab():
+    assert suggested_focus({SkillTree.SPRINTER: 5.0}) is SkillTree.SPRINTER

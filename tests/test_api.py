@@ -833,3 +833,61 @@ def test_groessengrenze_ist_gesetzt():
     # Haelt den Wert an die Herleitung: ~20x RAM-Verstaerkung beim Parsen, 1 GB
     # auf dem Pi. Muss zu client_max_body_size in frontend/nginx.conf passen.
     assert MAX_UPLOAD_BYTES == 16 * 1024 * 1024
+
+
+# --- Fokus (§12): Wunsch, nicht Messung ----------------------------------------
+
+
+def test_fokus_beim_anlegen_moeglich(client):
+    # Der Wunsch ist da, bevor die erste Fahrt hochgeladen ist.
+    response = client.post("/users", json={**NILS, "focus": "rouleur"})
+    assert response.status_code == 201
+    assert response.json()["focus"] == "rouleur"
+
+
+def test_fokus_beim_anlegen_optional(client):
+    # Niemand muss sich festlegen, um anzufangen — NILS traegt kein focus-Feld.
+    response = client.post("/users", json=NILS)
+    assert response.status_code == 201
+    assert response.json()["focus"] is None
+
+
+def test_unbekannter_fokus_beim_anlegen_abgelehnt(client):
+    antwort = client.post("/users", json={**NILS, "focus": "grundausdauer"})
+    assert antwort.status_code == 422
+
+
+def test_frischer_account_bekommt_keinen_vorschlag(client):
+    # Nichts beobachtet -> nichts vorschlagen. Kein Raten (§3).
+    user = _create_user(client)
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["focus"] is None
+    assert status["suggested_focus"] is None
+
+
+def test_vorschlag_folgt_den_fahrten(client):
+    # Flache, gleichmaessige Synthetik-Runde: die Arbeit landet ueberwiegend im
+    # Rouleur-Tree — also schlaegt die App genau den vor.
+    user = _create_user(client)
+    _upload(client, user["id"], "flach.gpx", _long_gpx_bytes())
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["suggested_focus"] == "rouleur"
+    assert status["focus"] is None  # Der Vorschlag SETZT nichts.
+
+
+def test_vorschlag_ueberstimmt_nicht_den_wunsch(client):
+    # Wer Bergziege werden will, bleibt Bergziege — auch wenn er flach faehrt.
+    user = _create_user(client)
+    _upload(client, user["id"], "flach.gpx", _long_gpx_bytes())
+    client.patch(f"/users/{user['id']}/focus", json={"focus": "climber"})
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["focus"] == "climber"
+    assert status["suggested_focus"] == "rouleur"  # Beobachtung bleibt ehrlich
+
+
+def test_fokus_aendert_die_aufnahmepruefung_nicht(client):
+    # §7: Die Pruefungs-Quest ist fix, damit die Einstufung vergleichbar bleibt.
+    # Der Fokus wird gespeichert, wirkt aber erst danach — die UI muss das sagen.
+    user = client.post("/users", json={**NILS, "focus": "climber"}).json()
+    quest = client.get(f"/users/{user['id']}/quests/today").json()["daily"]
+    assert quest["quest_type"] == "onboarding"

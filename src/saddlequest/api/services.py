@@ -42,7 +42,7 @@ from ..core.progression import character_progress
 from ..core.quests import daily_quest, exploration_quest, weekly_progress, weekly_quest
 from ..core.rpe import calibration_factor, srpe_score
 from ..core.sensors import has_usable_power, recorded_power_w
-from ..core.skills import skill_points, skill_shares
+from ..core.skills import skill_points, skill_shares, suggested_focus
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
@@ -378,6 +378,9 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         "rpe_calibration": calibration,
         "skills": _skill_totals(rides),
         "focus": user.focus,
+        # Vorschlag statt leerem Formular (§12): wohin die Arbeit bisher floss.
+        # Beobachtung, keine Vorschrift — der Nutzer überstimmt sie jederzeit.
+        "suggested_focus": _suggested_focus(rides),
     }
 
     # Die gemessene Schwelle ist ab der ersten Fahrt ehrlich zeigbar — sie ist
@@ -487,6 +490,13 @@ def _skill_totals(rides: Sequence[RideRow]) -> dict[str, float]:
             if tree in totals:
                 totals[tree] += value
     return {tree: round(value, 1) for tree, value in totals.items()}
+
+
+def _suggested_focus(rides: Sequence[RideRow]) -> str | None:
+    """Fokus-Vorschlag als roher Tree-Name (§12); None ohne verwertbare Fahrten."""
+    totals = {SkillTree(name): value for name, value in _skill_totals(rides).items()}
+    suggestion = suggested_focus(totals)
+    return suggestion.value if suggestion is not None else None
 
 
 def user_calibration(rides: Sequence[RideRow]) -> float:

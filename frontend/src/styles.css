@@ -246,6 +246,17 @@ details summary {
   background: var(--form);
 }
 
+/* Erklaerender Kleintext unter einem Formularfeld — bewusst leiser als das
+   Label, damit er erklaert statt zu draengen. */
+.field-hint {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .focus-row {
   display: flex;
   align-items: center;

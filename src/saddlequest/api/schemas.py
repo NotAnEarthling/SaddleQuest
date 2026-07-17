@@ -16,6 +16,12 @@ class UserCreate(BaseModel):
     bike_type: BikeType
     sex: Sex
     birth_year: int = Field(ge=1900, le=2100)
+    #: Optionaler Fokus schon beim Anlegen (§12) — der Wunsch ist da, bevor die
+    #: erste Fahrt hochgeladen ist. Er wirkt allerdings erst NACH der
+    #: Aufnahmeprüfung: Deren Quest ist fix, damit die Einstufung vergleichbar
+    #: bleibt (§7). Weglassen ist ausdrücklich erlaubt — niemand muss sich
+    #: festlegen, um anzufangen.
+    focus: SkillTree | None = None
 
 
 class UserOut(BaseModel):
@@ -140,6 +146,13 @@ class StatusOut(BaseModel):
     xp_for_next_level: float
     #: RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral/zu wenig Daten.
     rpe_calibration: float
-    #: Auto-Skilling (§12): Gesamt-Skillpunkte je Tree + erklärter Fokus.
+    #: Auto-Skilling (§12): Gesamt-Skillpunkte je Tree. GEMESSEN, nicht
+    #: gewählt — Punkte fließen dahin, wo echte Arbeit erbracht wurde.
     skills: dict[str, float]
+    #: Erklärter Fokus (§12) — der Wunsch, nicht die Messung. Lenkt nur, welche
+    #: Quests kommen, nie das Auto-Skilling. null = nicht festgelegt.
     focus: str | None
+    #: Vorschlag, wohin die Arbeit bisher floss — damit statt eines leeren
+    #: Formulars etwas dasteht. Beobachtung, keine Vorschrift; null, solange
+    #: es nichts zu beobachten gibt.
+    suggested_focus: str | None

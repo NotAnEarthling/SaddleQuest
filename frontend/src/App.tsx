@@ -23,11 +23,17 @@ const QUEST_ICONS: Record<string, string> = {
   exploration: "🧭",
 };
 
-// Die drei Skill-Trees (§12) — Punkte vergibt allein das Auto-Skilling.
+// Die drei Skill-Trees (§12). Zwei Beschriftungen, weil dieselben drei Trees an
+// zwei Stellen zwei verschiedene Dinge bedeuten:
+//   `label` — im Spiegel: was du BIST. Gemessen, allein vom Auto-Skilling vergeben.
+//   `goal`  — beim Fokus: was du WERDEN willst. Deklariert, lenkt nur die Quests.
+// Bewusst ohne Radsport-Jargon: „Rouleur" versteht nur, wer ohnehin Fan ist —
+// gemeint ist schlicht Ausdauer und Grundlage.
+// Die `key`-Werte sind der Vertrag zum Backend-Enum und dürfen nicht wandern.
 const SKILL_TREES = [
-  { key: "climber", label: "Climber", icon: "🏔️" },
-  { key: "sprinter", label: "Sprinter", icon: "⚡" },
-  { key: "rouleur", label: "Rouleur", icon: "🛞" },
+  { key: "climber", label: "Berg", goal: "Am Berg stärker werden", icon: "🏔️" },
+  { key: "sprinter", label: "Antritt", goal: "Antritt & Spritzigkeit", icon: "⚡" },
+  { key: "rouleur", label: "Ausdauer", goal: "Ausdauer & Grundlage", icon: "🛞" },
 ] as const;
 
 const STORAGE_KEY = "saddlequest.userId";
@@ -71,6 +77,7 @@ function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const focus = String(data.get("focus") ?? "");
     const payload: NewUser = {
       name: String(data.get("name")),
       rider_weight_kg: Number(data.get("rider_weight_kg")),
@@ -78,6 +85,8 @@ function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
       bike_type: String(data.get("bike_type")),
       sex: String(data.get("sex")),
       birth_year: Number(data.get("birth_year")),
+      // Leere Auswahl heißt „noch nicht festgelegt" — nicht mitschicken.
+      focus: focus === "" ? null : focus,
     };
     setBusy(true);
     setError(null);
@@ -127,6 +136,22 @@ function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
         <label>
           Geburtsjahr (fürs Age-Grading — nie fürs Watt-Modell)
           <input name="birth_year" type="number" min="1900" max="2100" required />
+        </label>
+        <label>
+          Worauf willst du dich konzentrieren? (optional)
+          <select name="focus" defaultValue="">
+            <option value="">Noch keine Ahnung — entscheide ich später</option>
+            {SKILL_TREES.map((tree) => (
+              <option key={tree.key} value={tree.key}>
+                {tree.icon} {tree.goal}
+              </option>
+            ))}
+          </select>
+          <span className="field-hint">
+            Deine Wahl, nicht unsere Messung — sie lenkt später, welche Bosse dich finden.
+            Die ersten drei Fahrten sind für alle gleich: Das ist die Aufnahmeprüfung, und
+            sie muss vergleichbar bleiben. Danach greift dein Fokus. Änderbar ist er jederzeit.
+          </span>
         </label>
         <button type="submit" disabled={busy}>
           {busy ? "Erstelle…" : "Heldenreise beginnen"}
@@ -291,6 +316,10 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
               {Math.round(status.xp_into_level)}/{Math.round(status.xp_for_next_level)} XP
             </span>
           </div>
+          <p className="reason">
+            Woher deine Stärke kommt — gemessen aus jeder Fahrt, nicht gewählt: Berg zählt
+            echte Hubarbeit, Antritt echte Spitzen, Ausdauer den Rest.
+          </p>
           <div className="bars">
             {SKILL_TREES.map((tree) => {
               const value = status.skills[tree.key] ?? 0;
@@ -312,21 +341,29 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
             })}
           </div>
           <div className="focus-row">
-            <span className="bar-label">Fokus</span>
+            <span className="bar-label">Ich will …</span>
             {SKILL_TREES.map((tree) => (
               <button
                 key={tree.key}
                 className={`focus-btn ${status.focus === tree.key ? "focus-active" : ""}`}
                 onClick={() => void handleFocus(tree.key)}
+                title={tree.goal}
               >
-                {tree.icon} {tree.label}
+                {tree.icon} {tree.goal}
+                {!status.focus && status.suggested_focus === tree.key ? " ·  Vorschlag" : ""}
               </button>
             ))}
           </div>
           <p className="reason">
             {status.focus
-              ? "Dein Fokus lenkt die harten Quests — Punkte fließen weiter dorthin, wo du wirklich fährst."
-              : "Optional: Erkläre einen Fokus (ich will … werden) — er lenkt, welche Bosse dich finden."}
+              ? status.form_stufe
+                ? "Dein Fokus lenkt die harten Quests — Punkte fließen weiter dorthin, wo du wirklich fährst."
+                : "Gemerkt. Er greift, sobald die Aufnahmeprüfung durch ist: Die ersten drei Fahrten sind für alle gleich, sonst wäre die Einstufung nicht vergleichbar."
+              : status.suggested_focus
+                ? `Dein Fahren zeigt bisher vor allem ${
+                    SKILL_TREES.find((t) => t.key === status.suggested_focus)?.label ?? ""
+                  } — such dir aus, ob du das ausbauen oder etwas anderes werden willst.`
+                : "Optional: Sag, was du werden willst — es lenkt, welche Bosse dich finden. Ohne Fokus geht es auch."}
           </p>
             </div>
           </div>

@@ -15,7 +15,7 @@ Anti-KOM-Prinzip erbt (§3.1: relativ zur eigenen Schwelle, nie absolut).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from .constants import (
@@ -109,3 +109,32 @@ def skill_shares(
 def skill_points(effort_score: float, shares: dict[SkillTree, float]) -> dict[SkillTree, float]:
     """Skillpunkte einer Fahrt: Effort-Score × Anteil je Tree (§11: Verdienst)."""
     return {tree: effort_score * shares.get(tree, 0.0) for tree in SkillTree}
+
+
+def suggested_focus(skills: Mapping[SkillTree, float]) -> SkillTree | None:
+    """Der Tree, in den bisher die meiste Arbeit floss — als Fokus-Vorschlag (§12).
+
+    BEOBACHTUNG, KEINE VORSCHRIFT. Der Fokus ist ein Wunsch („ich will …
+    werden"), und Wünsche kann keine App messen — sie hinterlassen keine
+    GPS-Spur. Messbar ist nur die Neigung: wohin die Arbeit bisher tatsächlich
+    floss. Daraus wird ein Vorschlag, den der Nutzer bestätigt oder
+    überstimmt — das erspart ihm das leere Formular, ohne ihm die Entscheidung
+    abzunehmen.
+
+    Ausdrücklich NICHT der schwächste Tree: Welche Schwäche man abstellen
+    will, ist erst recht ein Wunsch. Und ausdrücklich nicht die
+    Trainingsphase (Grundlage vs. Intensität) — die ist eine Zustandsfrage
+    aus Form und Frische (§9), keine Deklaration.
+
+    None, wenn es nichts zu beobachten gibt (keine Fahrten, keine Arbeit).
+    Gleichstand geht an den ersten Tree in Enum-Reihenfolge, damit der
+    Vorschlag deterministisch bleibt.
+    """
+    best: SkillTree | None = None
+    best_points = 0.0
+    for tree in SkillTree:
+        points = skills.get(tree, 0.0)
+        if points > best_points:
+            best = tree
+            best_points = points
+    return best
