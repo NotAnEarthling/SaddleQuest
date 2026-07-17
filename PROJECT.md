@@ -324,6 +324,12 @@ Trainingsziel; die Mechanik *ist* echtes Coaching.
    verpuffen nach ~4 Wochen), weil immer ein größerer Bogen läuft.
 4. **Erkundungs-/Abenteuer-Quests (Gravel-Seele):** nicht leistungsbasiert. *„Befahre eine neue
    Schotterstraße"* (via OSM + Historie verifizierbar), *„Erreiche diesen Aussichtspunkt"*.
+   Läuft **additiv neben** dem Trainings-Slot (nicht in der 80/20-Gate-Kaskade), erscheint aber
+   **erst nach der Aufnahmeprüfung** (§7): Wer neu ist, bekommt genau EINEN Auftrag. *Entschieden
+   am 16.07.2026 — vorher stand sie ab Tag eins neben der Aufnahmeprüfung, und zwei Quests beim
+   allerersten Öffnen verwässern den Einstieg.* Neuland zählt nach **Fahrt-Chronologie**, nicht
+   nach Upload-Reihenfolge: Entdeckt hat, wer zuerst dort war — sonst hinge das Ergebnis daran,
+   wann jemand seine Dateien einspielt (§3 „ehrlicher Spiegel").
 
 **Was eine Quest zu echtem Coaching macht (= Moat):**
 - **Adaptiv:** nächste Quest passend zu Form/Erholung/Verlauf. 3 harte Tage → kein 4. Bossfight,

@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from saddlequest.api import create_app
-from saddlequest.core.constants import Surface
+from saddlequest.core.constants import ONBOARDING_RIDES, Surface
 from saddlequest.core.surfaces import SurfaceWay
 from saddlequest.db.migrate import upgrade_head
 
@@ -128,6 +128,32 @@ def _upload(client, user_id: int, filename: str, data: bytes):
     )
 
 
+#: Startpunkt der Pruefungs-Fahrten — weit genug vor „heute", dass sie die
+#: Frische-Aussagen der Tests nicht stoeren, aber ohne Bezug zu date.today().
+PRUEFUNG_START = datetime(2026, 6, 1, 10, 0, 0, tzinfo=timezone.utc)
+
+
+def _pass_onboarding(client, user_id: int, count: int = ONBOARDING_RIDES) -> list[dict]:
+    """Die Aufnahmepruefung bestehen (§7: die ersten 3 Fahrten).
+
+    Vorbedingung fuer ALLES, was eine Form-Stufe braucht — Einstufung,
+    Wochen-Quest, Trainings-Quests, Terra incognita. Vorher gibt es nur die
+    Aufnahmepruefung selbst. Jede Fahrt an einem eigenen Tag, sonst greift der
+    Dubletten-Schutz (§15.1).
+    """
+    rides = []
+    for i in range(count):
+        response = _upload(
+            client,
+            user_id,
+            f"pruefung{i}.gpx",
+            _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i)),
+        )
+        assert response.status_code == 201
+        rides.append(response.json())
+    return rides
+
+
 # --- Nutzer ---------------------------------------------------------------------
 
 
@@ -173,7 +199,8 @@ def test_kurze_fahrt_ohne_ftp(client):
     assert status["total_xp"] == 0.0
 
 
-def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
+def test_lange_fahrt_liefert_score_und_xp_ab_der_ersten(client):
+    """Score, XP und Level laufen ab Fahrt 1 — nur der RANG wartet auf §7."""
     user = _create_user(client)
     # Fahrt von HEUTE: die Formkurve-Behauptung unten ("aus dem Stand") gilt nur
     # ohne Zerfall. Mit fester Fixture-Vergangenheit war der Test zeitblind — er
@@ -188,12 +215,12 @@ def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
     assert ride["score_source"] == "gps"  # ohne Sensor: Physik-Schätzung (§15)
 
     status = client.get(f"/users/{user['id']}/status").json()
+    # Die gemessene Schwelle ist sofort da — sie ist eine Messung, kein Rang.
     assert status["ftp_w"] == pytest.approx(0.95 * ride["best_20min_w"], rel=1e-6)
-    assert status["form_stufe"] is not None
-    # 18 Unterstufen (§6): Division III–I plus Form-XP-Balken innerhalb der Stufe.
-    assert status["form_division"] in (1, 2, 3)
-    assert 0.0 <= status["form_progress"] <= 1.0
-    # Zweite Achse: der Effort-Score der Fahrt landet als XP auf der Stolz-Achse (§5/§11).
+    # Aber noch KEINE Einstufung: §7 verlangt drei Fahrten.
+    assert status["form_stufe"] is None
+    assert status["wkg_age_graded"] is None
+    # Zweite Achse laeuft trotzdem (§5 „Level startet fuer ALLE bei 1"):
     assert status["total_xp"] == pytest.approx(ride["effort_score"])
     assert status["level"] >= 1
     assert 0.0 <= status["xp_into_level"] < status["xp_for_next_level"]
@@ -205,6 +232,59 @@ def test_lange_fahrt_liefert_score_einstufung_und_formkurve(client):
 
     rides = client.get(f"/users/{user['id']}/rides").json()
     assert len(rides) == 1
+
+
+def test_einstufung_erst_nach_drei_fahrten(client):
+    """§7 wörtlich: „Die Aufnahmeprüfung = die ersten 3 Fahrten."
+
+    Der Code stufte bis zum 16.07.2026 schon nach der ERSTEN Fahrt ein — Drift
+    zur Spec, aufgefallen beim Anlegen eines echten Neu-Accounts. Eine einzelne
+    Fahrt liest das Tagestempo, nicht die Kapazität (§7: „konservativ einstufen,
+    schnell befördern").
+    """
+    user = _create_user(client)
+
+    for i in range(ONBOARDING_RIDES - 1):
+        _upload(
+            client,
+            user["id"],
+            f"p{i}.gpx",
+            _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i)),
+        )
+        status = client.get(f"/users/{user['id']}/status").json()
+        assert status["form_stufe"] is None, f"nach {i + 1} Fahrt(en) noch kein Rang"
+        quests = client.get(f"/users/{user['id']}/quests/today").json()
+        assert quests["daily"]["quest_type"] == "onboarding"
+
+    # Die dritte Fahrt schliesst die Pruefung ab.
+    _upload(
+        client,
+        user["id"],
+        "p2.gpx",
+        _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=2)),
+    )
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["ride_count"] == ONBOARDING_RIDES
+    assert status["form_stufe"] is not None
+    # 18 Unterstufen (§6): Division III–I plus Form-XP-Balken innerhalb der Stufe.
+    assert status["form_division"] in (1, 2, 3)
+    assert 0.0 <= status["form_progress"] <= 1.0
+    assert status["wkg_age_graded"] > 0
+
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] != "onboarding"
+
+
+def test_aufnahmepruefung_zaehlt_sichtbar_mit(client):
+    """Wer weiss, dass noch zwei Fahrten fehlen, hat ein Ziel."""
+    user = _create_user(client)
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert "0 von 3" in quests["daily"]["narrative"]
+
+    _upload(client, user["id"], "p0.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert "1 von 3" in quests["daily"]["narrative"]
+    assert quests["daily"]["reason"] == "Noch 2 von 3 Fahrten."
 
 
 def test_powermeter_daten_ersetzen_die_schaetzung(client):
@@ -238,7 +318,10 @@ def test_herzfrequenz_liefert_innere_last(client):
     status = client.get(f"/users/{user['id']}/status").json()
     # LTHR ~ 0,97 x beste 20-Min-HF (Startwert-Faktor).
     assert status["lthr_bpm"] == pytest.approx(0.97 * 150.0, rel=0.01)
-    assert status["form_stufe"] is not None
+    # Die gemessene Schwelle steht sofort; der Rang erst nach der
+    # Aufnahmepruefung (§7) — die HF-Fahrt allein reicht dafuer nicht.
+    assert status["ftp_w"] > 0
+    assert status["form_stufe"] is None
 
 
 def test_kurze_hf_fahrt_faellt_ehrlich_auf_gps_zurueck(client):
@@ -375,7 +458,7 @@ def test_quests_ohne_fahrten_aufnahmepruefung(client):
 
 def test_quests_mit_schwelle_liefern_tages_und_wochenquest(client):
     user = _create_user(client)
-    assert _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).status_code == 201
+    _pass_onboarding(client, user["id"])  # §7: erst nach 3 Fahrten gibt es einen Rang
     quests = client.get(f"/users/{user['id']}/quests/today").json()
     assert quests["daily"]["quest_type"] in ("recovery", "zone2_patrol", "hill_boss")
     assert quests["daily"]["reason"]
@@ -487,13 +570,30 @@ def _upload_osm(client, user_id: int, filename: str, data: bytes):
     )
 
 
-def test_erkundungs_quest_ist_immer_offen(client):
-    # Leistungsunabhängig: schon vor der ersten Fahrt bietet der Coach das Abenteuer an.
+def test_erkundungs_quest_erst_nach_der_aufnahmepruefung(client):
+    """Waehrend der Aufnahmepruefung gibt es GENAU EINEN Auftrag (§7).
+
+    Bis zum 16.07.2026 war Terra incognita „immer offen" (§10 Typ 4) und stand
+    schon am ersten Tag neben der Aufnahmepruefung. Nils stolperte als echter
+    Neu-Nutzer darueber: zwei Quests am Tag eins verwaessern den Einstieg.
+    Entschieden, sie bis zur Einstufung zu verbergen — die Quest selbst bleibt
+    leistungsunabhaengig, nur ihr Auftritt wartet.
+    """
     user = _create_user(client)
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] == "onboarding"
+    assert quests["exploration"] is None  # genau ein Auftrag
+    assert quests["weekly"] is None
+
+
+def test_erkundungs_quest_nach_der_einstufung_offen(client):
+    """Danach ist sie da — und bleibt leistungsunabhaengig (§10 Typ 4)."""
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
     quests = client.get(f"/users/{user['id']}/quests/today").json()
     exploration = quests["exploration"]
     assert exploration["quest"]["quest_type"] == "exploration"
-    assert exploration["explored_cell_count"] == 0
+    assert exploration["explored_cell_count"] == 0  # ohne OSM-Abgleich nichts entdeckt
     assert exploration["last_new_gravel_m"] is None
     assert exploration["completed"] is False
 
@@ -510,6 +610,10 @@ def test_neuer_schotter_wird_gezaehlt_und_in_der_historie_gemerkt(client, monkey
         "saddlequest.api.services.fetch_ways", lambda points, cache_dir: _gravel_ways()
     )
     user = _create_user(client)
+    # Der Erkundungs-Status haengt am Quest-Endpoint und damit an der
+    # Einstufung (§7) — Pruefung also zuerst. Diese Fahrten laufen ohne
+    # OSM-Abgleich und tragen darum nichts zur Historie bei.
+    _pass_onboarding(client, user["id"])
 
     first = _upload_osm(client, user["id"], "schotter.gpx", _long_gpx_bytes()).json()
     assert first["new_gravel_m"] > 300  # ~8 km Schotter, klar über der Schwelle

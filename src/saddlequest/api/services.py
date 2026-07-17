@@ -18,6 +18,7 @@ from ..core.constants import (
     CDA_DEFAULTS,
     CRR_DEFAULTS,
     EXPLORATION_MIN_NEW_GRAVEL_M,
+    ONBOARDING_RIDES,
     BikeType,
     Sex,
     SkillTree,
@@ -269,6 +270,23 @@ def process_upload(
     return row
 
 
+def ftp_for_classification(rides: Sequence[RideRow]) -> float | None:
+    """FTP für die EINSTUFUNG — None, solange die Aufnahmeprüfung läuft (§7).
+
+    Die eine Stelle, an der die Prüfung „bestanden" entschieden wird: So können
+    Spiegel (user_status) und Coach (user_quests) sich nicht widersprechen.
+
+    Getrennt von `user_ftp_w`, weil die FTP zwei Aufgaben hat. Fürs SCORING
+    wird sie ab der ersten Fahrt gebraucht — sonst gäbe es keinen Effort-Score
+    und damit keine XP, und §5 verlangt die Stolz-Achse ab Fahrt eins. Für die
+    EINSTUFUNG dagegen fordert §7 drei Fahrten: „konservativ einstufen, schnell
+    befördern".
+    """
+    if len(rides) < ONBOARDING_RIDES:
+        return None
+    return user_ftp_w(rides)
+
+
 def user_ftp_w(rides: Sequence[RideRow]) -> float | None:
     """FTP aus den gespeicherten Bestwerten aller Fahrten (§7); None ohne Datenbasis."""
     best_5 = max((r.best_5min_w for r in rides if r.best_5min_w is not None), default=None)
@@ -314,10 +332,14 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         "focus": user.focus,
     }
 
-    ftp = user_ftp_w(rides)
+    # Die gemessene Schwelle ist ab der ersten Fahrt ehrlich zeigbar — sie ist
+    # eine Messung, kein Rang.
+    status["ftp_w"] = user_ftp_w(rides)
+
+    # Der RANG dagegen erst nach der Aufnahmeprüfung (§7: die ersten 3 Fahrten).
+    ftp = ftp_for_classification(rides)
     if ftp is not None:
         age_years = today.year - user.birth_year
-        status["ftp_w"] = ftp
         status["wkg_age_graded"] = graded_wkg(ftp, user.rider_weight_kg, age_years)
         sub = classify_sub_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
         status["form_stufe"] = sub.stufe.name
@@ -352,13 +374,20 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
     focus = SkillTree(user.focus) if user.focus else None
 
     stufe = None
-    ftp = user_ftp_w(rides)
+    ftp = ftp_for_classification(rides)
     if ftp is not None:
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
-    quest = daily_quest(daily_load, today, stufe, focus=focus)
-    result: dict = {"daily": quest, "weekly": None, "exploration": _exploration_status(user, rides)}
+    quest = daily_quest(daily_load, today, stufe, focus=focus, rides_done=len(rides))
+    # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
+    # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
+    # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
+    result: dict = {
+        "daily": quest,
+        "weekly": None,
+        "exploration": _exploration_status(user, rides) if stufe is not None else None,
+    }
     if stufe is not None:
         weekly = weekly_quest(stufe)
         progress = weekly_progress(daily_load, today)
@@ -374,9 +403,12 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
 
 
 def _exploration_status(user: UserRow, rides: Sequence[RideRow]) -> dict:
-    """Erkundungs-Quest (§10 Typ 4): immer offen, leistungsunabhängig — additiv
-    neben dem Trainings-Slot, NICHT in der 80/20-Gate-Kaskade. Der Fortschritt
-    ist die Historie (entdeckte Zellen) plus der Fund der letzten OSM-Fahrt."""
+    """Erkundungs-Quest (§10 Typ 4): leistungsunabhängig — additiv neben dem
+    Trainings-Slot, NICHT in der 80/20-Gate-Kaskade. Der Fortschritt ist die
+    Historie (entdeckte Zellen) plus der Fund der letzten OSM-Fahrt.
+
+    Der Aufrufer entscheidet, OB sie gezeigt wird: während der Aufnahmeprüfung
+    (§7) nicht — siehe user_quests."""
     # „Zuletzt" = jüngste Fahrt; die id bricht Gleichstände bei gleichem
     # start_time nach Upload-Reihenfolge (mehrere Fahrten am selben Tag).
     last_new = next(

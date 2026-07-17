@@ -32,6 +32,7 @@ from .constants import (
     HARD_DAY_SCORE,
     HARD_SHARE_TARGET,
     MIN_FRESHNESS_GATE_HISTORY_DAYS,
+    ONBOARDING_RIDES,
     SkillTree,
 )
 from .pmc import fitness_history
@@ -116,11 +117,13 @@ def daily_quest(
     stufe: FormStufe | None,
     rest_week: bool = False,
     focus: SkillTree | None = None,
+    rides_done: int = 0,
 ) -> Quest:
     """Die tägliche Entscheidung: „Was soll ich heute tun?" (§9, schnelle Schleife).
 
     `daily_load`: Effort-Scores je Tag (heutige Fahrten zählen nicht in die
-    Entscheidung). `stufe` None = noch keine Schwelle → Aufnahmeprüfung (§7).
+    Entscheidung). `stufe` None = noch nicht eingestuft → Aufnahmeprüfung (§7);
+    `rides_done` ist dann der Fortschritt darin (verbuchte Fahrten).
     `focus` (§12): lenkt NUR den harten Quest-Slot — Sprinter-Fokus bekommt
     den Sprint-Hinterhalt, Climber den Hügel-Boss; Rouleur ebenfalls den
     Hügel-Boss (Schwellenarbeit hebt die FTP, sein eigentliches Terrain sind
@@ -128,7 +131,7 @@ def daily_quest(
     ändert nie, OB hart gefahren wird — nur WAS.
     """
     if stufe is None:
-        return _onboarding()
+        return _onboarding(rides_done)
 
     yesterday = today - timedelta(days=1)
     past = {d: v for d, v in daily_load.items() if d < today}
@@ -192,13 +195,20 @@ def weekly_progress(daily_load: Mapping[date, float], today: date) -> WeeklyProg
 
 
 def exploration_quest() -> Quest:
-    """Die Erkundungs-Quest (§10 Typ 4): NICHT leistungsbasiert, immer offen.
+    """Die Erkundungs-Quest (§10 Typ 4): NICHT leistungsbasiert.
 
     Die Gravel-Seele als Abenteuer NEBEN dem Trainingsplan — sie konkurriert
     nicht mit dem harten Slot (Hügel-Boss/Sprint-Hinterhalt), weil sie nichts
     über Frische/Härte aussagt. Erfüllt wird sie leistungsunabhängig durch
     NEUEN Schotter; die Verifikation gegen OSM-Untergrund + Historie liegt in
     core/exploration.py (Keine Selbstauskunft, kein Cheese).
+
+    Sie ist von der Form-Stufe unabhängig, aber NICHT von Anfang an sichtbar:
+    Wer die Aufnahmeprüfung (§7) noch vor sich hat, bekommt genau EINEN
+    Auftrag. Zwei Quests am ersten Tag verwässern den Einstieg — entschieden
+    am 16.07.2026, nachdem der Neu-Account genau darüber stolperte. Das Gate
+    sitzt in services.user_quests, nicht hier: die Quest selbst kennt keine
+    Bedingungen.
     """
     meters = int(EXPLORATION_MIN_NEW_GRAVEL_M)
     return Quest(
@@ -222,19 +232,35 @@ def exploration_quest() -> Quest:
 # --- Die vier Quests (Spielsprache außen, Trainingslehre innen) ------------------
 
 
-def _onboarding() -> Quest:
+def _onboarding(rides_done: int = 0) -> Quest:
+    """Die Aufnahmeprüfung: §7 wörtlich „die ersten 3 Fahrten".
+
+    Zählt sichtbar mit, statt nur „fahr mal": Wer weiß, dass noch zwei Fahrten
+    fehlen, hat ein Ziel — und versteht, warum er noch keine Stufe hat.
+    """
+    offen = max(0, ONBOARDING_RIDES - rides_done)
+    fortschritt = (
+        f"Noch {offen} von {ONBOARDING_RIDES} Fahrten."
+        if offen > 1
+        else "Noch eine Fahrt — danach wirst du eingestuft."
+    )
     return Quest(
         quest_type=QuestType.ONBOARDING,
         title="Die Aufnahmeprüfung",
         narrative=(
-            "Fahre eine Runde von mindestens 20 Minuten — wie DU willst: "
-            "gemütlich, sportlich oder mit allem, was du hast. "
-            "Deine besten Momente zählen, nicht dein Durchschnitt."
+            f"Fahre {ONBOARDING_RIDES} Runden von je mindestens 20 Minuten — "
+            "wie DU willst: gemütlich, sportlich oder mit allem, was du hast. "
+            "Deine besten Momente zählen, nicht dein Durchschnitt. "
+            f"({rides_done} von {ONBOARDING_RIDES} geschafft.)"
         ),
-        workout="Freie Fahrt ≥ 20 min; Einstufung über beste 5-/20-Min-Leistung (§7).",
+        workout=(
+            f"{ONBOARDING_RIDES}× freie Fahrt ≥ 20 min; Einstufung über die beste "
+            "5-/20-Min-Leistung aller drei (§7). Eine einzelne Fahrt zeigt das "
+            "Tagestempo, drei zeigen die Kapazität."
+        ),
         duration_min=20,
         intervals=None,
-        reason="Noch keine Schwelle bekannt — erst einmal kennenlernen.",
+        reason=fortschritt,
     )
 
 

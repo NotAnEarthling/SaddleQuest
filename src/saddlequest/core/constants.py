@@ -175,6 +175,15 @@ HARD_SHARE_TARGET = 0.2
 #: einfachen Regeln (zwei harte Tage, gestern hart).
 MIN_FRESHNESS_GATE_HISTORY_DAYS = 14
 
+#: Fahrten der Aufnahmeprüfung, bevor eingestuft wird (§7 wörtlich: „Die
+#: Aufnahmeprüfung = die ersten 3 Fahrten"). Eine einzelne Fahrt liest das
+#: Tagestempo, nicht die Kapazität: Wer die erste gemütlich rollt, würde zu
+#: tief gestuft, wer sich zerlegt, zu hoch. Drei Fahrten lesen die besten
+#: Momente über mehrere Tage — die Grundlage für §7 „konservativ einstufen,
+#: schnell befördern". Betrifft NUR die Form-Stufe: XP, Level und Skills
+#: laufen ab der ersten Fahrt (§5 „Charakter-Level startet für ALLE bei 1").
+ONBOARDING_RIDES = 3
+
 
 # --- Charakter-Level & XP (PROJECT.md §5/§11/§14) --------------------------------
 # Die permanente Stolz-Achse: wächst nur, sinkt nie. XP kommen ausschließlich
