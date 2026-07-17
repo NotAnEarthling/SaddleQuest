@@ -302,6 +302,19 @@ details summary {
   color: var(--muted);
 }
 
+/* Statt eines leeren Graphen mit "max 1" — ehrlicher Hinweis, dass die Daten
+   noch fehlen (z. B. Tempo bei Fahrten von vor der Auswertung). */
+.chart-leer {
+  margin: 0.4rem 0 0;
+  padding: 1rem 0.8rem;
+  border: 1px dashed var(--card-edge);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: center;
+}
+
 /* Erklaerender Kleintext unter einem Formularfeld — bewusst leiser als das
    Label, damit er erklaert statt zu draengen. */
 .field-hint {

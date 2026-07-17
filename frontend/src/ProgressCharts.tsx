@@ -67,13 +67,24 @@ function LineChart({
   labels,
   einheit,
   max,
+  leerHinweis,
 }: {
   serien: Serie[];
   labels: string[];
   einheit: string;
   max: number;
+  leerHinweis?: string;
 }) {
   const n = labels.length;
+  // Hat ueberhaupt eine Serie einen echten Wert? Sonst waere der Graph eine
+  // leere Flaeche mit "max 1" — das sieht nach einem Fehler aus, ist aber nur
+  // "noch keine Daten". Ein klarer Satz ist ehrlicher als ein Geister-Chart.
+  const hatDaten = serien.some((s) => s.values.some((v) => v !== null));
+  if (!hatDaten) {
+    return (
+      <p className="chart-leer">{leerHinweis ?? "Noch keine Daten für diesen Zeitraum."}</p>
+    );
+  }
   return (
     <>
       <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img">
@@ -303,6 +314,7 @@ export default function ProgressCharts({ userId }: { userId: number }) {
             <LineChart
               labels={labels}
               einheit="km/h"
+              leerHinweis="Deine bisherigen Fahrten haben noch kein Tempo — sie wurden vor dieser Auswertung hochgeladen. Ab deiner nächsten Fahrt wächst die Kurve hier."
               max={Math.max(...punkte.map((p) => (p.top_speed_mps ?? 0) * 3.6), 1)}
               serien={[
                 {
