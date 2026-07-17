@@ -284,6 +284,78 @@ FITNESS_TIME_CONSTANT_DAYS = 42
 FATIGUE_TIME_CONSTANT_DAYS = 7
 
 
+# --- Sportart-Erkennung (PROJECT.md §3 „ehrlicher Spiegel", §7) ----------------
+# Saddlequest verbucht Radfahrten. Eine Wanderung als Fahrt zu buchen bricht §3
+# gleich zweifach: Sie frisst einen der drei Aufnahmeprüfungs-Slots (§7) und
+# markiert zu Fuß begangenes Terrain dauerhaft als erkundet (§10 Typ 4).
+#
+# Es gibt KEIN Standard-Vokabular für die Sportart: FIT hat ein Enum-Feld, TCX
+# ein Sport-Attribut, GPX gar nichts Genormtes — Komoot schreibt "racebike"/
+# "mtb_easy", Strava "running" oder blanke Zahlen, Garmin wieder anders.
+# Deshalb wird NICHT auf eine Positivliste geprüft (die wäre nie vollständig
+# und würde echte Fahrten unbekannter Anbieter abweisen), sondern nur auf
+# sicher erkennbares Nicht-Rad. Unbekanntes gilt als Rad: Lieber rutscht eine
+# Laufdatei durch, als dass eine echte Radfahrt abgewiesen wird (§7
+# „konservativ einstufen").
+
+#: Teilwörter, die eine Sportart als Radfahrt ausweisen. Werden ZUERST geprüft
+#: und schlagen die Nicht-Rad-Liste — sonst würde "e_mtb" über "mtb" korrekt,
+#: aber ein hypothetisches "bike_run_brick" fälschlich abgewiesen.
+#: WORTSTÄMME, keine ganzen Wörter: "bik" statt "bike", weil "biking" das "e"
+#: gar nicht enthält — der genormte TCX-Wert `Sport="Biking"` und Garmins
+#: "road_biking" wären sonst durchgerutscht. "cycl" deckt cycling/bicycle/
+#: touringbicycle ab, "ride"/"riding" die Strava-Vokabeln (Ride, EBikeRide).
+CYCLING_SPORT_KEYWORDS: tuple[str, ...] = (
+    "bik",
+    "cycl",
+    "mtb",
+    "ride",
+    "riding",
+)
+
+#: Teilwörter, die eine Sportart sicher als NICHT-Rad ausweisen. Bewusst kurz
+#: gehalten (Wortstämme), damit Beugungen und Zusammensetzungen mitgehen:
+#: "hike" fängt auch "hiking", "run" auch "trailrunning"/"VirtualRun".
+#: Erweiterbar, sobald `rides.sport` zeigt, was echte Nutzer wirklich hochladen
+#: (§21: Feinjustierung mit echten Daten).
+NON_CYCLING_SPORT_KEYWORDS: tuple[str, ...] = (
+    "hike",
+    "hiking",
+    "walk",
+    "run",
+    "jog",
+    "swim",
+    "ski",
+    "snowshoe",
+    "climb",
+    "mountaineer",
+    "paddl",
+    "kayak",
+    "canoe",
+    "row",
+    "skat",
+)
+
+#: Fenster für den datenbasierten Zusatz-Riegel [s] — die „schnellste Minute".
+#: Bewusst ein Mittel über eine Minute und kein Perzentil über Einzelsegmente:
+#: Laut SPEED_JITTER_TOLERANCE_MPS erzeugt 1-Hz-GPS-Rauschen Scheintempo bis
+#: 4 m/s, was jedes Perzentil über Rohwerte unbrauchbar macht. Über 60 s
+#: mittelt sich der Jitter vollständig weg.
+CYCLING_SPEED_CHECK_WINDOW_S = 60
+
+#: Untergrenze für die schnellste Minute einer Radfahrt [m/s] (~10 km/h).
+#: KEIN Klassifikator, sondern ein Unmöglichkeits-Check: Niemand fährt eine
+#: halbe Stunde Rad, ohne irgendwann eine Minute lang schneller als
+#: Schrittgeschwindigkeit zu sein. Eine Wanderung liegt selbst bergab bei
+#: ~2 m/s (7 km/h), eine noch so zähe Radfahrt deutlich über 4 m/s — der
+#: Abstand ist groß genug, dass ein Fehlalarm auf einer echten Fahrt
+#: praktisch ausgeschlossen ist. Deckt genau die Lücke, die das offene
+#: Sportart-Vokabular offen lässt (Wander-GPX ohne <type>). Startwert (§21).
+#: Ist die Aktivität kürzer als das Fenster, gibt es kein Urteil (best_effort_w
+#: liefert dann None) — und ohne Urteil wird angenommen, nicht abgewiesen.
+CYCLING_MIN_BEST_MINUTE_MPS = 2.8
+
+
 # --- Erkundungs-Quests (PROJECT.md §10 Typ 4) ----------------------------------
 # Die Gravel-Seele als verifizierbares Abenteuer: NICHT leistungsbasiert,
 # sondern gegen OSM-Untergrund (core/surfaces.py) UND die persönliche Historie

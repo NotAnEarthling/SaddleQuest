@@ -133,3 +133,16 @@ def test_leere_tcx_wirft(tmp_path):
     path.write_text(_TCX_HEAD + _TCX_TAIL, encoding="utf-8")
     with pytest.raises(ValueError, match="keine verwertbaren Trackpunkte"):
         parse_tcx(path)
+
+
+def test_sportart_aus_activity_attribut(tcx_path):
+    # TCX ist das einzige XML-Format mit genormtem Sport-Feld: ein Attribut
+    # am Activity-Element, nicht ein Kind-Element wie bei GPX.
+    assert parse_ride(tcx_path).sport == "Biking"
+
+
+def test_tcx_ohne_sport_attribut(tmp_path):
+    xml = build_tcx(3).replace(' Sport="Biking"', "")
+    path = tmp_path / "ohne_sport.tcx"
+    path.write_text(xml, encoding="utf-8")
+    assert parse_tcx(path).sport is None

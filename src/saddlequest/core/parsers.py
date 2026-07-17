@@ -1,19 +1,40 @@
-"""Parser: FIT-/GPX-Datei -> Ride (interne Datenstruktur).
+"""Parser: FIT-/GPX-/TCX-Datei -> Ride (interne Datenstruktur).
 
-Reines Einlesen ohne Interpretation: Geschwindigkeit/Herzfrequenz/Power werden
-nur übernommen, wenn die Datei sie enthält. Ableitungen (Geschwindigkeit aus
-Positionsdeltas, Steigung, Watt) passieren bewusst NICHT hier, sondern im
-Physik-Modul — eine Verantwortung pro Modul.
+Reines Einlesen ohne Interpretation: Geschwindigkeit/Herzfrequenz/Power/Sportart
+werden nur übernommen, wenn die Datei sie enthält. Ableitungen (Geschwindigkeit
+aus Positionsdeltas, Steigung, Watt) passieren bewusst NICHT hier, sondern im
+Physik-Modul; ob die gelesene Sportart eine Radfahrt ist, entscheidet
+core/activity.py — eine Verantwortung pro Modul.
+
+XML-SICHERHEIT: GPX und TCX sind nutzergelieferte XML-Dokumente; jedes läuft
+durch defusedxml, bevor es verarbeitet wird. Zwei Gründe, nachgemessen statt
+vermutet (Python 3.14, gpxpy 1.6.2):
+
+1. XML-BOMBEN SIND HEUTE SCHARF. Standardbibliothek und gpxpy expandieren
+   interne Entities: `<!ENTITY lol2 "&lol;&lol;…">` über neun Ebenen macht aus
+   1 KB rund 300 MB. Auf dem Pi mit 1 GB RAM reißt das Backend, Postgres und
+   nginx zusammen mit — ein Einzeiler als kompletter Ausfall.
+2. XXE HÄNGT AN EINEM ZUFALL. `<!ENTITY x SYSTEM "file:///…">` läuft mit der
+   Standardbibliothek ins Leere (sie löst externe Entities nicht auf), aber
+   gpxpy nimmt lxml, SOBALD es installiert ist, und fällt nur ersatzweise auf
+   die Standardbibliothek zurück (gpxpy/parser.py: try lxml / except ImportError).
+   Unsere Sicherheit hinge damit daran, dass kein Paket je lxml mitzieht — und
+   ein XXE läse bei SQLite die komplette Nutzerdatenbank aus, was die Zusage
+   „Dritte dürfen nie Zugriff auf Fahrtdaten haben" unmittelbar bräche.
+   defusedxml macht die Frage gegenstandslos.
 """
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
+from xml.etree.ElementTree import ParseError  # nur die Ausnahme, nicht der Parser
 
+import defusedxml.ElementTree as DefusedET
 import fitdecode
 import gpxpy
+from defusedxml.common import DefusedXmlException
+from gpxpy.gpx import GPXException
 
 from .models import Ride, TrackPoint
 
@@ -38,14 +59,29 @@ def parse_ride(path: str | Path) -> Ride:
 
 def parse_gpx(path: str | Path) -> Ride:
     """Liest eine GPX-Datei ein (alle Tracks/Segmente zu einer Fahrt zusammengefasst)."""
-    with open(path, encoding="utf-8") as fh:
-        gpx = gpxpy.parse(fh)
+    xml = Path(path).read_text(encoding="utf-8")
+    _reject_unsafe_xml(xml)
+    try:
+        gpx = gpxpy.parse(xml)
+    except GPXException as exc:
+        # Wohlgeformtes XML, aber kein brauchbares GPX (z. B. unlesbare Zeit):
+        # ebenfalls ein Datei-, kein Serverfehler -> 422.
+        raise ValueError(f"Die Datei ist kein gültiges GPX: {exc}") from exc
 
     points: list[TrackPoint] = []
     name: str | None = None
+    sport: str | None = None
     for track in gpx.tracks:
         if name is None and track.name:
             name = track.name
+        # `track.type` ist <trk><type> — die Sportart (Komoot: "racebike",
+        # "mtb_easy"). NICHT zu verwechseln mit <link><type>, das den
+        # MIME-Typ "text/html" trägt und in vielen Dateien als erster
+        # <type>-Treffer auftaucht: Wer den Baum naiv nach "type" durchsucht,
+        # liest den falschen. gpxpy bindet ihn an das separate Attribut
+        # `track.link_type` und macht die Falle damit gegenstandslos.
+        if sport is None and track.type:
+            sport = track.type
         for segment in track.segments:
             for p in segment.points:
                 if p.time is None or p.latitude is None or p.longitude is None:
@@ -66,15 +102,28 @@ def parse_gpx(path: str | Path) -> Ride:
     if not points:
         raise ValueError(f"GPX-Datei enthält keine verwertbaren Trackpunkte: {path}")
     points.sort(key=lambda tp: tp.time)
-    return Ride(points=tuple(points), name=name, source_format="gpx")
+    return Ride(points=tuple(points), name=name, source_format="gpx", sport=sport)
 
 
 def parse_fit(path: str | Path) -> Ride:
-    """Liest eine FIT-Datei ein (record-Messages)."""
+    """Liest eine FIT-Datei ein (record-Messages + Sportart)."""
     points: list[TrackPoint] = []
+    sport: str | None = None
     with fitdecode.FitReader(str(path)) as reader:
         for frame in reader:
-            if not isinstance(frame, fitdecode.FitDataMessage) or frame.name != "record":
+            if not isinstance(frame, fitdecode.FitDataMessage):
+                continue
+            if sport is None and frame.name in ("sport", "session"):
+                # FIT hat als einziges Format ein genormtes Sport-Feld (Enum,
+                # z. B. "cycling"/"running"). Die sport-Message steht am Anfang
+                # der Datei, die session-Message am Ende — die erste gewinnt.
+                # Unbekannte Enum-Werte gibt fitdecode als Zahl zurück; str()
+                # macht daraus einen Rohwert, den activity.py als „unbekannt"
+                # behandelt und damit durchlässt.
+                value = _fit_value(frame, "sport")
+                if value is not None:
+                    sport = str(value)
+            if frame.name != "record":
                 continue
             time = _fit_value(frame, "timestamp")
             lat_sc = _fit_value(frame, "position_lat")
@@ -100,7 +149,7 @@ def parse_fit(path: str | Path) -> Ride:
     if not points:
         raise ValueError(f"FIT-Datei enthält keine verwertbaren record-Messages: {path}")
     points.sort(key=lambda tp: tp.time)
-    return Ride(points=tuple(points), name=None, source_format="fit")
+    return Ride(points=tuple(points), name=None, source_format="fit", sport=sport)
 
 
 def parse_tcx(path: str | Path) -> Ride:
@@ -108,21 +157,67 @@ def parse_tcx(path: str | Path) -> Ride:
 
     Positionen stehen bereits in Grad (keine Semicircles). Geschwindigkeit/Power
     liegen — wie bei GPX — in den Trackpoint-Extensions (Garmin TPX: Speed, Watts).
+    Die Sportart steht als Attribut am Activity-Element (`Sport="Biking"`).
     Namespace-tolerant über den lokalen Tag-Namen, unabhängig vom Präfix.
     """
-    tree = ET.parse(path)
+    root = _safe_xml_root(Path(path).read_text(encoding="utf-8"))
     points: list[TrackPoint] = []
-    for elem in tree.getroot().iter():
-        if _local_tag(elem.tag) != "Trackpoint":
-            continue
-        tp = _tcx_trackpoint(elem)
-        if tp is not None:
-            points.append(tp)
+    sport: str | None = None
+    for elem in root.iter():
+        tag = _local_tag(elem.tag)
+        if tag == "Activity":
+            # Das Sport-Attribut ist genormt (Biking/Running/Other), anders als
+            # bei GPX. Erste Activity gewinnt — mehrere kämen nur in einer
+            # zusammengefassten History-Datei vor.
+            if sport is None:
+                sport = elem.get("Sport")
+        elif tag == "Trackpoint":
+            tp = _tcx_trackpoint(elem)
+            if tp is not None:
+                points.append(tp)
 
     if not points:
         raise ValueError(f"TCX-Datei enthält keine verwertbaren Trackpunkte: {path}")
     points.sort(key=lambda tp: tp.time)
-    return Ride(points=tuple(points), name=None, source_format="tcx")
+    return Ride(points=tuple(points), name=None, source_format="tcx", sport=sport)
+
+
+def _safe_xml_root(xml: str):
+    """Parst nutzergeliefertes XML mit defusedxml und liefert die Wurzel.
+
+    Warum ein eigener Vorlauf statt eines ausgetauschten Parsers in gpxpy:
+    gpxpy bindet sein XML-Modul beim Import fest (`gpxpy.parser.mod_etree` —
+    hier die Standardbibliothek, da lxml nicht installiert ist) und ruft
+    `mod_etree.XML(...)` direkt auf. Diesen Modulverweis zur Laufzeit zu
+    überschreiben wäre globaler Zustand: Synchrone FastAPI-Endpunkte laufen
+    unter uvicorn in einem Threadpool, das wäre also ein Rennen — und es hinge
+    an gpxpy-Interna, die zwischen Versionen wandern.
+
+    `parse_gpx` parst deshalb einmal hier und verwirft das Ergebnis: Kommt das
+    Dokument durch, ist bewiesen, dass es weder DTD noch Entities enthält, und
+    gpxpy darf denselben Text gefahrlos verarbeiten. Der Preis ist ein zweiter
+    Durchlauf; der erste Baum wird sofort frei, der Speicher-Peak bleibt also
+    bei einem Baum. Gegen die Minuten des OSM-Abgleichs fällt das nicht ins
+    Gewicht, und das Größenlimit der API deckelt den Aufwand nach oben.
+    `parse_tcx` nutzt den Baum direkt und parst nur einmal.
+    """
+    try:
+        return DefusedET.fromstring(xml)
+    except DefusedXmlException as exc:
+        # DTD, Entity-Definitionen oder externe Referenzen: XML-Bombe oder XXE.
+        raise ValueError(
+            "Die Datei enthält XML-Konstrukte, die Saddlequest nicht annimmt "
+            f"(DTD, Entities oder externe Referenzen): {exc}"
+        ) from exc
+    except ParseError as exc:
+        # Kaputtes XML ist die Schuld der Datei, nicht des Servers — als
+        # ValueError wird daraus ein 422 statt eines 500.
+        raise ValueError(f"Die Datei ist kein gültiges XML: {exc}") from exc
+
+
+def _reject_unsafe_xml(xml: str) -> None:
+    """Sicherheits-Gate ohne Rückgabe (siehe `_safe_xml_root`)."""
+    _safe_xml_root(xml)
 
 
 def _tcx_trackpoint(elem) -> TrackPoint | None:

@@ -64,3 +64,61 @@ def test_parse_ride_unbekanntes_format(tmp_path):
     bogus.write_text("<xml/>")
     with pytest.raises(ValueError, match="Nicht unterstütztes Dateiformat"):
         parse_ride(bogus)
+
+
+# --- Sportart (PROJECT.md §3: Nicht-Rad aussortieren) --------------------------
+
+
+def _gpx_mit_typ(trk_type: str | None, *, mit_link: bool = True) -> str:
+    """GPX 1.1, wie Komoot sie exportiert.
+
+    Die Reihenfolge ist die des GPX-1.1-Schemas: <link> steht VOR <type>.
+    Genau daraus entsteht die Falle — der erste <type>-Treffer im Dokument ist
+    der MIME-Typ des Links, nicht die Sportart.
+    """
+    link = (
+        '<link href="https://www.komoot.de"><text>komoot</text>'
+        "<type>text/html</type></link>"
+        if mit_link
+        else ""
+    )
+    typ = f"<type>{trk_type}</type>" if trk_type is not None else ""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1" creator="komoot" '
+        'xmlns="http://www.topografix.com/GPX/1/1">'
+        f"<metadata>{link}</metadata>"
+        f"<trk><name>Fahrradtour</name>{link}{typ}<trkseg>"
+        '<trkpt lat="48.0" lon="8.0"><ele>100.0</ele>'
+        "<time>2026-07-01T10:00:00Z</time></trkpt>"
+        '<trkpt lat="48.0004" lon="8.0"><ele>101.0</ele>'
+        "<time>2026-07-01T10:00:10Z</time></trkpt>"
+        "</trkseg></trk></gpx>"
+    )
+
+
+@pytest.mark.parametrize("trk_type", ["racebike", "mtb_easy"])
+def test_sportart_aus_trk_type(tmp_path, trk_type):
+    path = tmp_path / "tour.gpx"
+    path.write_text(_gpx_mit_typ(trk_type), encoding="utf-8")
+    assert parse_gpx(path).sport == trk_type
+
+
+def test_link_mime_typ_wird_nicht_als_sportart_gelesen(tmp_path):
+    # Die Falle: <link><type>text/html</type> steht im Dokument VOR
+    # <trk><type>. gpxpy bindet ihn an `track.link_type`, wir lesen
+    # `track.type` — ein naives Suchen nach "type" läse hier "text/html".
+    path = tmp_path / "tour.gpx"
+    path.write_text(_gpx_mit_typ("racebike", mit_link=True), encoding="utf-8")
+    assert parse_gpx(path).sport == "racebike"
+
+
+def test_gpx_ohne_typ_hat_keine_sportart(tmp_path):
+    path = tmp_path / "tour.gpx"
+    path.write_text(_gpx_mit_typ(None), encoding="utf-8")
+    assert parse_gpx(path).sport is None
+
+
+def test_beispieldatei_ohne_sportart(ride):
+    # sample.gpx trägt kein <type> — muss None sein, nicht "" oder "text/html".
+    assert ride.sport is None

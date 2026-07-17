@@ -35,7 +35,14 @@ class Ride:
 
     points: tuple[TrackPoint, ...]
     name: str | None = None
-    source_format: str | None = field(default=None)  # "gpx" | "fit"
+    source_format: str | None = field(default=None)  # "gpx" | "fit" | "tcx"
+    #: Sportart, wie die Datei sie deklariert — ROH und unnormalisiert
+    #: ("racebike", "mtb_easy", "hike", "Biking", …), None wenn die Datei
+    #: nichts sagt. Bewusst nicht auf ein Enum gemappt: Das Vokabular ist
+    #: offen und anbieterabhängig, und genau diese Rohwerte sind die einzige
+    #: Datenbasis, um später zu sehen, was echte Nutzer hochladen
+    #: (PROJECT.md §21). Interpretiert wird sie in core/activity.py.
+    sport: str | None = None
 
     @property
     def start_time(self) -> datetime:
