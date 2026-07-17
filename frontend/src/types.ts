@@ -81,6 +81,37 @@ export interface Status {
   suggested_focus: string | null;
 }
 
+// --- Verlauf (§3/§5): der Spiegel als Zeitreihe ---
+
+export type HistorySpan = "weeks" | "months" | "years";
+
+export interface HistoryPoint {
+  // Beginn des Zeitraums (ISO-Datum).
+  day: string;
+  // Bestand: Stand am ENDE des Zeitraums.
+  fitness: number;
+  fatigue: number;
+  mana: number;
+  // Kumulierte Skillpunkte je Tree; steigen nur (§5/§11).
+  skills: Record<string, number>;
+  // Fluss: Summe über den Zeitraum.
+  load: number;
+  distance_m: number;
+  duration_s: number;
+  ride_count: number;
+  // Beste 20 Minuten IM Zeitraum [W]; null ohne Fahrt ab 20 Minuten.
+  // Bewusst nicht die „Schwelle" aus dem Status — die ist ein Höchststand über
+  // alle Fahrten und fällt nie, wäre als Zeitreihe also eine Lüge (§3).
+  best_20min_w: number | null;
+}
+
+export interface History {
+  span: HistorySpan;
+  // Verdichtung, die zum Fenster gehört: "day" | "week" | "month".
+  bucket: string;
+  points: HistoryPoint[];
+}
+
 export interface DailyQuest {
   quest_type: string;
   title: string;

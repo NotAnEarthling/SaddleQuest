@@ -246,6 +246,62 @@ details summary {
   background: var(--form);
 }
 
+/* --- Verlaufsgraphen (§3/§5) ------------------------------------------------ */
+
+.charts {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 0.8rem;
+}
+
+.chart-card h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.chart-axis {
+  stroke: var(--card-edge);
+  stroke-width: 1;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* Farbtupfer der Legende — erklaert, welche Linie welche ist. */
+.chart-legend i {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  margin-right: 0.25rem;
+  vertical-align: middle;
+}
+
+.chart-max {
+  margin-left: auto;
+}
+
+.chart-x {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
 /* Erklaerender Kleintext unter einem Formularfeld — bewusst leiser als das
    Label, damit er erklaert statt zu draengen. */
 .field-hint {

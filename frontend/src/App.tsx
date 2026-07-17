@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
 import MirrorFigure from "./MirrorFigure";
+import ProgressCharts from "./ProgressCharts";
 import type { NewUser, Quests, Ride, Status, User } from "./types";
 
 const STUFEN_NAMEN: Record<string, string> = {
@@ -489,6 +490,10 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
           Untergrund via OpenStreetMap erkennen (braucht Internet)
         </label>
       </section>
+
+      {/* Der Spiegel zeigt das Jetzt, die Quest den Tag — hier steht der Weg
+          dahinter. Nach dem Import, weil die Kurve nach jedem Upload waechst. */}
+      {rides.length > 0 && <ProgressCharts userId={userId} />}
 
       {rides.length > 0 && (
         <section className="card">

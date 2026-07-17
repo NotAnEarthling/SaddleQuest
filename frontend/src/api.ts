@@ -1,6 +1,6 @@
 // Dünner fetch-Wrapper auf die Saddlequest-API (via Vite-Proxy unter /api).
 
-import type { NewUser, Quests, Ride, Status, User } from "./types";
+import type { History, HistorySpan, NewUser, Quests, Ride, Status, User } from "./types";
 
 const BASE = "/api";
 
@@ -43,6 +43,10 @@ export function getQuests(id: number): Promise<Quests> {
 
 export function listRides(id: number): Promise<Ride[]> {
   return request<Ride[]>(`/users/${id}/rides`);
+}
+
+export function getHistory(id: number, span: HistorySpan): Promise<History> {
+  return request<History>(`/users/${id}/history?span=${span}`);
 }
 
 export function setFocus(userId: number, focus: string | null): Promise<User> {
