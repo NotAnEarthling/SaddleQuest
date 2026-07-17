@@ -35,18 +35,10 @@ from .constants import (
     CYCLING_MIN_BEST_MINUTE_MPS,
     CYCLING_SPEED_CHECK_WINDOW_S,
     CYCLING_SPORT_KEYWORDS,
-    MAX_PLAUSIBLE_SPEED_MPS,
-    MAX_SEGMENT_GAP_S,
     NON_CYCLING_SPORT_KEYWORDS,
 )
-
-# best_effort_w ist trotz des Namens eine generische Bestwert-Funktion über ein
-# rollendes Fenster (api/services.py nutzt sie bereits für Herzfrequenz) — sie
-# resampelt auf 1 Hz und liefert None, wenn die Fahrt kürzer als das Fenster
-# ist. Genau das ist hier der „zu kurz zum Urteilen"-Fall.
-from .ftp import best_effort_w
 from .models import Ride, TrackPoint
-from .physics import haversine_m
+from .speed import best_window_speed_mps
 
 
 class SportVerdict(Enum):
@@ -77,53 +69,15 @@ def sport_verdict(sport: str | None) -> SportVerdict:
     return SportVerdict.UNKNOWN
 
 
-def speed_series_mps(points: Sequence[TrackPoint]) -> list[float]:
-    """Tempo je Trackpunkt [m/s] (Wert i beschreibt das Segment i-1 → i).
-
-    Folgt der Konvention aus `physics.estimate_ride_power`: erster Punkt 0,
-    Stopps und Zeitlücken > MAX_SEGMENT_GAP_S zählen 0 (nicht in Bewegung),
-    Teleports über MAX_PLAUSIBLE_SPEED_MPS ebenfalls 0 — sonst bastelte ein
-    einzelner GPS-Aussetzer eine schnelle Minute zusammen.
-
-    Bewusst UNGEGLÄTTET: Der Aufrufer mittelt ohnehin über ein 60-s-Fenster,
-    was den 1-Hz-Jitter (SPEED_JITTER_TOLERANCE_MPS: bis 4 m/s Scheintempo)
-    vollständig wegmittelt. Eine zweite Glättung davor wäre wirkungslos.
-    """
-    speeds = [0.0]
-    for prev, curr in zip(points, points[1:]):
-        dt_s = (curr.time - prev.time).total_seconds()
-        if dt_s <= 0 or dt_s > MAX_SEGMENT_GAP_S:
-            speeds.append(0.0)
-            continue
-        if curr.speed_mps is not None:
-            speed_mps = curr.speed_mps  # Gerätetempo (FIT/TCX) ist gefiltert
-        else:
-            speed_mps = (
-                haversine_m(
-                    prev.latitude_deg,
-                    prev.longitude_deg,
-                    curr.latitude_deg,
-                    curr.longitude_deg,
-                )
-                / dt_s
-            )
-        speeds.append(0.0 if speed_mps > MAX_PLAUSIBLE_SPEED_MPS else speed_mps)
-    return speeds
-
-
 def best_minute_speed_mps(points: Sequence[TrackPoint]) -> float | None:
-    """Schnellstes 60-s-Mittel der Fahrt [m/s]; None, wenn zu kurz zum Urteilen."""
-    if len(points) < 2:
-        return None
-    times = [p.time for p in points]
-    try:
-        return best_effort_w(
-            speed_series_mps(points), times, CYCLING_SPEED_CHECK_WINDOW_S
-        )
-    except ValueError:
-        # resample_1hz wirft, wenn die Fahrt keine positive Dauer hat — dann
-        # gibt es nichts zu beurteilen (§7: im Zweifel annehmen).
-        return None
+    """Schnellstes 60-s-Mittel der Fahrt [m/s]; None, wenn zu kurz zum Urteilen.
+
+    Dieselbe Rechnung wie die Höchstgeschwindigkeit (speed.py), nur mit
+    grobem Maßstab: Fünf Sekunden zeigen den Sprint, sechzig entlarven eine
+    Wanderung. Liefert die Serie kein Urteil, wird angenommen statt abgewiesen
+    (§7: im Zweifel für den Fahrer).
+    """
+    return best_window_speed_mps(points, CYCLING_SPEED_CHECK_WINDOW_S)
 
 
 def non_cycling_reason(ride: Ride) -> str | None:

@@ -70,6 +70,21 @@ class Ride(Base):
     #: zugleich das E-Bike-Signal (Komoot "e_racebike", Strava "EBikeRide"),
     #: das §8/§13 für die eigene Liga brauchen.
     sport: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    #: Zeit in Bewegung [s] — Ampeln und Bäckerei-Stopps raus. Grundlage des
+    #: Netto-Schnitts (distance_m / moving_time_s): Die Bruttodauer
+    #: (`duration_s` = Ende − Start) sagt über das Fahren wenig, eine halbe
+    #: Stunde Pause halbiert sie, ohne dass jemand langsamer gefahren wäre.
+    moving_time_s: Mapped[float | None] = mapped_column(nullable=True)
+    #: Höchstgeschwindigkeit [m/s] als bestes 5-Sekunden-Mittel, NICHT als roher
+    #: Maximalwert: Ein einzelner Satelliten-Aussetzer erzeugte sonst 90 km/h im
+    #: Log (§3). Entspricht dem, was Radcomputer faktisch anzeigen.
+    #:
+    #: Beide Felder sind nullable und bleiben für Bestandsfahrten LEER — die
+    #: hochgeladene Datei wird nach dem Verbuchen gelöscht
+    #: (`NamedTemporaryFile` + unlink), es gibt also nichts nachzurechnen. Sie
+    #: nachträglich zu schätzen wäre eine Behauptung über Daten, die wir nicht
+    #: mehr haben.
+    top_speed_mps: Mapped[float | None] = mapped_column(nullable=True)
     #: SHA-256 der hochgeladenen Rohdatei (Hex) — faengt die exakt gleiche Datei.
     #: Dieselbe Fahrt aus anderer Quelle (Komoot-GPX vs. BSC300T-FIT) hat einen
     #: anderen Hash, aber dieselbe Startzeit; darum beide Constraints (§15.1).

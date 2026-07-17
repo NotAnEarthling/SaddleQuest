@@ -28,8 +28,13 @@ export interface Ride {
   // unbekanntes Vokabular. Nicht-Rad wird gar nicht erst verbucht (§3).
   sport: string | null;
   start_time: string;
+  // Bruttodauer [s]: Ende − Start, inklusive Pausen.
   duration_s: number;
+  // Zeit in Bewegung [s]; null bei Fahrten von vor der Einführung.
+  moving_time_s: number | null;
   distance_m: number;
+  // Höchstgeschwindigkeit [m/s], bestes 5-Sekunden-Mittel; null wie oben.
+  top_speed_mps: number | null;
   best_5min_w: number | null;
   best_20min_w: number | null;
   normalized_power_w: number | null;
@@ -99,10 +104,21 @@ export interface HistoryPoint {
   distance_m: number;
   duration_s: number;
   ride_count: number;
-  // Beste 20 Minuten IM Zeitraum [W]; null ohne Fahrt ab 20 Minuten.
-  // Bewusst nicht die „Schwelle" aus dem Status — die ist ein Höchststand über
-  // alle Fahrten und fällt nie, wäre als Zeitreihe also eine Lüge (§3).
+  // Zeit in Bewegung [s] — ohne Ampeln und Pausen.
+  moving_time_s: number;
+  // Beste 20 Minuten IM Zeitraum [W]; null ohne Fahrt ab 20 Minuten. Zeigt die
+  // KAPAZITÄT. Bewusst nicht die „Schwelle" aus dem Status — die ist ein
+  // Höchststand über alle Fahrten und fällt nie, wäre als Zeitreihe eine Lüge.
   best_20min_w: number | null;
+  // Höchste Spitze [m/s] — bestes 5-Sekunden-Mittel, nicht der rohe Maximalwert
+  // (der wäre GPS-Rauschen). null bei Fahrten von vor der Einführung: deren
+  // Datei ist gelöscht, das lässt sich nicht nachholen.
+  top_speed_mps: number | null;
+  // Netto-Schnitt [m/s]: Strecke ÷ Bewegungszeit. null wie oben.
+  avg_speed_mps: number | null;
+  // Mittlere Normalized Power [W] — die INTENSITÄT („wie hart"), nicht die
+  // Kapazität („wie stark"). null, wenn keine Fahrt Watt hergab.
+  normalized_power_w: number | null;
 }
 
 export interface History {

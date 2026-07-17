@@ -356,6 +356,25 @@ CYCLING_SPEED_CHECK_WINDOW_S = 60
 CYCLING_MIN_BEST_MINUTE_MPS = 2.8
 
 
+# --- Tempo-Kennzahlen für den Nutzer (PROJECT.md §3) ---------------------------
+
+#: Fenster der Höchstgeschwindigkeit [s]. KEIN roher Maximalwert: Ein einzelner
+#: Satelliten-Aussetzer erzeugt einen Positionssprung und damit 90 km/h im Log.
+#: Über fünf Sekunden mittelt sich der Ausreißer weg, ein echter Sprint bleibt
+#: stehen — und genau das zeigen Radcomputer faktisch auch an. Der Wert fällt
+#: dadurch etwas kleiner aus als die Rohzahl mancher Portale; das ist der Preis
+#: dafür, dass er stimmt (§3 „ehrlicher Spiegel").
+TOP_SPEED_WINDOW_S = 5
+
+#: Ab diesem geglätteten Tempo gilt man als in Bewegung [m/s] (~1,8 km/h).
+#: Grundlage des Netto-Schnitts: Ampeln und Bäckerei-Stopps sollen den Schnitt
+#: nicht drücken, ohne dass jemand langsamer gefahren wäre. Gemessen wird am
+#: geglätteten Tempo — laut SPEED_JITTER_TOLERANCE_MPS taumelt eine ruhende
+#: GPS-Position mit bis zu 4 m/s Scheintempo, ein Stehender „führe" nach der
+#: Rohserie also mit 14 km/h.
+MOVING_MIN_SPEED_MPS = 0.5
+
+
 # --- Verlaufsansicht (PROJECT.md §3/§5) ----------------------------------------
 # Wie weit die drei Zeitfenster zurückreichen. Die Verdichtungsstufe hängt daran
 # (Wochen -> Tage, Monate -> Wochen, Jahre -> Monate) und steht in

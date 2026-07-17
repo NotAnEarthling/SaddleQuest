@@ -91,6 +91,15 @@ class RideSummary:
     duration_s: float
     best_20min_w: float | None
     skill_points: Mapping[SkillTree, float] = field(default_factory=dict)
+    #: Geschätzte Normalized Power der Fahrt [W] — die INTENSITÄT („wie hart
+    #: war die Fahrt"), nicht die Kapazität („wie stark bin ich"). Letztere ist
+    #: best_20min_w. None ohne verwertbare Watt.
+    normalized_power_w: float | None = None
+    #: Zeit in Bewegung [s]; None bei Fahrten, die vor der Einführung verbucht
+    #: wurden — deren Datei ist gelöscht, das lässt sich nicht nachholen.
+    moving_time_s: float | None = None
+    #: Höchstgeschwindigkeit [m/s], bestes 5-s-Mittel; None wie oben.
+    top_speed_mps: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,8 +117,20 @@ class HistoryPoint:
     distance_m: float
     duration_s: float
     ride_count: int
+    #: Bewegungszeit im Zeitraum [s] — Summe, ohne Pausen.
+    moving_time_s: float
     # Bestwert: Maximum im Zeitraum; None, wenn keine Fahrt lang genug war.
     best_20min_w: float | None
+    #: Höchste 5-s-Spitze im Zeitraum [m/s]; None ohne messbare Fahrt.
+    top_speed_mps: float | None
+    #: Netto-Schnitt im Zeitraum [m/s]: Strecke ÷ Bewegungszeit. Bewusst über
+    #: den ganzen Zeitraum gerechnet statt als Mittel der Einzelschnitte —
+    #: sonst zählte eine 5-km-Runde so viel wie eine 100-km-Tour.
+    #: None, solange keine Fahrt eine Bewegungszeit trägt (Bestandsdaten).
+    avg_speed_mps: float | None
+    #: Mittlere Normalized Power der Fahrten im Zeitraum [W] — Intensität.
+    #: None, wenn keine Fahrt Watt hergab.
+    normalized_power_w: float | None
 
 
 def bucket_start(day: date, bucket: Bucket) -> date:
@@ -186,6 +207,15 @@ def build_history(
 
         snap = snapshots[max(days)]  # Bestand: letzter Tag des Zeitraums
         bests = [r.best_20min_w for r in in_bucket if r.best_20min_w is not None]
+        spitzen = [r.top_speed_mps for r in in_bucket if r.top_speed_mps is not None]
+        watt = [r.normalized_power_w for r in in_bucket if r.normalized_power_w is not None]
+        # Netto-Schnitt nur ueber Fahrten, die eine Bewegungszeit tragen: Sonst
+        # flossen Strecken in den Zaehler, deren Zeit im Nenner fehlt — der
+        # Schnitt schoesse nach oben (Bestandsfahrten haben keine).
+        mit_zeit = [r for r in in_bucket if r.moving_time_s is not None]
+        bewegung = sum(r.moving_time_s or 0.0 for r in mit_zeit)
+        strecke_bewegt = sum(r.distance_m for r in mit_zeit)
+
         points.append(
             HistoryPoint(
                 day=start,
@@ -197,7 +227,11 @@ def build_history(
                 distance_m=sum(r.distance_m for r in in_bucket),
                 duration_s=sum(r.duration_s for r in in_bucket),
                 ride_count=len(in_bucket),
+                moving_time_s=bewegung,
                 best_20min_w=max(bests) if bests else None,
+                top_speed_mps=max(spitzen) if spitzen else None,
+                avg_speed_mps=(strecke_bewegt / bewegung) if bewegung > 0 else None,
+                normalized_power_w=(sum(watt) / len(watt)) if watt else None,
             )
         )
         start = end

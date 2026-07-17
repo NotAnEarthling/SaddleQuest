@@ -269,19 +269,57 @@ export default function ProgressCharts({ userId }: { userId: number }) {
           </Karte>
 
           <Karte
-            titel="Deine stärksten 20 Minuten"
-            erklaerung="Die beste 20-Minuten-Leistung IN jedem Zeitraum — nicht dein Rekord. Sie darf fallen: Genau daran siehst du, ob es aufwärts geht oder ob eine Pause Spuren hinterlässt. Zeiträume ohne Fahrt ab 20 Minuten bleiben leer."
+            titel="Watt"
+            erklaerung="Zwei verschiedene Fragen. „Beste 20 Min“ ist deine Kapazität — wie stark du bist; sie darf fallen, und genau daran siehst du, ob es aufwärts geht. „Schnitt“ ist die Intensität — wie hart du gefahren bist. Beides ist aus GPS geschätzt, nicht gemessen; ein Powermeter wäre genauer."
           >
             <LineChart
               labels={labels}
               einheit="W"
-              max={Math.max(...punkte.map((p) => p.best_20min_w ?? 0), 1)}
+              max={Math.max(
+                ...punkte.map((p) => Math.max(p.best_20min_w ?? 0, p.normalized_power_w ?? 0)),
+                1,
+              )}
               serien={[
                 {
                   key: "best20",
                   label: "beste 20 Min",
                   color: "#ffd166",
                   values: punkte.map((p) => p.best_20min_w),
+                },
+                {
+                  key: "np",
+                  label: "Schnitt",
+                  color: "#b197fc",
+                  values: punkte.map((p) => p.normalized_power_w),
+                },
+              ]}
+            />
+          </Karte>
+
+          <Karte
+            titel="Tempo"
+            erklaerung="Der Schnitt zählt nur die Zeit, in der du wirklich gefahren bist — Ampeln und Bäckerei drücken ihn nicht. Die Spitze ist dein bestes 5-Sekunden-Mittel statt eines Einzelwerts: Ein GPS-Aussetzer würde sonst 90 km/h behaupten. Fahrten von vor dieser Änderung bleiben leer — ihre Datei ist gelöscht, das lässt sich nicht nachrechnen."
+          >
+            <LineChart
+              labels={labels}
+              einheit="km/h"
+              max={Math.max(...punkte.map((p) => (p.top_speed_mps ?? 0) * 3.6), 1)}
+              serien={[
+                {
+                  key: "top",
+                  label: "Spitze",
+                  color: "#ff8787",
+                  values: punkte.map((p) =>
+                    p.top_speed_mps === null ? null : p.top_speed_mps * 3.6,
+                  ),
+                },
+                {
+                  key: "avg",
+                  label: "Schnitt",
+                  color: "#7cc4ff",
+                  values: punkte.map((p) =>
+                    p.avg_speed_mps === null ? null : p.avg_speed_mps * 3.6,
+                  ),
                 },
               ]}
             />

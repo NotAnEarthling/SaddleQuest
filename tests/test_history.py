@@ -23,6 +23,9 @@ def _fahrt(day: date, score: float = 100.0, **kw) -> RideSummary:
         distance_m=kw.get("distance_m", 30_000.0),
         duration_s=kw.get("duration_s", 3600.0),
         best_20min_w=kw.get("best_20min_w", 200.0),
+        normalized_power_w=kw.get("normalized_power_w", 150.0),
+        moving_time_s=kw.get("moving_time_s", 3000.0),
+        top_speed_mps=kw.get("top_speed_mps", 12.0),
         skill_points=kw.get(
             "skill_points",
             {SkillTree.CLIMBER: 20.0, SkillTree.SPRINTER: 20.0, SkillTree.ROULEUR: 60.0},
@@ -178,6 +181,84 @@ def test_skillpunkte_sind_kumuliert_und_steigen_nur():
     # Dritte Woche ohne Fahrt: Die Stolz-Achse haelt (§5 „sinkt nie").
     assert punkte[2].ride_count == 0
     assert punkte[2].skills[SkillTree.ROULEUR] == pytest.approx(120.0)
+
+
+# --- Tempo und Watt ------------------------------------------------------------
+
+
+def test_spitze_ist_das_maximum_im_zeitraum():
+    punkte = build_history(
+        [
+            _fahrt(_MONTAG, top_speed_mps=11.0),
+            _fahrt(_MONTAG + timedelta(days=2), top_speed_mps=16.0),
+        ],
+        Bucket.WEEK,
+        today=_MONTAG + timedelta(days=6),
+    )
+    assert punkte[0].top_speed_mps == pytest.approx(16.0)
+
+
+def test_netto_schnitt_rechnet_ueber_den_ganzen_zeitraum():
+    # Nicht das Mittel der Einzelschnitte: Sonst zaehlte eine 5-km-Runde so
+    # viel wie eine 100-km-Tour.
+    punkte = build_history(
+        [
+            _fahrt(_MONTAG, distance_m=10_000.0, moving_time_s=1000.0),  # 10 m/s
+            _fahrt(_MONTAG + timedelta(days=1), distance_m=90_000.0, moving_time_s=9000.0),
+        ],
+        Bucket.WEEK,
+        today=_MONTAG + timedelta(days=6),
+    )
+    assert punkte[0].avg_speed_mps == pytest.approx(10.0)
+    assert punkte[0].moving_time_s == pytest.approx(10_000.0)
+
+
+def test_bestandsfahrten_ohne_bewegungszeit_verfaelschen_den_schnitt_nicht():
+    # Fahrten von vor der Einfuehrung haben keine Bewegungszeit. Wuerde ihre
+    # Strecke trotzdem in den Zaehler fliessen, schoesse der Schnitt hoch —
+    # eine erfundene Zahl (§3). Sie bleiben komplett draussen.
+    punkte = build_history(
+        [
+            _fahrt(_MONTAG, distance_m=10_000.0, moving_time_s=1000.0),  # 10 m/s
+            _fahrt(_MONTAG + timedelta(days=1), distance_m=90_000.0, moving_time_s=None),
+        ],
+        Bucket.WEEK,
+        today=_MONTAG + timedelta(days=6),
+    )
+    assert punkte[0].avg_speed_mps == pytest.approx(10.0)
+
+
+def test_ohne_bewegungszeit_kein_schnitt():
+    punkte = build_history(
+        [_fahrt(_MONTAG, moving_time_s=None, top_speed_mps=None)],
+        Bucket.DAY,
+        today=_MONTAG,
+    )
+    assert punkte[0].avg_speed_mps is None
+    assert punkte[0].top_speed_mps is None
+
+
+def test_watt_ist_das_mittel_der_fahrten():
+    # Intensitaet: „wie hart waren meine Fahrten" — gemittelt, nicht summiert.
+    punkte = build_history(
+        [
+            _fahrt(_MONTAG, normalized_power_w=100.0),
+            _fahrt(_MONTAG + timedelta(days=2), normalized_power_w=200.0),
+        ],
+        Bucket.WEEK,
+        today=_MONTAG + timedelta(days=6),
+    )
+    assert punkte[0].normalized_power_w == pytest.approx(150.0)
+
+
+def test_leerer_zeitraum_hat_kein_tempo():
+    punkte = build_history(
+        [_fahrt(_MONTAG)], Bucket.WEEK, today=_MONTAG + timedelta(days=14)
+    )
+    assert punkte[2].avg_speed_mps is None
+    assert punkte[2].top_speed_mps is None
+    assert punkte[2].normalized_power_w is None
+    assert punkte[2].moving_time_s == 0.0
 
 
 # --- Ausschnitt ----------------------------------------------------------------

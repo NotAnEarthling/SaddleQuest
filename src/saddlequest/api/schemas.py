@@ -56,8 +56,15 @@ class RideOut(BaseModel):
     #: Rad" in freier Wildbahn trägt (§21), nicht dem Nutzer.
     sport: str | None
     start_time: datetime
+    #: Bruttodauer [s]: Ende − Start, inklusive Pausen.
     duration_s: float
+    #: Zeit in Bewegung [s] — Netto-Schnitt = distance_m / moving_time_s.
+    #: null bei Fahrten von vor der Einführung: Ihre Datei ist gelöscht.
+    moving_time_s: float | None
     distance_m: float
+    #: Höchstgeschwindigkeit [m/s] als bestes 5-Sekunden-Mittel, nicht als roher
+    #: Maximalwert (der wäre GPS-Rauschen). null wie oben.
+    top_speed_mps: float | None
     best_5min_w: float | None
     best_20min_w: float | None
     best_20min_hr: float | None
@@ -101,11 +108,23 @@ class HistoryPointOut(BaseModel):
     distance_m: float
     duration_s: float
     ride_count: int
+    #: Zeit in Bewegung im Zeitraum [s] — ohne Ampeln und Pausen.
+    moving_time_s: float
     #: Beste 20-Min-Leistung IM Zeitraum [W]; null ohne Fahrt ab 20 Minuten.
     #: Bewusst nicht die „Schwelle" aus dem Status: Die ist das Maximum über
     #: alle Fahrten je — ein Höchststand, der nie fällt, und als Zeitreihe
-    #: darum eine Lüge. Dieser Wert darf fallen (§3).
+    #: darum eine Lüge. Dieser Wert darf fallen (§3). Zeigt die KAPAZITÄT.
     best_20min_w: float | None
+    #: Höchste Spitze im Zeitraum [m/s] — bestes 5-Sekunden-Mittel, nicht der
+    #: rohe Maximalwert (der wäre GPS-Rauschen). null bei Fahrten von vor der
+    #: Einführung: deren Datei ist gelöscht, das lässt sich nicht nachholen.
+    top_speed_mps: float | None
+    #: Netto-Schnitt im Zeitraum [m/s]: Strecke ÷ Bewegungszeit. null wie oben.
+    avg_speed_mps: float | None
+    #: Mittlere Normalized Power der Fahrten im Zeitraum [W]. Zeigt die
+    #: INTENSITÄT („wie hart"), nicht die Kapazität („wie stark") — dafür ist
+    #: best_20min_w da. null, wenn keine Fahrt Watt hergab.
+    normalized_power_w: float | None
 
 
 class HistoryOut(BaseModel):

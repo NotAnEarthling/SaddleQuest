@@ -20,6 +20,7 @@ from ..core.constants import (
     CRR_DEFAULTS,
     EXPLORATION_MIN_NEW_GRAVEL_M,
     ONBOARDING_RIDES,
+    TOP_SPEED_WINDOW_S,
     BikeType,
     Sex,
     SkillTree,
@@ -49,6 +50,7 @@ from ..core.history import (
     span_window,
 )
 from ..core.skills import skill_points, skill_shares, suggested_focus
+from ..core.speed import best_window_speed_mps, moving_time_s
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
@@ -257,6 +259,10 @@ def process_upload(
         name=ride.name,
         source_format=ride.source_format or suffix.lstrip("."),
         sport=ride.sport,
+        # Tempo-Kennzahlen jetzt rechnen: Die Datei ist gleich weg (unlink im
+        # finally), spaeter liesse sich das nicht mehr nachholen.
+        moving_time_s=moving_time_s(ride.points),
+        top_speed_mps=best_window_speed_mps(ride.points, TOP_SPEED_WINDOW_S),
         file_hash=file_hash,
         score_source=score_source,
         start_time=start_time,
@@ -510,6 +516,9 @@ def _ride_summary(row: RideRow) -> RideSummary:
         distance_m=row.distance_m,
         duration_s=row.duration_s,
         best_20min_w=row.best_20min_w,
+        normalized_power_w=row.normalized_power_w,
+        moving_time_s=row.moving_time_s,
+        top_speed_mps=row.top_speed_mps,
         # Unbekannte Tree-Namen ignorieren: Die JSON-Spalte ist aelter als jede
         # kuenftige Umbenennung, und ein KeyError beim Zeichnen waere absurd.
         skill_points={
@@ -543,7 +552,19 @@ def user_history(
                 "distance_m": round(p.distance_m, 1),
                 "duration_s": round(p.duration_s, 1),
                 "ride_count": p.ride_count,
+                "moving_time_s": round(p.moving_time_s, 1),
                 "best_20min_w": round(p.best_20min_w, 1) if p.best_20min_w else None,
+                "top_speed_mps": (
+                    round(p.top_speed_mps, 2) if p.top_speed_mps is not None else None
+                ),
+                "avg_speed_mps": (
+                    round(p.avg_speed_mps, 2) if p.avg_speed_mps is not None else None
+                ),
+                "normalized_power_w": (
+                    round(p.normalized_power_w, 1)
+                    if p.normalized_power_w is not None
+                    else None
+                ),
             }
             for p in points
         ],
