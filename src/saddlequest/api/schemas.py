@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -77,6 +77,45 @@ class RpeIn(BaseModel):
     """Antwort auf „Wie hart war das?" (§8) — CR10-Skala."""
 
     rpe: int = Field(ge=RPE_MIN, le=RPE_MAX)
+
+
+class HistoryPointOut(BaseModel):
+    """Ein Punkt der Verlaufskurve (§3/§5) — benannt nach dem BEGINN des Zeitraums.
+
+    Bestandsgrößen (Form, Ermüdung, Mana, Skills) stehen für das ENDE des
+    Zeitraums, Flussgrößen (Last, Distanz, Dauer, Fahrten) sind Summen darüber,
+    `best_20min_w` ist das Maximum darin.
+    """
+
+    day: date
+    #: Form: träger 42-Tage-Schnitt der Belastung. Zerfällt bei Pausen (§9).
+    fitness: float
+    #: Ermüdung: schneller 7-Tage-Schnitt.
+    fatigue: float
+    #: Frische als Anteil 0..1 — die einzige Form, in der sie sichtbar ist (§9).
+    mana: float
+    #: Kumulierte Skillpunkte je Tree bis Zeitraum-Ende; steigen nur (§5/§11).
+    skills: dict[str, float]
+    #: Summe der Effort-Scores im Zeitraum.
+    load: float
+    distance_m: float
+    duration_s: float
+    ride_count: int
+    #: Beste 20-Min-Leistung IM Zeitraum [W]; null ohne Fahrt ab 20 Minuten.
+    #: Bewusst nicht die „Schwelle" aus dem Status: Die ist das Maximum über
+    #: alle Fahrten je — ein Höchststand, der nie fällt, und als Zeitreihe
+    #: darum eine Lüge. Dieser Wert darf fallen (§3).
+    best_20min_w: float | None
+
+
+class HistoryOut(BaseModel):
+    """Verlauf über Wochen, Monate oder Jahre."""
+
+    #: Gewähltes Zeitfenster: "weeks" | "months" | "years".
+    span: str
+    #: Verdichtung, die dazu gehört: "day" | "week" | "month".
+    bucket: str
+    points: list[HistoryPointOut]
 
 
 class QuestOut(BaseModel):

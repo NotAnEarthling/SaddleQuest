@@ -885,6 +885,77 @@ def test_vorschlag_ueberstimmt_nicht_den_wunsch(client):
     assert status["suggested_focus"] == "rouleur"  # Beobachtung bleibt ehrlich
 
 
+# --- Verlauf (§3/§5): der Spiegel als Zeitreihe --------------------------------
+
+
+def test_verlauf_ohne_fahrten_ist_leer(client):
+    user = _create_user(client)
+    antwort = client.get(f"/users/{user['id']}/history")
+    assert antwort.status_code == 200
+    assert antwort.json()["points"] == []
+
+
+def test_verlauf_default_ist_monate(client):
+    user = _create_user(client)
+    daten = client.get(f"/users/{user['id']}/history").json()
+    assert daten["span"] == "months"
+    assert daten["bucket"] == "week"  # Monate werden wochenweise verdichtet
+
+
+@pytest.mark.parametrize(
+    ("span", "bucket"), [("weeks", "day"), ("months", "week"), ("years", "month")]
+)
+def test_verdichtung_haengt_am_zeitfenster(client, span, bucket):
+    user = _create_user(client)
+    daten = client.get(f"/users/{user['id']}/history", params={"span": span}).json()
+    assert daten["bucket"] == bucket
+
+
+def test_unbekanntes_zeitfenster_abgelehnt(client):
+    user = _create_user(client)
+    assert client.get(f"/users/{user['id']}/history", params={"span": "dekaden"}).status_code == 422
+
+
+def test_verlauf_traegt_die_kennzahlen(client):
+    heute = datetime.now(timezone.utc).replace(hour=10, minute=0, second=0, microsecond=0)
+    user = _create_user(client)
+    _upload(client, user["id"], "heute.gpx", _long_gpx_bytes(start=heute))
+
+    punkte = client.get(f"/users/{user['id']}/history", params={"span": "weeks"}).json()["points"]
+    letzter = punkte[-1]
+    assert letzter["ride_count"] == 1
+    assert letzter["load"] > 0
+    assert letzter["distance_m"] > 0
+    assert letzter["fitness"] > 0
+    assert letzter["best_20min_w"] is not None  # 25-Min-Fahrt
+    assert sum(letzter["skills"].values()) > 0
+
+
+def test_verlauf_zeigt_detraining_statt_ewiger_form(client):
+    # Der Kern der Jahresansicht: Wer aufhoert, sieht fallen. Die Kurve laeuft
+    # bis heute, nicht bis zur letzten Fahrt (§3 „auch Rueckschlaege").
+    lange_her = datetime.now(timezone.utc) - timedelta(days=120)
+    user = _create_user(client)
+    _upload(client, user["id"], "alt.gpx", _long_gpx_bytes(start=lange_her))
+
+    punkte = client.get(f"/users/{user['id']}/history", params={"span": "years"}).json()["points"]
+    assert len(punkte) >= 4  # vier Monatspunkte statt eines einzigen
+    assert punkte[-1]["ride_count"] == 0
+    assert punkte[-1]["fitness"] < punkte[0]["fitness"]
+
+
+def test_pausen_bleiben_sichtbar(client):
+    # Eine Luecke gehoert zur Wahrheit — die Kurve darf sie nicht wegkuerzen.
+    heute = datetime.now(timezone.utc).replace(hour=10, minute=0, second=0, microsecond=0)
+    user = _create_user(client)
+    _upload(client, user["id"], "a.gpx", _long_gpx_bytes(start=heute - timedelta(days=30)))
+    _upload(client, user["id"], "b.gpx", _long_gpx_bytes(start=heute))
+
+    punkte = client.get(f"/users/{user['id']}/history", params={"span": "weeks"}).json()["points"]
+    assert len(punkte) == 31
+    assert sum(1 for p in punkte if p["ride_count"] == 0) == 29
+
+
 def test_fokus_aendert_die_aufnahmepruefung_nicht(client):
     # §7: Die Pruefungs-Quest ist fix, damit die Einstufung vergleichbar bleibt.
     # Der Fokus wird gespeichert, wirkt aber erst danach — die UI muss das sagen.

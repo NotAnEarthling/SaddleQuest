@@ -5,10 +5,20 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
+from ..core.history import HistorySpan
 from ..db.models import Ride, User
 from ..db.session import get_session
 from . import services
-from .schemas import FocusIn, QuestsOut, RideOut, RpeIn, StatusOut, UserCreate, UserOut
+from .schemas import (
+    FocusIn,
+    HistoryOut,
+    QuestsOut,
+    RideOut,
+    RpeIn,
+    StatusOut,
+    UserCreate,
+    UserOut,
+)
 
 router = APIRouter()
 
@@ -160,6 +170,17 @@ def list_rides(user_id: int, session: Session = Depends(get_session)) -> list[Ri
 def get_status(user_id: int, session: Session = Depends(get_session)) -> dict:
     user = _user_or_404(session, user_id)
     return services.user_status(user)
+
+
+@router.get("/users/{user_id}/history", response_model=HistoryOut)
+def get_history(
+    user_id: int,
+    span: HistorySpan = HistorySpan.MONTHS,
+    session: Session = Depends(get_session),
+) -> dict:
+    """„Wie habe ich mich entwickelt?" — der Spiegel als Zeitreihe (§3/§5)."""
+    user = _user_or_404(session, user_id)
+    return services.user_history(user, span)
 
 
 @router.get("/users/{user_id}/quests/today", response_model=QuestsOut)

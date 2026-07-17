@@ -42,6 +42,12 @@ from ..core.progression import character_progress
 from ..core.quests import daily_quest, exploration_quest, weekly_progress, weekly_quest
 from ..core.rpe import calibration_factor, srpe_score
 from ..core.sensors import has_usable_power, recorded_power_w
+from ..core.history import (
+    HistorySpan,
+    RideSummary,
+    build_history,
+    span_window,
+)
 from ..core.skills import skill_points, skill_shares, suggested_focus
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
@@ -482,6 +488,10 @@ def _exploration_status(user: UserRow, rides: Sequence[RideRow]) -> dict:
     }
 
 
+#: Gültige Tree-Namen der JSON-Spalte `rides.skill_points`.
+_SKILL_TREE_NAMES = frozenset(tree.value for tree in SkillTree)
+
+
 def _skill_totals(rides: Sequence[RideRow]) -> dict[str, float]:
     """Gesamt-Skillpunkte je Tree (§12) — Summe über alle verbuchten Fahrten."""
     totals = {tree.value: 0.0 for tree in SkillTree}
@@ -490,6 +500,54 @@ def _skill_totals(rides: Sequence[RideRow]) -> dict[str, float]:
             if tree in totals:
                 totals[tree] += value
     return {tree: round(value, 1) for tree, value in totals.items()}
+
+
+def _ride_summary(row: RideRow) -> RideSummary:
+    """DB-Zeile -> das, was der Verlauf braucht (der Kern kennt kein SQLAlchemy)."""
+    return RideSummary(
+        day=row.start_time.date(),
+        effort_score=row.effort_score,
+        distance_m=row.distance_m,
+        duration_s=row.duration_s,
+        best_20min_w=row.best_20min_w,
+        # Unbekannte Tree-Namen ignorieren: Die JSON-Spalte ist aelter als jede
+        # kuenftige Umbenennung, und ein KeyError beim Zeichnen waere absurd.
+        skill_points={
+            SkillTree(name): value
+            for name, value in (row.skill_points or {}).items()
+            if name in _SKILL_TREE_NAMES
+        },
+    )
+
+
+def user_history(
+    user: UserRow, span: HistorySpan, today: date | None = None
+) -> dict:
+    """Verlaufskurve fuer die Verlaufsansicht (§3/§5)."""
+    today = today or date.today()
+    since, bucket = span_window(span, today)
+    points = build_history(
+        [_ride_summary(r) for r in user.rides], bucket, today=today, since=since
+    )
+    return {
+        "span": span.value,
+        "bucket": bucket.value,
+        "points": [
+            {
+                "day": p.day,
+                "fitness": round(p.fitness, 2),
+                "fatigue": round(p.fatigue, 2),
+                "mana": round(p.mana, 4),
+                "skills": {tree.value: round(v, 1) for tree, v in p.skills.items()},
+                "load": round(p.load, 1),
+                "distance_m": round(p.distance_m, 1),
+                "duration_s": round(p.duration_s, 1),
+                "ride_count": p.ride_count,
+                "best_20min_w": round(p.best_20min_w, 1) if p.best_20min_w else None,
+            }
+            for p in points
+        ],
+    }
 
 
 def _suggested_focus(rides: Sequence[RideRow]) -> str | None:

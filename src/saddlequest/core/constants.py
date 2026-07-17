@@ -356,6 +356,21 @@ CYCLING_SPEED_CHECK_WINDOW_S = 60
 CYCLING_MIN_BEST_MINUTE_MPS = 2.8
 
 
+# --- Verlaufsansicht (PROJECT.md §3/§5) ----------------------------------------
+# Wie weit die drei Zeitfenster zurückreichen. Die Verdichtungsstufe hängt daran
+# (Wochen -> Tage, Monate -> Wochen, Jahre -> Monate) und steht in
+# core/history.py: Sie ist strukturell und wird nicht justiert — hier stehen nur
+# die Zahlen, sonst müsste constants.py auf history.py zurückgreifen.
+# Der Zuschnitt darf großzügig sein: Die Formkurve rechnet ohnehin immer über
+# die volle Historie, geschnitten wird erst die fertige Kurve.
+
+#: „Letzte Wochen": 12 Wochen, tagesgenau — die Trainings-Nahsicht.
+HISTORY_DAYS_WEEKS = 84
+
+#: „Letzte Monate": ein Jahr, wochenweise — Saisonverlauf inklusive Winterpause.
+HISTORY_DAYS_MONTHS = 365
+
+
 # --- Erkundungs-Quests (PROJECT.md §10 Typ 4) ----------------------------------
 # Die Gravel-Seele als verifizierbares Abenteuer: NICHT leistungsbasiert,
 # sondern gegen OSM-Untergrund (core/surfaces.py) UND die persönliche Historie
