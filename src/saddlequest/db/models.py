@@ -87,6 +87,15 @@ class Ride(Base):
     skill_points: Mapped[dict] = mapped_column(JSON, default=dict)
     #: Neu befahrener Schotter dieser Fahrt [m] (§10 Typ 4) — gegen OSM-Untergrund
     #: UND die Historie verifiziert. None ohne OSM-Abgleich, 0.0 = nichts Neues.
+    #: ABGELEITET aus `gravel_cells` aller Fahrten: wird nach jedem Upload für
+    #: alle Fahrten neu bestimmt, weil eine nachgereichte ältere Fahrt die
+    #: Antwort für spätere ändert.
     new_gravel_m: Mapped[float | None] = mapped_column(nullable=True)
+    #: Schotter-Meter je Rasterzelle DIESER Fahrt, z. B. {"23400,2600": 812.4}
+    #: (§10 Typ 4). Historienfrei und darum unveränderlich — erst der Vergleich
+    #: über alle Fahrten macht daraus „neu" oder „schon bekannt". JSON kennt nur
+    #: String-Schlüssel, daher "lat_idx,lon_idx". Leer für Fahrten ohne
+    #: OSM-Abgleich und für die, die vor dieser Rechnung verbucht wurden.
+    gravel_cells: Mapped[dict] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(back_populates="rides")

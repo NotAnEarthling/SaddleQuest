@@ -20,8 +20,9 @@ verschiedene Fahrten hinweg denselben Zellschlüssel — Voraussetzung dafür, d
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from .constants import (
     EXPLORATION_CELL_M,
@@ -69,6 +70,75 @@ def cell_of(lat_deg: float, lon_deg: float, cell_m: float = EXPLORATION_CELL_M) 
     return (lat_idx, lon_idx)
 
 
+def gravel_cells(
+    points: Sequence[TrackPoint],
+    surfaces: Sequence[Surface | None],
+    *,
+    cell_m: float = EXPLORATION_CELL_M,
+) -> dict[Cell, float]:
+    """Schotter-Meter je Rasterzelle — eine reine Eigenschaft DIESER Fahrt.
+
+    Kennt weder Historie noch andere Fahrten. Wer wann was zuerst befahren hat,
+    entscheidet `new_gravel_by_ride`. Diese Trennung ist der Grund, warum
+    Neuland nachträglich richtigstellbar ist: Die Zellen einer Fahrt ändern sich
+    nie, die Antwort „war das neu?" schon.
+    """
+    if len(points) != len(surfaces):
+        raise ValueError("points und surfaces müssen gleich lang sein")
+
+    cells: dict[Cell, float] = {}
+    for start, end, surface in zip(points, points[1:], surfaces):
+        if surface not in GRAVEL_SURFACES:
+            continue
+        cell = cell_of(start.latitude_deg, start.longitude_deg, cell_m)
+        cells[cell] = cells.get(cell, 0.0) + haversine_m(
+            start.latitude_deg, start.longitude_deg, end.latitude_deg, end.longitude_deg
+        )
+    return cells
+
+
+@dataclass(frozen=True, slots=True)
+class RideTrace:
+    """Was eine Fahrt zur Erkundung beiträgt: wann sie war, welche Zellen sie hat."""
+
+    start_time: datetime
+    cells: Mapping[Cell, float]
+
+
+def new_gravel_by_ride(
+    traces: Sequence[RideTrace], visited: Collection[Cell] = ()
+) -> list[float]:
+    """Neuland je Fahrt — nach FAHRT-Chronologie, nicht nach Upload-Reihenfolge.
+
+    Liefert die Meter neuen Schotters je Fahrt in der Reihenfolge der Eingabe.
+    Entdeckt hat eine Zelle, wer sie als Erster BEFAHREN hat; wer später über
+    dieselbe Straße rollt, findet dort nichts Neues mehr.
+
+    `visited` ist Terrain, das als „schon vor allem hier Gezeigten befahren"
+    gilt. Gebraucht wird es für Fahrten aus der Zeit vor dieser Rechnung: Sie
+    haben keine gespeicherten Zellen, ihr Gebiet steckt aber in der Historie des
+    Fahrers. Ohne diesen Startwert würde deren Terrain erneut als Neuland zählen.
+
+    Warum das eine eigene Funktion ist, statt beim Upload nebenbei zu passieren:
+    Vorher wuchs die Historie in der Reihenfolge des HOCHLADENS. Wer seine
+    Mai-Fahrt nach der Juni-Fahrt einspielte, bekam für den Mai fast kein
+    Neuland — obwohl er dort zuerst war. Dieselben Fahrten ergaben je nach
+    Upload-Reihenfolge verschiedene Ergebnisse; das bricht §3 („ehrlicher
+    Spiegel"). Hier hängt das Ergebnis nur noch an den Fahrten selbst.
+
+    Gleichstand der Startzeit ist ausgeschlossen: (Nutzer, Startzeit) ist
+    eindeutig (§15.1).
+    """
+    reihenfolge = sorted(range(len(traces)), key=lambda i: traces[i].start_time)
+    gesehen: set[Cell] = set(visited)
+    result = [0.0] * len(traces)
+    for i in reihenfolge:
+        cells = traces[i].cells
+        result[i] = sum(m for cell, m in cells.items() if cell not in gesehen)
+        gesehen |= set(cells)
+    return result
+
+
 def gravel_exploration(
     points: Sequence[TrackPoint],
     surfaces: Sequence[Surface | None],
@@ -77,33 +147,18 @@ def gravel_exploration(
     cell_m: float = EXPLORATION_CELL_M,
     min_new_gravel_m: float = EXPLORATION_MIN_NEW_GRAVEL_M,
 ) -> ExplorationResult:
-    """Prüft eine Fahrt auf NEU befahrenen Schotter (§10 Typ 4).
+    """Prüft eine Fahrt auf NEU befahrenen Schotter gegen eine gegebene Historie.
 
     `surfaces` ist die Ausgabe von ``match_surfaces(points, ...)``: je Trackpunkt
     die OSM-Untergrundklasse oder None (kein Weg in Reichweite). `visited` sind
-    die schon früher entdeckten Gravel-Zellen des Fahrers. Gezählt werden die
-    Meter jener Segmente, deren Startpunkt auf Gravel liegt (GRAVEL_SURFACES)
-    UND deren Rasterzelle noch nicht in `visited` steckt.
+    schon entdeckte Gravel-Zellen. Gezählt werden die Meter auf Gravel
+    (GRAVEL_SURFACES) in Zellen, die noch nicht in `visited` stecken.
     """
-    if len(points) != len(surfaces):
-        raise ValueError("points und surfaces müssen gleich lang sein")
-
-    visited_set = set(visited)
-    new_gravel_m = 0.0
-    discovered: set[Cell] = set()
-    for start, end, surface in zip(points, points[1:], surfaces):
-        if surface not in GRAVEL_SURFACES:
-            continue
-        cell = cell_of(start.latitude_deg, start.longitude_deg, cell_m)
-        if cell in visited_set:
-            continue
-        new_gravel_m += haversine_m(
-            start.latitude_deg, start.longitude_deg, end.latitude_deg, end.longitude_deg
-        )
-        discovered.add(cell)
-
+    cells = gravel_cells(points, surfaces, cell_m=cell_m)
+    neu = {cell: m for cell, m in cells.items() if cell not in set(visited)}
+    new_gravel_m = sum(neu.values())
     return ExplorationResult(
         new_gravel_m=new_gravel_m,
-        discovered_cells=frozenset(discovered),
+        discovered_cells=frozenset(neu),
         completed=new_gravel_m >= min_new_gravel_m,
     )

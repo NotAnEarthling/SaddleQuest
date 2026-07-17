@@ -6,7 +6,7 @@ import hashlib
 
 import tempfile
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -24,7 +24,7 @@ from ..core.constants import (
     Surface,
 )
 from ..core.effort import effort_score
-from ..core.exploration import gravel_exploration
+from ..core.exploration import Cell, RideTrace, gravel_cells, new_gravel_by_ride
 from ..core.ftp import BestEfforts, best_effort_w, estimate_ftp_w
 from ..core.hr import (
     estimate_lthr,
@@ -53,6 +53,52 @@ def physics_params_for(user: UserRow) -> PhysicsParams:
         crr=CRR_DEFAULTS[Surface.ASPHALT],
         cda_m2=CDA_DEFAULTS[BikeType(user.bike_type)],
     )
+
+
+def _cells_to_json(cells: Mapping[Cell, float]) -> dict[str, float]:
+    """(lat_idx, lon_idx) -> "lat_idx,lon_idx": JSON kennt nur String-Schlüssel."""
+    return {f"{lat},{lon}": round(m, 3) for (lat, lon), m in cells.items()}
+
+
+def _cells_from_json(raw: Mapping[str, float] | None) -> dict[Cell, float]:
+    if not raw:
+        return {}
+    result: dict[Cell, float] = {}
+    for key, meters in raw.items():
+        lat, _, lon = key.partition(",")
+        result[(int(lat), int(lon))] = meters
+    return result
+
+
+def _recompute_new_gravel(user: UserRow, rides: Sequence[RideRow]) -> None:
+    """`new_gravel_m` aller Fahrten nach FAHRT-Chronologie neu bestimmen (§10 Typ 4).
+
+    Nötig nach JEDEM Upload, nicht nur für die neue Fahrt: Wer eine ältere Fahrt
+    nachreicht, verschiebt damit, wer welches Terrain zuerst gesehen hat — die
+    Antwort für die späteren Fahrten ändert sich rückwirkend mit. Vorher wuchs
+    die Historie in der Reihenfolge des Hochladens, weshalb dieselben Fahrten je
+    nach Upload-Reihenfolge verschiedene Ergebnisse lieferten (§3).
+
+    Fahrten ohne aufgezeichnete Zellen bleiben unangetastet: Das sind die ohne
+    OSM-Abgleich (`use_osm=false`) und die aus der Zeit vor dieser Rechnung.
+    Deren Terrain steckt in `user.explored_cells` und geht als Vorgeschichte in
+    die Rechnung ein, damit es nicht ein zweites Mal als Neuland zählt.
+    """
+    mit_zellen = [r for r in rides if r.gravel_cells]
+    if not mit_zellen:
+        return
+
+    zugeordnet: set[Cell] = set()
+    for ride in mit_zellen:
+        zugeordnet |= set(_cells_from_json(ride.gravel_cells))
+    vorgeschichte = {tuple(cell) for cell in (user.explored_cells or [])} - zugeordnet
+
+    traces = [
+        RideTrace(start_time=r.start_time, cells=_cells_from_json(r.gravel_cells))
+        for r in mit_zellen
+    ]
+    for ride, meters in zip(mit_zellen, new_gravel_by_ride(traces, vorgeschichte)):
+        ride.new_gravel_m = meters
 
 
 def _naive_utc(moment: datetime) -> datetime:
@@ -139,16 +185,16 @@ def process_upload(
 
     # Erkundungs-Quest (§10 Typ 4): neuen Schotter gegen OSM-Untergrund UND die
     # persönliche Historie prüfen. Ohne OSM-Abgleich nicht verifizierbar → None.
-    new_gravel_m = None
+    zellen: dict[Cell, float] = {}
     if surfaces is not None:
-        visited = {tuple(cell) for cell in (user.explored_cells or [])}
-        exploration = gravel_exploration(points, surfaces, visited)
-        new_gravel_m = exploration.new_gravel_m
-        if exploration.discovered_cells:
+        # Nur die Zellen DIESER Fahrt — historienfrei. Ob davon etwas neu ist,
+        # entscheidet _recompute_new_gravel weiter unten über alle Fahrten
+        # hinweg, damit die Reihenfolge des Hochladens nichts mehr ändert (§3).
+        zellen = gravel_cells(points, surfaces)
+        if zellen:
             # Historie monoton erweitern; JSON speichert Listen, keine Tupel/Sets.
-            user.explored_cells = sorted(
-                list(cell) for cell in visited | exploration.discovered_cells
-            )
+            besucht = {tuple(cell) for cell in (user.explored_cells or [])}
+            user.explored_cells = sorted(list(cell) for cell in besucht | set(zellen))
 
     # Score-Quelle nach Genauigkeit (§15): Powermeter (misst Watt direkt) >
     # Herzfrequenz (innere Last) > GPS-Physik-Schätzung. Watt braucht es immer
@@ -184,7 +230,11 @@ def process_upload(
         best_20min_w=best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S),
         best_20min_hr=best_20min_hr,
         surface_shares=shares,
-        new_gravel_m=new_gravel_m,
+        gravel_cells=_cells_to_json(zellen),
+        # Vorlaeufig: den echten Wert setzt _recompute_new_gravel unten fuer ALLE
+        # Fahrten. None bleibt None, wenn kein OSM-Abgleich lief (nicht
+        # verifizierbar -> keine Behauptung, §10).
+        new_gravel_m=None if surfaces is None else 0.0,
     )
 
     ftp = user_ftp_w([*existing_rides, row])
@@ -212,6 +262,10 @@ def process_upload(
             tree.value: round(value, 2)
             for tree, value in skill_points(row.effort_score, shares).items()
         }
+
+    # Neuland fuer ALLE Fahrten bestimmen, nicht nur fuer diese: Eine nachge-
+    # reichte aeltere Fahrt verschiebt, wer welches Terrain zuerst gesehen hat.
+    _recompute_new_gravel(user, [*existing_rides, row])
     return row
 
 

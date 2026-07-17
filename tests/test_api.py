@@ -531,3 +531,36 @@ def test_neuer_schotter_wird_gezaehlt_und_in_der_historie_gemerkt(client, monkey
     assert exploration["explored_cell_count"] > 0
     assert exploration["last_new_gravel_m"] == 0.0  # letzte Fahrt fand nichts Neues
     assert exploration["completed"] is False
+
+
+def test_nachgereichte_aeltere_fahrt_bekommt_ihr_neuland(client, monkeypatch):
+    """Regression (16.07.2026, an Nils' echten Daten gefunden).
+
+    Er lud seine Mai-Fahrt ZULETZT hoch, nach den Juni-Fahrten — und sie bekam
+    nur 922 m Neuland statt ihres vollen Anteils: Die spaeter hochgeladenen,
+    aber frueher gefahrenen Juni-Touren hatten das Terrain schon beansprucht.
+    Dieselben Fahrten ergaben je nach Upload-Reihenfolge verschiedene
+    Ergebnisse; das bricht §3 („ehrlicher Spiegel"). Entdeckt hat, wer zuerst
+    GEFAHREN ist — nicht, wer zuerst hochgeladen hat.
+    """
+    monkeypatch.setattr(
+        "saddlequest.api.services.fetch_ways", lambda points, cache_dir: _gravel_ways()
+    )
+    user = _create_user(client)
+    mai = datetime(2026, 5, 20, 10, 0, 0, tzinfo=timezone.utc)
+    juni = datetime(2026, 6, 4, 10, 0, 0, tzinfo=timezone.utc)
+
+    # Verkehrte Reihenfolge: die spaetere Fahrt zuerst hochgeladen.
+    juni_ride = _upload_osm(client, user["id"], "juni.gpx", _long_gpx_bytes(start=juni)).json()
+    assert juni_ride["new_gravel_m"] > 300  # zu diesem Zeitpunkt alles neu
+
+    mai_ride = _upload_osm(client, user["id"], "mai.gpx", _long_gpx_bytes(start=mai)).json()
+    # Die Mai-Fahrt war ZUERST da — ihr gehoert das Neuland, obwohl sie zuletzt
+    # hochgeladen wurde.
+    assert mai_ride["new_gravel_m"] > 300
+
+    # Und die Juni-Fahrt wird RUECKWIRKEND korrigiert: dieselbe Strasse, nur
+    # eben nicht mehr als Erster. Genau das konnte die alte Rechnung nicht.
+    per_id = {r["id"]: r for r in client.get(f"/users/{user['id']}/rides").json()}
+    assert per_id[mai_ride["id"]]["new_gravel_m"] > 300
+    assert per_id[juni_ride["id"]]["new_gravel_m"] == 0.0
