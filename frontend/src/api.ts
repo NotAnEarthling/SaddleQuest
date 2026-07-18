@@ -1,6 +1,16 @@
 // Dünner fetch-Wrapper auf die Saddlequest-API (via Vite-Proxy unter /api).
 
-import type { History, HistorySpan, NewUser, Quests, Ride, Status, User } from "./types";
+import type {
+  History,
+  HistorySpan,
+  LoginPayload,
+  NewUser,
+  Quests,
+  RegisterPayload,
+  Ride,
+  Status,
+  User,
+} from "./types";
 
 const BASE = "/api";
 
@@ -27,6 +37,36 @@ export function createUser(payload: NewUser): Promise<User> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+}
+
+// --- Konto & Anmeldung (§17) ---------------------------------------------------
+// Die Session steckt in einem httponly-Cookie: same-origin (nginx bzw. Vite-Proxy)
+// schickt es automatisch mit, ohne dass wir ein Token verwalten müssen.
+
+export function register(payload: RegisterPayload): Promise<User> {
+  return request<User>("/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function login(payload: LoginPayload): Promise<User> {
+  return request<User>("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function logout(): Promise<void> {
+  // 204 ohne Body -> nicht durch request() (das erwartet JSON).
+  await fetch(`${BASE}/auth/logout`, { method: "POST" });
+}
+
+export function me(): Promise<User> {
+  // Wirft bei 401 -> der Aufrufer deutet das als „nicht angemeldet".
+  return request<User>("/auth/me");
 }
 
 export function getUser(id: number): Promise<User> {

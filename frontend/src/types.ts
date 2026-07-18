@@ -20,6 +20,20 @@ export type NewUser = Omit<User, "id" | "focus"> & {
   focus?: string | null;
 };
 
+// Registrierung (§17): Konto-Daten PLUS Profil in einem Schritt.
+export type RegisterPayload = NewUser & {
+  email: string;
+  username: string;
+  password: string;
+};
+
+export interface LoginPayload {
+  identifier: string; // E-Mail ODER Nutzername
+  password: string;
+  // „Angemeldet bleiben"-Häkchen -> dauerhaftes Cookie (Auto-Login).
+  remember_me: boolean;
+}
+
 export interface Ride {
   id: number;
   name: string | null;

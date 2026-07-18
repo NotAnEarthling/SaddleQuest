@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
 import MirrorFigure from "./MirrorFigure";
 import ProgressCharts from "./ProgressCharts";
-import type { NewUser, Quests, Ride, Status, User } from "./types";
+import type { LoginPayload, Quests, RegisterPayload, Ride, Status, User } from "./types";
 
 const STUFEN_NAMEN: Record<string, string> = {
   NEULING: "Neuling",
@@ -37,41 +37,121 @@ const SKILL_TREES = [
   { key: "rouleur", label: "Ausdauer", goal: "Ausdauer & Grundlage", icon: "🛞" },
 ] as const;
 
-const STORAGE_KEY = "saddlequest.userId";
-
 // Unterstufen (§6) zählen absteigend wie in League/Rocket League: III -> II -> I.
 const ROEMISCH: Record<number, string> = { 1: "I", 2: "II", 3: "III" };
 
 export default function App() {
-  const [userId, setUserId] = useState<number | null>(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? Number(stored) : null;
-  });
+  // undefined = Anmeldung wird noch geprüft (/auth/me), null = nicht angemeldet.
+  // Die Identität kommt aus dem Session-Cookie, nicht mehr aus localStorage —
+  // so überschreibt ein neues Konto das alte nicht mehr (mehrere Nutzer möglich).
+  const [user, setUser] = useState<User | null | undefined>(undefined);
 
-  if (userId === null) {
+  useEffect(() => {
+    api.me().then(setUser).catch(() => setUser(null));
+  }, []);
+
+  if (user === undefined) {
     return (
-      <Onboarding
-        onCreated={(user) => {
-          localStorage.setItem(STORAGE_KEY, String(user.id));
-          setUserId(user.id);
-        }}
-      />
+      <main className="onboarding">
+        <h1>🚴 Saddlequest</h1>
+        <p className="tagline">Lade…</p>
+      </main>
     );
+  }
+  if (user === null) {
+    return <AuthGate onAuthed={setUser} />;
   }
   return (
     <Dashboard
-      userId={userId}
+      userId={user.id}
       onReset={() => {
-        localStorage.removeItem(STORAGE_KEY);
-        setUserId(null);
+        void api.logout().finally(() => setUser(null));
       }}
     />
   );
 }
 
+// --- Anmeldung / Registrierung ----------------------------------------------------
+
+function AuthGate({ onAuthed }: { onAuthed: (user: User) => void }) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  return mode === "login" ? (
+    <Login onAuthed={onAuthed} toRegister={() => setMode("register")} />
+  ) : (
+    <Onboarding onCreated={onAuthed} toLogin={() => setMode("login")} />
+  );
+}
+
+function Login({
+  onAuthed,
+  toRegister,
+}: {
+  onAuthed: (user: User) => void;
+  toRegister: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const payload: LoginPayload = {
+      identifier: String(data.get("identifier")),
+      password: String(data.get("password")),
+      remember_me: data.get("remember_me") === "on",
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      onAuthed(await api.login(payload));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="onboarding">
+      <h1>🚴 Saddlequest</h1>
+      <p className="tagline">Willkommen zurück — steig wieder in den Sattel.</p>
+      <form onSubmit={handleSubmit} className="card form">
+        <label>
+          E-Mail oder Nutzername
+          <input name="identifier" required autoComplete="username" />
+        </label>
+        <label>
+          Passwort
+          <input name="password" type="password" required autoComplete="current-password" />
+        </label>
+        <label className="check">
+          <input name="remember_me" type="checkbox" defaultChecked />
+          Angemeldet bleiben
+        </label>
+        <button type="submit" disabled={busy}>
+          {busy ? "Melde an…" : "Anmelden"}
+        </button>
+        {error && <p className="error">{error}</p>}
+      </form>
+      <p className="switch">
+        Noch kein Konto?{" "}
+        <button type="button" className="linklike" onClick={toRegister}>
+          Jetzt registrieren
+        </button>
+      </p>
+    </main>
+  );
+}
+
 // --- Onboarding -------------------------------------------------------------------
 
-function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
+function Onboarding({
+  onCreated,
+  toLogin,
+}: {
+  onCreated: (user: User) => void;
+  toLogin: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -79,7 +159,10 @@ function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const focus = String(data.get("focus") ?? "");
-    const payload: NewUser = {
+    const payload: RegisterPayload = {
+      email: String(data.get("email")),
+      username: String(data.get("username")),
+      password: String(data.get("password")),
       name: String(data.get("name")),
       rider_weight_kg: Number(data.get("rider_weight_kg")),
       bike_weight_kg: Number(data.get("bike_weight_kg")),
@@ -92,7 +175,7 @@ function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
     setBusy(true);
     setError(null);
     try {
-      onCreated(await api.createUser(payload));
+      onCreated(await api.register(payload));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -107,6 +190,28 @@ function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
         Deine echten Touren werden eine Heldenreise. Erzähl uns, wer da in den Sattel steigt.
       </p>
       <form onSubmit={handleSubmit} className="card form">
+        <label>
+          E-Mail
+          <input name="email" type="email" required autoComplete="email" />
+          <span className="field-hint">
+            Wird noch nicht verifiziert — dient als Anmeldung und späterer
+            Wiederherstellungskontakt.
+          </span>
+        </label>
+        <label>
+          Nutzername
+          <input name="username" required minLength={3} maxLength={40} autoComplete="username" />
+        </label>
+        <label>
+          Passwort
+          <input
+            name="password"
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+          />
+        </label>
         <label>
           Name
           <input name="name" required maxLength={80} placeholder="Held:in" />
@@ -159,6 +264,12 @@ function Onboarding({ onCreated }: { onCreated: (user: User) => void }) {
         </button>
         {error && <p className="error">{error}</p>}
       </form>
+      <p className="switch">
+        Schon ein Konto?{" "}
+        <button type="button" className="linklike" onClick={toLogin}>
+          Anmelden
+        </button>
+      </p>
     </main>
   );
 }
@@ -261,7 +372,7 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
           <span className={`badge ${stufe ? "badge-stufe" : "badge-neu"}`}>
             {stufe ?? "Noch nicht eingestuft"}
           </span>
-          <button className="linkish" onClick={onReset}>anderes Profil</button>
+          <button className="linkish" onClick={onReset}>abmelden</button>
         </div>
       </header>
 

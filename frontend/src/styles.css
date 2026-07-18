@@ -413,6 +413,35 @@ details summary {
   opacity: 0.85;
 }
 
+/* Anmeldung/Registrierung: Wechsel-Link unter der Karte + „bleiben"-Häkchen. */
+.switch {
+  margin: 1rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.linklike {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--form, #7cb342);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  width: auto;
+}
+
+.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.check input[type="checkbox"] {
+  width: auto;
+}
+
 .upload input[type="file"] {
   display: block;
   margin-bottom: 0.5rem;
