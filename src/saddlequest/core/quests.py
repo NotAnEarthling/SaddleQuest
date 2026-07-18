@@ -36,6 +36,7 @@ from .constants import (
     SkillTree,
 )
 from .pmc import fitness_history
+from .terrain import Terrain
 
 
 class QuestType(Enum):
@@ -118,6 +119,7 @@ def daily_quest(
     rest_week: bool = False,
     focus: SkillTree | None = None,
     rides_done: int = 0,
+    terrain: Terrain | None = None,
 ) -> Quest:
     """Die tägliche Entscheidung: „Was soll ich heute tun?" (§9, schnelle Schleife).
 
@@ -129,6 +131,13 @@ def daily_quest(
     Hügel-Boss (Schwellenarbeit hebt die FTP, sein eigentliches Terrain sind
     die langen Patrouillen). Die Gates selbst bleiben unantastbar: der Fokus
     ändert nie, OB hart gefahren wird — nur WAS.
+
+    `terrain` (§9 Gelände-Boss): verpackt den harten Schwellen-Slot passend zum
+    Revier — „am Anstieg" nur im hügeligen Revier ODER bei Climber-Fokus, sonst
+    „gegen den Wind / lange Gerade". Das WORKOUT bleibt identisch (Schwellen-
+    Intervalle sind gelände-unabhängig); nur die Narrative passt sich an. None =
+    Revier unbekannt → wie flach behandelt (die vorsichtige Wahl). Ändert wie
+    der Fokus nur das WAS/Wie-es-heißt, nie OB hart gefahren wird.
     """
     if stufe is None:
         return _onboarding(rides_done)
@@ -167,10 +176,16 @@ def daily_quest(
     if active and len(hard) / len(active) >= HARD_SHARE_TARGET:
         return _zone2(stufe, reason="Genug Härte diese Woche — 80/20 hält dich gesund.")
 
-    # Gate 3 — Mana voll, Härteanteil frei: der harte Slot, gelenkt vom Fokus (§12).
+    # Gate 3 — Mana voll, Härteanteil frei: der harte Slot, gelenkt vom Fokus (§12)
+    # und verpackt nach dem Revier (§9 Gelände-Boss). Der Fokus wählt WAS (Sprint
+    # vs. Schwelle), das Revier nur, wie die Schwellen-Quest heißt.
     if focus is SkillTree.SPRINTER:
         return _sprint_ambush(stufe, reason="Mana voll — dein Sprinter-Fokus ruft.")
-    return _hill_boss(stufe, reason="Mana voll — ein Boss wartet.")
+    if focus is SkillTree.CLIMBER:
+        return _hill_boss(
+            stufe, reason="Mana voll — dein Climber-Fokus ruft.", focus=focus, terrain=terrain
+        )
+    return _hill_boss(stufe, reason="Mana voll — ein Boss wartet.", focus=focus, terrain=terrain)
 
 
 def weekly_quest(stufe: FormStufe) -> WeeklyQuest:
@@ -319,20 +334,51 @@ def _sprint_ambush(stufe: FormStufe, reason: str) -> Quest:
     )
 
 
-def _hill_boss(stufe: FormStufe, reason: str) -> Quest:
+def _hill_boss(
+    stufe: FormStufe,
+    reason: str,
+    *,
+    focus: SkillTree | None = None,
+    terrain: Terrain | None = None,
+) -> Quest:
+    """Der harte Schwellen-Slot, verpackt nach Revier und Fokus (§9 Gelände-Boss).
+
+    Der Kern ist IMMER derselbe: `count`×`minutes` Minuten nahe der Schwelle. Das
+    ist gelände-unabhängige Intervallarbeit — man kann sie am Berg, gegen den
+    Wind oder auf der Geraden fahren. Darum bleibt `quest_type`, Dosierung und
+    `workout` gleich; nur Titel und Narrative nennen den passenden Schauplatz.
+
+    „Am Anstieg" heißt es nur mit gutem Grund: hügeliges Revier ODER erklärter
+    Climber-Fokus (Aspiration, §12 — wer Bergfahrer werden will, soll den Anstieg
+    suchen). Sonst — flaches Revier, unbekanntes Revier, kein Climber-Fokus —
+    nennt die Quest die lange Gerade / den Gegenwind, damit sie im flachen
+    Brandenburg nicht nach einem Berg verlangt, den es nicht gibt (§3).
+    """
     count, minutes = HILL_BOSS_DOSAGE[stufe]
+    workout = (
+        f"{count}×{minutes} min nahe der Schwelle, Pausen {minutes} min locker "
+        "(klassische Schwellen-Intervalle)."
+    )
+    am_anstieg = focus is SkillTree.CLIMBER or terrain is Terrain.HUEGELIG
+    if am_anstieg:
+        title = "Der Hügel-Boss"
+        narrative = (
+            f"Stelle dich dem Boss: {count}×{minutes} Minuten hart am Anstieg, "
+            f"dazwischen je {minutes} Minuten verschnaufen. "
+            "Er ist genau so stark, wie du heute sein kannst."
+        )
+    else:
+        title = "Der Gegenwind-Boss"
+        narrative = (
+            f"Stelle dich dem Boss: {count}×{minutes} Minuten hart auf langer "
+            f"Gerade oder gegen den Wind, dazwischen je {minutes} Minuten "
+            "verschnaufen. Kein Anstieg nötig — die Schwelle ist überall gleich hart."
+        )
     return Quest(
         quest_type=QuestType.HILL_BOSS,
-        title="Der Hügel-Boss",
-        narrative=(
-            f"Stelle dich dem Boss: {count}×{minutes} Minuten hart am Anstieg "
-            f"(oder gegen den Wind), dazwischen je {minutes} Minuten verschnaufen. "
-            "Er ist genau so stark, wie du heute sein kannst."
-        ),
-        workout=(
-            f"{count}×{minutes} min nahe der Schwelle, Pausen {minutes} min locker "
-            "(klassische Schwellen-Intervalle)."
-        ),
+        title=title,
+        narrative=narrative,
+        workout=workout,
         duration_min=None,
         intervals=(count, minutes),
         reason=reason,

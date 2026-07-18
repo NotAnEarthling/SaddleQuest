@@ -49,8 +49,9 @@ from ..core.history import (
     build_history,
     span_window,
 )
-from ..core.skills import skill_points, skill_shares, suggested_focus
+from ..core.skills import skill_points, skill_shares, suggested_focus, total_ascent_m
 from ..core.speed import best_window_speed_mps, moving_time_s
+from ..core.terrain import TerrainSample, classify_terrain
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
@@ -263,6 +264,16 @@ def process_upload(
         # finally), spaeter liesse sich das nicht mehr nachholen.
         moving_time_s=moving_time_s(ride.points),
         top_speed_mps=best_window_speed_mps(ride.points, TOP_SPEED_WINDOW_S),
+        # Höhenmeter jetzt festhalten (Datei ist gleich weg): Grundlage der
+        # Revier-Ableitung (§9/§12). None statt 0.0, wenn die Fahrt GAR KEINE
+        # Höhendaten trägt — „0 hm" wäre sonst als „gemessen flach" gelesen und
+        # verzerrte den Median. Eine Fahrt MIT Höhen trägt 0.0, wenn sie wirklich
+        # flach war (total_ascent_m überspringt Punkte ohne Höhe intern).
+        ascent_m=(
+            total_ascent_m(ride.points)
+            if any(p.elevation_m is not None for p in ride.points)
+            else None
+        ),
         file_hash=file_hash,
         score_source=score_source,
         start_time=start_time,
@@ -442,10 +453,26 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
+    # Revier aus den Fahrten mit Höhendaten (§9 Gelände-Boss): verpackt den
+    # harten Slot als „am Anstieg" oder „gegen den Wind". Bestandsfahrten tragen
+    # ascent_m=None und fallen in classify_terrain heraus → Revier bleibt
+    # unbekannt, bis eine neue Fahrt mit Höhen da ist (dann: wie flach behandelt).
+    terrain = classify_terrain(
+        [
+            TerrainSample(start_time=r.start_time, ascent_m=r.ascent_m, distance_m=r.distance_m)
+            for r in rides
+        ]
+    ).terrain
+
     # Nur die 20-Min-Fahrten zaehlen fuer die Pruefung — genau das verspricht
     # der Quest-Text (§7).
     quest = daily_quest(
-        daily_load, today, stufe, focus=focus, rides_done=len(qualifying_rides(rides))
+        daily_load,
+        today,
+        stufe,
+        focus=focus,
+        rides_done=len(qualifying_rides(rides)),
+        terrain=terrain,
     )
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern

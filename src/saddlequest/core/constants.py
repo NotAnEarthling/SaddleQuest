@@ -413,3 +413,26 @@ EXPLORATION_CELL_M = 50.0
 #: Zufallstreffer am Wegrand (ein einzelner gequerter Feldweg zählt nicht).
 #: Startwert (§21).
 EXPLORATION_MIN_NEW_GRAVEL_M = 300.0
+
+
+# --- Gelände-Boss / Revier-Ableitung (PROJECT.md §9/§12, tunebar) --------------
+# Der harte Slot (Schwellen-Intervalle) ist gelände-UNABHÄNGIG — dieselbe Arbeit
+# geht am Berg, gegen den Wind oder auf der Geraden. Nur die NARRATIVE nennt den
+# Anstieg, und die soll zum Revier passen: „am Anstieg" nur, wo es Anstiege gibt
+# (oder der Climber-Fokus danach verlangt), sonst „gegen den Wind / lange Gerade".
+
+#: Anzahl jüngster Fahrten, über die das Revier bestimmt wird. Median statt
+#: Mittel und ein Fenster statt aller Fahrten: EINE Bergtour im flachen Alltag
+#: soll das Revier nicht kippen, ein echter Umzug ins Hügelland nach ~10 Fahrten
+#: aber schon. Nur Fahrten MIT Höhendaten zählen (Bestandsfahrten sind NULL).
+REVIER_WINDOW_RIDES = 10
+
+#: Obergrenze „flaches Revier" [Höhenmeter je km]. Darüber gilt das Revier als
+#: hügelig und der harte Slot darf „am Anstieg" heißen. STARTWERT (§21) und
+#: bewusst asymmetrisch validiert: Die FLACH-Seite ist an echten Fahrten belegt
+#: (Nils' Brandenburg-Runden: 1,3 / 3,7 / 4,1 hm/km, Faktor ~2,4 Abstand), die
+#: HÜGELIG-Seite ist UNVALIDIERT (keine Bergfahrt vorhanden). Darum nur EINE
+#: Grenze und zwei Zustände: „hügelig" bündelt vorerst wellig bis alpin. Sobald
+#: echte Bergdaten da sind, lässt sich HÜGELIG mit ihnen in wellig/bergig teilen
+#: — heute wäre die zweite Grenze eine Behauptung ohne Datenbasis (§3).
+TERRAIN_FLAT_MAX_M_PER_KM = 10.0

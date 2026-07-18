@@ -85,6 +85,20 @@ class Ride(Base):
     #: nachträglich zu schätzen wäre eine Behauptung über Daten, die wir nicht
     #: mehr haben.
     top_speed_mps: Mapped[float | None] = mapped_column(nullable=True)
+    #: Summe der Anstiege [m] dieser Fahrt, mit Totband gegen GPS-Höhenrauschen
+    #: (core/skills.total_ascent_m). Grundlage der Revier-Ableitung (core/terrain):
+    #: Höhenmeter/km trennt flaches von hügeligem Terrain und entscheidet, ob der
+    #: harte Slot als „am Anstieg" oder „gegen den Wind" verpackt wird (§9/§12).
+    #: Warum nötig, wo skill_points schon einen climb_share tragen? Der ist ein
+    #: Anteil, kein absoluter Höhenmeter-Wert — hm/km ließe sich daraus nicht
+    #: zurückrechnen. Und die Trackpunkte sind nach dem Upload gelöscht.
+    #:
+    #: None hat ZWEI Bedeutungen, beide ehrlich: Bestandsfahrt (vor der
+    #: Einführung verbucht, Datei weg) ODER neue Fahrt ganz ohne Höhendaten —
+    #: in keinem Fall dürfen wir „0 hm = flach" behaupten. Nur eine Fahrt MIT
+    #: Höhenaufzeichnung trägt hier eine Zahl (0.0 = gemessen flach). Die
+    #: Revier-Ableitung lässt None-Fahrten darum außen vor.
+    ascent_m: Mapped[float | None] = mapped_column(nullable=True)
     #: SHA-256 der hochgeladenen Rohdatei (Hex) — faengt die exakt gleiche Datei.
     #: Dieselbe Fahrt aus anderer Quelle (Komoot-GPX vs. BSC300T-FIT) hat einen
     #: anderen Hash, aber dieselbe Startzeit; darum beide Constraints (§15.1).

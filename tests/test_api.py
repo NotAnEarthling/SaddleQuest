@@ -50,20 +50,26 @@ def _create_user(client) -> dict:
 
 
 def _long_gpx_bytes(
-    duration_s: int = 1500, step_s: int = 10, start: datetime | None = None
+    duration_s: int = 1500,
+    step_s: int = 10,
+    start: datetime | None = None,
+    climb_m_per_step: float = 0.0,
 ) -> bytes:
     """Synthetische Fahrt: konstant ~5,57 m/s (20 km/h) nach Norden, flach.
 
     `start` erlaubt eine Fahrt in definiertem Abstand zu heute — noetig fuer
     alles, was mit dem PMC-Zerfall zu tun hat (der misst gegen date.today()).
+    `climb_m_per_step` macht die Fahrt huegelig (stetig steigende Hoehe) —
+    fuer die Revier-Ableitung (§9 Gelaende-Boss); 0.0 = flach wie bisher.
     """
     t0 = start or datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
     trkpts = []
     for i in range(duration_s // step_s + 1):
         lat = 52.0 + i * 0.0005
+        ele = 30.0 + i * climb_m_per_step
         stamp = (t0 + timedelta(seconds=i * step_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
         trkpts.append(
-            f'<trkpt lat="{lat:.6f}" lon="13.0"><ele>30.0</ele><time>{stamp}</time></trkpt>'
+            f'<trkpt lat="{lat:.6f}" lon="13.0"><ele>{ele:.1f}</ele><time>{stamp}</time></trkpt>'
         )
     gpx = (
         '<?xml version="1.0" encoding="UTF-8"?>'
@@ -302,6 +308,42 @@ def test_kurze_fahrten_bestehen_die_aufnahmepruefung_nicht(client):
     quests = client.get(f"/users/{user['id']}/quests/today").json()
     assert quests["daily"]["quest_type"] == "onboarding"
     assert "0 von 3" in quests["daily"]["narrative"]  # keine zaehlt mit
+
+
+def test_flaches_revier_verpackt_den_boss_als_gegenwind(client):
+    """Gelaende-Boss (§9): flache Fahrten -> Revier FLACH -> Gegenwind-Narrativ.
+
+    Die Pruefungs-Fahrten sind flach (konstante Hoehe, ascent_m = 0.0 gemessen);
+    ohne Climber-Fokus darf die harte Quest keinen Anstieg verlangen, den es
+    im Revier nicht gibt (§3)."""
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] == "hill_boss"
+    assert quests["daily"]["title"] == "Der Gegenwind-Boss"
+
+
+def test_huegeliges_revier_verpackt_den_boss_als_anstieg(client):
+    """Gelaende-Boss (§9): huegelige Fahrten -> ascent_m gespeichert -> Anstieg.
+
+    Beweist die ganze Kette: Upload rechnet ascent_m aus den Trackpunkten
+    (1 m je ~56-m-Schritt = ~18 hm/km, klar ueber der Flach-Grenze), die
+    Revier-Ableitung liest die gespeicherten Werte, die Quest nennt den Anstieg.
+    Ohne gespeicherte Hoehenmeter waere das Revier unbekannt -> Gegenwind."""
+    user = _create_user(client)
+    for i in range(ONBOARDING_RIDES):
+        response = _upload(
+            client,
+            user["id"],
+            f"huegel{i}.gpx",
+            _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i), climb_m_per_step=1.0),
+        )
+        assert response.status_code == 201
+
+    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    assert quests["daily"]["quest_type"] == "hill_boss"
+    assert quests["daily"]["title"] == "Der Hügel-Boss"
 
 
 def test_lange_fahrt_zaehlt_kurze_nicht(client):

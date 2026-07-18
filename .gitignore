@@ -41,6 +41,9 @@ tests/data/*.fit
 # Lokaler Overpass-/OSM-Cache
 cache/
 
+# graphify-Wissensgraph (lokales Analyse-Werkzeug, generiert)
+graphify-out/
+
 # Lokale Dev-Datenbank (SQLite)
 *.db
 

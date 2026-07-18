@@ -10,6 +10,7 @@ from saddlequest.core.quests import (
     weekly_progress,
     weekly_quest,
 )
+from saddlequest.core.terrain import Terrain
 
 TODAY = date(2026, 7, 6)
 YESTERDAY = TODAY - timedelta(days=1)
@@ -80,6 +81,52 @@ def test_fokus_ueberstimmt_keine_gates():
     loads = _loads((1, 90.0), (2, 85.0))
     quest = daily_quest(loads, TODAY, FormStufe.WANDERER, focus=SkillTree.SPRINTER)
     assert quest.quest_type is QuestType.RECOVERY
+
+
+# --- Gelände-Boss (§9): das Revier verpackt den harten Slot, ändert ihn nie --------
+
+
+def test_flaches_revier_bekommt_den_gegenwind_boss():
+    quest = daily_quest({}, TODAY, FormStufe.WANDERER, terrain=Terrain.FLACH)
+    assert quest.quest_type is QuestType.HILL_BOSS
+    assert quest.title == "Der Gegenwind-Boss"
+    # Die Narrative darf den Anstieg ERWÄHNEN („Kein Anstieg nötig"), aber
+    # nicht VERLANGEN — die Ortsangabe ist die Gerade/der Wind.
+    assert "am Anstieg" not in quest.narrative
+    assert "gegen den Wind" in quest.narrative
+
+
+def test_huegeliges_revier_bekommt_den_huegel_boss():
+    quest = daily_quest({}, TODAY, FormStufe.WANDERER, terrain=Terrain.HUEGELIG)
+    assert quest.quest_type is QuestType.HILL_BOSS
+    assert quest.title == "Der Hügel-Boss"
+    assert "Anstieg" in quest.narrative
+
+
+def test_climber_fokus_erzwingt_den_anstieg_auch_im_flachen():
+    # Aspiration schlägt Revier (§12): Wer Bergfahrer werden will, sucht den
+    # Anstieg — auch wenn der Alltag flach ist.
+    quest = daily_quest(
+        {}, TODAY, FormStufe.WANDERER, focus=SkillTree.CLIMBER, terrain=Terrain.FLACH
+    )
+    assert quest.title == "Der Hügel-Boss"
+
+
+def test_unbekanntes_revier_wird_wie_flach_verpackt():
+    # None = keine Fahrt mit Höhendaten. Die vorsichtige Wahl: „am Anstieg"
+    # ist die Aussage, die schiefgehen kann.
+    quest = daily_quest({}, TODAY, FormStufe.WANDERER, terrain=None)
+    assert quest.title == "Der Gegenwind-Boss"
+
+
+def test_verpackung_aendert_das_workout_nicht():
+    # Schwellen-Intervalle sind gelände-unabhängig: gleiche Dosis, gleiches
+    # Workout — nur die Narrative wechselt den Schauplatz.
+    flach = daily_quest({}, TODAY, FormStufe.VETERAN, terrain=Terrain.FLACH)
+    huegel = daily_quest({}, TODAY, FormStufe.VETERAN, terrain=Terrain.HUEGELIG)
+    assert flach.workout == huegel.workout
+    assert flach.intervals == huegel.intervals == (5, 5)
+    assert flach.quest_type is huegel.quest_type is QuestType.HILL_BOSS
 
 
 # --- Gate 2: Verteilung 80/20 ------------------------------------------------------
