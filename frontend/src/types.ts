@@ -86,6 +86,11 @@ export interface Status {
   skills: Record<string, number>;
   // Erklärter Fokus (§12): der Wunsch. null = nicht festgelegt.
   focus: string | null;
+  // Abgeleitetes Revier (§9): "flach" | "huegelig"; null = unbekannt (nur
+  // Bestandsfahrten). Median-hm/km + Stichprobengröße machen es nachprüfbar.
+  terrain: string | null;
+  terrain_median_m_per_km: number | null;
+  terrain_sample_size: number;
   // Wohin die Arbeit bisher floss — als Vorschlag, damit statt eines leeren
   // Formulars etwas dasteht. Beobachtung, keine Vorschrift; null, solange es
   // nichts zu beobachten gibt.

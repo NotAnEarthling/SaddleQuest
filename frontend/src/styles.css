@@ -406,6 +406,13 @@ details summary {
   opacity: 0.75;
 }
 
+/* Revier (§9): eine ruhige Beobachtungszeile, kein Alarm. */
+.revier {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
 .upload input[type="file"] {
   display: block;
   margin-bottom: 0.5rem;

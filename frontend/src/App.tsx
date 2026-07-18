@@ -341,6 +341,22 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
               );
             })}
           </div>
+          {/* Revier (§9): der Spiegel zeigt, was er über dein Gelände weiß —
+              damit du die Ableitung selbst nachprüfen kannst (§3), nicht nur
+              indirekt am Quest-Titel („Gegenwind-" vs. „Hügel-Boss"). */}
+          <p className="revier">
+            {status.terrain
+              ? `Dein Revier: ${
+                  status.terrain === "huegelig" ? "hügelig" : "flach"
+                } — im Schnitt ${status.terrain_median_m_per_km ?? 0} Höhenmeter je km über ${
+                  status.terrain_sample_size
+                } ${status.terrain_sample_size === 1 ? "Fahrt" : "Fahrten"}. ${
+                  status.terrain === "huegelig"
+                    ? "Der Boss ruft dich an den Anstieg."
+                    : "Der Boss schickt dich auf die lange Gerade, nicht an einen Berg, den es hier nicht gibt."
+                }`
+              : "Dein Revier ist noch unbekannt — sobald eine Fahrt mit Höhendaten da ist, erkennt Saddlequest flaches von hügeligem Gelände und passt den harten Boss daran an."}
+          </p>
           <div className="focus-row">
             <span className="bar-label">Ich will …</span>
             {SKILL_TREES.map((tree) => (

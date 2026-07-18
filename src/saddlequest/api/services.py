@@ -52,7 +52,7 @@ from ..core.history import (
 )
 from ..core.skills import skill_points, skill_shares, suggested_focus, total_ascent_m
 from ..core.speed import best_window_speed_mps, moving_time_s
-from ..core.terrain import TerrainSample, classify_terrain
+from ..core.terrain import TerrainProfile, TerrainSample, classify_terrain
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
@@ -397,6 +397,19 @@ def user_lthr(rides: Sequence[RideRow]) -> float | None:
     return estimate_lthr(best) if best is not None else None
 
 
+def _terrain_profile(rides: Sequence[RideRow]) -> TerrainProfile:
+    """Revier aus den Fahrten mit Höhendaten (§9 Gelände-Boss) — eine Quelle für
+    Spiegel und Quest. Bestandsfahrten tragen ascent_m=None und fallen in
+    classify_terrain heraus; bleibt keine Fahrt mit Höhen, ist das Revier
+    unbekannt (terrain None)."""
+    return classify_terrain(
+        [
+            TerrainSample(start_time=r.start_time, ascent_m=r.ascent_m, distance_m=r.distance_m)
+            for r in rides
+        ]
+    )
+
+
 def user_status(user: UserRow, today: date | None = None) -> dict:
     """Beide Achsen (§5) plus Formkurve für den Status-Endpoint:
     Charakter-Level (permanent) und Form-Stufe/Schwelle (lebendig)."""
@@ -406,6 +419,7 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
     # RPE-Nachkalibrierung nie rückwirkend schrumpfen (§5 „sinkt nie").
     progress = character_progress(_daily_load(rides))
     calibration = user_calibration(rides)
+    terrain = _terrain_profile(rides)
     status: dict = {
         "ride_count": len(rides),
         "ftp_w": None,
@@ -439,6 +453,16 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         # Vorschlag statt leerem Formular (§12): wohin die Arbeit bisher floss.
         # Beobachtung, keine Vorschrift — der Nutzer überstimmt sie jederzeit.
         "suggested_focus": _suggested_focus(rides),
+        # Revier (§9 Gelände-Boss): der Spiegel zeigt, was er über dich weiß —
+        # nicht nur versteckt im Quest-Titel. Der Median-hm/km und die Zahl der
+        # zugrunde liegenden Fahrten machen die Ableitung nachprüfbar (§3) und
+        # helfen später, die HÜGELIG-Schwelle an echten Bergdaten zu justieren.
+        # null = unbekannt (nur Bestandsfahrten ohne Höhendaten).
+        "terrain": (terrain.terrain.value if terrain.terrain is not None else None),
+        "terrain_median_m_per_km": (
+            round(terrain.median_m_per_km, 1) if terrain.median_m_per_km is not None else None
+        ),
+        "terrain_sample_size": terrain.sample_size,
     }
 
     # Die gemessene Schwelle ist ab der ersten Fahrt ehrlich zeigbar — sie ist
@@ -488,16 +512,9 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
-    # Revier aus den Fahrten mit Höhendaten (§9 Gelände-Boss): verpackt den
-    # harten Slot als „am Anstieg" oder „gegen den Wind". Bestandsfahrten tragen
-    # ascent_m=None und fallen in classify_terrain heraus → Revier bleibt
-    # unbekannt, bis eine neue Fahrt mit Höhen da ist (dann: wie flach behandelt).
-    terrain = classify_terrain(
-        [
-            TerrainSample(start_time=r.start_time, ascent_m=r.ascent_m, distance_m=r.distance_m)
-            for r in rides
-        ]
-    ).terrain
+    # Revier verpackt den harten Slot als „am Anstieg" oder „gegen den Wind"
+    # (§9 Gelände-Boss); Unbekanntes wird wie flach behandelt.
+    terrain = _terrain_profile(rides).terrain
 
     # Nur die 20-Min-Fahrten zaehlen fuer die Pruefung — genau das verspricht
     # der Quest-Text (§7).

@@ -223,3 +223,13 @@ class StatusOut(BaseModel):
     #: Formulars etwas dasteht. Beobachtung, keine Vorschrift; null, solange
     #: es nichts zu beobachten gibt.
     suggested_focus: str | None
+    #: Abgeleitetes Revier (§9 Gelände-Boss): "flach" | "huegelig". null =
+    #: unbekannt (nur Bestandsfahrten ohne Höhendaten). Bestimmt, ob der harte
+    #: Slot „am Anstieg" oder „gegen den Wind" heißt.
+    terrain: str | None
+    #: Median-Höhenmeter je km, auf denen das Revier beruht — macht die
+    #: Ableitung nachprüfbar (§3). null wie oben.
+    terrain_median_m_per_km: float | None
+    #: Anzahl Fahrten MIT Höhendaten, aus denen das Revier stammt (≤ 10).
+    #: 0 = noch keine — dann ist terrain null.
+    terrain_sample_size: int

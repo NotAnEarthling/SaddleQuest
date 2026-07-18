@@ -388,6 +388,42 @@ def test_ebike_fahrt_zaehlt_ohne_powermeter_keine_watt(client):
     assert normal.json()["is_ebike"] is False
 
 
+def test_revier_im_status_flach(client):
+    """Der Spiegel zeigt das Revier als nachpruefbare Zahl (§3/§9): flach."""
+    user = _create_user(client)
+    for i in range(ONBOARDING_RIDES):
+        _upload(client, user["id"], f"p{i}.gpx", _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i)))
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["terrain"] == "flach"
+    assert status["terrain_sample_size"] == ONBOARDING_RIDES
+    assert status["terrain_median_m_per_km"] is not None
+    assert status["terrain_median_m_per_km"] <= 10.0
+
+
+def test_revier_im_status_huegelig(client):
+    """Hueglige Fahrten -> Revier huegelig, aus den gespeicherten Hoehenmetern."""
+    user = _create_user(client)
+    for i in range(ONBOARDING_RIDES):
+        _upload(
+            client,
+            user["id"],
+            f"h{i}.gpx",
+            _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i), climb_m_per_step=1.0),
+        )
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["terrain"] == "huegelig"
+    assert status["terrain_median_m_per_km"] > 10.0
+
+
+def test_revier_unbekannt_ohne_hoehendaten(client):
+    """Frischer Account ohne Fahrten: Revier unbekannt (null), Stichprobe 0."""
+    user = _create_user(client)
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["terrain"] is None
+    assert status["terrain_median_m_per_km"] is None
+    assert status["terrain_sample_size"] == 0
+
+
 def test_mana_einschwing_hinweis_nur_bei_junger_historie(client):
     """Einschwing-Hinweis (§3): nur solange die Historie juenger ist als die
     42-Tage-Form-Zeitkonstante — danach waere er eine Ausrede."""
