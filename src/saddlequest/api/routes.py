@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, UploadFile
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..core.history import HistorySpan
@@ -232,6 +232,25 @@ def me(user: User = Depends(get_current_user)) -> User:
     """Wer bin ich? Grundlage dafuer, dass das Frontend die Session statt einer
     localStorage-userId nutzt (loest „neuer Nutzer ueberschreibt den alten")."""
     return user
+
+
+@router.delete("/auth/me", status_code=204)
+def delete_account(
+    response: Response,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Konto unwiderruflich loeschen: Fahrten + alle Sitzungen + Nutzer, dann Cookie raus.
+
+    Nur der angemeldete Nutzer kann sein EIGENES Konto loeschen (get_current_user).
+    Abhaengiges bewusst explizit zuerst — verlaesst sich nicht auf DB-Cascade, das
+    auf SQLite ohne PRAGMA nicht greift; so ist das Verhalten ueberall gleich."""
+    for ride in list(user.rides):
+        session.delete(ride)
+    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    session.delete(user)
+    session.commit()
+    response.delete_cookie(SESSION_COOKIE, path="/")
 
 
 @router.get("/users/{user_id}", response_model=UserOut)

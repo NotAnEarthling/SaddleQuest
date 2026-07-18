@@ -69,6 +69,12 @@ export function me(): Promise<User> {
   return request<User>("/auth/me");
 }
 
+export async function deleteAccount(): Promise<void> {
+  // Konto + alle Fahrten unwiderruflich loeschen (204 ohne Body).
+  const response = await fetch(`${BASE}/auth/me`, { method: "DELETE" });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+}
+
 export function getUser(id: number): Promise<User> {
   return request<User>(`/users/${id}`);
 }

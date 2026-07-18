@@ -67,6 +67,9 @@ export default function App() {
       onReset={() => {
         void api.logout().finally(() => setUser(null));
       }}
+      onDelete={() => {
+        void api.deleteAccount().finally(() => setUser(null));
+      }}
     />
   );
 }
@@ -276,7 +279,15 @@ function Onboarding({
 
 // --- Dashboard --------------------------------------------------------------------
 
-function Dashboard({ userId, onReset }: { userId: number; onReset: () => void }) {
+function Dashboard({
+  userId,
+  onReset,
+  onDelete,
+}: {
+  userId: number;
+  onReset: () => void;
+  onDelete: () => void;
+}) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [quests, setQuests] = useState<Quests | null>(null);
@@ -373,6 +384,20 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
             {stufe ?? "Noch nicht eingestuft"}
           </span>
           <button className="linkish" onClick={onReset}>abmelden</button>
+          <button
+            className="linkish danger"
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Konto und ALLE Fahrten unwiderruflich löschen? Das lässt sich nicht rückgängig machen.",
+                )
+              ) {
+                onDelete();
+              }
+            }}
+          >
+            Konto löschen
+          </button>
         </div>
       </header>
 

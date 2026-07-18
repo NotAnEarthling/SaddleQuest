@@ -143,3 +143,16 @@ def test_logout_beendet_die_sitzung(client):
 
 def test_me_ohne_anmeldung_ist_401(client):
     assert client.get("/auth/me").status_code == 401
+
+
+def test_konto_loeschen_entfernt_das_konto(client):
+    client.post("/auth/register", json=REG)
+    assert client.delete("/auth/me").status_code == 204
+    # Danach abgemeldet UND das Konto ist weg (Login schlaegt fehl).
+    assert client.get("/auth/me").status_code == 401
+    erneut = client.post("/auth/login", json={"identifier": "nils", "password": "geheim-passwort"})
+    assert erneut.status_code == 401
+
+
+def test_konto_loeschen_ohne_anmeldung_ist_401(client):
+    assert client.delete("/auth/me").status_code == 401

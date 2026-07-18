@@ -442,6 +442,11 @@ details summary {
   width: auto;
 }
 
+/* Konto löschen: dezent, aber als Warnfarbe erkennbar. */
+.linkish.danger {
+  color: var(--fatigue, #e57373);
+}
+
 .upload input[type="file"] {
   display: block;
   margin-bottom: 0.5rem;
