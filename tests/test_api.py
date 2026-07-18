@@ -54,6 +54,7 @@ def _long_gpx_bytes(
     step_s: int = 10,
     start: datetime | None = None,
     climb_m_per_step: float = 0.0,
+    sport: str | None = None,
 ) -> bytes:
     """Synthetische Fahrt: konstant ~5,57 m/s (20 km/h) nach Norden, flach.
 
@@ -61,6 +62,7 @@ def _long_gpx_bytes(
     alles, was mit dem PMC-Zerfall zu tun hat (der misst gegen date.today()).
     `climb_m_per_step` macht die Fahrt huegelig (stetig steigende Hoehe) —
     fuer die Revier-Ableitung (§9 Gelaende-Boss); 0.0 = flach wie bisher.
+    `sport` setzt den GPX-<type>-Tag (Komoot-Stil, z. B. "e_racebike").
     """
     t0 = start or datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
     trkpts = []
@@ -71,10 +73,11 @@ def _long_gpx_bytes(
         trkpts.append(
             f'<trkpt lat="{lat:.6f}" lon="13.0"><ele>{ele:.1f}</ele><time>{stamp}</time></trkpt>'
         )
+    type_tag = f"<type>{sport}</type>" if sport else ""
     gpx = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">'
-        f"<trk><name>Synthetik</name><trkseg>{''.join(trkpts)}</trkseg></trk></gpx>"
+        f"<trk><name>Synthetik</name>{type_tag}<trkseg>{''.join(trkpts)}</trkseg></trk></gpx>"
     )
     return gpx.encode("utf-8")
 
@@ -344,6 +347,61 @@ def test_huegeliges_revier_verpackt_den_boss_als_anstieg(client):
     quests = client.get(f"/users/{user['id']}/quests/today").json()
     assert quests["daily"]["quest_type"] == "hill_boss"
     assert quests["daily"]["title"] == "Der Hügel-Boss"
+
+
+def test_ebike_fahrt_zaehlt_ohne_powermeter_keine_watt(client):
+    """E-Bike (§6/§8): Motorwatt duerfen nicht als Beinarbeit zaehlen.
+
+    Deklariertes E-Bike ohne Powermeter: Fahrt wird verbucht (gefahren ist
+    gefahren), aber ohne Watt-Bestwerte, ohne Score, ohne Skillpunkte — und
+    sie besteht die Aufnahmepruefung nicht (die Schwelle waere Motorwerk)."""
+    user = _create_user(client)
+    for i in range(ONBOARDING_RIDES):
+        response = _upload(
+            client,
+            user["id"],
+            f"ebike{i}.gpx",
+            _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i), sport="e_racebike"),
+        )
+        assert response.status_code == 201
+        ride = response.json()
+        assert ride["is_ebike"] is True
+        assert ride["sport"] == "e_racebike"
+        assert ride["best_20min_w"] is None
+        assert ride["effort_score"] is None
+        assert ride["skill_points"] == {}
+        # Distanz und Tempo bleiben: gefahren ist gefahren.
+        assert ride["distance_m"] > 0
+        assert ride["top_speed_mps"] is not None
+
+    status = client.get(f"/users/{user['id']}/status").json()
+    assert status["ftp_w"] is None, "Motorwatt setzen keine Schwelle"
+    assert status["form_stufe"] is None, "E-Bike-Fahrten stufen nicht ein"
+
+    # Ein Muskelrad bleibt unmarkiert.
+    normal = _upload(
+        client,
+        user["id"],
+        "muskel.gpx",
+        _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=10), sport="racebike"),
+    )
+    assert normal.json()["is_ebike"] is False
+
+
+def test_mana_einschwing_hinweis_nur_bei_junger_historie(client):
+    """Einschwing-Hinweis (§3): nur solange die Historie juenger ist als die
+    42-Tage-Form-Zeitkonstante — danach waere er eine Ausrede."""
+    user = _create_user(client)
+    # Erste Fahrt vor 10 Tagen: Historie juenger als 42 Tage -> Hinweis an.
+    jung = datetime.now(timezone.utc) - timedelta(days=10)
+    _upload(client, user["id"], "jung.gpx", _long_gpx_bytes(start=jung))
+    assert client.get(f"/users/{user['id']}/status").json()["form_ramp_up"] is True
+
+    # Zweiter Nutzer, Fahrt weit in der Vergangenheit (PRUEFUNG_START liegt
+    # laenger als 42 Tage zurueck) -> eingeschwungen, kein Hinweis.
+    alt = client.post("/users", json={**NILS, "name": "Alt"}).json()
+    _upload(client, alt["id"], "alt.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
+    assert client.get(f"/users/{alt['id']}/status").json()["form_ramp_up"] is False
 
 
 def test_lange_fahrt_zaehlt_kurze_nicht(client):

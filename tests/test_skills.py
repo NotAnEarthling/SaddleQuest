@@ -94,6 +94,44 @@ def test_anaerobe_spitzen_gehen_an_den_sprinter():
     assert sum(shares.values()) == pytest.approx(1.0)
 
 
+def test_dauerarbeit_ueber_der_schwelle_ist_kein_sprint():
+    # 60 s am Stück über 1,5×FTP: physiologisch kein Antritt (anaerobe
+    # Kurzleistung endet bei ~30 s), praktisch meist ein Rückenwind-Artefakt
+    # der windblinden Physik (§8). Der ganze Lauf zählt nicht als Sprint.
+    duration, ftp = 1800, 200.0
+    times = [T0 + timedelta(seconds=i) for i in range(duration + 1)]
+    watts = [100.0] * len(times)
+    for i in range(900, 960):
+        watts[i] = 400.0
+    shares = skill_shares(_points([30.0] * len(times)), watts, times, ftp_w=ftp, total_mass_kg=80.0)
+    assert shares[SkillTree.SPRINTER] == 0.0
+    assert shares[SkillTree.ROULEUR] == pytest.approx(1.0)
+
+
+def test_echter_antritt_zaehlt_scheinlauf_daneben_nicht():
+    # Gemischte Fahrt: ein 15-s-Sprint (echt) und ein 60-s-Dauerlauf über der
+    # Schwelle (Artefakt/Dauerarbeit) — nur der Sprint speist den Sprinter.
+    duration, ftp = 1800, 200.0
+    times = [T0 + timedelta(seconds=i) for i in range(duration + 1)]
+    watts = [100.0] * len(times)
+    for i in range(300, 315):  # echter Antritt
+        watts[i] = 600.0
+    for i in range(900, 960):  # Scheinlauf
+        watts[i] = 400.0
+    shares = skill_shares(_points([30.0] * len(times)), watts, times, ftp_w=ftp, total_mass_kg=80.0)
+
+    nur_sprint = [100.0] * len(times)
+    for i in range(300, 315):
+        nur_sprint[i] = 600.0
+    referenz = skill_shares(
+        _points([30.0] * len(times)), nur_sprint, times, ftp_w=ftp, total_mass_kg=80.0
+    )
+    # Gleiche SPRINT-Arbeit wie ohne den Scheinlauf — nur der Nenner (Gesamt-
+    # arbeit) ist größer, der Anteil also kleiner, nie größer.
+    assert 0.0 < shares[SkillTree.SPRINTER] < referenz[SkillTree.SPRINTER]
+    assert sum(shares.values()) == pytest.approx(1.0)
+
+
 def test_fahrt_ohne_arbeit_liefert_null_anteile():
     watts, times = _steady(60, 0.0)
     shares = skill_shares(_points([30.0] * len(times)), watts, times, ftp_w=200.0, total_mass_kg=80.0)

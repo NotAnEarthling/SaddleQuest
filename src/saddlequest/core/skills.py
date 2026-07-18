@@ -6,7 +6,9 @@ ohne die Leistung ist unmöglich (Integrität, §12). Die Aufteilung ist
 physik-ehrlich statt Etiketten-Raterei:
 
 - **Climber:** Anteil der Hubarbeit (m·g·Höhenmeter) an der Gesamtarbeit.
-- **Sprinter:** Anteil der Arbeit in Momenten über SPRINT_INTENSITY_FACTOR × FTP.
+- **Sprinter:** Anteil der Arbeit in Momenten über SPRINT_INTENSITY_FACTOR × FTP —
+  aber nur in KURZEN Läufen (≤ SPRINT_MAX_RUN_S): ein Sprint ist anaerobe
+  Kurzleistung, kein Dauerzustand.
 - **Rouleur:** der Rest — ruhige, lange Arbeit ist genau sein Terrain.
 
 Die Skillpunkte einer Fahrt = Effort-Score × Anteil, damit die Vergabe das
@@ -22,6 +24,7 @@ from .constants import (
     ASCENT_DEADBAND_M,
     GRAVITY_MPS2,
     SPRINT_INTENSITY_FACTOR,
+    SPRINT_MAX_RUN_S,
     SPRINT_SMOOTHING_WINDOW_S,
     SkillTree,
 )
@@ -67,6 +70,32 @@ def total_ascent_m(points: Sequence[TrackPoint]) -> float:
     return ascent
 
 
+def _sprint_work_j(smoothed_w: Sequence[float], threshold_w: float) -> float:
+    """Sprint-Arbeit [J]: Summe der Läufe über der Schwelle, die KURZ genug sind.
+
+    Ein Lauf = zusammenhängende Sekunden mit geglätteter Leistung über der
+    Schwelle. Läufe länger als SPRINT_MAX_RUN_S zählen KOMPLETT nicht: Wer die
+    „Sprint"-Leistung eine halbe Minute und länger hält, sprintet nicht — das
+    ist Dauerarbeit oder (häufiger, §8) ein Rückenwind-Artefakt der windblinden
+    GPS-Physik. Gemessen an echten Brandenburg-Fahrten: 46-s-„Sprints" auf
+    Touren ohne einen einzigen Antritt. Konservativ den ganzen Lauf verwerfen
+    statt nur den Überhang — ein 46-s-Lauf ist auch in seinen ersten 30
+    Sekunden kein Antritt gewesen.
+    """
+    work = 0.0
+    run: list[float] = []
+    for w in smoothed_w:
+        if w > threshold_w:
+            run.append(w)
+            continue
+        if run and len(run) <= SPRINT_MAX_RUN_S:
+            work += sum(run)
+        run = []
+    if run and len(run) <= SPRINT_MAX_RUN_S:
+        work += sum(run)
+    return work
+
+
 def skill_shares(
     points: Sequence[TrackPoint],
     power_w: Sequence[float],
@@ -92,7 +121,7 @@ def skill_shares(
 
     smoothed = rolling_mean(per_second, SPRINT_SMOOTHING_WINDOW_S)
     sprint_threshold_w = SPRINT_INTENSITY_FACTOR * ftp_w
-    sprint_work_j = sum(w for w in smoothed if w > sprint_threshold_w)
+    sprint_work_j = _sprint_work_j(smoothed, sprint_threshold_w)
     sprint_share = min(1.0, sprint_work_j / total_work_j)
 
     climb_work_j = total_mass_kg * GRAVITY_MPS2 * total_ascent_m(points)

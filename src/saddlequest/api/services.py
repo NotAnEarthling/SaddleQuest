@@ -11,7 +11,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from ..adapters.overpass import fetch_ways
-from ..core.activity import non_cycling_reason
+from ..core.activity import is_ebike_sport, non_cycling_reason
 from ..core.classification import classify_form_stufe, classify_sub_stufe, graded_wkg
 from ..core.constants import (
     BEST_EFFORT_LONG_WINDOW_S,
@@ -19,6 +19,7 @@ from ..core.constants import (
     CDA_DEFAULTS,
     CRR_DEFAULTS,
     EXPLORATION_MIN_NEW_GRAVEL_M,
+    FITNESS_TIME_CONSTANT_DAYS,
     ONBOARDING_RIDES,
     TOP_SPEED_WINDOW_S,
     BikeType,
@@ -246,6 +247,18 @@ def process_upload(
         watts = estimate_ride_power(points, params, surfaces=surfaces)
         score_source = "hr" if has_usable_hr(points) else "gps"
 
+    # E-Bike (§6/§8, „gefährlichster Cheese-Vektor"): Die GPS-Physik rechnet
+    # ALLE Vortriebsarbeit dem Fahrer zu — beim E-Bike steckt darin der Motor.
+    # Solche Watt sind keine Messung der Beine, also dürfen sie weder Bestwerte
+    # noch FTP/Einstufung, Score oder Skillpunkte speisen. EHRLICH bleiben sie
+    # nur aus zwei Quellen: einem Powermeter (misst die Beine direkt, Motor
+    # egal) — dann zählt alles normal — oder der Herzfrequenz (innere Last ist
+    # echt, egal wer schiebt) — dann gibt es den hrTSS-Score, aber keine
+    # Watt-Kennzahlen. Distanz, Tempo, Höhenmeter und Erkundung bleiben in
+    # jedem Fall: gefahren ist gefahren.
+    ebike = is_ebike_sport(ride.sport)
+    honest_watts = (not ebike) or score_source == "power"
+
     # Beste 20-Min-HF für die spätere LTHR-Schätzung (§15), sofern HF da ist.
     hr_vals = hr_series(points)
     best_20min_hr = (
@@ -279,8 +292,15 @@ def process_upload(
         start_time=start_time,
         duration_s=ride.duration.total_seconds(),
         distance_m=track_distance_m(points),
-        best_5min_w=best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S),
-        best_20min_w=best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S),
+        # E-Bike ohne Powermeter: keine Watt-Bestwerte (Motor-Anteil nicht
+        # trennbar). None hält die Fahrt automatisch aus FTP (user_ftp_w) und
+        # Aufnahmeprüfung (qualifying_rides) heraus — kein zweiter Filter nötig.
+        best_5min_w=(
+            best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S) if honest_watts else None
+        ),
+        best_20min_w=(
+            best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S) if honest_watts else None
+        ),
         best_20min_hr=best_20min_hr,
         surface_shares=shares,
         gravel_cells=_cells_to_json(zellen),
@@ -292,7 +312,6 @@ def process_upload(
 
     ftp = user_ftp_w([*existing_rides, row])
     if ftp is not None:
-        score = effort_score(watts, times, ftp)  # Watt-Score (Power oder Physik)
         # HF ersetzt den LAST-Score, wenn keine Power-Messung vorliegt und eine
         # LTHR schätzbar ist. Ohne LTHR (noch keine 20-Min-HF) ehrlich zurück
         # auf die GPS-Schätzung — kein Raten (§15).
@@ -301,20 +320,25 @@ def process_upload(
             row.effort_score = hr_tss(points, times, lthr)
             row.intensity_factor = hr_intensity(points, times, lthr)
             row.normalized_power_w = None
-        else:
+        elif honest_watts:
             if score_source == "hr":
                 score_source = "gps"
                 row.score_source = "gps"
+            score = effort_score(watts, times, ftp)  # Watt-Score (Power oder Physik)
             row.normalized_power_w = score.normalized_power_w
             row.intensity_factor = score.intensity_factor
             row.effort_score = score.score
-        # Auto-Skilling (§12): der Last-Score fließt dahin, wo die Leistung
-        # erbracht wurde (Kletterarbeit/Sprints/Rest) — Anteile aus den Watt.
-        shares = skill_shares(points, watts, times, ftp, params.total_mass_kg)
-        row.skill_points = {
-            tree.value: round(value, 2)
-            for tree, value in skill_points(row.effort_score, shares).items()
-        }
+        # else: E-Bike, GPS-only — es gibt keine ehrliche Lastzahl, also keinen
+        # Score und keine XP für diese Fahrt. Keine Zahl ist ehrlicher als eine
+        # erfundene (§3); mit Brustgurt oder Powermeter gäbe es eine.
+        if honest_watts and row.effort_score is not None:
+            # Auto-Skilling (§12): der Last-Score fließt dahin, wo die Leistung
+            # erbracht wurde (Kletterarbeit/Sprints/Rest) — Anteile aus den Watt.
+            shares = skill_shares(points, watts, times, ftp, params.total_mass_kg)
+            row.skill_points = {
+                tree.value: round(value, 2)
+                for tree, value in skill_points(row.effort_score, shares).items()
+            }
 
     # Neuland fuer ALLE Fahrten bestimmen, nicht nur fuer diese: Eine nachge-
     # reichte aeltere Fahrt verschiebt, wer welches Terrain zuerst gesehen hat.
@@ -399,6 +423,17 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         "xp_into_level": progress.xp_into_level,
         "xp_for_next_level": progress.xp_for_next_level,
         "rpe_calibration": calibration,
+        # Einschwing-Hinweis (§3/§9): Form (τ=42 d) startet bei 0 — in den
+        # ersten Wochen ist das Mana strukturell niedrig, ohne dass der Körper
+        # „leer" wäre. Solange die Historie kürzer ist als die Form-Zeitkonstante,
+        # sagt der Spiegel dem Nutzer ehrlich, dass sich die Werte noch
+        # einschwingen — statt die Zahl zu schönen (Mana-Diagnose 2026-07-17:
+        # Coaching-Algorithmus bewusst NICHT angefasst).
+        "form_ramp_up": bool(
+            rides
+            and (today - min(r.start_time.date() for r in rides)).days
+            < FITNESS_TIME_CONSTANT_DAYS
+        ),
         "skills": _skill_totals(rides),
         "focus": user.focus,
         # Vorschlag statt leerem Formular (§12): wohin die Arbeit bisher floss.

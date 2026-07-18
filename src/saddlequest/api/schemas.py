@@ -55,6 +55,11 @@ class RideOut(BaseModel):
     #: gezeigt — der Wert dient der Prüfung, ob die Annahme „Unbekanntes ist
     #: Rad" in freier Wildbahn trägt (§21), nicht dem Nutzer.
     sport: str | None
+    #: Deklariert als E-Bike (§6/§8)? Abgeleitet aus `sport` (Komoot
+    #: "e_racebike", Strava "EBikeRide", "Pedelec"). Solche Fahrten behalten
+    #: Distanz/Tempo/Erkundung, aber ohne Powermeter keine Watt-Kennzahlen —
+    #: die GPS-Physik kann Motor und Beine nicht trennen.
+    is_ebike: bool
     start_time: datetime
     #: Bruttodauer [s]: Ende − Start, inklusive Pausen.
     duration_s: float
@@ -204,6 +209,10 @@ class StatusOut(BaseModel):
     xp_for_next_level: float
     #: RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral/zu wenig Daten.
     rpe_calibration: float
+    #: True, solange die Historie kürzer ist als die Form-Zeitkonstante (42 d):
+    #: Form und Mana schwingen sich noch ein und lesen sich strukturell zu
+    #: niedrig. Der Spiegel erklärt das ehrlich, statt die Zahl zu schönen (§3).
+    form_ramp_up: bool
     #: Auto-Skilling (§12): Gesamt-Skillpunkte je Tree. GEMESSEN, nicht
     #: gewählt — Punkte fließen dahin, wo echte Arbeit erbracht wurde.
     skills: dict[str, float]

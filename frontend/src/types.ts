@@ -45,6 +45,9 @@ export interface Ride {
   best_20min_hr: number | null;
   // Score-Quelle (§15): "power" = Powermeter, "hr" = Herzfrequenz, "gps" = Schätzung.
   score_source: string | null;
+  // Deklariert als E-Bike (§6/§8): ohne Powermeter keine Watt-Kennzahlen,
+  // Distanz/Tempo/Erkundung bleiben.
+  is_ebike: boolean;
   surface_shares: Record<string, number>;
   // Auto-Skilling (§12): Punkte je Tree aus dieser Fahrt.
   skill_points: Record<string, number>;
@@ -75,6 +78,9 @@ export interface Status {
   xp_for_next_level: number;
   // RPE-Kalibrier-Faktor der Coaching-Last (§8); 1,0 = neutral.
   rpe_calibration: number;
+  // True in den ersten ~6 Wochen: Form/Mana schwingen sich noch ein und lesen
+  // sich strukturell zu niedrig — der Spiegel erklärt das, statt zu schönen (§3).
+  form_ramp_up: boolean;
   // Auto-Skilling (§12): Gesamt-Skillpunkte je Tree. GEMESSEN, nicht gewählt —
   // Punkte fließen dahin, wo echte Arbeit erbracht wurde.
   skills: Record<string, number>;

@@ -7,6 +7,7 @@ import pytest
 from saddlequest.core.activity import (
     SportVerdict,
     best_minute_speed_mps,
+    is_ebike_sport,
     non_cycling_reason,
     sport_verdict,
 )
@@ -28,6 +29,40 @@ def _track(speed_mps: float, seconds: int) -> tuple[TrackPoint, ...]:
         )
         for i in range(seconds + 1)
     )
+
+
+# --- E-Bike-Deklaration (§6/§8) -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "sport",
+    [
+        "e_racebike",  # Komoot
+        "e_mtb",  # Komoot
+        "e_touringbicycle",  # Komoot
+        "EBikeRide",  # Strava
+        "EMountainBikeRide",  # Strava
+        "Pedelec",  # deutsches Vokabular
+    ],
+)
+def test_ebike_deklaration_wird_erkannt(sport):
+    assert is_ebike_sport(sport) is True
+
+
+@pytest.mark.parametrize(
+    "sport",
+    [
+        None,
+        "",
+        "racebike",
+        "mtb_easy",
+        "cycling",
+        "Biking",
+        "ride_easy",  # enthält "e_" als SUBSTRING — darf nicht zünden (Präfix-Regel)
+    ],
+)
+def test_muskelantrieb_wird_nicht_als_ebike_markiert(sport):
+    assert is_ebike_sport(sport) is False
 
 
 # --- Metadaten-Prüfung ---------------------------------------------------------

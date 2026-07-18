@@ -28,6 +28,7 @@ Radfahrt kostet den Nutzer das Vertrauen (§7 „konservativ einstufen").
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from enum import Enum
 
@@ -35,6 +36,8 @@ from .constants import (
     CYCLING_MIN_BEST_MINUTE_MPS,
     CYCLING_SPEED_CHECK_WINDOW_S,
     CYCLING_SPORT_KEYWORDS,
+    EBIKE_SPORT_PREFIXES,
+    EBIKE_SPORT_SUBSTRINGS,
     NON_CYCLING_SPORT_KEYWORDS,
 )
 from .models import Ride, TrackPoint
@@ -67,6 +70,36 @@ def sport_verdict(sport: str | None) -> SportVerdict:
     if any(keyword in value for keyword in NON_CYCLING_SPORT_KEYWORDS):
         return SportVerdict.NON_CYCLING
     return SportVerdict.UNKNOWN
+
+
+def is_ebike_sport(sport: str | None) -> bool:
+    """Deklariert die Datei ein E-Bike? (§6/§8: „gefährlichster Cheese-Vektor")
+
+    Bewusst NUR die Deklaration, kein Tempo-/Steigungs-Detektor (der steht in
+    §8 als späterer Zusatz): Wer sein E-Bike ehrlich deklariert — und Komoot/
+    Strava tun das im Export automatisch —, dessen Motorwatt dürfen nicht als
+    Beinarbeit zählen. „e_" wird als PRÄFIX geprüft, nicht als Substring:
+    "ride_easy" enthält „e_", ist aber keins.
+
+    False heißt „nicht als E-Bike deklariert", nicht „sicher muskelbetrieben" —
+    die Lücke (undeklariertes E-Bike) schließt erst der Plausibilitäts-Detektor.
+    """
+    if sport is None:
+        return False
+    value = sport.strip().lower()
+    if any(value.startswith(prefix) for prefix in EBIKE_SPORT_PREFIXES):
+        return True
+    if any(sub in value for sub in EBIKE_SPORT_SUBSTRINGS):
+        return True
+    return bool(_EBIKE_WORD.search(value))
+
+
+#: Die „eBike"-Wortfamilie MIT Wortgrenze davor: Stravas "EBikeRide" wird
+#: kleingeschrieben zu "ebikeride" (Treffer am Wortanfang), "EMountainBikeRide"
+#: zu "emountainbikeride". Die Grenze davor ist der Punkt der Übung: „racebike"
+#: enthält "ebike" mitten im Wort (rac-EBIKE) und ist KEIN E-Bike — ein nackter
+#: Substring-Test würde Komoots normales Rennrad zum E-Bike machen.
+_EBIKE_WORD = re.compile(r"(?:^|[^a-z0-9])e[-_ ]?(?:bike|mtb|mountainbike)")
 
 
 def best_minute_speed_mps(points: Sequence[TrackPoint]) -> float | None:

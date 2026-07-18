@@ -398,6 +398,14 @@ details summary {
   color: var(--fatigue);
 }
 
+/* Einschwing-Hinweis (§3): dezent, erklärend — keine Warnung. */
+.mana-hinweis {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.75;
+}
+
 .upload input[type="file"] {
   display: block;
   margin-bottom: 0.5rem;

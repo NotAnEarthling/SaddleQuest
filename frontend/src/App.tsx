@@ -419,6 +419,17 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                   <p className={status.mana >= 0.5 ? "mana mana-ok" : "mana mana-low"}>
                     {manaWort(status.mana)}
                   </p>
+                  {status.form_ramp_up && (
+                    /* Einschwing-Hinweis (§3): In den ersten Wochen startet die
+                       42-Tage-Form bei null — das Mana liest sich zu niedrig,
+                       ohne dass der Körper leer wäre. Ehrlich erklären statt
+                       die Zahl schönen (Entscheidung Mana-Diagnose 17.07.). */
+                    <p className="mana-hinweis">
+                      Deine Werte schwingen sich noch ein: Die Form baut sich
+                      über ~6 Wochen auf — so lange liest sich das Mana etwas
+                      strenger, als dein Körper es ist.
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -521,13 +532,18 @@ function Dashboard({ userId, onReset }: { userId: number; onReset: () => void })
                   <td>{ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}</td>
                   <td
                     title={
-                      ride.score_source === "power"
+                      (ride.is_ebike
+                        ? "E-Bike: ohne Powermeter keine Watt-Kennzahlen — " +
+                          "die Physik kann Motor und Beine nicht trennen (§6). "
+                        : "") +
+                      (ride.score_source === "power"
                         ? "Powermeter (Goldstandard)"
                         : ride.score_source === "hr"
                           ? "Herzfrequenz (innere Last)"
-                          : "Physik-Schätzung aus GPS"
+                          : "Physik-Schätzung aus GPS")
                     }
                   >
+                    {ride.is_ebike ? "🔋 " : ""}
                     {ride.score_source === "power"
                       ? "⚡ Watt"
                       : ride.score_source === "hr"

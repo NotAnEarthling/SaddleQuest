@@ -140,3 +140,12 @@ class Ride(Base):
     gravel_cells: Mapped[dict] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(back_populates="rides")
+
+    @property
+    def is_ebike(self) -> bool:
+        """Deklariert als E-Bike? Abgeleitet aus `sport`, bewusst KEINE Spalte:
+        Die Deutung (core/activity.is_ebike_sport) kann sich mit neuen
+        Anbieter-Vokabeln ändern — der Rohwert bleibt, die Ableitung folgt."""
+        from ..core.activity import is_ebike_sport
+
+        return is_ebike_sport(self.sport)

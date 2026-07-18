@@ -268,6 +268,20 @@ SPRINT_INTENSITY_FACTOR = 1.5
 #: Antritte sichtbar bleiben (das 30-s-NP-Fenster würde sie wegmitteln).
 SPRINT_SMOOTHING_WINDOW_S = 5
 
+#: Maximale Dauer eines Sprint-Laufs [s]: Bleibt die geglättete Leistung LÄNGER
+#: am Stück über der Sprint-Schwelle, zählt der ganze Lauf NICHT als Sprint.
+#: Zwei Gründe, ein Wert: (1) Trainingslehre — ein Sprint ist anaerobe
+#: KURZ-Leistung; >150 % FTP länger als ~30 s zu halten ist keine Antritts-,
+#: sondern Dauerarbeit. (2) Modell-Ehrlichkeit — die GPS-Physik kennt keinen
+#: Wind (§8, V2); Rückenwind-Abschnitte erzeugen minutenlange Schein-Läufe
+#: über der Schwelle. GEMESSEN an Nils' echten Fahrten (FTP 175 W, Schwelle
+#: 262 W): Läufe von 46/39/29 s auf normalen Touren ohne einen bewussten
+#: Sprint — eine Mindestdauer-Regel dagegen änderte fast nichts (12,1→11,5 %),
+#: die Blips waren nie das Problem. Konservativ zur eigenen Leistung: lieber
+#: zu wenig Sprinter-Punkte als erfundene (§7-Geist). Startwert (§21), mit
+#: echten Powermeter-Sprints zu justieren.
+SPRINT_MAX_RUN_S = 30
+
 #: Totband für die Höhenmeter-Summierung [m]: Anstiege zählen erst, wenn sie
 #: das typische GPS-Höhenrauschen übersteigen — sonst „klettert" jede flache
 #: Fahrt Dutzende Phantom-Höhenmeter zusammen.
@@ -335,6 +349,18 @@ NON_CYCLING_SPORT_KEYWORDS: tuple[str, ...] = (
     "row",
     "skat",
 )
+
+#: E-Bike-Erkennung aus dem Sportart-Rohwert (§6/§8: eigene Liga, gefährlichster
+#: Cheese-Vektor). Drei Muster, weil das Vokabular anbieterabhängig ist:
+#: PRÄFIXE fangen Komoots "e_racebike"/"e_mtb"/"e_touringbicycle" (das "e_"
+#: darf NICHT als Substring geprüft werden — "ride_easy" enthält es auch);
+#: SUBSTRINGS fangen eindeutige Wörter wie "Pedelec"; die "eBike"-Wortfamilie
+#: (Stravas "EBikeRide"/"EMountainBikeRide") prüft activity.is_ebike_sport per
+#: WORTGRENZEN-Regex — "ebike" als nackter Substring wäre falsch, denn
+#: „racebike" enthält ihn auch (rac-EBIKE; von den Tests gefangen).
+#: Erweiterbar, sobald rides.sport zeigt, was echte Nutzer hochladen (§21).
+EBIKE_SPORT_PREFIXES: tuple[str, ...] = ("e_",)
+EBIKE_SPORT_SUBSTRINGS: tuple[str, ...] = ("pedelec",)
 
 #: Fenster für den datenbasierten Zusatz-Riegel [s] — die „schnellste Minute".
 #: Bewusst ein Mittel über eine Minute und kein Perzentil über Einzelsegmente:
