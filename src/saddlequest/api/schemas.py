@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex, SkillTree
 
@@ -24,10 +24,55 @@ class UserCreate(BaseModel):
     focus: SkillTree | None = None
 
 
+class RegisterIn(UserCreate):
+    """Registrierung (§17): Login-Daten PLUS Profil in einem Schritt.
+
+    E-Mail wird noch NICHT verifiziert (kein SMTP bis zum Go-Live mit echter
+    Domain) — sie dient als Kennung und späterer Wiederherstellungskontakt.
+    Passwort hier im Klartext nur auf dem Weg zum Hash (api/security), es wird
+    nie gespeichert oder zurückgegeben."""
+
+    email: str = Field(min_length=3, max_length=254)
+    username: str = Field(min_length=3, max_length=40)
+    password: str = Field(min_length=8, max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def _email_hat_at(cls, value: str) -> str:
+        value = value.strip()
+        # Bewusst KEINE strenge RFC-Prüfung (bräuchte email-validator als
+        # Abhängigkeit): ohne Verifizierung genügt eine Plausibilität, echte
+        # Zustellbarkeit klärt sich erst mit dem Verifizierungs-Mail zum Go-Live.
+        if "@" not in value or value.startswith("@") or value.endswith("@"):
+            raise ValueError("Bitte eine gültige E-Mail-Adresse angeben.")
+        return value
+
+    @field_validator("username")
+    @classmethod
+    def _username_sauber(cls, value: str) -> str:
+        value = value.strip()
+        if not value.replace("_", "").replace("-", "").isalnum():
+            raise ValueError("Nutzername: nur Buchstaben, Zahlen, - und _.")
+        return value
+
+
+class LoginIn(BaseModel):
+    """Anmeldung mit E-Mail ODER Nutzername + Passwort."""
+
+    identifier: str = Field(min_length=1, description="E-Mail oder Nutzername")
+    password: str = Field(min_length=1)
+    #: „Angemeldet bleiben"-Häkchen: setzt ein dauerhaftes Cookie (Auto-Login),
+    #: sonst ein Sitzungs-Cookie (endet beim Schließen des Browsers).
+    remember_me: bool = False
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    #: Login-Kennungen; null bei profil-only Nutzern (interne Anlage).
+    email: str | None = None
+    username: str | None = None
     name: str
     rider_weight_kg: float
     bike_weight_kg: float

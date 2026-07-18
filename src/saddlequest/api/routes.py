@@ -2,25 +2,77 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.history import HistorySpan
-from ..db.models import Ride, User
+from ..db.models import AuthSession, Ride, User
 from ..db.session import get_session
 from . import services
 from .schemas import (
     FocusIn,
     HistoryOut,
+    LoginIn,
     QuestsOut,
+    RegisterIn,
     RideOut,
     RpeIn,
     StatusOut,
     UserCreate,
     UserOut,
 )
+from .security import hash_password, new_session_token, verify_password
 
 router = APIRouter()
+
+#: Name des Session-Cookies. httponly (kein JS-Zugriff), samesite=lax.
+SESSION_COOKIE = "sq_session"
+#: „Angemeldet bleiben": dauerhaftes Cookie + lange Server-Laufzeit.
+_REMEMBER_TTL = timedelta(days=30)
+#: Normale Anmeldung: Sitzungs-Cookie (endet beim Browser-Schließen), kurze Laufzeit.
+_SESSION_TTL = timedelta(hours=12)
+
+
+def _now_utc() -> datetime:
+    """Naives UTC — dieselbe Konvention wie rides.start_time (models.py)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _issue_session(session: Session, response: Response, user: User, *, remember: bool) -> None:
+    """Neue Sitzung anlegen und als Cookie setzen. `remember` = Auto-Login."""
+    token = new_session_token()
+    now = _now_utc()
+    ttl = _REMEMBER_TTL if remember else _SESSION_TTL
+    session.add(AuthSession(token=token, user_id=user.id, created_at=now, expires_at=now + ttl))
+    session.commit()
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        path="/",
+        # Nur bei „angemeldet bleiben" ein Verfallsdatum -> dauerhaftes Cookie.
+        # Ohne max_age ist es ein Sitzungs-Cookie und verschwindet mit dem Browser.
+        # Kein secure=True, weil produktiv (noch) http über Tailscale; zum Go-Live
+        # mit HTTPS ergänzen.
+        max_age=int(_REMEMBER_TTL.total_seconds()) if remember else None,
+    )
+
+
+def get_current_user(
+    sq_session: str | None = Cookie(default=None),
+    session: Session = Depends(get_session),
+) -> User:
+    """Aktueller Nutzer aus dem Session-Cookie; 401, wenn nicht/ungültig angemeldet."""
+    if not sq_session:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet.")
+    row = session.get(AuthSession, sq_session)
+    if row is None or row.expires_at < _now_utc():
+        raise HTTPException(status_code=401, detail="Sitzung abgelaufen oder ungültig.")
+    return row.user
 
 #: Größte akzeptierte Upload-Datei [Bytes].
 #:
@@ -87,6 +139,98 @@ def create_user(payload: UserCreate, session: Session = Depends(get_session)) ->
     session.add(user)
     session.commit()
     session.refresh(user)
+    return user
+
+
+@router.post("/auth/register", response_model=UserOut, status_code=201)
+def register(
+    payload: RegisterIn,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> User:
+    """Neues Konto: Login-Daten + Profil in einem Schritt, danach direkt angemeldet.
+
+    E-Mail und Nutzername sind eindeutig; Kollision -> 409 (nicht 422: die Eingabe
+    ist wohlgeformt, sie kollidiert nur mit vorhandenem Zustand)."""
+    taken = (
+        session.execute(
+            select(User).where(
+                (User.email == payload.email) | (User.username == payload.username)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if taken is not None:
+        feld = "E-Mail-Adresse" if taken.email == payload.email else "Nutzername"
+        raise HTTPException(status_code=409, detail=f"Diese {feld} ist bereits vergeben.")
+
+    user = User(
+        email=payload.email,
+        username=payload.username,
+        password_hash=hash_password(payload.password),
+        created_at=_now_utc(),
+        name=payload.name,
+        rider_weight_kg=payload.rider_weight_kg,
+        bike_weight_kg=payload.bike_weight_kg,
+        bike_type=payload.bike_type.value,
+        sex=payload.sex.value,
+        birth_year=payload.birth_year,
+        focus=payload.focus.value if payload.focus else None,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    # Nach der Registrierung als Sitzung angemeldet (ohne „bleiben"-Häkchen);
+    # beim nächsten Login kann der Nutzer „angemeldet bleiben" wählen.
+    _issue_session(session, response, user, remember=False)
+    return user
+
+
+@router.post("/auth/login", response_model=UserOut)
+def login(
+    payload: LoginIn,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> User:
+    """Anmeldung mit E-Mail ODER Nutzername. `remember_me` = automatisch angemeldet bleiben."""
+    ident = payload.identifier.strip()
+    user = (
+        session.execute(select(User).where((User.email == ident) | (User.username == ident)))
+        .scalars()
+        .first()
+    )
+    if (
+        user is None
+        or user.password_hash is None
+        or not verify_password(payload.password, user.password_hash)
+    ):
+        # Bewusst dieselbe Antwort fuer „kein Konto" und „falsches Passwort":
+        # sonst verraet die API, welche E-Mails/Namen existieren.
+        raise HTTPException(status_code=401, detail="E-Mail/Nutzername oder Passwort ist falsch.")
+    _issue_session(session, response, user, remember=payload.remember_me)
+    return user
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(
+    response: Response,
+    sq_session: str | None = Cookie(default=None),
+    session: Session = Depends(get_session),
+) -> None:
+    """Meldet ab: Sitzungszeile loeschen (echtes serverseitiges Logout) + Cookie raus."""
+    if sq_session:
+        row = session.get(AuthSession, sq_session)
+        if row is not None:
+            session.delete(row)
+            session.commit()
+    response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+@router.get("/auth/me", response_model=UserOut)
+def me(user: User = Depends(get_current_user)) -> User:
+    """Wer bin ich? Grundlage dafuer, dass das Frontend die Session statt einer
+    localStorage-userId nutzt (loest „neuer Nutzer ueberschreibt den alten")."""
     return user
 
 

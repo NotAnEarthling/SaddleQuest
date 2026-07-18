@@ -22,6 +22,22 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    #: Login-Daten (api/security.py). NULLABLE, weil profil-only angelegte Nutzer
+    #: (interne/Test-Anlage via POST /users) keine Credentials tragen — echte
+    #: Registrierung (POST /auth/register) setzt alle drei. E-Mail bleibt vorerst
+    #: unverifiziert (SMTP/Resend erst zum Go-Live mit echter Domain). Mehrere
+    #: NULLs sind unter einem UNIQUE-Index erlaubt (Postgres wie SQLite).
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    username: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    #: scrypt-Hash (nie Klartext), Format siehe api/security.hash_password.
+    password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # Benannte Unique-Constraints (wie Ride): SQLite-Batch-Migrationen verlangen
+    # Namen — unbenanntes unique=True bricht dort ("Constraint must have a name").
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_users_email"),
+        UniqueConstraint("username", name="uq_users_username"),
+    )
     name: Mapped[str] = mapped_column(String(80))
     rider_weight_kg: Mapped[float]  # Fahrer allein — für die W/kg-Einstufung (§6)
     bike_weight_kg: Mapped[float]  # separat, geht nur in die Physik-Gesamtmasse ein
@@ -149,3 +165,25 @@ class Ride(Base):
         from ..core.activity import is_ebike_sport
 
         return is_ebike_sport(self.sport)
+
+
+class AuthSession(Base):
+    """Serverseitige Login-Sitzung: Cookie trägt nur das Token, alles andere hier.
+
+    Serverseitig statt signiertem Cookie, weil das echtes Logout (Zeile löschen)
+    und eine kontrollierbare „angemeldet bleiben"-Laufzeit gibt — ohne ein
+    Signatur-Geheimnis verwalten zu müssen. `expires_at` in naivem UTC wie
+    `rides.start_time` (Konvention des Projekts)."""
+
+    __tablename__ = "sessions"
+
+    #: Undurchschaubares Zufalls-Token (api/security.new_session_token).
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime]
+    #: Ablauf: „angemeldet bleiben" setzt weit in die Zukunft, sonst kurz.
+    expires_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship()
