@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-
+import logging
 import tempfile
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -56,6 +56,8 @@ from ..core.terrain import TerrainProfile, TerrainSample, classify_terrain
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
 from ..db.models import User as UserRow
+
+logger = logging.getLogger(__name__)
 
 
 def physics_params_for(user: UserRow) -> PhysicsParams:
@@ -215,12 +217,26 @@ def process_upload(
     surfaces = None
     shares: dict[str, float] = {}
     if use_osm:
-        ways = fetch_ways(points, osm_cache_dir)
-        surfaces = match_surfaces(points, ways)
-        shares = {
-            (s.value if s is not None else "unmatched"): round(v, 4)
-            for s, v in surface_shares(surfaces).items()
-        }
+        try:
+            ways = fetch_ways(points, osm_cache_dir)
+            surfaces = match_surfaces(points, ways)
+            shares = {
+                (s.value if s is not None else "unmatched"): round(v, 4)
+                for s, v in surface_shares(surfaces).items()
+            }
+        except (OSError, ValueError) as exc:
+            # OSM ist BEST-EFFORT, kein Muss (§21 MLP-Pragmatik). Overpass ist ein
+            # geteilter Gratis-Dienst — Timeout, 429/504, Ausfall sind Normalbetrieb
+            # (OSError deckt URLError/HTTPError/Timeout ab, ValueError kaputtes JSON).
+            # Der Belag-Abgleich ist nice-to-have; ihn scheitern zu lassen darf NICHT
+            # die ganze Fahrt kosten. Also ohne surfaces verbuchen — exakt der schon
+            # unterstützte use_osm=false-Zustand: GPS-Score, kein Belag, keine
+            # Erkundung. Genau der „stille Abriss", den der langsame Pi-Abgleich
+            # (plus nginx-/Deploy-Timeout) sonst verursacht (§3: lieber die Fahrt
+            # ehrlich ohne Belag als gar keine Fahrt).
+            logger.warning("OSM-Abgleich übersprungen (%s): %s", type(exc).__name__, exc)
+            surfaces = None
+            shares = {}
 
     # Erkundungs-Quest (§10 Typ 4): neuen Schotter gegen OSM-Untergrund UND die
     # persönliche Historie prüfen. Ohne OSM-Abgleich nicht verifizierbar → None.

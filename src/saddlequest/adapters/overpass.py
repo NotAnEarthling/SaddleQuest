@@ -69,9 +69,15 @@ def fetch_ways(
     cache_dir: str | Path,
     buffer_m: float = DEFAULT_BBOX_BUFFER_M,
     overpass_url: str = DEFAULT_OVERPASS_URL,
-    timeout_s: float = 120.0,
+    timeout_s: float = 25.0,
 ) -> list[SurfaceWay]:
-    """Alle highway-Wege in der Track-Bounding-Box, mit Platten-Cache je Box."""
+    """Alle highway-Wege in der Track-Bounding-Box, mit Platten-Cache je Box.
+
+    Läuft im INTERAKTIVEN Upload-Pfad (der Nutzer wartet), darum ein knappes
+    Zeitbudget statt der früheren 120 s: Kommt Overpass nicht zügig, verbucht der
+    Aufrufer die Fahrt best-effort ohne Belag (services.process_upload) — besser
+    eine schnelle Fahrt ohne Untergrund als ein hängender oder abreißender Upload.
+    """
     south, west, north, east = track_bbox(points, buffer_m)
     cache_dir = Path(cache_dir)
     cache_file = cache_dir / f"ways_{south:.4f}_{west:.4f}_{north:.4f}_{east:.4f}.json"
@@ -98,10 +104,13 @@ def fetch_ways(
 
 
 #: Overpass ist ein geteilter Gratis-Dienst: 429 (Rate-Limit) und 504
-#: (überlastet) sind Normalbetrieb und werden mit Wartezeit erneut versucht.
+#: (überlastet) sind Normalbetrieb. EIN kurzer Nachschlag reicht im interaktiven
+#: Upload-Pfad — die früheren 4 Versuche mit 30/60/90 s Wartezeit hätten den
+#: Nutzer bis zu drei Minuten warten lassen. Bringt der Nachschlag nichts,
+#: verbucht der Aufrufer die Fahrt best-effort ohne Belag, statt weiter zu warten.
 _RETRY_STATUS = (429, 504)
-_RETRY_WAIT_S = 30.0
-_MAX_ATTEMPTS = 4
+_RETRY_WAIT_S = 3.0
+_MAX_ATTEMPTS = 2
 
 
 def _fetch_with_retry(request: urllib.request.Request, timeout_s: float) -> str:

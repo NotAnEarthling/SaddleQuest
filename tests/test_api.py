@@ -749,6 +749,26 @@ def _upload_osm(client, user_id: int, filename: str, data: bytes):
     )
 
 
+def test_osm_ausfall_bricht_den_upload_nicht_ab(client, monkeypatch):
+    """OSM best-effort (§21): faellt Overpass aus (Timeout/429/Netzfehler), wird
+    die Fahrt trotzdem verbucht — ohne Belag/Erkundung statt gar nicht. Genau der
+    „stille Abriss", den der langsame Pi-Abgleich sonst verursacht."""
+
+    def _boom(points, cache_dir):
+        raise TimeoutError("Overpass antwortet nicht")
+
+    monkeypatch.setattr("saddlequest.api.services.fetch_ways", _boom)
+    user = _create_user(client)
+    resp = _upload_osm(client, user["id"], "training.gpx", _long_gpx_bytes())
+    assert resp.status_code == 201
+    ride = resp.json()
+    # Kein Belag, keine Erkundung — aber die Fahrt selbst ist da.
+    assert ride["surface_shares"] == {}
+    assert ride["new_gravel_m"] is None
+    assert ride["distance_m"] > 0
+    assert ride["top_speed_mps"] is not None
+
+
 def test_erkundungs_quest_erst_nach_der_aufnahmepruefung(client):
     """Waehrend der Aufnahmepruefung gibt es GENAU EINEN Auftrag (§7).
 
