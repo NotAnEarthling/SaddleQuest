@@ -130,6 +130,39 @@ class RideOut(BaseModel):
     new_gravel_m: float | None
 
 
+class TrackOut(BaseModel):
+    """Verdichtete Zeitreihe einer Fahrt für die Detailansicht (Karte + Kurven, §3).
+
+    Parallele Arrays (kompakt, keine wiederholten Schlüssel je Punkt):
+    `t`/`lat`/`lon`/`speed` sind immer vollständig, `ele`/`hr`/`power` fehlen
+    (null), wenn die Datei den Kanal gar nicht trug. Einzelne null-Werte in
+    einem vorhandenen Kanal sind Lücken — die x-Achse (`t`) verrutscht nie.
+
+    `available=false` heißt: Diese Fahrt hat keinen gespeicherten Track — eine
+    Bestandsfahrt von vor der Einführung, deren Datei gelöscht ist. Dann sind
+    die Arrays leer, und das Frontend zeigt nur die Kennzahlen (§3).
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    available: bool
+    #: Zahl der Punkte (= Länge von `t`); 0, wenn kein Track gespeichert ist.
+    point_count: int
+    #: Sekunden seit Fahrtbeginn — die gemeinsame x-Achse aller Kurven.
+    t: list[int] = []
+    lat: list[float] = []
+    lon: list[float] = []
+    #: Tempo [m/s] je Punkt (0 im Stand). Immer vorhanden, wenn ein Track da ist.
+    speed: list[float] = []
+    #: Höhe [m] je Punkt; null = die Fahrt hatte keine Höhendaten (oder Lücke).
+    ele: list[float | None] | None = None
+    #: Herzfrequenz [bpm] je Punkt; null = keine (ausreichende) HF-Aufzeichnung.
+    hr: list[int | None] | None = None
+    #: Ehrliche Watt [W] je Punkt (Powermeter oder Physik-Schätzung); null =
+    #: keine ehrliche Serie (E-Bike ohne Powermeter, §8) oder Lücke.
+    power: list[float | None] | None = None
+
+
 class RpeIn(BaseModel):
     """Antwort auf „Wie hart war das?" (§8) — CR10-Skala."""
 

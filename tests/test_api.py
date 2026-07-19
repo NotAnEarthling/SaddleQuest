@@ -1168,3 +1168,86 @@ def test_fokus_aendert_die_aufnahmepruefung_nicht(client):
     user = _register(client, focus="climber")
     quest = client.get(f"/me/quests/today").json()["daily"]
     assert quest["quest_type"] == "onboarding"
+
+
+# --- Fahrt-Zeitreihe / Track (§3): Karte + Kurven -------------------------------
+
+
+def test_upload_speichert_track_fuer_die_karte(client):
+    # Schritt (d): Ab jetzt wird die verdichtete Zeitreihe gespeichert, statt die
+    # Punkte nach dem Upload zu verwerfen — sonst gaebe es keine Route zu zeigen.
+    user = _create_user(client)
+    ride = _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).json()
+
+    track = client.get(f"/me/rides/{ride['id']}/track").json()
+    assert track["available"] is True
+    assert track["point_count"] > 0
+    # Parallele Arrays gleich lang — die x-Achse (t) darf nie verrutschen.
+    n = track["point_count"]
+    assert len(track["t"]) == n
+    assert len(track["lat"]) == n
+    assert len(track["lon"]) == n
+    assert len(track["speed"]) == n
+    # Die synthetische Fahrt faehrt nach Norden bei lon=13.0.
+    assert track["lat"][0] == pytest.approx(52.0, abs=1e-4)
+    assert track["lon"][0] == pytest.approx(13.0, abs=1e-4)
+    # Hoehendaten sind da (die GPX traegt <ele>); Watt auch, denn die
+    # Physik-Schaetzung ist ehrlich (kein E-Bike, §8).
+    assert track["ele"] is not None
+    assert track["power"] is not None
+
+
+def test_track_ohne_hoehe_laesst_den_kanal_weg(client):
+    # Eine Fahrt ganz ohne Hoehendaten darf keine Hoehen erfinden (§3).
+    user = _create_user(client)
+    ohne_ele = _long_gpx_bytes().replace(b"<ele>30.0</ele>", b"")
+    ride = _upload(client, user["id"], "flach.gpx", ohne_ele).json()
+    track = client.get(f"/me/rides/{ride['id']}/track").json()
+    assert track["available"] is True
+    assert track["ele"] is None
+
+
+def test_track_mit_powermeter_traegt_watt(client):
+    user = _create_user(client)
+    ride = _upload(client, user["id"], "power.gpx", _power_gpx_bytes(watts=200)).json()
+    track = client.get(f"/me/rides/{ride['id']}/track").json()
+    assert track["power"] is not None
+    # Gemessene 200 W stehen irgendwo (nicht der 0-W-Startpunkt).
+    assert max(w for w in track["power"] if w is not None) == pytest.approx(200, abs=1)
+
+
+def test_track_unbekannte_fahrt_ist_404(client):
+    _create_user(client)
+    assert client.get("/me/rides/999/track").status_code == 404
+
+
+def test_track_fremde_fahrt_ist_404(app):
+    # 404 statt 403: verraet nicht, welche ride-ids existieren (§15). Zwei Nutzer
+    # = zwei Sitzungen = zwei Clients auf derselben DB.
+    with TestClient(app) as client_a, TestClient(app) as client_b:
+        user_a = _create_user(client_a)
+        ride = _upload(client_a, user_a["id"], "tour.gpx", _long_gpx_bytes()).json()
+        _create_user(client_b)
+        assert client_b.get(f"/me/rides/{ride['id']}/track").status_code == 404
+
+
+def test_track_verlangt_anmeldung(client):
+    # Wie alle /me/*-Routen: ohne Sitzung 401 (Ownership b/c).
+    client.post("/auth/logout")
+    assert client.get("/me/rides/1/track").status_code == 401
+
+
+def test_konto_loeschen_entfernt_den_track(app):
+    # ride_tracks haengt per delete-orphan an der Fahrt; Konto-Loeschung raeumt
+    # Fahrten explizit ab (routes.delete_account) — der Track muss mitgehen.
+    from saddlequest.db.models import RideTrack
+
+    with TestClient(app) as client:
+        user = _create_user(client)
+        ride = _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).json()
+        assert client.get(f"/me/rides/{ride['id']}/track").json()["available"] is True
+        assert client.delete("/auth/me").status_code == 204
+
+    # Direkt in der DB nachsehen: keine verwaisten ride_tracks-Zeilen.
+    with app.state.session_factory() as session:
+        assert session.query(RideTrack).count() == 0

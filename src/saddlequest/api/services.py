@@ -53,8 +53,10 @@ from ..core.history import (
 from ..core.skills import skill_points, skill_shares, suggested_focus, total_ascent_m
 from ..core.speed import best_window_speed_mps, moving_time_s
 from ..core.terrain import TerrainProfile, TerrainSample, classify_terrain
+from ..core.track import TrackSample, compress_track
 from ..core.surfaces import match_surfaces, surface_shares
 from ..db.models import Ride as RideRow
+from ..db.models import RideTrack as RideTrackRow
 from ..db.models import User as UserRow
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,30 @@ def _cells_from_json(raw: Mapping[str, float] | None) -> dict[Cell, float]:
         lat, _, lon = key.partition(",")
         result[(int(lat), int(lon))] = meters
     return result
+
+
+def _track_payload(samples: Sequence[TrackSample]) -> dict:
+    """Verdichtete Samples -> parallele Arrays für die JSON-Spalte / den Endpoint.
+
+    Kompakt (keine wiederholten Schlüssel je Punkt) und ehrlich (§3): Ein Kanal,
+    den KEIN Sample trägt (keine Höhe/Puls in der Datei, E-Bike ohne ehrliche
+    Watt), fehlt ganz. Trägt ihn nur ein Teil der Punkte, bleibt das Array
+    voll lang mit null an den Lücken — die x-Achse (t/lat/lon) darf nie
+    verrutschen. `t`/`lat`/`lon`/`speed` sind immer vollständig.
+    """
+    payload: dict = {
+        "t": [s.t_s for s in samples],
+        "lat": [s.lat for s in samples],
+        "lon": [s.lon for s in samples],
+        "speed": [s.speed_mps for s in samples],
+    }
+    if any(s.ele_m is not None for s in samples):
+        payload["ele"] = [s.ele_m for s in samples]
+    if any(s.hr_bpm is not None for s in samples):
+        payload["hr"] = [s.hr_bpm for s in samples]
+    if any(s.power_w is not None for s in samples):
+        payload["power"] = [s.power_w for s in samples]
+    return payload
 
 
 def _recompute_new_gravel(user: UserRow, rides: Sequence[RideRow]) -> None:
@@ -324,6 +350,16 @@ def process_upload(
         # Fahrten. None bleibt None, wenn kein OSM-Abgleich lief (nicht
         # verifizierbar -> keine Behauptung, §10).
         new_gravel_m=None if surfaces is None else 0.0,
+    )
+
+    # Verdichtete Zeitreihe für die Detailansicht (Karte + Kurven, §3) — JETZT,
+    # solange die Trackpunkte noch existieren (die Datei ist im finally oben
+    # längst gelöscht, später ließe sich das nicht nachholen). Watt nur, wenn
+    # sie ehrlich sind (honest_watts): sonst malte die Karte beim E-Bike die
+    # Motorleistung als Beinleistung (§8). Über die Beziehung (models.py) wird
+    # row.track mit der Fahrt persistiert und gelöscht — kein eigenes add nötig.
+    row.track = RideTrackRow(
+        data=_track_payload(compress_track(points, watts if honest_watts else None))
     )
 
     ftp = user_ftp_w([*existing_rides, row])

@@ -21,6 +21,7 @@ from .schemas import (
     RideOut,
     RpeIn,
     StatusOut,
+    TrackOut,
     UserOut,
 )
 from .security import hash_password, new_session_token, verify_password
@@ -293,6 +294,29 @@ def set_ride_rpe(
 @router.get("/me/rides", response_model=list[RideOut])
 def list_rides(user: User = Depends(get_current_user)) -> list[Ride]:
     return sorted(user.rides, key=lambda r: r.start_time)
+
+
+@router.get("/me/rides/{ride_id}/track", response_model=TrackOut)
+def get_ride_track(
+    ride_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Verdichtete Zeitreihe einer Fahrt (Karte + Kurven, §3).
+
+    Eigener Endpoint statt Teil von RideOut: Der Track ist das größte Feld einer
+    Fahrt, und `list_rides` soll ihn nicht mitschleppen — die Detailansicht holt
+    ihn gezielt je Fahrt. 404 bei fremder/unbekannter id (verrät nicht, welche
+    ids existieren, §15). Bestandsfahrten ohne gespeicherten Track antworten
+    freundlich mit available=false statt 404 — sie existieren ja, nur ihre
+    Punkte nicht mehr."""
+    ride = session.get(Ride, ride_id)
+    if ride is None or ride.user_id != user.id:
+        raise HTTPException(status_code=404, detail=f"Fahrt {ride_id} nicht gefunden")
+    if ride.track is None or not ride.track.data:
+        return {"available": False, "point_count": 0}
+    data = ride.track.data
+    return {"available": True, "point_count": len(data.get("t", [])), **data}
 
 
 @router.get("/me/status", response_model=StatusOut)

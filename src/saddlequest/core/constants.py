@@ -401,6 +401,18 @@ TOP_SPEED_WINDOW_S = 5
 MOVING_MIN_SPEED_MPS = 0.5
 
 
+# --- Fahrt-Detailansicht: gespeicherte Zeitreihe (PROJECT.md §3) ----------------
+# Die Traineranalyse (Karte + Höhen-/Watt-/Puls-Kurve) braucht die Geometrie
+# der Fahrt zurück — verdichtet, nicht roh. core/track.compress_track deckelt
+# darauf; die Serie bleibt so klein genug für die Pi-Payload und Leaflet.
+
+#: Obergrenze der gespeicherten Trackpunkte je Fahrt. 400 zeichnet eine Route
+#: optisch glatt und hält den JSON-Blob im zweistelligen KB-Bereich (bei ~7
+#: Kanälen ≈ 20–30 KB). Eine 2-Stunden-1-Hz-Fahrt (7200 Punkte) wird so auf
+#: ~jeden 18. Punkt verdichtet — für Karte und Kurven mehr als genug (§21).
+MAX_TRACK_POINTS = 400
+
+
 # --- Verlaufsansicht (PROJECT.md §3/§5) ----------------------------------------
 # Wie weit die drei Zeitfenster zurückreichen. Die Verdichtungsstufe hängt daran
 # (Wochen -> Tage, Monate -> Wochen, Jahre -> Monate) und steht in

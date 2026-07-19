@@ -24,6 +24,9 @@ def create_app(
 
     app = FastAPI(title="Saddlequest API", version="0.1.0")
     app.state.osm_cache_dir = Path(osm_cache_dir)
+    # Fürs Testen zugänglich (z. B. Prüfung auf verwaiste Zeilen nach dem
+    # Löschen); der Request-Pfad nutzt weiter die get_session-Dependency.
+    app.state.session_factory = session_factory
 
     def _session():
         with session_factory() as session:

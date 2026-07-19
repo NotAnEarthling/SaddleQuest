@@ -156,6 +156,14 @@ class Ride(Base):
     gravel_cells: Mapped[dict] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(back_populates="rides")
+    #: Verdichtete Zeitreihe (Karte + Kurven, §3), eigene Tabelle statt Spalte —
+    #: der Blob soll NICHT bei jeder Fahrtenliste mitgeladen werden (list_rides),
+    #: nur die Detailansicht holt ihn. None für Bestandsfahrten (vor der
+    #: Einführung verbucht, Datei gelöscht). Löschen kaskadiert über die
+    #: Beziehung (delete-orphan), damit es auch auf SQLite ohne FK-PRAGMA greift.
+    track: Mapped["RideTrack | None"] = relationship(
+        back_populates="ride", uselist=False, cascade="all, delete-orphan"
+    )
 
     @property
     def is_ebike(self) -> bool:
@@ -187,3 +195,37 @@ class AuthSession(Base):
     expires_at: Mapped[datetime]
 
     user: Mapped[User] = relationship()
+
+
+class RideTrack(Base):
+    """Verdichtete Zeitreihe einer Fahrt für die Detailansicht (Karte + Kurven, §3).
+
+    1:1 zur Fahrt (`ride_id` ist zugleich Primär- und Fremdschlüssel). Bewusst
+    eine EIGENE Tabelle statt einer JSON-Spalte auf `rides`: Der Blob ist mit
+    Abstand das größte Feld einer Fahrt, und `list_rides` lädt ALLE Fahrten des
+    Nutzers — läge er auf der Zeile, zöge jede Fahrtenliste jede Route mit. So
+    holt ihn nur die Detailansicht (ein gezielter GET je Fahrt).
+
+    Die Rohaufzeichnung wird bewusst NICHT gespeichert (models.py-Kopf: die
+    Watt-Serie ist neu berechenbar). Hier liegt die für Karte und Kurven nötige
+    GEOMETRIE, auf ~400 Punkte verdichtet (core/track.compress_track) — die
+    Kennzahlen bleiben die Quelle der Wahrheit fürs Coaching.
+    """
+
+    __tablename__ = "ride_tracks"
+
+    #: Zugleich PK und FK — jede Fahrt hat höchstens einen Track. ondelete
+    #: CASCADE wie bei `sessions`; die eigentliche Löschgarantie gibt aber die
+    #: ORM-Beziehung (Ride.track, delete-orphan), weil SQLite ohne PRAGMA keine
+    #: FK-Kaskade fährt und das Projekt Abhängiges ohnehin über die ORM löscht.
+    ride_id: Mapped[int] = mapped_column(
+        ForeignKey("rides.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: Parallele Arrays, kompakt (keine wiederholten Schlüssel je Punkt):
+    #: {"t": [0, 5, …] (s seit Start), "lat": […], "lon": […],
+    #:  "speed": […] (m/s), optional "ele" (m), "hr" (bpm), "power" (W)}.
+    #: Ein in der Datei fehlender Kanal fehlt ganz (nicht mit Nullen aufgefüllt);
+    #: ist er nur stellenweise da, steht dort null (§3: nichts erfinden).
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    ride: Mapped[Ride] = relationship(back_populates="track")
