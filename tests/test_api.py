@@ -4,6 +4,7 @@ Läuft komplett offline: SQLite-Datei pro Test, Uploads mit use_osm=false
 (der OSM-Abgleich hat eigene Tests; hier zählt die Verdrahtung der Schicht).
 """
 
+import itertools
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -29,24 +30,50 @@ NILS = {
 
 
 @pytest.fixture()
-def client(tmp_path):
+def app(tmp_path):
     # Das Schema kommt aus den Migrationen, nicht mehr aus create_all: derselbe
     # Weg wie produktiv auf dem Pi (Compose-Service `migrate`). Damit faehrt
-    # jeder Testlauf die Migrationen einmal echt durch.
+    # jeder Testlauf die Migrationen einmal echt durch. Die App wird separat vom
+    # Client bereitgestellt, damit Mehr-Nutzer-Tests einen ZWEITEN TestClient
+    # (eigener Cookie-Jar = eigene Sitzung) gegen dieselbe DB aufmachen koennen.
     database_url = f"sqlite:///{tmp_path / 'test.db'}"
     upgrade_head(database_url)
-    app = create_app(
-        database_url=database_url,
-        osm_cache_dir=tmp_path / "cache",
-    )
+    return create_app(database_url=database_url, osm_cache_dir=tmp_path / "cache")
+
+
+@pytest.fixture()
+def client(app):
     with TestClient(app) as test_client:
         yield test_client
 
 
-def _create_user(client) -> dict:
-    response = client.post("/users", json=NILS)
-    assert response.status_code == 201
+#: Fortlaufende Nummer -> eindeutige E-Mail/Nutzername je Registrierung. Nur die
+#: Kennungen muessen eindeutig sein; die id vergibt die (pro Test frische) DB.
+_user_seq = itertools.count(1)
+
+
+def _register(client, **overrides) -> dict:
+    """Legt ein Konto an UND meldet den Client an (Cookie im Jar).
+
+    Ersetzt das alte credential-lose POST /users: seit dem Ownership-Enforcement
+    (b) gibt es Nutzer nur noch mit Login, und die /users/{id}-Routen verlangen
+    die passende Sitzung. Der TestClient traegt das gesetzte Session-Cookie
+    automatisch bei allen folgenden Requests mit."""
+    n = next(_user_seq)
+    payload = {
+        **NILS,
+        "email": f"nils{n}@example.com",
+        "username": f"nils{n}",
+        "password": "geheim-passwort",
+        **overrides,
+    }
+    response = client.post("/auth/register", json=payload)
+    assert response.status_code == 201, response.text
     return response.json()
+
+
+def _create_user(client) -> dict:
+    return _register(client)
 
 
 def _long_gpx_bytes(
@@ -170,20 +197,38 @@ def _pass_onboarding(client, user_id: int, count: int = ONBOARDING_RIDES) -> lis
 def test_nutzer_anlegen_und_lesen(client):
     user = _create_user(client)
     assert user["id"] == 1
-    fetched = client.get("/users/1").json()
+    fetched = client.get("/users/1").json()  # Cookie aus der Registrierung traegt
     assert fetched["name"] == "Nils"
     assert fetched["bike_type"] == "road"
 
 
-def test_unbekannter_nutzer_404(client):
-    assert client.get("/users/99").status_code == 404
-    assert client.get("/users/99/status").status_code == 404
-    assert _upload(client, 99, "x.gpx", b"<gpx/>").status_code == 404
+def test_ohne_anmeldung_kein_zugriff_401(client):
+    # Ownership (b): ohne Sitzung ist jede /users/{id}-Route dicht.
+    assert client.get("/users/1").status_code == 401
+    assert client.get("/users/1/status").status_code == 401
+    assert _upload(client, 1, "x.gpx", b"<gpx/>").status_code == 401
+
+
+def test_fremde_id_ist_403_nicht_404(client):
+    # Angemeldet, aber fremde id: 403 (kein „gibt es nicht" — das wuerde
+    # verraten, welche ids existieren, §15).
+    user = _create_user(client)
+    fremd = user["id"] + 1
+    assert client.get(f"/users/{fremd}").status_code == 403
+    assert client.get(f"/users/{fremd}/status").status_code == 403
+    assert client.get(f"/users/{fremd}/quests/today").status_code == 403
+    assert _upload(client, fremd, "x.gpx", b"<gpx/>").status_code == 403
 
 
 def test_ungueltiges_profil_422(client):
-    payload = dict(NILS, rider_weight_kg=0)
-    assert client.post("/users", json=payload).status_code == 422
+    payload = {
+        **NILS,
+        "email": "x@example.com",
+        "username": "xuser",
+        "password": "geheim-passwort",
+        "rider_weight_kg": 0,
+    }
+    assert client.post("/auth/register", json=payload).status_code == 422
 
 
 # --- Fahrten-Upload ----------------------------------------------------------------
@@ -424,20 +469,23 @@ def test_revier_unbekannt_ohne_hoehendaten(client):
     assert status["terrain_sample_size"] == 0
 
 
-def test_mana_einschwing_hinweis_nur_bei_junger_historie(client):
+def test_mana_einschwing_hinweis_nur_bei_junger_historie(app):
     """Einschwing-Hinweis (§3): nur solange die Historie juenger ist als die
-    42-Tage-Form-Zeitkonstante — danach waere er eine Ausrede."""
-    user = _create_user(client)
-    # Erste Fahrt vor 10 Tagen: Historie juenger als 42 Tage -> Hinweis an.
-    jung = datetime.now(timezone.utc) - timedelta(days=10)
-    _upload(client, user["id"], "jung.gpx", _long_gpx_bytes(start=jung))
-    assert client.get(f"/users/{user['id']}/status").json()["form_ramp_up"] is True
+    42-Tage-Form-Zeitkonstante — danach waere er eine Ausrede.
 
-    # Zweiter Nutzer, Fahrt weit in der Vergangenheit (PRUEFUNG_START liegt
-    # laenger als 42 Tage zurueck) -> eingeschwungen, kein Hinweis.
-    alt = client.post("/users", json={**NILS, "name": "Alt"}).json()
-    _upload(client, alt["id"], "alt.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
-    assert client.get(f"/users/{alt['id']}/status").json()["form_ramp_up"] is False
+    Zwei Nutzer = zwei Sitzungen (Ownership b) = zwei Clients auf derselben DB."""
+    with TestClient(app) as client_jung, TestClient(app) as client_alt:
+        # Erste Fahrt vor 10 Tagen: Historie juenger als 42 Tage -> Hinweis an.
+        user = _create_user(client_jung)
+        jung = datetime.now(timezone.utc) - timedelta(days=10)
+        _upload(client_jung, user["id"], "jung.gpx", _long_gpx_bytes(start=jung))
+        assert client_jung.get(f"/users/{user['id']}/status").json()["form_ramp_up"] is True
+
+        # Zweiter Nutzer, Fahrt weit in der Vergangenheit (PRUEFUNG_START liegt
+        # laenger als 42 Tage zurueck) -> eingeschwungen, kein Hinweis.
+        alt = _create_user(client_alt)
+        _upload(client_alt, alt["id"], "alt.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
+        assert client_alt.get(f"/users/{alt['id']}/status").json()["form_ramp_up"] is False
 
 
 def test_lange_fahrt_zaehlt_kurze_nicht(client):
@@ -723,13 +771,17 @@ def test_verschiedene_fahrten_bleiben_erlaubt(client):
     assert len(client.get(f"/users/{user['id']}/rides").json()) == 2
 
 
-def test_dubletten_gelten_pro_nutzer(client):
-    """Zwei Menschen duerfen dieselbe Tour fahren — der Schutz ist persoenlich."""
-    user_a = _create_user(client)
-    user_b = client.post("/users", json=dict(NILS, name="Andere")).json()
-    data = _long_gpx_bytes()
-    assert _upload(client, user_a["id"], "tour.gpx", data).status_code == 201
-    assert _upload(client, user_b["id"], "tour.gpx", data).status_code == 201
+def test_dubletten_gelten_pro_nutzer(app):
+    """Zwei Menschen duerfen dieselbe Tour fahren — der Schutz ist persoenlich.
+
+    Seit Ownership (b) ist eine Sitzung = ein Nutzer; die zwei Menschen brauchen
+    also zwei Clients (eigener Cookie-Jar) auf derselben DB."""
+    with TestClient(app) as client_a, TestClient(app) as client_b:
+        user_a = _create_user(client_a)
+        user_b = _create_user(client_b)
+        data = _long_gpx_bytes()
+        assert _upload(client_a, user_a["id"], "tour.gpx", data).status_code == 201
+        assert _upload(client_b, user_b["id"], "tour.gpx", data).status_code == 201
 
 
 # --- Erkundungs-Quests (§10 Typ 4) --------------------------------------------------
@@ -996,20 +1048,27 @@ def test_groessengrenze_ist_gesetzt():
 
 def test_fokus_beim_anlegen_moeglich(client):
     # Der Wunsch ist da, bevor die erste Fahrt hochgeladen ist.
-    response = client.post("/users", json={**NILS, "focus": "rouleur"})
-    assert response.status_code == 201
-    assert response.json()["focus"] == "rouleur"
+    user = _register(client, focus="rouleur")
+    assert user["focus"] == "rouleur"
 
 
 def test_fokus_beim_anlegen_optional(client):
-    # Niemand muss sich festlegen, um anzufangen — NILS traegt kein focus-Feld.
-    response = client.post("/users", json=NILS)
-    assert response.status_code == 201
-    assert response.json()["focus"] is None
+    # Niemand muss sich festlegen, um anzufangen — ohne focus-Feld.
+    user = _register(client)
+    assert user["focus"] is None
 
 
 def test_unbekannter_fokus_beim_anlegen_abgelehnt(client):
-    antwort = client.post("/users", json={**NILS, "focus": "grundausdauer"})
+    antwort = client.post(
+        "/auth/register",
+        json={
+            **NILS,
+            "email": "f@example.com",
+            "username": "fuser",
+            "password": "geheim-passwort",
+            "focus": "grundausdauer",
+        },
+    )
     assert antwort.status_code == 422
 
 
@@ -1115,6 +1174,6 @@ def test_pausen_bleiben_sichtbar(client):
 def test_fokus_aendert_die_aufnahmepruefung_nicht(client):
     # §7: Die Pruefungs-Quest ist fix, damit die Einstufung vergleichbar bleibt.
     # Der Fokus wird gespeichert, wirkt aber erst danach — die UI muss das sagen.
-    user = client.post("/users", json={**NILS, "focus": "climber"}).json()
+    user = _register(client, focus="climber")
     quest = client.get(f"/users/{user['id']}/quests/today").json()["daily"]
     assert quest["quest_type"] == "onboarding"

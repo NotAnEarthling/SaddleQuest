@@ -4,7 +4,6 @@ import type {
   History,
   HistorySpan,
   LoginPayload,
-  NewUser,
   Quests,
   RegisterPayload,
   Ride,
@@ -29,14 +28,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(detail);
   }
   return response.json() as Promise<T>;
-}
-
-export function createUser(payload: NewUser): Promise<User> {
-  return request<User>("/users", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
 }
 
 // --- Konto & Anmeldung (§17) ---------------------------------------------------

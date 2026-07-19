@@ -21,7 +21,6 @@ from .schemas import (
     RideOut,
     RpeIn,
     StatusOut,
-    UserCreate,
     UserOut,
 )
 from .security import hash_password, new_session_token, verify_password
@@ -74,6 +73,20 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Sitzung abgelaufen oder ungültig.")
     return row.user
 
+
+def get_owned_user(user_id: int, current: User = Depends(get_current_user)) -> User:
+    """Bindet eine /users/{user_id}-Route an die Session: der Pfad muss dem
+    angemeldeten Nutzer gehören.
+
+    401 kommt schon aus get_current_user (nicht angemeldet). Hier bleibt der
+    Fremdzugriff: eine fremde id -> 403, nicht 404 — bewusst kein „gibt es nicht",
+    das würde verraten, welche ids existieren (§15: Daten nur Nutzer + Website).
+    Die id im Pfad ist damit redundant zur Session; sie fällt in Schritt (c)
+    weg, wenn das Frontend mit dem Router ohnehin auf /me umgestellt wird."""
+    if user_id != current.id:
+        raise HTTPException(status_code=403, detail="Kein Zugriff auf fremde Daten.")
+    return current
+
 #: Größte akzeptierte Upload-Datei [Bytes].
 #:
 #: Gemessen, nicht geraten: Eine echte 724-KB-Komoot-GPX (5445 Punkte) belegt
@@ -115,31 +128,6 @@ async def _read_limited(file: UploadFile) -> bytes:
             )
         chunks.append(chunk)
     return b"".join(chunks)
-
-
-def _user_or_404(session: Session, user_id: int) -> User:
-    user = session.get(User, user_id)
-    if user is None:
-        raise HTTPException(status_code=404, detail=f"Nutzer {user_id} nicht gefunden")
-    return user
-
-
-@router.post("/users", response_model=UserOut, status_code=201)
-def create_user(payload: UserCreate, session: Session = Depends(get_session)) -> User:
-    user = User(
-        name=payload.name,
-        rider_weight_kg=payload.rider_weight_kg,
-        bike_weight_kg=payload.bike_weight_kg,
-        bike_type=payload.bike_type.value,
-        sex=payload.sex.value,
-        birth_year=payload.birth_year,
-        # Optional (§12): Wer sich noch nicht festlegen will, faengt ohne an.
-        focus=payload.focus.value if payload.focus else None,
-    )
-    session.add(user)
-    session.commit()
-    session.refresh(user)
-    return user
 
 
 @router.post("/auth/register", response_model=UserOut, status_code=201)
@@ -254,18 +242,17 @@ def delete_account(
 
 
 @router.get("/users/{user_id}", response_model=UserOut)
-def get_user(user_id: int, session: Session = Depends(get_session)) -> User:
-    return _user_or_404(session, user_id)
+def get_user(user: User = Depends(get_owned_user)) -> User:
+    return user
 
 
 @router.patch("/users/{user_id}/focus", response_model=UserOut)
 def set_focus(
-    user_id: int,
     payload: FocusIn,
+    user: User = Depends(get_owned_user),
     session: Session = Depends(get_session),
 ) -> User:
     """Fokus-Deklaration (§12): lenkt die Quest-Auswahl, nie das Auto-Skilling."""
-    user = _user_or_404(session, user_id)
     user.focus = payload.focus.value if payload.focus else None
     session.commit()
     session.refresh(user)
@@ -274,13 +261,12 @@ def set_focus(
 
 @router.post("/users/{user_id}/rides", response_model=RideOut, status_code=201)
 async def upload_ride(
-    user_id: int,
     file: UploadFile,
     request: Request,
     use_osm: bool = True,
+    user: User = Depends(get_owned_user),
     session: Session = Depends(get_session),
 ) -> Ride:
-    user = _user_or_404(session, user_id)
     data = await _read_limited(file)
     try:
         ride = services.process_upload(
@@ -307,13 +293,12 @@ async def upload_ride(
 
 @router.patch("/users/{user_id}/rides/{ride_id}/rpe", response_model=RideOut)
 def set_ride_rpe(
-    user_id: int,
     ride_id: int,
     payload: RpeIn,
+    user: User = Depends(get_owned_user),
     session: Session = Depends(get_session),
 ) -> Ride:
     """„Wie hart war das?" (§8) — nachträglich änderbar, falls man sich vertippt."""
-    user = _user_or_404(session, user_id)
     ride = session.get(Ride, ride_id)
     if ride is None or ride.user_id != user.id:
         raise HTTPException(status_code=404, detail=f"Fahrt {ride_id} nicht gefunden")
@@ -324,32 +309,27 @@ def set_ride_rpe(
 
 
 @router.get("/users/{user_id}/rides", response_model=list[RideOut])
-def list_rides(user_id: int, session: Session = Depends(get_session)) -> list[Ride]:
-    user = _user_or_404(session, user_id)
+def list_rides(user: User = Depends(get_owned_user)) -> list[Ride]:
     return sorted(user.rides, key=lambda r: r.start_time)
 
 
 @router.get("/users/{user_id}/status", response_model=StatusOut)
-def get_status(user_id: int, session: Session = Depends(get_session)) -> dict:
-    user = _user_or_404(session, user_id)
+def get_status(user: User = Depends(get_owned_user)) -> dict:
     return services.user_status(user)
 
 
 @router.get("/users/{user_id}/history", response_model=HistoryOut)
 def get_history(
-    user_id: int,
     span: HistorySpan = HistorySpan.MONTHS,
-    session: Session = Depends(get_session),
+    user: User = Depends(get_owned_user),
 ) -> dict:
     """„Wie habe ich mich entwickelt?" — der Spiegel als Zeitreihe (§3/§5)."""
-    user = _user_or_404(session, user_id)
     return services.user_history(user, span)
 
 
 @router.get("/users/{user_id}/quests/today", response_model=QuestsOut)
-def get_quests_today(user_id: int, session: Session = Depends(get_session)) -> dict:
+def get_quests_today(user: User = Depends(get_owned_user)) -> dict:
     """„Was soll ich heute tun?" — die tägliche Coaching-Entscheidung (§9)."""
-    user = _user_or_404(session, user_id)
     quests = services.user_quests(user)
     quest_fields = ("title", "narrative", "workout", "duration_min", "intervals", "reason")
 
