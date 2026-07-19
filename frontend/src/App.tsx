@@ -22,6 +22,7 @@ import {
 import * as api from "./api";
 import MirrorFigure from "./MirrorFigure";
 import ProgressCharts from "./ProgressCharts";
+import RideTrackView from "./RideTrackView";
 import type { LoginPayload, Quests, RegisterPayload, Ride, Status, User } from "./types";
 
 const STUFEN_NAMEN: Record<string, string> = {
@@ -874,19 +875,11 @@ function FahrtDetailPage() {
         </section>
       )}
 
-      {/* Karte + Höhen-/Watt-/Puls-Kurven kommen mit den gespeicherten
-          Zeitreihen (Schritt d). Bis dahin — und für Altfahrten, deren
-          Trackpunkte nach dem Upload gelöscht wurden — bleiben es die
-          Kennzahlen oben (§3: nichts behaupten, was es nicht gibt). */}
-      <section className="card muted">
-        <h2>🗺️ Karte & Kurven</h2>
-        <p className="reason">
-          Deine gefahrene Route auf der Karte sowie Höhen-, Watt- und Puls-Kurven folgen, sobald
-          Saddlequest die verdichtete Zeitreihe jeder Fahrt speichert (in Arbeit). Fahrten, die
-          davor hochgeladen wurden, zeigen dauerhaft nur die Kennzahlen — ihre Trackpunkte wurden
-          nach dem Upload gelöscht und lassen sich nicht nachträglich rekonstruieren.
-        </p>
-      </section>
+      {/* Karte (gefahrene Route, nach Watt/Tempo/Höhe/Puls einfärbbar) + Höhen-/
+          Watt-/Puls-Kurven + Coaching-Text aus der gespeicherten Zeitreihe
+          (Schritt d). Altfahrten ohne Track zeigen darin ehrlich nur den
+          Hinweis — ihre Punkte wurden nach dem Upload gelöscht (§3). */}
+      <RideTrackView ride={ride} />
     </>
   );
 }

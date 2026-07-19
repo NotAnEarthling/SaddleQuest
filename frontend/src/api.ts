@@ -8,6 +8,7 @@ import type {
   RegisterPayload,
   Ride,
   Status,
+  Track,
   User,
 } from "./types";
 
@@ -80,6 +81,13 @@ export function getQuests(): Promise<Quests> {
 
 export function listRides(): Promise<Ride[]> {
   return request<Ride[]>("/me/rides");
+}
+
+// Verdichtete Zeitreihe einer Fahrt (Karte + Kurven, §3). Eigener Endpoint,
+// weil der Blob nicht bei jeder Fahrtenliste mitkommen soll — nur die
+// Detailansicht holt ihn. available=false bei Bestandsfahrten ohne Track.
+export function getTrack(rideId: number): Promise<Track> {
+  return request<Track>(`/me/rides/${rideId}/track`);
 }
 
 export function getHistory(span: HistorySpan): Promise<History> {

@@ -72,6 +72,30 @@ export interface Ride {
   new_gravel_m: number | null;
 }
 
+// Verdichtete Zeitreihe einer Fahrt (TrackOut) — Karte + Kurven (§3).
+// Parallele Arrays: t/lat/lon/speed sind immer voll, ele/hr/power sind null,
+// wenn die Datei den Kanal gar nicht trug. Einzelne null-Werte in einem
+// vorhandenen Kanal sind Lücken — die x-Achse (t) verrutscht nie.
+export interface Track {
+  available: boolean;
+  // Zahl der Punkte (= Länge von t); 0, wenn kein Track gespeichert ist
+  // (Bestandsfahrt von vor der Einführung, Datei gelöscht).
+  point_count: number;
+  // Sekunden seit Fahrtbeginn — die gemeinsame x-Achse aller Kurven.
+  t: number[];
+  lat: number[];
+  lon: number[];
+  // Tempo [m/s] je Punkt (0 im Stand).
+  speed: number[];
+  // Höhe [m]; null = keine Höhendaten (oder Lücke).
+  ele: (number | null)[] | null;
+  // Herzfrequenz [bpm]; null = keine HF-Aufzeichnung.
+  hr: (number | null)[] | null;
+  // Ehrliche Watt [W] (Powermeter/Physik); null = keine ehrliche Serie
+  // (E-Bike ohne Powermeter, §8) oder Lücke.
+  power: (number | null)[] | null;
+}
+
 export interface Status {
   ride_count: number;
   ftp_w: number | null;
