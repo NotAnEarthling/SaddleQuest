@@ -66,46 +66,46 @@ export async function deleteAccount(): Promise<void> {
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
 }
 
-export function getUser(id: number): Promise<User> {
-  return request<User>(`/users/${id}`);
+// --- Eigene Daten (§15): alles an die Session gebunden, keine id in der URL ----
+// Nach dem Ownership-Umbau (b/c) laufen alle Nutzer-Routen ueber /me; die
+// Identitaet kommt aus dem Session-Cookie, nicht aus einem Pfad-Parameter.
+
+export function getStatus(): Promise<Status> {
+  return request<Status>("/me/status");
 }
 
-export function getStatus(id: number): Promise<Status> {
-  return request<Status>(`/users/${id}/status`);
+export function getQuests(): Promise<Quests> {
+  return request<Quests>("/me/quests/today");
 }
 
-export function getQuests(id: number): Promise<Quests> {
-  return request<Quests>(`/users/${id}/quests/today`);
+export function listRides(): Promise<Ride[]> {
+  return request<Ride[]>("/me/rides");
 }
 
-export function listRides(id: number): Promise<Ride[]> {
-  return request<Ride[]>(`/users/${id}/rides`);
+export function getHistory(span: HistorySpan): Promise<History> {
+  return request<History>(`/me/history?span=${span}`);
 }
 
-export function getHistory(id: number, span: HistorySpan): Promise<History> {
-  return request<History>(`/users/${id}/history?span=${span}`);
-}
-
-export function setFocus(userId: number, focus: string | null): Promise<User> {
-  return request<User>(`/users/${userId}/focus`, {
+export function setFocus(focus: string | null): Promise<User> {
+  return request<User>("/me/focus", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ focus }),
   });
 }
 
-export function setRideRpe(userId: number, rideId: number, rpe: number): Promise<Ride> {
-  return request<Ride>(`/users/${userId}/rides/${rideId}/rpe`, {
+export function setRideRpe(rideId: number, rpe: number): Promise<Ride> {
+  return request<Ride>(`/me/rides/${rideId}/rpe`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ rpe }),
   });
 }
 
-export function uploadRide(id: number, file: File, useOsm: boolean): Promise<Ride> {
+export function uploadRide(file: File, useOsm: boolean): Promise<Ride> {
   const form = new FormData();
   form.append("file", file);
-  return request<Ride>(`/users/${id}/rides?use_osm=${useOsm}`, {
+  return request<Ride>(`/me/rides?use_osm=${useOsm}`, {
     method: "POST",
     body: form,
   });

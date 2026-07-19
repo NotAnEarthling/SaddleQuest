@@ -196,19 +196,19 @@ function Karte({
   );
 }
 
-export default function ProgressCharts({ userId }: { userId: number }) {
+export default function ProgressCharts() {
   const [span, setSpan] = useState<HistorySpan>("months");
   const [history, setHistory] = useState<History | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const laden = useCallback(async () => {
     try {
-      setHistory(await api.getHistory(userId, span));
+      setHistory(await api.getHistory(span));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [userId, span]);
+  }, [span]);
 
   useEffect(() => {
     void laden();

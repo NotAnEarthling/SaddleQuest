@@ -2,6 +2,9 @@
 
 export interface User {
   id: number;
+  // Login-Kennungen (UserOut); null bei intern angelegten profil-only Nutzern.
+  email?: string | null;
+  username?: string | null;
   name: string;
   rider_weight_kg: number;
   bike_weight_kg: number;

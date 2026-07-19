@@ -159,7 +159,7 @@ def _hr_gpx_bytes(
 
 def _upload(client, user_id: int, filename: str, data: bytes):
     return client.post(
-        f"/users/{user_id}/rides",
+        "/me/rides",
         params={"use_osm": "false"},
         files={"file": (filename, data, "application/octet-stream")},
     )
@@ -197,27 +197,18 @@ def _pass_onboarding(client, user_id: int, count: int = ONBOARDING_RIDES) -> lis
 def test_nutzer_anlegen_und_lesen(client):
     user = _create_user(client)
     assert user["id"] == 1
-    fetched = client.get("/users/1").json()  # Cookie aus der Registrierung traegt
+    fetched = client.get("/auth/me").json()  # Identitaet aus der Session
     assert fetched["name"] == "Nils"
     assert fetched["bike_type"] == "road"
 
 
 def test_ohne_anmeldung_kein_zugriff_401(client):
-    # Ownership (b): ohne Sitzung ist jede /users/{id}-Route dicht.
-    assert client.get("/users/1").status_code == 401
-    assert client.get("/users/1/status").status_code == 401
+    # Ownership (c/§15): ohne Sitzung ist jede /me-Route dicht. Mit /me gibt es
+    # gar keine fremde id mehr, die man adressieren koennte — staerker als 403.
+    assert client.get("/me/status").status_code == 401
+    assert client.get("/me/quests/today").status_code == 401
+    assert client.get("/me/rides").status_code == 401
     assert _upload(client, 1, "x.gpx", b"<gpx/>").status_code == 401
-
-
-def test_fremde_id_ist_403_nicht_404(client):
-    # Angemeldet, aber fremde id: 403 (kein „gibt es nicht" — das wuerde
-    # verraten, welche ids existieren, §15).
-    user = _create_user(client)
-    fremd = user["id"] + 1
-    assert client.get(f"/users/{fremd}").status_code == 403
-    assert client.get(f"/users/{fremd}/status").status_code == 403
-    assert client.get(f"/users/{fremd}/quests/today").status_code == 403
-    assert _upload(client, fremd, "x.gpx", b"<gpx/>").status_code == 403
 
 
 def test_ungueltiges_profil_422(client):
@@ -245,7 +236,7 @@ def test_kurze_fahrt_ohne_ftp(client):
     assert ride["duration_s"] == pytest.approx(40.0)
     assert ride["distance_m"] == pytest.approx(200, rel=0.05)
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["ride_count"] == 1
     assert status["ftp_w"] is None
     assert status["form_stufe"] is None
@@ -269,7 +260,7 @@ def test_lange_fahrt_liefert_score_und_xp_ab_der_ersten(client):
     assert ride["normalized_power_w"] > 0
     assert ride["score_source"] == "gps"  # ohne Sensor: Physik-Schätzung (§15)
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     # Die gemessene Schwelle ist sofort da — sie ist eine Messung, kein Rang.
     assert status["ftp_w"] == pytest.approx(0.95 * ride["best_20min_w"], rel=1e-6)
     # Aber noch KEINE Einstufung: §7 verlangt drei Fahrten.
@@ -285,7 +276,7 @@ def test_lange_fahrt_liefert_score_und_xp_ab_der_ersten(client):
     # Sichtbar wird die Frische nur als Anteil 0..1 (§9: nie als Roh-Zahl).
     assert status["mana"] == pytest.approx(0.0, abs=1e-9)  # verausgabt
 
-    rides = client.get(f"/users/{user['id']}/rides").json()
+    rides = client.get(f"/me/rides").json()
     assert len(rides) == 1
 
 
@@ -306,9 +297,9 @@ def test_einstufung_erst_nach_drei_fahrten(client):
             f"p{i}.gpx",
             _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i)),
         )
-        status = client.get(f"/users/{user['id']}/status").json()
+        status = client.get(f"/me/status").json()
         assert status["form_stufe"] is None, f"nach {i + 1} Fahrt(en) noch kein Rang"
-        quests = client.get(f"/users/{user['id']}/quests/today").json()
+        quests = client.get(f"/me/quests/today").json()
         assert quests["daily"]["quest_type"] == "onboarding"
 
     # Die dritte Fahrt schliesst die Pruefung ab.
@@ -318,7 +309,7 @@ def test_einstufung_erst_nach_drei_fahrten(client):
         "p2.gpx",
         _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=2)),
     )
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["ride_count"] == ONBOARDING_RIDES
     assert status["form_stufe"] is not None
     # 18 Unterstufen (§6): Division III–I plus Form-XP-Balken innerhalb der Stufe.
@@ -326,7 +317,7 @@ def test_einstufung_erst_nach_drei_fahrten(client):
     assert 0.0 <= status["form_progress"] <= 1.0
     assert status["wkg_age_graded"] > 0
 
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] != "onboarding"
 
 
@@ -349,11 +340,11 @@ def test_kurze_fahrten_bestehen_die_aufnahmepruefung_nicht(client):
         assert kurz.status_code == 201  # verbucht wird sie: echtes Fahren (§5)
         assert kurz.json()["best_20min_w"] is None  # aber ohne 20-Min-Fenster
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["ride_count"] == ONBOARDING_RIDES + 1
     assert status["form_stufe"] is None, "4-Minuten-Runden stufen niemanden ein"
 
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] == "onboarding"
     assert "0 von 3" in quests["daily"]["narrative"]  # keine zaehlt mit
 
@@ -367,7 +358,7 @@ def test_flaches_revier_verpackt_den_boss_als_gegenwind(client):
     user = _create_user(client)
     _pass_onboarding(client, user["id"])
 
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] == "hill_boss"
     assert quests["daily"]["title"] == "Der Gegenwind-Boss"
 
@@ -389,7 +380,7 @@ def test_huegeliges_revier_verpackt_den_boss_als_anstieg(client):
         )
         assert response.status_code == 201
 
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] == "hill_boss"
     assert quests["daily"]["title"] == "Der Hügel-Boss"
 
@@ -419,7 +410,7 @@ def test_ebike_fahrt_zaehlt_ohne_powermeter_keine_watt(client):
         assert ride["distance_m"] > 0
         assert ride["top_speed_mps"] is not None
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["ftp_w"] is None, "Motorwatt setzen keine Schwelle"
     assert status["form_stufe"] is None, "E-Bike-Fahrten stufen nicht ein"
 
@@ -438,7 +429,7 @@ def test_revier_im_status_flach(client):
     user = _create_user(client)
     for i in range(ONBOARDING_RIDES):
         _upload(client, user["id"], f"p{i}.gpx", _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i)))
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["terrain"] == "flach"
     assert status["terrain_sample_size"] == ONBOARDING_RIDES
     assert status["terrain_median_m_per_km"] is not None
@@ -455,7 +446,7 @@ def test_revier_im_status_huegelig(client):
             f"h{i}.gpx",
             _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i), climb_m_per_step=1.0),
         )
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["terrain"] == "huegelig"
     assert status["terrain_median_m_per_km"] > 10.0
 
@@ -463,7 +454,7 @@ def test_revier_im_status_huegelig(client):
 def test_revier_unbekannt_ohne_hoehendaten(client):
     """Frischer Account ohne Fahrten: Revier unbekannt (null), Stichprobe 0."""
     user = _create_user(client)
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["terrain"] is None
     assert status["terrain_median_m_per_km"] is None
     assert status["terrain_sample_size"] == 0
@@ -479,13 +470,13 @@ def test_mana_einschwing_hinweis_nur_bei_junger_historie(app):
         user = _create_user(client_jung)
         jung = datetime.now(timezone.utc) - timedelta(days=10)
         _upload(client_jung, user["id"], "jung.gpx", _long_gpx_bytes(start=jung))
-        assert client_jung.get(f"/users/{user['id']}/status").json()["form_ramp_up"] is True
+        assert client_jung.get(f"/me/status").json()["form_ramp_up"] is True
 
         # Zweiter Nutzer, Fahrt weit in der Vergangenheit (PRUEFUNG_START liegt
         # laenger als 42 Tage zurueck) -> eingeschwungen, kein Hinweis.
         alt = _create_user(client_alt)
         _upload(client_alt, alt["id"], "alt.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
-        assert client_alt.get(f"/users/{alt['id']}/status").json()["form_ramp_up"] is False
+        assert client_alt.get(f"/me/status").json()["form_ramp_up"] is False
 
 
 def test_lange_fahrt_zaehlt_kurze_nicht(client):
@@ -498,18 +489,18 @@ def test_lange_fahrt_zaehlt_kurze_nicht(client):
         "kurz.gpx",
         _long_gpx_bytes(duration_s=240, start=PRUEFUNG_START + timedelta(days=1)),
     )
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert "1 von 3" in quests["daily"]["narrative"]  # nicht 2
 
 
 def test_aufnahmepruefung_zaehlt_sichtbar_mit(client):
     """Wer weiss, dass noch zwei Fahrten fehlen, hat ein Ziel."""
     user = _create_user(client)
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert "0 von 3" in quests["daily"]["narrative"]
 
     _upload(client, user["id"], "p0.gpx", _long_gpx_bytes(start=PRUEFUNG_START))
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert "1 von 3" in quests["daily"]["narrative"]
     assert "Noch 2 von 3 Fahrten" in quests["daily"]["reason"]
 
@@ -526,7 +517,7 @@ def test_powermeter_daten_ersetzen_die_schaetzung(client):
     assert ride["normalized_power_w"] == pytest.approx(200.0, rel=0.01)
     assert ride["effort_score"] > 0
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["ftp_w"] == pytest.approx(0.95 * 200.0, rel=0.01)
 
 
@@ -542,7 +533,7 @@ def test_herzfrequenz_liefert_innere_last(client):
     # W/kg-Einstufung braucht weiter Watt aus der Physik — die bleibt erhalten.
     assert ride["best_20min_w"] > 0
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     # LTHR ~ 0,97 x beste 20-Min-HF (Startwert-Faktor).
     assert status["lthr_bpm"] == pytest.approx(0.97 * 150.0, rel=0.01)
     # Die gemessene Schwelle steht sofort; der Rang erst nach der
@@ -582,11 +573,11 @@ def test_rpe_setzen_und_lesen(client):
     ride = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
     assert ride["rpe"] is None
 
-    response = client.patch(f"/users/{user['id']}/rides/{ride['id']}/rpe", json={"rpe": 7})
+    response = client.patch(f"/me/rides/{ride['id']}/rpe", json={"rpe": 7})
     assert response.status_code == 200
     assert response.json()["rpe"] == 7
 
-    rides = client.get(f"/users/{user['id']}/rides").json()
+    rides = client.get(f"/me/rides").json()
     assert rides[0]["rpe"] == 7
 
 
@@ -596,18 +587,18 @@ def test_rpe_validierung_und_404(client):
     # CR10-Skala: nur 1–10 ist eine gültige Antwort.
     for invalid in (0, 11):
         response = client.patch(
-            f"/users/{user['id']}/rides/{ride['id']}/rpe", json={"rpe": invalid}
+            f"/me/rides/{ride['id']}/rpe", json={"rpe": invalid}
         )
         assert response.status_code == 422
-    assert client.patch(f"/users/{user['id']}/rides/999/rpe", json={"rpe": 5}).status_code == 404
+    assert client.patch(f"/me/rides/999/rpe", json={"rpe": 5}).status_code == 404
 
 
 def test_rpe_kalibriert_die_coaching_last(client):
     user = _create_user(client)
     # Unter CALIBRATION_MIN_RIDES beantworteten Fahrten bleibt der Faktor neutral.
     ride = _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).json()
-    client.patch(f"/users/{user['id']}/rides/{ride['id']}/rpe", json={"rpe": 10})
-    status = client.get(f"/users/{user['id']}/status").json()
+    client.patch(f"/me/rides/{ride['id']}/rpe", json={"rpe": 10})
+    status = client.get(f"/me/status").json()
     assert status["rpe_calibration"] == 1.0
     xp_before = status["total_xp"]
 
@@ -622,8 +613,8 @@ def test_rpe_kalibriert_die_coaching_last(client):
             "training.gpx",
             _long_gpx_bytes(start=datetime(2026, 7, tag, 10, 0, 0, tzinfo=timezone.utc)),
         ).json()
-        client.patch(f"/users/{user['id']}/rides/{extra['id']}/rpe", json={"rpe": 10})
-    status = client.get(f"/users/{user['id']}/status").json()
+        client.patch(f"/me/rides/{extra['id']}/rpe", json={"rpe": 10})
+    status = client.get(f"/me/status").json()
     assert 1.0 < status["rpe_calibration"] <= 1.2
     assert status["total_xp"] == pytest.approx(3 * xp_before)
 
@@ -639,20 +630,20 @@ def test_flache_fahrt_skillt_den_rouleur(client):
     assert ride["skill_points"]["climber"] == 0.0
     assert ride["skill_points"]["sprinter"] == 0.0
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["skills"]["rouleur"] > 0
     assert status["focus"] is None
 
 
 def test_fokus_setzen_wechseln_und_loeschen(client):
     user = _create_user(client)
-    response = client.patch(f"/users/{user['id']}/focus", json={"focus": "sprinter"})
+    response = client.patch(f"/me/focus", json={"focus": "sprinter"})
     assert response.status_code == 200
     assert response.json()["focus"] == "sprinter"
 
-    assert client.patch(f"/users/{user['id']}/focus", json={"focus": "quatsch"}).status_code == 422
+    assert client.patch(f"/me/focus", json={"focus": "quatsch"}).status_code == 422
 
-    response = client.patch(f"/users/{user['id']}/focus", json={"focus": None})
+    response = client.patch(f"/me/focus", json={"focus": None})
     assert response.json()["focus"] is None
 
 
@@ -660,11 +651,11 @@ def test_sprinter_fokus_lenkt_die_tagesquest(client):
     user = _create_user(client)
     assert _upload(client, user["id"], "training.gpx", _long_gpx_bytes()).status_code == 201
 
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     hard_default = quests["daily"]["quest_type"]
 
-    client.patch(f"/users/{user['id']}/focus", json={"focus": "sprinter"})
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    client.patch(f"/me/focus", json={"focus": "sprinter"})
+    quests = client.get(f"/me/quests/today").json()
     # Der Fokus lenkt nur den harten Slot: wenn heute Härte erlaubt ist,
     # wird aus dem Hügel-Boss der Sprint-Hinterhalt — Gates bleiben Gates.
     if hard_default == "hill_boss":
@@ -678,7 +669,7 @@ def test_sprinter_fokus_lenkt_die_tagesquest(client):
 
 def test_quests_ohne_fahrten_aufnahmepruefung(client):
     user = _create_user(client)
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] == "onboarding"
     assert quests["weekly"] is None
 
@@ -686,7 +677,7 @@ def test_quests_ohne_fahrten_aufnahmepruefung(client):
 def test_quests_mit_schwelle_liefern_tages_und_wochenquest(client):
     user = _create_user(client)
     _pass_onboarding(client, user["id"])  # §7: erst nach 3 Fahrten gibt es einen Rang
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] in ("recovery", "zone2_patrol", "hill_boss")
     assert quests["daily"]["reason"]
     assert quests["weekly"]["rides_target"] >= 3
@@ -710,14 +701,14 @@ def test_alte_fahrt_spiegel_zeigt_erholung_statt_ermuedung(client):
     upload = _upload(client, user["id"], "alt.gpx", _long_gpx_bytes(start=lange_her))
     assert upload.status_code == 201
 
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["fatigue"] < 1.0  # 6 Wochen: Ermuedung praktisch weg (tau 7 d)
     assert status["freshness"] > 0  # erholt -> Mana da
     assert 0 < status["fitness"] < upload.json()["effort_score"] / 42  # Detraining
     assert status["mana"] > 0.9  # ausgeruht: der Balken steht fast voll
 
     # Und der Kern der Sache: Spiegel und Coach duerfen sich nicht widersprechen.
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] != "recovery"
 
 
@@ -733,7 +724,7 @@ def test_gleiche_datei_zweimal_wird_abgelehnt(client):
     zweiter = _upload(client, user["id"], "tour.gpx", data)
     assert zweiter.status_code == 409  # nicht 422: die Datei ist nicht kaputt
     assert "bereits hochgeladen" in zweiter.json()["detail"]
-    assert len(client.get(f"/users/{user['id']}/rides").json()) == 1
+    assert len(client.get(f"/me/rides").json()) == 1
 
 
 def test_umbenannte_datei_wird_auch_abgelehnt(client):
@@ -758,7 +749,7 @@ def test_gleiche_fahrt_aus_anderer_quelle_wird_abgelehnt(client):
     zweiter = _upload(client, user["id"], "bsc300t.gpx", anders)
     assert zweiter.status_code == 409
     assert "gleiche Startzeit" in zweiter.json()["detail"]
-    assert len(client.get(f"/users/{user['id']}/rides").json()) == 1
+    assert len(client.get(f"/me/rides").json()) == 1
 
 
 def test_verschiedene_fahrten_bleiben_erlaubt(client):
@@ -768,7 +759,7 @@ def test_verschiedene_fahrten_bleiben_erlaubt(client):
     zweite = datetime(2026, 7, 2, 10, 0, 0, tzinfo=timezone.utc)
     assert _upload(client, user["id"], "mo.gpx", _long_gpx_bytes(start=erste)).status_code == 201
     assert _upload(client, user["id"], "di.gpx", _long_gpx_bytes(start=zweite)).status_code == 201
-    assert len(client.get(f"/users/{user['id']}/rides").json()) == 2
+    assert len(client.get(f"/me/rides").json()) == 2
 
 
 def test_dubletten_gelten_pro_nutzer(app):
@@ -795,7 +786,7 @@ def _gravel_ways():
 
 def _upload_osm(client, user_id: int, filename: str, data: bytes):
     return client.post(
-        f"/users/{user_id}/rides",
+        "/me/rides",
         params={"use_osm": "true"},
         files={"file": (filename, data, "application/octet-stream")},
     )
@@ -831,7 +822,7 @@ def test_erkundungs_quest_erst_nach_der_aufnahmepruefung(client):
     leistungsunabhaengig, nur ihr Auftritt wartet.
     """
     user = _create_user(client)
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     assert quests["daily"]["quest_type"] == "onboarding"
     assert quests["exploration"] is None  # genau ein Auftrag
     assert quests["weekly"] is None
@@ -841,7 +832,7 @@ def test_erkundungs_quest_nach_der_einstufung_offen(client):
     """Danach ist sie da — und bleibt leistungsunabhaengig (§10 Typ 4)."""
     user = _create_user(client)
     _pass_onboarding(client, user["id"])
-    quests = client.get(f"/users/{user['id']}/quests/today").json()
+    quests = client.get(f"/me/quests/today").json()
     exploration = quests["exploration"]
     assert exploration["quest"]["quest_type"] == "exploration"
     assert exploration["explored_cell_count"] == 0  # ohne OSM-Abgleich nichts entdeckt
@@ -882,7 +873,7 @@ def test_neuer_schotter_wird_gezaehlt_und_in_der_historie_gemerkt(client, monkey
     assert second["new_gravel_m"] == 0.0
 
     # Der Quest-Endpoint spiegelt Historie + letzten Fund.
-    exploration = client.get(f"/users/{user['id']}/quests/today").json()["exploration"]
+    exploration = client.get(f"/me/quests/today").json()["exploration"]
     assert exploration["explored_cell_count"] > 0
     assert exploration["last_new_gravel_m"] == 0.0  # letzte Fahrt fand nichts Neues
     assert exploration["completed"] is False
@@ -916,7 +907,7 @@ def test_nachgereichte_aeltere_fahrt_bekommt_ihr_neuland(client, monkeypatch):
 
     # Und die Juni-Fahrt wird RUECKWIRKEND korrigiert: dieselbe Strasse, nur
     # eben nicht mehr als Erster. Genau das konnte die alte Rechnung nicht.
-    per_id = {r["id"]: r for r in client.get(f"/users/{user['id']}/rides").json()}
+    per_id = {r["id"]: r for r in client.get(f"/me/rides").json()}
     assert per_id[mai_ride["id"]]["new_gravel_m"] > 300
     assert per_id[juni_ride["id"]]["new_gravel_m"] == 0.0
 
@@ -976,8 +967,8 @@ def test_abgelehnte_wanderung_wird_gar_nicht_verbucht(client):
     # best_20min_w und galt als qualifiziert. Jetzt existiert sie erst gar nicht.
     user = _create_user(client)
     _upload(client, user["id"], "wanderung.gpx", _langsam_gpx_bytes(trk_type="hike"))
-    assert client.get(f"/users/{user['id']}/rides").json() == []
-    assert client.get(f"/users/{user['id']}/status").json()["ride_count"] == 0
+    assert client.get(f"/me/rides").json() == []
+    assert client.get(f"/me/status").json()["ride_count"] == 0
 
 
 def test_wanderung_verbrennt_kein_neuland(client, monkeypatch):
@@ -989,7 +980,7 @@ def test_wanderung_verbrennt_kein_neuland(client, monkeypatch):
     )
     user = _create_user(client)
     antwort = client.post(
-        f"/users/{user['id']}/rides",
+        "/me/rides",
         params={"use_osm": "true"},
         files={
             "file": (
@@ -1075,7 +1066,7 @@ def test_unbekannter_fokus_beim_anlegen_abgelehnt(client):
 def test_frischer_account_bekommt_keinen_vorschlag(client):
     # Nichts beobachtet -> nichts vorschlagen. Kein Raten (§3).
     user = _create_user(client)
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["focus"] is None
     assert status["suggested_focus"] is None
 
@@ -1085,7 +1076,7 @@ def test_vorschlag_folgt_den_fahrten(client):
     # Rouleur-Tree — also schlaegt die App genau den vor.
     user = _create_user(client)
     _upload(client, user["id"], "flach.gpx", _long_gpx_bytes())
-    status = client.get(f"/users/{user['id']}/status").json()
+    status = client.get(f"/me/status").json()
     assert status["suggested_focus"] == "rouleur"
     assert status["focus"] is None  # Der Vorschlag SETZT nichts.
 
@@ -1094,8 +1085,8 @@ def test_vorschlag_ueberstimmt_nicht_den_wunsch(client):
     # Wer Bergziege werden will, bleibt Bergziege — auch wenn er flach faehrt.
     user = _create_user(client)
     _upload(client, user["id"], "flach.gpx", _long_gpx_bytes())
-    client.patch(f"/users/{user['id']}/focus", json={"focus": "climber"})
-    status = client.get(f"/users/{user['id']}/status").json()
+    client.patch(f"/me/focus", json={"focus": "climber"})
+    status = client.get(f"/me/status").json()
     assert status["focus"] == "climber"
     assert status["suggested_focus"] == "rouleur"  # Beobachtung bleibt ehrlich
 
@@ -1105,14 +1096,14 @@ def test_vorschlag_ueberstimmt_nicht_den_wunsch(client):
 
 def test_verlauf_ohne_fahrten_ist_leer(client):
     user = _create_user(client)
-    antwort = client.get(f"/users/{user['id']}/history")
+    antwort = client.get(f"/me/history")
     assert antwort.status_code == 200
     assert antwort.json()["points"] == []
 
 
 def test_verlauf_default_ist_monate(client):
     user = _create_user(client)
-    daten = client.get(f"/users/{user['id']}/history").json()
+    daten = client.get(f"/me/history").json()
     assert daten["span"] == "months"
     assert daten["bucket"] == "week"  # Monate werden wochenweise verdichtet
 
@@ -1122,13 +1113,13 @@ def test_verlauf_default_ist_monate(client):
 )
 def test_verdichtung_haengt_am_zeitfenster(client, span, bucket):
     user = _create_user(client)
-    daten = client.get(f"/users/{user['id']}/history", params={"span": span}).json()
+    daten = client.get(f"/me/history", params={"span": span}).json()
     assert daten["bucket"] == bucket
 
 
 def test_unbekanntes_zeitfenster_abgelehnt(client):
     user = _create_user(client)
-    assert client.get(f"/users/{user['id']}/history", params={"span": "dekaden"}).status_code == 422
+    assert client.get(f"/me/history", params={"span": "dekaden"}).status_code == 422
 
 
 def test_verlauf_traegt_die_kennzahlen(client):
@@ -1136,7 +1127,7 @@ def test_verlauf_traegt_die_kennzahlen(client):
     user = _create_user(client)
     _upload(client, user["id"], "heute.gpx", _long_gpx_bytes(start=heute))
 
-    punkte = client.get(f"/users/{user['id']}/history", params={"span": "weeks"}).json()["points"]
+    punkte = client.get(f"/me/history", params={"span": "weeks"}).json()["points"]
     letzter = punkte[-1]
     assert letzter["ride_count"] == 1
     assert letzter["load"] > 0
@@ -1153,7 +1144,7 @@ def test_verlauf_zeigt_detraining_statt_ewiger_form(client):
     user = _create_user(client)
     _upload(client, user["id"], "alt.gpx", _long_gpx_bytes(start=lange_her))
 
-    punkte = client.get(f"/users/{user['id']}/history", params={"span": "years"}).json()["points"]
+    punkte = client.get(f"/me/history", params={"span": "years"}).json()["points"]
     assert len(punkte) >= 4  # vier Monatspunkte statt eines einzigen
     assert punkte[-1]["ride_count"] == 0
     assert punkte[-1]["fitness"] < punkte[0]["fitness"]
@@ -1166,7 +1157,7 @@ def test_pausen_bleiben_sichtbar(client):
     _upload(client, user["id"], "a.gpx", _long_gpx_bytes(start=heute - timedelta(days=30)))
     _upload(client, user["id"], "b.gpx", _long_gpx_bytes(start=heute))
 
-    punkte = client.get(f"/users/{user['id']}/history", params={"span": "weeks"}).json()["points"]
+    punkte = client.get(f"/me/history", params={"span": "weeks"}).json()["points"]
     assert len(punkte) == 31
     assert sum(1 for p in punkte if p["ride_count"] == 0) == 29
 
@@ -1175,5 +1166,5 @@ def test_fokus_aendert_die_aufnahmepruefung_nicht(client):
     # §7: Die Pruefungs-Quest ist fix, damit die Einstufung vergleichbar bleibt.
     # Der Fokus wird gespeichert, wirkt aber erst danach — die UI muss das sagen.
     user = _register(client, focus="climber")
-    quest = client.get(f"/users/{user['id']}/quests/today").json()["daily"]
+    quest = client.get(f"/me/quests/today").json()["daily"]
     assert quest["quest_type"] == "onboarding"

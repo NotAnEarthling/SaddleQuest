@@ -74,19 +74,6 @@ def get_current_user(
     return row.user
 
 
-def get_owned_user(user_id: int, current: User = Depends(get_current_user)) -> User:
-    """Bindet eine /users/{user_id}-Route an die Session: der Pfad muss dem
-    angemeldeten Nutzer gehören.
-
-    401 kommt schon aus get_current_user (nicht angemeldet). Hier bleibt der
-    Fremdzugriff: eine fremde id -> 403, nicht 404 — bewusst kein „gibt es nicht",
-    das würde verraten, welche ids existieren (§15: Daten nur Nutzer + Website).
-    Die id im Pfad ist damit redundant zur Session; sie fällt in Schritt (c)
-    weg, wenn das Frontend mit dem Router ohnehin auf /me umgestellt wird."""
-    if user_id != current.id:
-        raise HTTPException(status_code=403, detail="Kein Zugriff auf fremde Daten.")
-    return current
-
 #: Größte akzeptierte Upload-Datei [Bytes].
 #:
 #: Gemessen, nicht geraten: Eine echte 724-KB-Komoot-GPX (5445 Punkte) belegt
@@ -241,15 +228,10 @@ def delete_account(
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
-@router.get("/users/{user_id}", response_model=UserOut)
-def get_user(user: User = Depends(get_owned_user)) -> User:
-    return user
-
-
-@router.patch("/users/{user_id}/focus", response_model=UserOut)
+@router.patch("/me/focus", response_model=UserOut)
 def set_focus(
     payload: FocusIn,
-    user: User = Depends(get_owned_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> User:
     """Fokus-Deklaration (§12): lenkt die Quest-Auswahl, nie das Auto-Skilling."""
@@ -259,12 +241,12 @@ def set_focus(
     return user
 
 
-@router.post("/users/{user_id}/rides", response_model=RideOut, status_code=201)
+@router.post("/me/rides", response_model=RideOut, status_code=201)
 async def upload_ride(
     file: UploadFile,
     request: Request,
     use_osm: bool = True,
-    user: User = Depends(get_owned_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Ride:
     data = await _read_limited(file)
@@ -291,11 +273,11 @@ async def upload_ride(
     return ride
 
 
-@router.patch("/users/{user_id}/rides/{ride_id}/rpe", response_model=RideOut)
+@router.patch("/me/rides/{ride_id}/rpe", response_model=RideOut)
 def set_ride_rpe(
     ride_id: int,
     payload: RpeIn,
-    user: User = Depends(get_owned_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Ride:
     """„Wie hart war das?" (§8) — nachträglich änderbar, falls man sich vertippt."""
@@ -308,27 +290,27 @@ def set_ride_rpe(
     return ride
 
 
-@router.get("/users/{user_id}/rides", response_model=list[RideOut])
-def list_rides(user: User = Depends(get_owned_user)) -> list[Ride]:
+@router.get("/me/rides", response_model=list[RideOut])
+def list_rides(user: User = Depends(get_current_user)) -> list[Ride]:
     return sorted(user.rides, key=lambda r: r.start_time)
 
 
-@router.get("/users/{user_id}/status", response_model=StatusOut)
-def get_status(user: User = Depends(get_owned_user)) -> dict:
+@router.get("/me/status", response_model=StatusOut)
+def get_status(user: User = Depends(get_current_user)) -> dict:
     return services.user_status(user)
 
 
-@router.get("/users/{user_id}/history", response_model=HistoryOut)
+@router.get("/me/history", response_model=HistoryOut)
 def get_history(
     span: HistorySpan = HistorySpan.MONTHS,
-    user: User = Depends(get_owned_user),
+    user: User = Depends(get_current_user),
 ) -> dict:
     """„Wie habe ich mich entwickelt?" — der Spiegel als Zeitreihe (§3/§5)."""
     return services.user_history(user, span)
 
 
-@router.get("/users/{user_id}/quests/today", response_model=QuestsOut)
-def get_quests_today(user: User = Depends(get_owned_user)) -> dict:
+@router.get("/me/quests/today", response_model=QuestsOut)
+def get_quests_today(user: User = Depends(get_current_user)) -> dict:
     """„Was soll ich heute tun?" — die tägliche Coaching-Entscheidung (§9)."""
     quests = services.user_quests(user)
     quest_fields = ("title", "narrative", "workout", "duration_min", "intervals", "reason")

@@ -1,6 +1,24 @@
-// Der Spiegel (PROJECT.md §18): Status, Tages-Quest, Wochen-Feldzug, Fahrten.
+// Saddlequest als Website (§18): Router-Schale mit Navigation + eigenen Seiten.
+//
+// Struktur (Schritt c): Eine Layout-Schale haelt Anmeldung + die gemeinsam
+// genutzten Daten (Status/Quests/Fahrten, einmal geladen) und reicht sie ueber
+// den Outlet-Context an die Seiten. Die Seiten selbst — Spiegel (/), Quests
+// (/quests), Analyse (/analyse), Fahrten (/fahrten), Fahrt-Detail
+// (/fahrten/:id), Profil (/profil) — rendern nur ihren Ausschnitt und rufen
+// bei Aenderungen refresh() auf. Identitaet + Daten kommen aus der Session
+// (/auth/me, /me/*), nie aus einer id in der URL.
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  BrowserRouter,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from "react-router-dom";
 import * as api from "./api";
 import MirrorFigure from "./MirrorFigure";
 import ProgressCharts from "./ProgressCharts";
@@ -28,8 +46,6 @@ const QUEST_ICONS: Record<string, string> = {
 // zwei Stellen zwei verschiedene Dinge bedeuten:
 //   `label` — im Spiegel: was du BIST. Gemessen, allein vom Auto-Skilling vergeben.
 //   `goal`  — beim Fokus: was du WERDEN willst. Deklariert, lenkt nur die Quests.
-// Bewusst ohne Radsport-Jargon: „Rouleur" versteht nur, wer ohnehin Fan ist —
-// gemeint ist schlicht Ausdauer und Grundlage.
 // Die `key`-Werte sind der Vertrag zum Backend-Enum und dürfen nicht wandern.
 const SKILL_TREES = [
   { key: "climber", label: "Berg", goal: "Am Berg stärker werden", icon: "🏔️" },
@@ -42,8 +58,6 @@ const ROEMISCH: Record<number, string> = { 1: "I", 2: "II", 3: "III" };
 
 export default function App() {
   // undefined = Anmeldung wird noch geprüft (/auth/me), null = nicht angemeldet.
-  // Die Identität kommt aus dem Session-Cookie, nicht mehr aus localStorage —
-  // so überschreibt ein neues Konto das alte nicht mehr (mehrere Nutzer möglich).
   const [user, setUser] = useState<User | null | undefined>(undefined);
 
   useEffect(() => {
@@ -62,15 +76,26 @@ export default function App() {
     return <AuthGate onAuthed={setUser} />;
   }
   return (
-    <Dashboard
-      userId={user.id}
-      onReset={() => {
-        void api.logout().finally(() => setUser(null));
-      }}
-      onDelete={() => {
-        void api.deleteAccount().finally(() => setUser(null));
-      }}
-    />
+    <BrowserRouter>
+      <Routes>
+        <Route
+          element={
+            <Layout
+              onLogout={() => void api.logout().finally(() => setUser(null))}
+              onDelete={() => void api.deleteAccount().finally(() => setUser(null))}
+            />
+          }
+        >
+          <Route index element={<HomePage />} />
+          <Route path="quests" element={<QuestsPage />} />
+          <Route path="analyse" element={<AnalysePage />} />
+          <Route path="fahrten" element={<FahrtenPage />} />
+          <Route path="fahrten/:id" element={<FahrtDetailPage />} />
+          <Route path="profil" element={<ProfilPage />} />
+          <Route path="*" element={<HomePage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }
 
@@ -146,8 +171,6 @@ function Login({
   );
 }
 
-// --- Onboarding -------------------------------------------------------------------
-
 function Onboarding({
   onCreated,
   toLogin,
@@ -172,7 +195,6 @@ function Onboarding({
       bike_type: String(data.get("bike_type")),
       sex: String(data.get("sex")),
       birth_year: Number(data.get("birth_year")),
-      // Leere Auswahl heißt „noch nicht festgelegt" — nicht mitschicken.
       focus: focus === "" ? null : focus,
     };
     setBusy(true);
@@ -207,13 +229,7 @@ function Onboarding({
         </label>
         <label>
           Passwort
-          <input
-            name="password"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-          />
+          <input name="password" type="password" required minLength={8} autoComplete="new-password" />
         </label>
         <label>
           Name
@@ -277,34 +293,46 @@ function Onboarding({
   );
 }
 
-// --- Dashboard --------------------------------------------------------------------
+// --- Layout-Schale: Navigation + gemeinsam geladene Daten -------------------------
 
-function Dashboard({
-  userId,
-  onReset,
-  onDelete,
-}: {
-  userId: number;
-  onReset: () => void;
-  onDelete: () => void;
-}) {
+// Was die Seiten aus dem Outlet-Context bekommen. Einmal in der Schale geladen,
+// damit ein Seitenwechsel nicht jedes Mal neu holt; refresh() nach jeder
+// Aenderung (Upload, RPE, Fokus).
+interface DashContext {
+  user: User;
+  status: Status | null;
+  quests: Quests | null;
+  rides: Ride[];
+  error: string | null;
+  refresh: () => Promise<void>;
+}
+
+function useDash(): DashContext {
+  return useOutletContext<DashContext>();
+}
+
+const NAV = [
+  { to: "/", label: "Spiegel", icon: "🪞", end: true },
+  { to: "/quests", label: "Quests", icon: "📜", end: false },
+  { to: "/analyse", label: "Analyse", icon: "📈", end: false },
+  { to: "/fahrten", label: "Fahrten", icon: "🚵", end: false },
+  { to: "/profil", label: "Profil", icon: "🎽", end: false },
+] as const;
+
+function Layout({ onLogout, onDelete }: { onLogout: () => void; onDelete: () => void }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [quests, setQuests] = useState<Quests | null>(null);
   const [rides, setRides] = useState<Ride[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [useOsm, setUseOsm] = useState(true);
-  // Fahrt, für die gerade „Wie hart war das?" (§8) gefragt wird.
-  const [rpeAsk, setRpeAsk] = useState<Ride | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       const [u, s, q, r] = await Promise.all([
-        api.getUser(userId),
-        api.getStatus(userId),
-        api.getQuests(userId),
-        api.listRides(userId),
+        api.me(),
+        api.getStatus(),
+        api.getQuests(),
+        api.listRides(),
       ]);
       setUser(u);
       setStatus(s);
@@ -314,11 +342,316 @@ function Dashboard({
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [userId]);
+  }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  if (!user) {
+    return (
+      <main className="dashboard">
+        <p>{error ?? "Lade…"}</p>
+      </main>
+    );
+  }
+
+  const ctx: DashContext = { user, status, quests, rides, error, refresh };
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">🚴 Saddlequest</div>
+        <nav className="mainnav">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) => `navlink${isActive ? " navlink-active" : ""}`}
+            >
+              <span aria-hidden>{item.icon}</span> {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <button className="linkish" onClick={onLogout}>
+          abmelden
+        </button>
+      </header>
+      <main className="dashboard">
+        {error && <p className="error">{error}</p>}
+        <Outlet context={{ ...ctx, onDelete }} />
+      </main>
+    </div>
+  );
+}
+
+// --- Seite: Spiegel (/) -----------------------------------------------------------
+
+function HomePage() {
+  const { user, status, refresh } = useDash();
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleFocus(tree: string) {
+    setError(null);
+    try {
+      await api.setFocus(status?.focus === tree ? null : tree);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  const stufe = status?.form_stufe
+    ? `${STUFEN_NAMEN[status.form_stufe] ?? status.form_stufe}${
+        status.form_division ? ` ${ROEMISCH[status.form_division]}` : ""
+      }`
+    : null;
+
+  if (!status) {
+    return <p>Lade Spiegel…</p>;
+  }
+
+  return (
+    <>
+      {error && <p className="error">{error}</p>}
+      <section className="card">
+        <div className="hero">
+          <span className="hero-name">{user.name}</span>
+          <span className={`badge ${stufe ? "badge-stufe" : "badge-neu"}`}>
+            {stufe ?? "Noch nicht eingestuft"}
+          </span>
+        </div>
+        <h2>Dein Spiegel</h2>
+        <div className="mirror-layout">
+          <MirrorFigure status={status} />
+          <div className="mirror-data">
+            <div className="level-row">
+              <span className="level-big">⭐ Level {status.level}</span>
+              <span className="level-total">{Math.round(status.total_xp)} XP gesamt</span>
+            </div>
+            <div className="bar-row">
+              <span className="bar-label">Nächstes Level</span>
+              <div className="bar-track">
+                <div
+                  className="bar-fill bar-xp"
+                  style={{
+                    width: `${Math.max(
+                      2,
+                      Math.min(100, (status.xp_into_level / status.xp_for_next_level) * 100),
+                    )}%`,
+                  }}
+                />
+              </div>
+              <span className="bar-value bar-value-wide">
+                {Math.round(status.xp_into_level)}/{Math.round(status.xp_for_next_level)} XP
+              </span>
+            </div>
+            <p className="reason">
+              Woher deine Stärke kommt — gemessen aus jeder Fahrt, nicht gewählt: Berg zählt
+              echte Hubarbeit, Antritt echte Spitzen, Ausdauer den Rest.
+            </p>
+            <div className="bars">
+              {SKILL_TREES.map((tree) => {
+                const value = status.skills[tree.key] ?? 0;
+                const max = Math.max(1, ...SKILL_TREES.map((t) => status.skills[t.key] ?? 0));
+                return (
+                  <div className="bar-row" key={tree.key}>
+                    <span className="bar-label">
+                      {tree.icon} {tree.label}
+                    </span>
+                    <div className="bar-track">
+                      <div className="bar-fill bar-skill" style={{ width: `${(value / max) * 100}%` }} />
+                    </div>
+                    <span className="bar-value">{Math.round(value)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="revier">
+              {status.terrain
+                ? `Dein Revier: ${
+                    status.terrain === "huegelig" ? "hügelig" : "flach"
+                  } — im Schnitt ${status.terrain_median_m_per_km ?? 0} Höhenmeter je km über ${
+                    status.terrain_sample_size
+                  } ${status.terrain_sample_size === 1 ? "Fahrt" : "Fahrten"}. ${
+                    status.terrain === "huegelig"
+                      ? "Der Boss ruft dich an den Anstieg."
+                      : "Der Boss schickt dich auf die lange Gerade, nicht an einen Berg, den es hier nicht gibt."
+                  }`
+                : "Dein Revier ist noch unbekannt — sobald eine Fahrt mit Höhendaten da ist, erkennt Saddlequest flaches von hügeligem Gelände und passt den harten Boss daran an."}
+            </p>
+            <div className="focus-row">
+              <span className="bar-label">Ich will …</span>
+              {SKILL_TREES.map((tree) => (
+                <button
+                  key={tree.key}
+                  className={`focus-btn ${status.focus === tree.key ? "focus-active" : ""}`}
+                  onClick={() => void handleFocus(tree.key)}
+                  title={tree.goal}
+                >
+                  {tree.icon} {tree.goal}
+                  {!status.focus && status.suggested_focus === tree.key ? " ·  Vorschlag" : ""}
+                </button>
+              ))}
+            </div>
+            <p className="reason">
+              {status.focus
+                ? status.form_stufe
+                  ? "Dein Fokus lenkt die harten Quests — Punkte fließen weiter dorthin, wo du wirklich fährst."
+                  : "Gemerkt. Er greift, sobald die Aufnahmeprüfung durch ist: Die ersten drei Fahrten sind für alle gleich, sonst wäre die Einstufung nicht vergleichbar."
+                : status.suggested_focus
+                  ? `Dein Fahren zeigt bisher vor allem ${
+                      SKILL_TREES.find((t) => t.key === status.suggested_focus)?.label ?? ""
+                    } — such dir aus, ob du das ausbauen oder etwas anderes werden willst.`
+                  : "Optional: Sag, was du werden willst — es lenkt, welche Bosse dich finden. Ohne Fokus geht es auch."}
+            </p>
+          </div>
+        </div>
+        {status.ftp_w ? (
+          <p>
+            Schwelle <strong>{Math.round(status.ftp_w)} W</strong>
+            {" · "}
+            <strong>{status.wkg_age_graded?.toFixed(2)} W/kg</strong> (age-graded)
+            {" · "}
+            {status.ride_count} {status.ride_count === 1 ? "Fahrt" : "Fahrten"}
+            {status.lthr_bpm ? (
+              <>
+                {" · "}
+                <strong>❤️ {Math.round(status.lthr_bpm)} bpm</strong> Schwellen-HF
+              </>
+            ) : null}
+          </p>
+        ) : (
+          <p>Noch keine Schwelle — fahre die Aufnahmeprüfung (mind. 20 Minuten am Stück).</p>
+        )}
+        {status.form_progress !== null && (
+          <div className="bar-row">
+            <span className="bar-label">Form-XP</span>
+            <div className="bar-track">
+              <div className="bar-fill bar-form" style={{ width: `${Math.max(2, status.form_progress * 100)}%` }} />
+            </div>
+            <span className="bar-value">{Math.round(status.form_progress * 100)} %</span>
+          </div>
+        )}
+        {status.fitness !== null && status.fatigue !== null && status.freshness !== null && (
+          <div className="bars">
+            <Bar label="Form" value={status.fitness} max={barMax(status)} tone="form" />
+            <Bar label="Ermüdung" value={status.fatigue} max={barMax(status)} tone="fatigue" />
+            {status.mana !== null && (
+              <>
+                <div className="bar-row">
+                  <span className="bar-label">Mana</span>
+                  <div className="bar-track">
+                    <div
+                      className={`bar-fill ${status.mana >= 0.5 ? "bar-mana" : "bar-mana-low"}`}
+                      style={{ width: `${Math.max(2, status.mana * 100)}%` }}
+                    />
+                  </div>
+                  <span className="bar-value">{Math.round(status.mana * 100)} %</span>
+                </div>
+                <p className={status.mana >= 0.5 ? "mana mana-ok" : "mana mana-low"}>{manaWort(status.mana)}</p>
+                {status.form_ramp_up && (
+                  <p className="mana-hinweis">
+                    Deine Werte schwingen sich noch ein: Die Form baut sich über ~6 Wochen auf —
+                    so lange liest sich das Mana etwas strenger, als dein Körper es ist.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+// --- Seite: Quests (/quests) ------------------------------------------------------
+
+function QuestsPage() {
+  const { quests } = useDash();
+  if (!quests) {
+    return <p>Lade Quests…</p>;
+  }
+  return (
+    <>
+      <section className="card quest">
+        <h2>
+          {QUEST_ICONS[quests.daily.quest_type] ?? "📜"} Heutige Quest: {quests.daily.title}
+        </h2>
+        <p>{quests.daily.narrative}</p>
+        <p className="reason">{quests.daily.reason}</p>
+        <details>
+          <summary>Was steckt dahinter?</summary>
+          <p>{quests.daily.workout}</p>
+        </details>
+      </section>
+
+      {quests.weekly && (
+        <section className="card">
+          <h2>🏹 {quests.weekly.title}</h2>
+          <p>{quests.weekly.narrative}</p>
+          <p>
+            Fortschritt: <strong>{quests.weekly.rides_done}/{quests.weekly.rides_target}</strong>{" "}
+            Ausfahrten · <strong>{quests.weekly.hard_rides_done}/{quests.weekly.hard_rides_target}</strong>{" "}
+            Bossfights
+          </p>
+        </section>
+      )}
+
+      {quests.exploration && (
+        <section className="card quest">
+          <h2>
+            {QUEST_ICONS.exploration} {quests.exploration.quest.title}
+            {quests.exploration.completed && (
+              <span className="badge badge-stufe explored-badge">✓ entdeckt</span>
+            )}
+          </h2>
+          <p>{quests.exploration.quest.narrative}</p>
+          <p className="reason">{quests.exploration.quest.reason}</p>
+          <p>
+            Bisher erkundet: <strong>{quests.exploration.explored_cell_count}</strong> Schotter-Felder
+            {quests.exploration.last_new_gravel_m !== null && (
+              <>
+                {" · "}zuletzt{" "}
+                <strong>{Math.round(quests.exploration.last_new_gravel_m)} m</strong> Neuland
+              </>
+            )}
+          </p>
+          <details>
+            <summary>Was steckt dahinter?</summary>
+            <p>{quests.exploration.quest.workout}</p>
+          </details>
+        </section>
+      )}
+    </>
+  );
+}
+
+// --- Seite: Analyse (/analyse) ----------------------------------------------------
+
+function AnalysePage() {
+  const { rides } = useDash();
+  if (rides.length === 0) {
+    return (
+      <section className="card">
+        <h2>📈 Analyse</h2>
+        <p>Noch keine Fahrten — lade unter „Fahrten“ deine erste Tour hoch, dann wächst hier die Kurve.</p>
+      </section>
+    );
+  }
+  return <ProgressCharts />;
+}
+
+// --- Seite: Fahrten (/fahrten): Upload + Liste ------------------------------------
+
+function FahrtenPage() {
+  const { rides, refresh } = useDash();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [useOsm, setUseOsm] = useState(true);
+  const [rpeAsk, setRpeAsk] = useState<Ride | null>(null);
 
   async function handleUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -327,7 +660,7 @@ function Dashboard({
     setUploading(true);
     setError(null);
     try {
-      const ride = await api.uploadRide(userId, file, useOsm);
+      const ride = await api.uploadRide(file, useOsm);
       await refresh();
       setRpeAsk(ride);
     } catch (err) {
@@ -340,7 +673,7 @@ function Dashboard({
   async function handleRpe(ride: Ride, rpe: number) {
     setError(null);
     try {
-      await api.setRideRpe(userId, ride.id, rpe);
+      await api.setRideRpe(ride.id, rpe);
       setRpeAsk(null);
       await refresh();
     } catch (err) {
@@ -348,67 +681,16 @@ function Dashboard({
     }
   }
 
-  async function handleFocus(tree: string) {
-    setError(null);
-    try {
-      // Klick auf den aktiven Fokus löscht ihn wieder.
-      await api.setFocus(userId, status?.focus === tree ? null : tree);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }
-
-  if (!user) {
-    return (
-      <main className="dashboard">
-        <p>{error ?? "Lade…"}</p>
-        {error && <button onClick={onReset}>Neu anfangen</button>}
-      </main>
-    );
-  }
-
-  const stufe = status?.form_stufe
-    ? `${STUFEN_NAMEN[status.form_stufe] ?? status.form_stufe}${
-        status.form_division ? ` ${ROEMISCH[status.form_division]}` : ""
-      }`
-    : null;
-
   return (
-    <main className="dashboard">
-      <header>
-        <h1>🚴 Saddlequest</h1>
-        <div className="hero">
-          <span className="hero-name">{user.name}</span>
-          <span className={`badge ${stufe ? "badge-stufe" : "badge-neu"}`}>
-            {stufe ?? "Noch nicht eingestuft"}
-          </span>
-          <button className="linkish" onClick={onReset}>abmelden</button>
-          <button
-            className="linkish danger"
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Konto und ALLE Fahrten unwiderruflich löschen? Das lässt sich nicht rückgängig machen.",
-                )
-              ) {
-                onDelete();
-              }
-            }}
-          >
-            Konto löschen
-          </button>
-        </div>
-      </header>
-
+    <>
       {error && <p className="error">{error}</p>}
 
       {rpeAsk && (
         <section className="card quest">
           <h2>🔥 Wie hart war das?</h2>
           <p>
-            {rpeAsk.name ?? "Deine Fahrt"} · {Math.round(rpeAsk.duration_s / 60)} min — dein
-            Gefühl zählt: 1 = ganz locker, 10 = alles gegeben.
+            {rpeAsk.name ?? "Deine Fahrt"} · {Math.round(rpeAsk.duration_s / 60)} min — dein Gefühl
+            zählt: 1 = ganz locker, 10 = alles gegeben.
           </p>
           <div className="rpe-scale">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -426,222 +708,6 @@ function Dashboard({
         </section>
       )}
 
-      {status && (
-        <section className="card">
-          <h2>Dein Spiegel</h2>
-          <div className="mirror-layout">
-            <MirrorFigure status={status} />
-            <div className="mirror-data">
-          <div className="level-row">
-            <span className="level-big">⭐ Level {status.level}</span>
-            <span className="level-total">{Math.round(status.total_xp)} XP gesamt</span>
-          </div>
-          <div className="bar-row">
-            <span className="bar-label">Nächstes Level</span>
-            <div className="bar-track">
-              <div
-                className="bar-fill bar-xp"
-                style={{
-                  width: `${Math.max(
-                    2,
-                    Math.min(100, (status.xp_into_level / status.xp_for_next_level) * 100),
-                  )}%`,
-                }}
-              />
-            </div>
-            <span className="bar-value bar-value-wide">
-              {Math.round(status.xp_into_level)}/{Math.round(status.xp_for_next_level)} XP
-            </span>
-          </div>
-          <p className="reason">
-            Woher deine Stärke kommt — gemessen aus jeder Fahrt, nicht gewählt: Berg zählt
-            echte Hubarbeit, Antritt echte Spitzen, Ausdauer den Rest.
-          </p>
-          <div className="bars">
-            {SKILL_TREES.map((tree) => {
-              const value = status.skills[tree.key] ?? 0;
-              const max = Math.max(1, ...SKILL_TREES.map((t) => status.skills[t.key] ?? 0));
-              return (
-                <div className="bar-row" key={tree.key}>
-                  <span className="bar-label">
-                    {tree.icon} {tree.label}
-                  </span>
-                  <div className="bar-track">
-                    <div
-                      className="bar-fill bar-skill"
-                      style={{ width: `${(value / max) * 100}%` }}
-                    />
-                  </div>
-                  <span className="bar-value">{Math.round(value)}</span>
-                </div>
-              );
-            })}
-          </div>
-          {/* Revier (§9): der Spiegel zeigt, was er über dein Gelände weiß —
-              damit du die Ableitung selbst nachprüfen kannst (§3), nicht nur
-              indirekt am Quest-Titel („Gegenwind-" vs. „Hügel-Boss"). */}
-          <p className="revier">
-            {status.terrain
-              ? `Dein Revier: ${
-                  status.terrain === "huegelig" ? "hügelig" : "flach"
-                } — im Schnitt ${status.terrain_median_m_per_km ?? 0} Höhenmeter je km über ${
-                  status.terrain_sample_size
-                } ${status.terrain_sample_size === 1 ? "Fahrt" : "Fahrten"}. ${
-                  status.terrain === "huegelig"
-                    ? "Der Boss ruft dich an den Anstieg."
-                    : "Der Boss schickt dich auf die lange Gerade, nicht an einen Berg, den es hier nicht gibt."
-                }`
-              : "Dein Revier ist noch unbekannt — sobald eine Fahrt mit Höhendaten da ist, erkennt Saddlequest flaches von hügeligem Gelände und passt den harten Boss daran an."}
-          </p>
-          <div className="focus-row">
-            <span className="bar-label">Ich will …</span>
-            {SKILL_TREES.map((tree) => (
-              <button
-                key={tree.key}
-                className={`focus-btn ${status.focus === tree.key ? "focus-active" : ""}`}
-                onClick={() => void handleFocus(tree.key)}
-                title={tree.goal}
-              >
-                {tree.icon} {tree.goal}
-                {!status.focus && status.suggested_focus === tree.key ? " ·  Vorschlag" : ""}
-              </button>
-            ))}
-          </div>
-          <p className="reason">
-            {status.focus
-              ? status.form_stufe
-                ? "Dein Fokus lenkt die harten Quests — Punkte fließen weiter dorthin, wo du wirklich fährst."
-                : "Gemerkt. Er greift, sobald die Aufnahmeprüfung durch ist: Die ersten drei Fahrten sind für alle gleich, sonst wäre die Einstufung nicht vergleichbar."
-              : status.suggested_focus
-                ? `Dein Fahren zeigt bisher vor allem ${
-                    SKILL_TREES.find((t) => t.key === status.suggested_focus)?.label ?? ""
-                  } — such dir aus, ob du das ausbauen oder etwas anderes werden willst.`
-                : "Optional: Sag, was du werden willst — es lenkt, welche Bosse dich finden. Ohne Fokus geht es auch."}
-          </p>
-            </div>
-          </div>
-          {status.ftp_w ? (
-            <p>
-              Schwelle <strong>{Math.round(status.ftp_w)} W</strong>
-              {" · "}
-              <strong>{status.wkg_age_graded?.toFixed(2)} W/kg</strong> (age-graded)
-              {" · "}
-              {status.ride_count} {status.ride_count === 1 ? "Fahrt" : "Fahrten"}
-              {status.lthr_bpm ? (
-                <>
-                  {" · "}
-                  <strong>❤️ {Math.round(status.lthr_bpm)} bpm</strong> Schwellen-HF
-                </>
-              ) : null}
-            </p>
-          ) : (
-            <p>Noch keine Schwelle — fahre die Aufnahmeprüfung (mind. 20 Minuten am Stück).</p>
-          )}
-          {status.form_progress !== null && (
-            <div className="bar-row">
-              <span className="bar-label">Form-XP</span>
-              <div className="bar-track">
-                <div
-                  className="bar-fill bar-form"
-                  style={{ width: `${Math.max(2, status.form_progress * 100)}%` }}
-                />
-              </div>
-              <span className="bar-value">{Math.round(status.form_progress * 100)} %</span>
-            </div>
-          )}
-          {status.fitness !== null && status.fatigue !== null && status.freshness !== null && (
-            <div className="bars">
-              <Bar label="Form" value={status.fitness} max={barMax(status)} tone="form" />
-              <Bar label="Ermüdung" value={status.fatigue} max={barMax(status)} tone="fatigue" />
-              {status.mana !== null && (
-                <>
-                  {/* Mana als Balken statt Roh-Zahl: die Frische ist eine
-                      unbeschränkte Differenz, "0,8" sagt niemandem etwas (§9).
-                      Der Anteil kommt fertig aus dem Kern (pmc.mana_share). */}
-                  <div className="bar-row">
-                    <span className="bar-label">Mana</span>
-                    <div className="bar-track">
-                      <div
-                        className={`bar-fill ${status.mana >= 0.5 ? "bar-mana" : "bar-mana-low"}`}
-                        style={{ width: `${Math.max(2, status.mana * 100)}%` }}
-                      />
-                    </div>
-                    <span className="bar-value">{Math.round(status.mana * 100)} %</span>
-                  </div>
-                  <p className={status.mana >= 0.5 ? "mana mana-ok" : "mana mana-low"}>
-                    {manaWort(status.mana)}
-                  </p>
-                  {status.form_ramp_up && (
-                    /* Einschwing-Hinweis (§3): In den ersten Wochen startet die
-                       42-Tage-Form bei null — das Mana liest sich zu niedrig,
-                       ohne dass der Körper leer wäre. Ehrlich erklären statt
-                       die Zahl schönen (Entscheidung Mana-Diagnose 17.07.). */
-                    <p className="mana-hinweis">
-                      Deine Werte schwingen sich noch ein: Die Form baut sich
-                      über ~6 Wochen auf — so lange liest sich das Mana etwas
-                      strenger, als dein Körper es ist.
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      {quests && (
-        <section className="card quest">
-          <h2>
-            {QUEST_ICONS[quests.daily.quest_type] ?? "📜"} Heutige Quest: {quests.daily.title}
-          </h2>
-          <p>{quests.daily.narrative}</p>
-          <p className="reason">{quests.daily.reason}</p>
-          <details>
-            <summary>Was steckt dahinter?</summary>
-            <p>{quests.daily.workout}</p>
-          </details>
-        </section>
-      )}
-
-      {quests?.weekly && (
-        <section className="card">
-          <h2>🏹 {quests.weekly.title}</h2>
-          <p>{quests.weekly.narrative}</p>
-          <p>
-            Fortschritt: <strong>{quests.weekly.rides_done}/{quests.weekly.rides_target}</strong>{" "}
-            Ausfahrten · <strong>{quests.weekly.hard_rides_done}/{quests.weekly.hard_rides_target}</strong>{" "}
-            Bossfights
-          </p>
-        </section>
-      )}
-
-      {quests?.exploration && (
-        <section className="card quest">
-          <h2>
-            {QUEST_ICONS.exploration} {quests.exploration.quest.title}
-            {quests.exploration.completed && (
-              <span className="badge badge-stufe explored-badge">✓ entdeckt</span>
-            )}
-          </h2>
-          <p>{quests.exploration.quest.narrative}</p>
-          <p className="reason">{quests.exploration.quest.reason}</p>
-          <p>
-            Bisher erkundet: <strong>{quests.exploration.explored_cell_count}</strong>{" "}
-            Schotter-Felder
-            {quests.exploration.last_new_gravel_m !== null && (
-              <>
-                {" · "}zuletzt{" "}
-                <strong>{Math.round(quests.exploration.last_new_gravel_m)} m</strong> Neuland
-              </>
-            )}
-          </p>
-          <details>
-            <summary>Was steckt dahinter?</summary>
-            <p>{quests.exploration.quest.workout}</p>
-          </details>
-        </section>
-      )}
-
       <section className="card">
         <h2>Fahrt importieren</h2>
         <label className="upload">
@@ -653,10 +719,6 @@ function Dashboard({
           Untergrund via OpenStreetMap erkennen (braucht Internet)
         </label>
       </section>
-
-      {/* Der Spiegel zeigt das Jetzt, die Quest den Tag — hier steht der Weg
-          dahinter. Nach dem Import, weil die Kurve nach jedem Upload waechst. */}
-      {rides.length > 0 && <ProgressCharts userId={userId} />}
 
       {rides.length > 0 && (
         <section className="card">
@@ -676,7 +738,12 @@ function Dashboard({
             </thead>
             <tbody>
               {[...rides].reverse().map((ride) => (
-                <tr key={ride.id}>
+                <tr
+                  key={ride.id}
+                  className="ride-row"
+                  onClick={() => navigate(`/fahrten/${ride.id}`)}
+                  title="Zur Traineranalyse"
+                >
                   <td>{new Date(ride.start_time).toLocaleDateString("de-DE")}</td>
                   <td>{ride.name ?? "—"}</td>
                   <td>{(ride.distance_m / 1000).toFixed(1)}</td>
@@ -685,8 +752,7 @@ function Dashboard({
                   <td
                     title={
                       (ride.is_ebike
-                        ? "E-Bike: ohne Powermeter keine Watt-Kennzahlen — " +
-                          "die Physik kann Motor und Beine nicht trennen (§6). "
+                        ? "E-Bike: ohne Powermeter keine Watt-Kennzahlen — die Physik kann Motor und Beine nicht trennen (§6). "
                         : "") +
                       (ride.score_source === "power"
                         ? "Powermeter (Goldstandard)"
@@ -705,7 +771,7 @@ function Dashboard({
                   <td title="Neu befahrener Schotter (§10)">
                     {ride.new_gravel_m ? `🧭 ${Math.round(ride.new_gravel_m)} m` : "—"}
                   </td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     {ride.rpe !== null ? (
                       ride.rpe
                     ) : (
@@ -720,13 +786,168 @@ function Dashboard({
           </table>
         </section>
       )}
-    </main>
+    </>
   );
 }
 
-// Spielsprache statt Kennzahl (§9): Der Balken zeigt die Tendenz, das Wort die
-// Bedeutung. 50 % = Frische 0, das ist der neutrale Trainingszustand — nicht
-// "halb leer".
+// --- Seite: Fahrt-Detail (/fahrten/:id): Traineranalyse ---------------------------
+
+function FahrtDetailPage() {
+  const { rides } = useDash();
+  const navigate = useNavigate();
+  const { id } = useParams();
+  const ride = rides.find((r) => String(r.id) === id);
+
+  if (!ride) {
+    return (
+      <section className="card">
+        <p>Diese Fahrt gibt es nicht (mehr).</p>
+        <button className="linkish" onClick={() => navigate("/fahrten")}>
+          zurück zu den Fahrten
+        </button>
+      </section>
+    );
+  }
+
+  const netto =
+    ride.moving_time_s && ride.moving_time_s > 0
+      ? (ride.distance_m / ride.moving_time_s) * 3.6
+      : null;
+
+  return (
+    <>
+      <button className="linkish" onClick={() => navigate("/fahrten")}>
+        ← Fahrten
+      </button>
+      <section className="card">
+        <h2>
+          {ride.is_ebike ? "🔋 " : "🚴 "}
+          {ride.name ?? "Fahrt"}{" "}
+          <span className="hero-name">{new Date(ride.start_time).toLocaleDateString("de-DE")}</span>
+        </h2>
+        <div className="kennzahlen">
+          <Kennzahl label="Distanz" value={`${(ride.distance_m / 1000).toFixed(1)} km`} />
+          <Kennzahl label="Dauer (brutto)" value={`${Math.round(ride.duration_s / 60)} min`} />
+          {netto !== null && <Kennzahl label="Netto-Schnitt" value={`${netto.toFixed(1)} km/h`} />}
+          {ride.top_speed_mps !== null && (
+            <Kennzahl label="Spitze (5 s)" value={`${(ride.top_speed_mps * 3.6).toFixed(1)} km/h`} />
+          )}
+          {ride.effort_score !== null && (
+            <Kennzahl label="Effort-Score" value={`${Math.round(ride.effort_score)}`} />
+          )}
+          {ride.best_20min_w !== null && (
+            <Kennzahl label="Beste 20 min" value={`${Math.round(ride.best_20min_w)} W`} />
+          )}
+          {ride.normalized_power_w !== null && (
+            <Kennzahl label="Normalized Power" value={`${Math.round(ride.normalized_power_w)} W`} />
+          )}
+          {ride.best_20min_hr != null && (
+            <Kennzahl label="Beste 20 min HF" value={`${Math.round(ride.best_20min_hr)} bpm`} />
+          )}
+          {ride.new_gravel_m ? (
+            <Kennzahl label="Neuland" value={`🧭 ${Math.round(ride.new_gravel_m)} m`} />
+          ) : null}
+          <Kennzahl label="RPE" value={ride.rpe !== null ? `${ride.rpe}/10` : "—"} />
+        </div>
+      </section>
+
+      {Object.keys(ride.skill_points).length > 0 && (
+        <section className="card">
+          <h2>Skillpunkte dieser Fahrt (§12)</h2>
+          <div className="bars">
+            {SKILL_TREES.map((tree) => {
+              const value = ride.skill_points[tree.key] ?? 0;
+              const max = Math.max(1, ...SKILL_TREES.map((t) => ride.skill_points[t.key] ?? 0));
+              return (
+                <div className="bar-row" key={tree.key}>
+                  <span className="bar-label">
+                    {tree.icon} {tree.label}
+                  </span>
+                  <div className="bar-track">
+                    <div className="bar-fill bar-skill" style={{ width: `${(value / max) * 100}%` }} />
+                  </div>
+                  <span className="bar-value">{Math.round(value)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Karte + Höhen-/Watt-/Puls-Kurven kommen mit den gespeicherten
+          Zeitreihen (Schritt d). Bis dahin — und für Altfahrten, deren
+          Trackpunkte nach dem Upload gelöscht wurden — bleiben es die
+          Kennzahlen oben (§3: nichts behaupten, was es nicht gibt). */}
+      <section className="card muted">
+        <h2>🗺️ Karte & Kurven</h2>
+        <p className="reason">
+          Deine gefahrene Route auf der Karte sowie Höhen-, Watt- und Puls-Kurven folgen, sobald
+          Saddlequest die verdichtete Zeitreihe jeder Fahrt speichert (in Arbeit). Fahrten, die
+          davor hochgeladen wurden, zeigen dauerhaft nur die Kennzahlen — ihre Trackpunkte wurden
+          nach dem Upload gelöscht und lassen sich nicht nachträglich rekonstruieren.
+        </p>
+      </section>
+    </>
+  );
+}
+
+function Kennzahl({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="kennzahl">
+      <span className="kennzahl-label">{label}</span>
+      <span className="kennzahl-value">{value}</span>
+    </div>
+  );
+}
+
+// --- Seite: Profil / Stall (/profil) ----------------------------------------------
+
+function ProfilPage() {
+  const { user, status } = useDash();
+  // onDelete steckt zusaetzlich im Outlet-Context (Layout reicht es durch).
+  const { onDelete } = useOutletContext<DashContext & { onDelete: () => void }>();
+
+  return (
+    <section className="card">
+      <h2>🎽 Dein Stall</h2>
+      <dl className="profil">
+        <dt>Name</dt>
+        <dd>{user.name}</dd>
+        <dt>Nutzername</dt>
+        <dd>{user.username ?? "—"}</dd>
+        <dt>E-Mail</dt>
+        <dd>{user.email ?? "—"}</dd>
+        <dt>Gewicht</dt>
+        <dd>{user.rider_weight_kg} kg (Fahrer) · {user.bike_weight_kg} kg (Rad)</dd>
+        <dt>Radtyp</dt>
+        <dd>{user.bike_type}</dd>
+        <dt>Fahrten</dt>
+        <dd>{status?.ride_count ?? 0}</dd>
+      </dl>
+      <p className="reason">
+        Fokus änderst du im Spiegel („Ich will …“). Die Einstellungen von Gewicht und Rad landen
+        in einem späteren Ausbau hier — sie sind der größte Hebel fürs Watt-Modell.
+      </p>
+      <button
+        className="linkish danger"
+        onClick={() => {
+          if (
+            window.confirm(
+              "Konto und ALLE Fahrten unwiderruflich löschen? Das lässt sich nicht rückgängig machen.",
+            )
+          ) {
+            onDelete();
+          }
+        }}
+      >
+        Konto löschen
+      </button>
+    </section>
+  );
+}
+
+// --- kleine Helfer ----------------------------------------------------------------
+
 function manaWort(mana: number): string {
   if (mana >= 0.85) return "Mana voll — ein Boss wartet.";
   if (mana >= 0.5) return "Mana gefüllt — du bist bereit.";
