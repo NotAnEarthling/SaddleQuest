@@ -1,5 +1,9 @@
 :root {
   color-scheme: dark;
+
+  /* --- Farb-Tokens (Design-System). Die in JS/SVG/Leaflet gesetzten Farben
+     stehen spiegelbildlich in src/theme.ts — Werte synchron halten. Ein
+     Design-Werkzeug (Claude Design) re-themt hier zentral statt in Literalen. */
   --bg: #14161f;
   --card: #1e2230;
   --card-edge: #2c3245;
@@ -8,6 +12,36 @@
   --accent: #e8a33d;
   --form: #4caf82;
   --fatigue: #d0654a;
+
+  /* Skill-Trees (§12) — vgl. theme.skillColor */
+  --skill-climber: #7cc4ff;
+  --skill-sprinter: #ffd166;
+  --skill-rouleur: #8ce99a;
+
+  /* Form-Stufen (§6) — vgl. theme.stufeColor */
+  --stufe-neuling: #9aa0a6;
+  --stufe-wanderer: #7cb342;
+  --stufe-pfadfinder: #29b6f6;
+  --stufe-veteran: #ab47bc;
+  --stufe-grenzgaenger: #ef5350;
+  --stufe-legende: #f6c453;
+
+  /* --- Layout-Tokens (Abstände, Radien, Schriftgrößen, Spaltenbreiten) --- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.8rem;
+  --space-4: 1.2rem;
+  --space-5: 2rem;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 14px;
+  --text-sm: 0.82rem;
+  --text-base: 1rem;
+  --text-lg: 1.15rem;
+  --text-xl: 1.5rem;
+  --content-max: 640px; /* schmale Spalte (Handy-first) */
+  --content-max-wide: 860px; /* breiter ab Tablet/Desktop */
+
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -366,6 +400,35 @@ details summary {
   border-radius: 2px;
   margin-right: 0.25rem;
   vertical-align: middle;
+}
+
+/* --- Responsive: Handy-first, mehr Breite auf großen Schirmen --- */
+
+/* Tablet/Desktop: die Inhaltsspalte darf etwas mehr atmen (nur die App-Ansicht,
+   nicht die schmalen Anmelde-/Onboarding-Formulare). */
+@media (min-width: 900px) {
+  main.dashboard {
+    max-width: var(--content-max-wide);
+  }
+}
+
+/* Schmale Schirme: breite Tabellen (Fahrtenlog, 8 Spalten) scrollen in sich,
+   statt die ganze Seite horizontal zu schieben. */
+@media (max-width: 560px) {
+  .card table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  main {
+    padding: 1.1rem 0.8rem 3.5rem;
+  }
+}
+
+/* Bilder/SVG/Karten bleiben immer im Rahmen. */
+img,
+svg {
+  max-width: 100%;
 }
 
 /* Erklaerender Kleintext unter einem Formularfeld — bewusst leiser als das

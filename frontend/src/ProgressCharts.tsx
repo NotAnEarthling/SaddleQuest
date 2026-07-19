@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
+import { skillColor } from "./theme";
 import type { History, HistoryPoint, HistorySpan } from "./types";
 
 const SPANS: { key: HistorySpan; label: string }[] = [
@@ -22,11 +23,8 @@ const SPANS: { key: HistorySpan; label: string }[] = [
   { key: "years", label: "Jahre" },
 ];
 
-const SKILL_FARBEN: Record<string, string> = {
-  climber: "#7cc4ff",
-  sprinter: "#ffd166",
-  rouleur: "#8ce99a",
-};
+// Skill-Farben aus den zentralen Design-Tokens (theme.ts).
+const SKILL_FARBEN = skillColor;
 
 const SKILL_LABEL: Record<string, string> = {
   climber: "Berg",

@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import * as api from "./api";
+import { metricColor, routeScaleStops } from "./theme";
 import type { Ride, Track } from "./types";
 
 type MetricKey = "speed" | "ele" | "power" | "hr";
@@ -31,10 +32,10 @@ interface MetricDef {
 }
 
 const METRICS: MetricDef[] = [
-  { key: "speed", label: "Tempo", unit: "km/h", toDisplay: (v) => v * 3.6, color: "#7cc4ff" },
-  { key: "ele", label: "Höhe", unit: "m", toDisplay: (v) => v, color: "#8ce99a" },
-  { key: "power", label: "Watt", unit: "W", toDisplay: (v) => v, color: "#ffd166" },
-  { key: "hr", label: "Puls", unit: "bpm", toDisplay: (v) => v, color: "#ff8787" },
+  { key: "speed", label: "Tempo", unit: "km/h", toDisplay: (v) => v * 3.6, color: metricColor.speed },
+  { key: "ele", label: "Höhe", unit: "m", toDisplay: (v) => v, color: metricColor.ele },
+  { key: "power", label: "Watt", unit: "W", toDisplay: (v) => v, color: metricColor.power },
+  { key: "hr", label: "Puls", unit: "bpm", toDisplay: (v) => v, color: metricColor.hr },
 ];
 
 /** Rohkanal aus dem Track holen (speed ist immer da, Rest kann null sein). */
@@ -58,7 +59,7 @@ function extent(values: (number | null)[]): [number, number] | null {
 
 // Perzeptueller Farbverlauf niedrig->hoch: Blau -> Grün -> Gelb -> Rot. Ein
 // einziger Verlauf für alle Metriken, damit „warm = mehr" überall gleich liest.
-const SCALE_STOPS = ["#4a90d9", "#8ce99a", "#ffd166", "#ff8787"];
+const SCALE_STOPS = routeScaleStops;
 
 function hexToRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);

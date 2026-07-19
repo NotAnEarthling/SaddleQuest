@@ -3,23 +3,17 @@
 // Alles an ihr ist verdient (§11): Trikot-Farbe = Form-Stufe, Größe = Level,
 // Aura = Mana (Frische), die Kulisse dahinter = Skill-Anteile (Berg / Blitz /
 // Straße), der erklärte Fokus bekommt den Rahmen. Keine Deko ohne Datum dahinter.
+//
+// Farben kommen aus theme.ts (zentrale Design-Tokens), nicht mehr als Literale.
 
 import type { Status } from "./types";
-
-const STUFEN_FARBEN: Record<string, string> = {
-  NEULING: "#9aa0a6",
-  WANDERER: "#7cb342",
-  PFADFINDER: "#29b6f6",
-  VETERAN: "#ab47bc",
-  GRENZGAENGER: "#ef5350",
-  LEGENDE: "#f6c453",
-};
+import { figureColor, stufeColor, stufeColorFallback, stufeColorUnranked } from "./theme";
 
 export default function MirrorFigure({ status }: { status: Status }) {
   const eingestuft = status.form_stufe !== null;
   const farbe = eingestuft
-    ? (STUFEN_FARBEN[status.form_stufe ?? ""] ?? "#9aa0a6")
-    : "#5f6368";
+    ? (stufeColor[status.form_stufe ?? ""] ?? stufeColorFallback)
+    : stufeColorUnranked;
 
   // Level 1 ≈ 90 % … Level 30+ ≈ 110 % — Wachstum sichtbar, aber nie absurd.
   const scale = 0.9 + Math.min(status.level, 30) / 150;
@@ -31,7 +25,7 @@ export default function MirrorFigure({ status }: { status: Status }) {
     status.focus === key ? { stroke: "var(--accent)", strokeWidth: 2 } : {};
 
   const mana = status.freshness;
-  const aura = mana === null ? null : mana >= 0 ? "rgba(124,179,66,0.30)" : "rgba(126,87,194,0.25)";
+  const aura = mana === null ? null : mana >= 0 ? figureColor.auraOk : figureColor.auraLow;
 
   const label = eingestuft
     ? `Deine Spiegel-Figur: Level ${status.level}, Stufe ${status.form_stufe}`
@@ -46,14 +40,14 @@ export default function MirrorFigure({ status }: { status: Status }) {
       {/* 🏔️ Climber: Berg links */}
       <path
         d={`M12 168 L46 ${168 - 20 - 75 * share("climber")} L80 168 Z`}
-        fill="#3c4a57"
+        fill={figureColor.mountain}
         opacity={share("climber") > 0 ? 0.95 : 0.25}
         {...focusStroke("climber")}
       />
       {/* ⚡ Sprinter: Blitz rechts oben */}
       <path
         d="M158 40 L138 78 L152 78 L132 116 L166 70 L150 70 L170 40 Z"
-        fill="#f6c453"
+        fill={figureColor.bolt}
         opacity={share("sprinter") > 0 ? 0.35 + 0.65 * Math.min(1, share("sprinter") * 3) : 0.15}
         transform={`translate(${158 * (1 - (0.7 + 0.5 * share("sprinter")))} ${
           78 * (1 - (0.7 + 0.5 * share("sprinter")))
@@ -64,7 +58,7 @@ export default function MirrorFigure({ status }: { status: Status }) {
       <path
         d="M8 190 C60 176 140 176 192 190"
         fill="none"
-        stroke="#5b6a78"
+        stroke={figureColor.road}
         strokeWidth={2 + 8 * share("rouleur")}
         strokeLinecap="round"
         opacity={share("rouleur") > 0 ? 0.9 : 0.3}
@@ -99,7 +93,7 @@ export default function MirrorFigure({ status }: { status: Status }) {
 
       {/* Ohne Einstufung: die Figur wartet noch auf ihr erstes Licht */}
       {!eingestuft && (
-        <text x="100" y="32" textAnchor="middle" fontSize="12" fill="#8a929c">
+        <text x="100" y="32" textAnchor="middle" fontSize="12" fill={figureColor.waitText}>
           Bestehe die Aufnahmeprüfung …
         </text>
       )}
