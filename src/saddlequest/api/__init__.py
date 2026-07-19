@@ -18,12 +18,17 @@ from .routes import router
 def create_app(
     database_url: str | None = None,
     osm_cache_dir: str | Path = "cache/overpass",
+    tile_cache_dir: str | Path = "cache/tiles",
 ) -> FastAPI:
     engine = make_engine(database_url)
     session_factory = sessionmaker(engine, expire_on_commit=False)
 
     app = FastAPI(title="Saddlequest API", version="0.1.0")
     app.state.osm_cache_dir = Path(osm_cache_dir)
+    # OSM-Kachel-Cache (§15-Proxy, adapters/tiles.py): der Pi holt die
+    # Hintergrundkacheln der Detailkarte und liefert sie unter eigener Origin —
+    # kein Dritter sieht am Ausschnitt, wo der Nutzer fährt.
+    app.state.tile_cache_dir = Path(tile_cache_dir)
     # Fürs Testen zugänglich (z. B. Prüfung auf verwaiste Zeilen nach dem
     # Löschen); der Request-Pfad nutzt weiter die get_session-Dependency.
     app.state.session_factory = session_factory

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.history import HistorySpan
 from ..db.models import AuthSession, Ride, User
 from ..db.session import get_session
@@ -317,6 +318,46 @@ def get_ride_track(
         return {"available": False, "point_count": 0}
     data = ride.track.data
     return {"available": True, "point_count": len(data.get("t", [])), **data}
+
+
+#: Wie lange der BROWSER eine Kachel behalten darf [s] — eine Woche. Reduziert
+#: die Anfragen an den Pi (und damit an OSM) auf ein Minimum: Beim erneuten
+#: Ansehen derselben Fahrt kommt gar kein Request mehr.
+_TILE_BROWSER_MAX_AGE_S = 7 * 24 * 3600
+
+
+@router.get("/tiles/{z}/{x}/{y}.png")
+def get_tile(
+    z: int,
+    x: int,
+    y: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+) -> Response:
+    """OSM-Kachel über den eigenen Server (§15) — statt direkt aus dem Browser.
+
+    So sieht kein Dritter am Kachel-Ausschnitt, wo der Nutzer fährt; die Route
+    selbst verlässt die Website ohnehin nie. Der Pi cacht jede Kachel auf Platte
+    (adapters/tiles), der Browser zusätzlich per Cache-Control.
+
+    Anmeldung erforderlich (get_current_user): Die Karte gibt es nur für die
+    eigene Fahrt, und ein offener Kachel-Proxy wäre eine Einladung, ihn als
+    fremde Weiterleitung zu missbrauchen. Leaflet lädt die Kacheln als
+    <img> derselben Origin — das Session-Cookie geht automatisch mit.
+    """
+    if not valid_tile(z, x, y):
+        raise HTTPException(status_code=400, detail="Ungültige Kachel-Koordinaten.")
+    try:
+        data = fetch_tile(z, x, y, request.app.state.tile_cache_dir)
+    except TileError as err:
+        # 502: OSM war nicht erreichbar. Leaflet zeigt an der Stelle eine leere
+        # Kachel, statt die ganze Karte abbrechen zu lassen.
+        raise HTTPException(status_code=502, detail="Kachel nicht verfügbar.") from err
+    return Response(
+        content=data,
+        media_type="image/png",
+        headers={"Cache-Control": f"public, max-age={_TILE_BROWSER_MAX_AGE_S}"},
+    )
 
 
 @router.get("/me/status", response_model=StatusOut)

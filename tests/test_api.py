@@ -1251,3 +1251,29 @@ def test_konto_loeschen_entfernt_den_track(app):
     # Direkt in der DB nachsehen: keine verwaisten ride_tracks-Zeilen.
     with app.state.session_factory() as session:
         assert session.query(RideTrack).count() == 0
+
+
+# --- Kachel-Proxy (§15): Karte über die eigene Origin ---------------------------
+
+
+def test_kachel_wird_ueber_den_proxy_geliefert(client, monkeypatch):
+    # §15: Der Browser holt die Kachel vom eigenen Server, nicht direkt von OSM.
+    # Der Netzabruf ist gemockt (adapters/tiles hat eigene Tests).
+    monkeypatch.setattr("saddlequest.api.routes.fetch_tile", lambda z, x, y, cache: b"PNGBYTES")
+    _create_user(client)
+    antwort = client.get("/tiles/14/8800/5370.png")
+    assert antwort.status_code == 200
+    assert antwort.headers["content-type"] == "image/png"
+    assert antwort.content == b"PNGBYTES"
+    assert "max-age" in antwort.headers.get("cache-control", "")
+
+
+def test_kachel_ungueltige_koordinaten_400(client):
+    _create_user(client)
+    # Zoom 30 liegt über MAX_TILE_ZOOM -> vor jedem Netz-Call abgewiesen.
+    assert client.get("/tiles/30/0/0.png").status_code == 400
+
+
+def test_kachel_verlangt_anmeldung(client):
+    # Kein offener Proxy: ohne Sitzung 401 (sonst fremde Weiterleitung möglich).
+    assert client.get("/tiles/14/8800/5370.png").status_code == 401
