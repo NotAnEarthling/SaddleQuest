@@ -215,7 +215,7 @@ h2 {
 
 button {
   background: var(--accent);
-  color: #1a1405;
+  color: var(--color-bg);
   border: none;
   border-radius: 8px;
   padding: 0.6rem 1.2rem;
@@ -257,7 +257,7 @@ button.linkish {
 
 .badge-stufe {
   background: var(--accent);
-  color: #1a1405;
+  color: var(--color-bg);
   font-weight: 600;
 }
 
@@ -267,7 +267,8 @@ button.linkish {
 }
 
 .error {
-  color: #ff8a7a;
+  color: var(--fatigue);
+  font-weight: 600;
 }
 
 .quest {
@@ -377,7 +378,7 @@ details summary {
 
 .rpe-btn:hover {
   background: var(--accent);
-  color: #1a1405;
+  color: var(--color-bg);
 }
 
 .bar-skill {
@@ -480,7 +481,7 @@ details summary {
   flex: 1 1 auto;
   height: 0.5rem;
   border-radius: 3px;
-  background: linear-gradient(to right, #4a90d9, #8ce99a, #ffd166, #ff8787);
+  background: linear-gradient(to right, #4a6fa5, #7a8a5e, #c9932b, #a33a2a);
 }
 
 .track-charts {
@@ -571,7 +572,7 @@ svg {
 .focus-active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #1a1405;
+  color: var(--color-bg);
   font-weight: 600;
 }
 
