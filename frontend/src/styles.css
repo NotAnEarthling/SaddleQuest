@@ -1,17 +1,67 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* --- Farb-Tokens (Design-System). Die in JS/SVG/Leaflet gesetzten Farben
-     stehen spiegelbildlich in src/theme.ts — Werte synchron halten. Ein
-     Design-Werkzeug (Claude Design) re-themt hier zentral statt in Literalen. */
-  --bg: #14161f;
-  --card: #1e2230;
-  --card-edge: #2c3245;
-  --text: #e8e6df;
-  --muted: #9aa0b5;
-  --accent: #e8a33d;
-  --form: #4caf82;
-  --fatigue: #d0654a;
+  /* ════════════════════════════════════════════════════════════════════
+     DESIGN-SYSTEM — uebernommen aus Claude Design (Projekt "organic",
+     _ds/styles.css) PLUS den Overrides der Screen-Entwuerfe: die Screens
+     setzen Space Grotesk als Headline und einen blaugrauen Akzent
+     (#6d92a3) auf warmem Creme — das ist der maßgebliche Look.
+     Dunkel-Variante weiter unten (.sq-dark aus den Entwuerfen).
+     ════════════════════════════════════════════════════════════════════ */
+
+  --color-bg: #e9dcc6;
+  --color-surface: #f5ead8;
+  --color-text: #201e1d;
+  --color-accent: #6d92a3;
+  --color-accent-2: #7a8a5e;
+  --color-divider: color-mix(in srgb, #201e1d 16%, transparent);
+
+  --color-neutral-100: #f9f4ed;
+  --color-neutral-200: #eee7db;
+  --color-neutral-300: #dcd3c4;
+  --color-neutral-400: #c0b6a5;
+  --color-neutral-500: #a19786;
+  --color-neutral-600: #82796a;
+  --color-neutral-700: #645c50;
+  --color-neutral-800: #474238;
+  --color-neutral-900: #2e2b25;
+
+  --color-accent-100: #ecf1f2;
+  --color-accent-200: #d9e3e5;
+  --color-accent-300: #bccdd1;
+  --color-accent-600: #5a7d8c;
+  --color-accent-700: #47636f;
+  --color-accent-800: #374d57;
+
+  --color-accent-2-100: #f0fae1;
+  --color-accent-2-200: #e1eecc;
+  --color-accent-2-300: #ccdbb2;
+  --color-accent-2-500: #8fa073;
+  --color-accent-2-600: #728157;
+  --color-accent-2-700: #56633f;
+  --color-accent-2-800: #3d472b;
+
+  /* Schriften: Stack aus den Entwuerfen. Die Webfonts werden NICHT von
+     Google geladen (kein Dritter, vgl. §15/Kachel-Proxy) — bis die Dateien
+     selbst gehostet sind, greift der System-Fallback. */
+  --font-heading: "Space Grotesk", "Figtree", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, sans-serif;
+
+  --shadow-sm: 0 1px 2px color-mix(in srgb, #2e2b25 14%, transparent);
+  --shadow-md: 0 3px 10px color-mix(in srgb, #2e2b25 16%, transparent);
+  --shadow-lg: 0 12px 32px color-mix(in srgb, #2e2b25 22%, transparent);
+
+  /* --- Kompatibilitaets-Aliase: die bestehenden App-Klassen nutzen diese
+     Namen. Sie zeigen jetzt auf die Design-System-Tokens, damit die ganze
+     App die neue Farbwelt uebernimmt, ohne jede Regel anzufassen. --- */
+  --bg: var(--color-bg);
+  --card: var(--color-surface);
+  --card-edge: var(--color-divider);
+  --text: var(--color-text);
+  --muted: color-mix(in srgb, var(--color-text) 55%, transparent);
+  --accent: var(--color-accent);
+  --form: var(--color-accent-2);
+  --fatigue: #b2622d;
 
   /* Skill-Trees (§12) — vgl. theme.skillColor */
   --skill-climber: #7cc4ff;
@@ -42,7 +92,61 @@
   --content-max: 640px; /* schmale Spalte (Handy-first) */
   --content-max-wide: 860px; /* breiter ab Tablet/Desktop */
 
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-body);
+}
+
+/* --- Dunkel-Variante (aus den Entwuerfen, .sq-dark). Greift automatisch nach
+   Systemeinstellung; data-theme="light|dark" kann das spaeter uebersteuern
+   (Umschalter kommt mit dem Screen-Umbau). --- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #232c31;
+    --color-surface: #2c363c;
+    --color-text: #e8edf0;
+    --color-divider: color-mix(in srgb, #e8edf0 18%, transparent);
+    --color-neutral-100: #2c363c;
+    --color-neutral-200: #38444b;
+    --color-neutral-300: #4a5860;
+    --color-neutral-400: #62727b;
+    --color-neutral-500: #829199;
+    --color-neutral-600: #a7b3ba;
+    --color-neutral-700: #c6ced3;
+    --color-neutral-800: #e2e7ea;
+    --color-accent-100: #2f3f47;
+    --color-accent-200: #3a4d57;
+    --color-accent-800: #cfe0e6;
+    --color-accent-2-100: #25332a;
+    --color-accent-2-200: #2f4238;
+    --color-accent-2-300: #3c5447;
+    --color-accent-2-500: #7fae8f;
+    --color-accent-2-600: #8fc0a0;
+    --color-accent-2-700: #c3ddca;
+    --color-accent-2-800: #dcebdf;
+    --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #232c31;
+  --color-surface: #2c363c;
+  --color-text: #e8edf0;
+  --color-divider: color-mix(in srgb, #e8edf0 18%, transparent);
+  --color-accent-100: #2f3f47;
+  --color-accent-200: #3a4d57;
+  --color-accent-800: #cfe0e6;
+  --color-accent-2-100: #25332a;
+  --color-accent-2-800: #dcebdf;
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+/* Ueberschriften in der Headline-Schrift des Design-Systems. */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
 }
 
 .explored-badge {
