@@ -96,6 +96,50 @@ class UserOut(BaseModel):
     focus: str | None
 
 
+class ProfileIn(BaseModel):
+    """Änderbare Profil-Angaben (§16). Wirkt NUR nach vorne bzw. auf die
+    lebendige Einstufung — nie auf die eingefrorenen Werte alter Fahrten:
+
+    - Gewicht und Radtyp stecken im Watt-Modell (§8) und greifen erst bei der
+      NÄCHSTEN Fahrt: Jede Fahrt trägt die beim Upload berechneten Watt, die
+      bleiben. Entschieden am 23.07.2026 („ab jetzt neu, mit sichtbarem Hinweis").
+    - Geschlecht und Geburtsjahr zählen nur fürs Age-Grading (§6), nie fürs
+      Watt-Modell. Sie stufen sofort neu ein — genau richtig, wenn ein Tippfehler
+      im Geburtsjahr korrigiert wird; der Rang darf ohnehin leben (§6).
+    """
+
+    rider_weight_kg: float = Field(gt=0, description="Fahrergewicht allein [kg]")
+    bike_weight_kg: float = Field(gt=0)
+    bike_type: BikeType
+    sex: Sex
+    birth_year: int = Field(ge=1900, le=2100)
+
+
+class EmailChangeIn(BaseModel):
+    """Neue E-Mail (Login-Kennung + späterer Wiederherstellungskontakt)."""
+
+    email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def _plausibel(cls, value: str) -> str:
+        value = value.strip()
+        # Gleiche Plausibilitätsprüfung wie bei der Registrierung — echte
+        # Zustellbarkeit klärt erst das Verifizierungs-Mail zum Go-Live.
+        if "@" not in value or value.startswith("@") or value.endswith("@"):
+            raise ValueError("Bitte eine gültige E-Mail-Adresse angeben.")
+        return value
+
+
+class PasswordChangeIn(BaseModel):
+    """Passwort ändern: das ALTE muss stimmen. Sonst könnte ein offener Tab oder
+    ein gestohlenes Session-Cookie das Passwort still übernehmen und den
+    rechtmäßigen Besitzer aussperren."""
+
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
 class FocusIn(BaseModel):
     """Fokus-Deklaration (§12): „Ich will … werden" — None löscht den Fokus."""
 

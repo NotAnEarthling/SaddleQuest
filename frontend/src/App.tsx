@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
 import Dashboard from "./pages/Dashboard";
+import Einstellungen from "./pages/Einstellungen";
 import Landing from "./pages/Landing";
 import Onboarding from "./pages/Onboarding";
 import Profil from "./pages/Profil";
@@ -53,6 +54,7 @@ export default function App() {
                 <Route path="/rides/:id" element={<RideAnalysis />} />
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/profil" element={<Profil />} />
+                <Route path="/einstellungen" element={<Einstellungen />} />
               </Route>
             </Route>
 

@@ -1527,6 +1527,23 @@ th {
   .sq-note { padding: 16px; border-radius: 16px; }
 }
 
+/* — Einstellungen: Karten mit gestapelten Formularfeldern — */
+.sq-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sq-settings label {
+  display: block;
+  margin: 0;
+}
+/* Erfolgsmeldung — dieselbe Rolle wie .error, nur in der Grün-Stimme. */
+.sq-ok {
+  margin: 0;
+  color: var(--color-accent-2-700);
+  font-weight: 600;
+}
+
 /* — Rechtliches (Impressum/Datenschutz/Kontakt): eine ruhige Lesespalte — */
 .sq-legal {
   max-width: 760px;

@@ -156,3 +156,110 @@ def test_konto_loeschen_entfernt_das_konto(client):
 
 def test_konto_loeschen_ohne_anmeldung_ist_401(client):
     assert client.delete("/auth/me").status_code == 401
+
+
+# --- Profil / Konto ändern (/me/profile, /me/email, /me/password) ---------------
+
+
+def test_profil_aendern_speichert_neue_werte(client):
+    client.post("/auth/register", json=REG)
+    resp = client.patch(
+        "/me/profile",
+        json={
+            "rider_weight_kg": 61.0,
+            "bike_weight_kg": 9.5,
+            "bike_type": "road",
+            "sex": "female",
+            "birth_year": 1985,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["rider_weight_kg"] == 61.0
+    assert body["bike_type"] == "road"
+    assert body["sex"] == "female"
+    assert body["birth_year"] == 1985
+    # Persistiert — beim nächsten Laden noch da.
+    assert client.get("/auth/me").json()["rider_weight_kg"] == 61.0
+
+
+def test_profil_aendern_ohne_anmeldung_ist_401(client):
+    assert client.patch("/me/profile", json={
+        "rider_weight_kg": 61.0, "bike_weight_kg": 9.5,
+        "bike_type": "road", "sex": "female", "birth_year": 1985,
+    }).status_code == 401
+
+
+def test_profil_negatives_gewicht_abgelehnt(client):
+    client.post("/auth/register", json=REG)
+    resp = client.patch("/me/profile", json={
+        "rider_weight_kg": -5, "bike_weight_kg": 9.5,
+        "bike_type": "road", "sex": "female", "birth_year": 1985,
+    })
+    assert resp.status_code == 422
+
+
+def test_email_aendern(client):
+    client.post("/auth/register", json=REG)
+    resp = client.patch("/me/email", json={"email": "neu@example.com"})
+    assert resp.status_code == 200
+    assert resp.json()["email"] == "neu@example.com"
+    # Login geht jetzt mit der neuen Adresse.
+    client.post("/auth/logout")
+    assert client.post(
+        "/auth/login", json={"identifier": "neu@example.com", "password": "geheim-passwort"}
+    ).status_code == 200
+
+
+def test_email_aendern_auf_vergebene_adresse_ist_409(client):
+    client.post("/auth/register", json=REG)
+    client.post("/auth/logout")
+    client.post("/auth/register", json={**REG, "email": "zwei@example.com", "username": "zwei"})
+    # Als „zwei" angemeldet — will die schon vergebene Adresse von „nils".
+    kollision = client.patch("/me/email", json={"email": "nils@example.com"})
+    assert kollision.status_code == 409
+
+
+def test_email_auf_die_eigene_adresse_ist_ok(client):
+    client.post("/auth/register", json=REG)
+    # Dieselbe Adresse erneut zu setzen darf nicht an der Eindeutigkeit scheitern.
+    assert client.patch("/me/email", json={"email": "nils@example.com"}).status_code == 200
+
+
+def test_passwort_aendern_mit_richtigem_alten(client):
+    client.post("/auth/register", json=REG)
+    resp = client.patch(
+        "/me/password",
+        json={"current_password": "geheim-passwort", "new_password": "ganz-neues-geheimnis"},
+    )
+    assert resp.status_code == 204
+    # Altes Passwort gilt nicht mehr, neues schon.
+    client.post("/auth/logout")
+    assert client.post(
+        "/auth/login", json={"identifier": "nils", "password": "geheim-passwort"}
+    ).status_code == 401
+    assert client.post(
+        "/auth/login", json={"identifier": "nils", "password": "ganz-neues-geheimnis"}
+    ).status_code == 200
+
+
+def test_passwort_aendern_mit_falschem_alten_ist_403(client):
+    client.post("/auth/register", json=REG)
+    resp = client.patch(
+        "/me/password",
+        json={"current_password": "daneben", "new_password": "ganz-neues-geheimnis"},
+    )
+    assert resp.status_code == 403
+    # Das Passwort ist unverändert geblieben — altes gilt weiter.
+    client.post("/auth/logout")
+    assert client.post(
+        "/auth/login", json={"identifier": "nils", "password": "geheim-passwort"}
+    ).status_code == 200
+
+
+def test_neues_passwort_zu_kurz_abgelehnt(client):
+    client.post("/auth/register", json=REG)
+    resp = client.patch(
+        "/me/password", json={"current_password": "geheim-passwort", "new_password": "kurz"}
+    )
+    assert resp.status_code == 422

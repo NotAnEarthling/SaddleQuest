@@ -14,10 +14,13 @@ from ..db.models import AuthSession, Ride, User
 from ..db.session import get_session
 from . import services
 from .schemas import (
+    EmailChangeIn,
     FocusIn,
     HistoryOut,
     LoginIn,
+    PasswordChangeIn,
     PasswordResetIn,
+    ProfileIn,
     QuestsOut,
     RegisterIn,
     RideOut,
@@ -261,6 +264,71 @@ def set_focus(
     session.commit()
     session.refresh(user)
     return user
+
+
+@router.patch("/me/profile", response_model=UserOut)
+def update_profile(
+    payload: ProfileIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """Ausrüstung + Einstufungs-Angaben ändern (§16).
+
+    Kein Neuberechnen alter Fahrten: deren Watt sind beim Upload eingefroren
+    (§8). Gewicht/Radtyp wirken ab der nächsten Fahrt; Geschlecht/Geburtsjahr
+    stufen sofort neu ein (Age-Grading, §6). Siehe ProfileIn."""
+    user.rider_weight_kg = payload.rider_weight_kg
+    user.bike_weight_kg = payload.bike_weight_kg
+    user.bike_type = payload.bike_type.value
+    user.sex = payload.sex.value
+    user.birth_year = payload.birth_year
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.patch("/me/email", response_model=UserOut)
+def update_email(
+    payload: EmailChangeIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """E-Mail ändern. Eindeutig wie bei der Registrierung — die eigene Adresse
+    erneut zu setzen ist erlaubt (idempotent). Kollision -> 409."""
+    taken = (
+        session.execute(
+            select(User).where(User.email == payload.email, User.id != user.id)
+        )
+        .scalars()
+        .first()
+    )
+    if taken is not None:
+        raise HTTPException(status_code=409, detail="Diese E-Mail-Adresse ist bereits vergeben.")
+    user.email = payload.email
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@router.patch("/me/password", status_code=204)
+def update_password(
+    payload: PasswordChangeIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Passwort ändern — nur mit korrektem alten Passwort (403 sonst).
+
+    Die laufende Sitzung bleibt gültig; das ist die, von der aus geändert wird.
+    Andere Sitzungen aktiv abzumelden ist eine sinnvolle Härtung für später —
+    hier bewusst noch nicht, um den ersten Wurf schlank zu halten."""
+    if user.password_hash is None or not verify_password(
+        payload.current_password, user.password_hash
+    ):
+        # 403, nicht 401: die Sitzung IST authentifiziert — es fehlt die
+        # Bestätigung fürs Passwort-Ändern, nicht die Anmeldung.
+        raise HTTPException(status_code=403, detail="Das aktuelle Passwort stimmt nicht.")
+    user.password_hash = hash_password(payload.new_password)
+    session.commit()
 
 
 @router.post("/me/rides", response_model=RideOut, status_code=201)

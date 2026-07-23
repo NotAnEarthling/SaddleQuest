@@ -29,6 +29,7 @@ const NAV: NavItem[] = [
   { to: "/progression", label: "Analyse" },
   { to: "/rides", label: "Fahrten" },
   { to: "/profil", label: "Profil" },
+  { to: "/einstellungen", label: "Einstellungen" },
 ];
 
 export default function AppShell() {

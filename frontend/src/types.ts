@@ -30,6 +30,16 @@ export type RegisterPayload = NewUser & {
   password: string;
 };
 
+// Änderbare Profil-Angaben (§16). Spiegelt ProfileIn im Backend: Gewicht/Radtyp
+// wirken erst ab der nächsten Fahrt, Geschlecht/Geburtsjahr stufen sofort neu ein.
+export interface ProfileUpdate {
+  rider_weight_kg: number;
+  bike_weight_kg: number;
+  bike_type: string;
+  sex: string;
+  birth_year: number;
+}
+
 export interface LoginPayload {
   identifier: string; // E-Mail ODER Nutzername
   password: string;

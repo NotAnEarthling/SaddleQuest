@@ -4,6 +4,7 @@ import type {
   History,
   HistorySpan,
   LoginPayload,
+  ProfileUpdate,
   Quests,
   RegisterPayload,
   Ride,
@@ -104,6 +105,46 @@ export function getTrack(rideId: number): Promise<Track> {
 
 export function getHistory(span: HistorySpan): Promise<History> {
   return request<History>(`/me/history?span=${span}`);
+}
+
+// --- Profil & Konto aendern (§16) ---------------------------------------------
+
+export function updateProfile(payload: ProfileUpdate): Promise<User> {
+  return request<User>("/me/profile", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateEmail(email: string): Promise<User> {
+  return request<User>("/me/email", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+}
+
+// 204 ohne Body -> nicht durch request() (das erwartet JSON).
+export async function updatePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const response = await fetch(`${BASE}/me/password`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+  if (!response.ok) {
+    let detail = `${response.status} ${response.statusText}`;
+    try {
+      const body = await response.json();
+      if (body.detail) detail = typeof body.detail === "string" ? body.detail : detail;
+    } catch {
+      // kein JSON
+    }
+    throw new Error(detail);
+  }
 }
 
 export function setFocus(focus: string | null): Promise<User> {
