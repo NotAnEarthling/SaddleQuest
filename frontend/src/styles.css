@@ -1221,6 +1221,170 @@ th {
   .sq-panel { padding: 16px 18px; border-radius: 16px; }
 }
 
+/* — Progression (Progression.dc.html) — */
+.sq-milestones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.sq-rankrow { display: flex; gap: 10px; align-items: stretch; }
+.sq-rank {
+  flex: 1;
+  min-width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 10px;
+  border-radius: 16px;
+  border: 1.5px solid var(--color-neutral-200);
+  background: var(--color-bg);
+  text-align: center;
+}
+.sq-rank.done { border-color: var(--color-accent-2-300); background: var(--color-accent-2-100); }
+.sq-rank.now {
+  border-color: var(--color-accent);
+  background: var(--color-accent-100);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+}
+.sq-rank.locked { opacity: 0.6; }
+.sq-rank-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-size: 16px;
+  background: var(--color-neutral-200);
+  color: var(--color-neutral-600);
+}
+.sq-rank.done .sq-rank-badge { background: var(--color-accent-2-500); color: #fff; }
+.sq-rank.now .sq-rank-badge { background: var(--color-accent); color: #fff; }
+.sq-rank-name { font-family: var(--font-heading); font-size: 14px; }
+.sq-rank-note { font-size: 12px; color: var(--color-neutral-600); }
+
+.sq-trees { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+.sq-tree {
+  background: var(--color-neutral-100);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+  text-align: center;
+}
+
+@media (max-width: 899px) {
+  .sq-milestones { grid-template-columns: 1fr 1fr; gap: 10px; }
+  /* Sechs Raenge passen am Handy nicht nebeneinander — sie scrollen in sich,
+     statt die ganze Seite breit zu machen. */
+  .sq-rankrow { overflow-x: auto; padding-bottom: 6px; }
+  .sq-rank { min-width: 108px; padding: 12px 8px; }
+  .sq-trees { grid-template-columns: 1fr; gap: 10px; }
+}
+
+/* — Fahrt-Analyse (Ride-Analyse.dc.html) — */
+.sq-analyse-grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+.sq-effort {
+  background: var(--color-accent-2-100);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+}
+.sq-effort-ring { position: relative; width: 180px; height: 180px; }
+.sq-effort-ring > .track { position: absolute; inset: 0; border-radius: 999px; }
+.sq-effort-ring > .mitte {
+  position: absolute;
+  inset: 16px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.sq-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.sq-metric {
+  background: var(--color-neutral-100);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+}
+.sq-metric-label { font-size: 13px; color: var(--color-neutral-600); }
+.sq-metric-wert { font-family: var(--font-heading); font-size: 24px; }
+
+/* Terrain-Plakette ueber der Karte. */
+.sq-terrain {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--color-bg);
+  color: var(--color-accent-800);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+}
+
+/* Kalibrierungs-Hinweis: erklaert, wie sicher die Zahlen sind (§16). */
+.sq-kalib {
+  background: var(--color-neutral-100);
+  border: 1.5px solid var(--color-neutral-200);
+  border-radius: 18px;
+  padding: 20px 22px;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+}
+.sq-kalib-ic {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-accent-2-100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.sq-rpe {
+  cursor: pointer;
+  border: 1.5px solid var(--color-neutral-300);
+  background: var(--color-bg);
+  color: var(--color-text);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-family: var(--font-heading);
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.sq-rpe:hover { border-color: var(--color-accent); background: var(--color-accent-100); }
+.sq-rpe.active { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+
+@media (max-width: 899px) {
+  .sq-analyse-grid { grid-template-columns: 1fr; }
+  .sq-metrics { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sq-metric { padding: 12px; border-radius: 14px; }
+  .sq-metric-wert { font-size: 19px; }
+  .sq-effort-ring { width: 150px; height: 150px; }
+  .sq-kalib { padding: 16px; border-radius: 16px; }
+}
+
 /* — Fahrten (Fahrten.dc.html) — */
 .sq-drop {
   border: 2px dashed var(--color-accent-300);

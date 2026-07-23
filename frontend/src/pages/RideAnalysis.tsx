@@ -1,29 +1,52 @@
-// Fahrt-Analyse (/rides/:id) — die Traineransicht einer einzelnen Fahrt.
+// Fahrt-Analyse (/rides/:id) — uebernommen aus design/Ride-Analyse.dc.html.
 //
-// Stand Etappe 1: der bisherige Detail-Ausschnitt. Karte und Kurven kommen
-// bereits aus components/RideTrackView (echter Leaflet-Track). Terrain-Badge,
-// Kalibrierungs-Hinweis und die RPE-Frage im Design-Gewand aus
-// design/Ride-Analyse.dc.html folgen in Etappe 3.
+// Abweichungen, alle aus fehlenden Daten heraus und nicht aus Geschmack:
+//  · Der Entwurf zeigt „Streckenkarte (Platzhalter)" als SVG. Hier steht die
+//    echte Leaflet-Karte samt Hoehen-, Watt- und Puls-Kurven aus RideTrackView.
+//  · „Quest erfuellt: Huegel-Boss" faellt weg — eine Fahrt weiss nicht, welche
+//    Quest sie erledigt hat, die Verknuepfung gibt es im Backend nicht.
+//  · Kennzahlen: Ø Leistung, Ø Herzfrequenz, Kalorien und die erhaltenen XP
+//    liefert die API nicht. Stattdessen stehen dort die Werte, die es gibt —
+//    beste 20 Minuten, Normalized Power, beste 20-Minuten-HF, Hoehenmeter,
+//    Netto-Schnitt, Spitze. Erfundene Kalorien waeren eine Zahl ohne Deckung.
+//  · Der Knopf „Powermeter koppeln" fehlt: Saddlequest koppelt keine Sensoren,
+//    es liest, was in der Datei steht (§15). Ein Knopf, der nichts koppeln
+//    kann, waere ein Versprechen ohne Grundlage.
 
-import { useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import * as api from "../api";
 import RideTrackView from "../components/RideTrackView";
+import SkillTree from "../components/SkillTree";
 import { useDash } from "../hooks/useDash";
-import { SKILL_TREES } from "../labels";
+import type { Ride } from "../types";
 
 export default function RideAnalysis() {
-  const { rides } = useDash();
+  const { rides, refresh } = useDash();
   const navigate = useNavigate();
   const { id } = useParams();
+  const [error, setError] = useState<string | null>(null);
   const ride = rides.find((r) => String(r.id) === id);
+
+  async function setRpe(wert: number) {
+    if (!ride) return;
+    setError(null);
+    try {
+      await api.setRideRpe(ride.id, wert);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
 
   if (!ride) {
     return (
-      <section className="card">
+      <div className="sq-panel">
         <p>Diese Fahrt gibt es nicht (mehr).</p>
-        <button className="linkish" onClick={() => navigate("/rides")}>
-          zurück zu den Fahrten
-        </button>
-      </section>
+        <Link className="btn btn-secondary" to="/rides" style={{ alignSelf: "flex-start" }}>
+          ← zurück zu den Fahrten
+        </Link>
+      </div>
     );
   }
 
@@ -31,86 +54,253 @@ export default function RideAnalysis() {
     ride.moving_time_s && ride.moving_time_s > 0
       ? (ride.distance_m / ride.moving_time_s) * 3.6
       : null;
+  const hmProKm =
+    ride.ascent_m !== null && ride.distance_m > 1000
+      ? ride.ascent_m / (ride.distance_m / 1000)
+      : null;
 
   return (
     <>
-      <button className="linkish" onClick={() => navigate("/rides")}>
+      {error && <p className="error">{error}</p>}
+
+      <Link className="btn btn-ghost" to="/rides" style={{ alignSelf: "flex-start" }}>
         ← Fahrten
-      </button>
-      <section className="card">
-        <h2>
-          {ride.is_ebike ? "🔋 " : "🚴 "}
-          {ride.name ?? "Fahrt"}{" "}
-          <span className="hero-name">
-            {new Date(ride.start_time).toLocaleDateString("de-DE")}
-          </span>
-        </h2>
-        <div className="kennzahlen">
-          <Kennzahl label="Distanz" value={`${(ride.distance_m / 1000).toFixed(1)} km`} />
-          <Kennzahl label="Dauer (brutto)" value={`${Math.round(ride.duration_s / 60)} min`} />
-          {netto !== null && <Kennzahl label="Netto-Schnitt" value={`${netto.toFixed(1)} km/h`} />}
-          {ride.top_speed_mps !== null && (
-            <Kennzahl label="Spitze (5 s)" value={`${(ride.top_speed_mps * 3.6).toFixed(1)} km/h`} />
-          )}
-          {ride.effort_score !== null && (
-            <Kennzahl label="Effort-Score" value={`${Math.round(ride.effort_score)}`} />
-          )}
-          {ride.best_20min_w !== null && (
-            <Kennzahl label="Beste 20 min" value={`${Math.round(ride.best_20min_w)} W`} />
-          )}
-          {ride.normalized_power_w !== null && (
-            <Kennzahl label="Normalized Power" value={`${Math.round(ride.normalized_power_w)} W`} />
-          )}
-          {ride.best_20min_hr != null && (
-            <Kennzahl label="Beste 20 min HF" value={`${Math.round(ride.best_20min_hr)} bpm`} />
-          )}
-          {ride.new_gravel_m ? (
-            <Kennzahl label="Neuland" value={`🧭 ${Math.round(ride.new_gravel_m)} m`} />
-          ) : null}
-          <Kennzahl label="RPE" value={ride.rpe !== null ? `${ride.rpe}/10` : "—"} />
+      </Link>
+
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>
+            {ride.is_ebike ? "🔋 " : ""}
+            {ride.name ?? "Fahrt"}
+          </div>
+          <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
+            {new Date(ride.start_time).toLocaleString("de-DE", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}{" "}
+            · {(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km ·{" "}
+            {dauer(ride.duration_s)}
+          </div>
         </div>
-      </section>
+        {hmProKm !== null && (
+          <span className="sq-terrain">
+            ⛰ Terrain: {hmProKm >= 10 ? "hügelig" : "flach"} · {Math.round(hmProKm)} hm/km
+          </span>
+        )}
+      </div>
+
+      <div className="sq-analyse-grid">
+        <div className="sq-effort">
+          <div className="sq-effort-ring">
+            <div
+              className="track"
+              style={{
+                background: `conic-gradient(var(--color-accent) 0% ${effortAnteil(
+                  ride,
+                )}%, var(--color-accent-2-300) ${effortAnteil(ride)}% 100%)`,
+              }}
+            />
+            <div className="mitte">
+              <div style={{ fontFamily: "var(--font-heading)", fontSize: 40, lineHeight: 1 }}>
+                {ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}
+              </div>
+              <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>Effort-Score</div>
+            </div>
+          </div>
+          <div
+            style={{ fontSize: 13, color: "var(--color-accent-2-800)", textAlign: "center" }}
+          >
+            {effortWort(ride.effort_score)}
+          </div>
+        </div>
+
+        <div className="sq-metrics">
+          <Kennzahl label="Distanz" wert={`${(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km`} />
+          <Kennzahl label="Höhenmeter" wert={ride.ascent_m !== null ? `${Math.round(ride.ascent_m)} m` : "—"} />
+          <Kennzahl label="Dauer (brutto)" wert={dauer(ride.duration_s)} />
+          <Kennzahl
+            label="Netto-Schnitt"
+            wert={netto !== null ? `${netto.toFixed(1).replace(".", ",")} km/h` : "—"}
+          />
+          <Kennzahl
+            label="Beste 20 min"
+            wert={ride.best_20min_w !== null ? `${Math.round(ride.best_20min_w)} W` : "—"}
+          />
+          <Kennzahl
+            label="Normalisiert"
+            wert={
+              ride.normalized_power_w !== null ? `${Math.round(ride.normalized_power_w)} W` : "—"
+            }
+          />
+          <Kennzahl
+            label="Beste 20 min HF"
+            wert={ride.best_20min_hr != null ? `${Math.round(ride.best_20min_hr)} bpm` : "—"}
+          />
+          <Kennzahl
+            label="Spitze (5 s)"
+            wert={
+              ride.top_speed_mps !== null
+                ? `${(ride.top_speed_mps * 3.6).toFixed(1).replace(".", ",")} km/h`
+                : "—"
+            }
+          />
+          <Kennzahl
+            label="Neuland"
+            wert={ride.new_gravel_m ? `🧭 ${Math.round(ride.new_gravel_m)} m` : "—"}
+            akzent={Boolean(ride.new_gravel_m)}
+          />
+        </div>
+      </div>
+
+      <Kalibrierung ride={ride} />
+
+      {/* Karte, Höhenprofil und Kurven aus der gespeicherten Zeitreihe. */}
+      <RideTrackView ride={ride} />
 
       {Object.keys(ride.skill_points).length > 0 && (
-        <section className="card">
-          <h2>Skillpunkte dieser Fahrt (§12)</h2>
-          <div className="bars">
-            {SKILL_TREES.map((tree) => {
-              const value = ride.skill_points[tree.key] ?? 0;
-              const max = Math.max(1, ...SKILL_TREES.map((t) => ride.skill_points[t.key] ?? 0));
-              return (
-                <div className="bar-row" key={tree.key}>
-                  <span className="bar-label">
-                    {tree.icon} {tree.label}
-                  </span>
-                  <div className="bar-track">
-                    <div
-                      className="bar-fill bar-skill"
-                      style={{ width: `${(value / max) * 100}%` }}
-                    />
-                  </div>
-                  <span className="bar-value">{Math.round(value)}</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <div className="sq-panel">
+          <div className="sq-panel-title">Skillpunkte dieser Fahrt</div>
+          <SkillTree skills={ride.skill_points} title={false} />
+        </div>
       )}
 
-      {/* Karte (gefahrene Route, nach Watt/Tempo/Höhe/Puls einfärbbar) + Höhen-/
-          Watt-/Puls-Kurven + Coaching-Text aus der gespeicherten Zeitreihe.
-          Altfahrten ohne Track zeigen darin ehrlich nur den Hinweis — ihre
-          Punkte wurden nach dem Upload gelöscht (§3). */}
-      <RideTrackView ride={ride} />
+      <div
+        style={{
+          background: "var(--color-accent-100)",
+          border: "1.5px solid var(--color-accent-200)",
+          borderRadius: 18,
+          padding: 22,
+          boxShadow: "0 6px 14px rgba(0,0,0,.16)",
+        }}
+      >
+        <div
+          style={{ fontFamily: "var(--font-heading)", fontSize: 18, color: "var(--color-accent-800)" }}
+        >
+          Wie hart hat sich das angefühlt?
+        </div>
+        <div style={{ fontSize: 14, color: "var(--color-neutral-800)", marginTop: 4 }}>
+          1 = ganz locker, 10 = alles gegeben. Deine Antwort korrigiert die Schätzung über die
+          Zeit — GPS und Herzfrequenz sehen nicht alles.
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`sq-rpe${ride.rpe === n ? " active" : ""}`}
+              aria-pressed={ride.rpe === n}
+              onClick={() => void setRpe(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        {ride.rpe !== null && (
+          <div style={{ marginTop: 10, fontSize: 14, color: "var(--color-accent-700)" }}>
+            Gespeichert: {ride.rpe}/10. Ändern geht jederzeit.
+          </div>
+        )}
+      </div>
+
+      <button className="btn btn-ghost" onClick={() => navigate("/rides")}>
+        ← zurück zu den Fahrten
+      </button>
     </>
   );
 }
 
-function Kennzahl({ label, value }: { label: string; value: string }) {
+function Kennzahl({ label, wert, akzent }: { label: string; wert: string; akzent?: boolean }) {
   return (
-    <div className="kennzahl">
-      <span className="kennzahl-label">{label}</span>
-      <span className="kennzahl-value">{value}</span>
+    <div
+      className="sq-metric"
+      style={akzent ? { background: "var(--color-accent-100)" } : undefined}
+    >
+      <div className="sq-metric-label">{label}</div>
+      <div className="sq-metric-wert">{wert}</div>
     </div>
   );
+}
+
+// Der Kalibrierungs-Hinweis (§16): sagt, WIE sicher die Zahlen sind. Die
+// Spannen stehen so in PROJECT.md §8/§16 — Powermeter ~±2 %, GPS-only ±15–20 %;
+// mit Herzfrequenz dazwischen.
+function Kalibrierung({ ride }: { ride: Ride }) {
+  const gemessen = ride.score_source === "power";
+  const hf = ride.score_source === "hr";
+
+  const titel = gemessen
+    ? "Leistung gemessen"
+    : hf
+      ? "Leistung geschätzt aus der Herzfrequenz"
+      : "Leistung geschätzt aus Physik";
+  const text = gemessen
+    ? "Deine Fahrt trug echte Wattwerte. Das ist der Goldstandard — die Zahlen hier sind gemessen, nicht modelliert."
+    : hf
+      ? "Ohne Powermeter modellieren wir deine Watt aus Herzfrequenz, Steigung und Tempo. Gut für Trends, mit rund ±8 % Unschärfe."
+      : "Ohne Powermeter und ohne Herzfrequenz kommen die Watt allein aus Tempo, Steigung und Gewicht. Für die Steuerung reicht das, die Unschärfe liegt aber bei ±15–20 %.";
+  const guete = gemessen ? 100 : hf ? 62 : 30;
+  const marke = gemessen ? "gemessen" : hf ? "HF-basiert" : "GPS-basiert";
+
+  return (
+    <div className="sq-kalib">
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start", maxWidth: 620 }}>
+        <span className="sq-kalib-ic" aria-hidden>
+          {gemessen ? "⚡" : hf ? "❤️" : "🛰"}
+        </span>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>{titel}</div>
+          <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 4 }}>
+            {text}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
+            <span style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>Datengüte</span>
+            <div className="sq-bar-track" style={{ width: 180, height: 10 }}>
+              <div
+                className="sq-bar-fill"
+                style={{ width: `${guete}%`, background: "var(--color-accent-2-500)" }}
+              />
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "var(--color-accent-2-700)" }}>
+              {marke}
+            </span>
+          </div>
+        </div>
+      </div>
+      {!gemessen && (
+        <div style={{ fontSize: 13, color: "var(--color-neutral-600)", maxWidth: 260 }}>
+          Saddlequest liest, was in der Datei steht — koppeln musst du nichts. Zeichnet dein Gerät
+          Herzfrequenz oder Watt auf, kommen sie beim nächsten Upload automatisch mit.
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Der Effort-Score ist TSS-artig: 100 entspricht einer harten Stunde an der
+// Schwelle. Der Ring deckelt bei 100, damit eine 6-Stunden-Tour ihn nicht sprengt.
+function effortAnteil(ride: Ride): number {
+  if (ride.effort_score === null) return 0;
+  return Math.max(0, Math.min(100, ride.effort_score));
+}
+
+function effortWort(score: number | null): string {
+  if (score === null) return "Für diese Fahrt gibt es keinen Score.";
+  if (score >= 120) return "Sehr harte Einheit — plane Erholung ein.";
+  if (score >= 80) return "Harte, saubere Einheit — nah an deiner Schwelle.";
+  if (score >= 40) return "Solide Grundlage — genau das, was Form aufbaut.";
+  return "Lockere Einheit — Erholung zählt auch.";
+}
+
+function dauer(sekunden: number): string {
+  const stunden = Math.floor(sekunden / 3600);
+  const minuten = Math.round((sekunden % 3600) / 60);
+  return stunden > 0 ? `${stunden}:${String(minuten).padStart(2, "0")} h` : `${minuten} min`;
 }
