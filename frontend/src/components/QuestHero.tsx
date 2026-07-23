@@ -1,0 +1,46 @@
+// Die Tages-Quest als Hero (Spiegel Dashboard.dc.html / Quests.dc.html).
+//
+// ABWEICHUNG vom Entwurf: Dort heisst der Knopf „Quest annehmen". Annehmen
+// laesst sich hier nichts — eine Quest gilt als erledigt, wenn eine echte Fahrt
+// sie erfuellt (§10 „verifizierbar"), nicht per Klick. Ein Knopf, der so tut,
+// als koenne man sich zu etwas verpflichten, waere genau die Art Behauptung,
+// die §3 verbietet. Der Aufrufer gibt darum vor, wohin der Knopf fuehrt.
+
+import { Link } from "react-router-dom";
+import { QUEST_ICONS } from "../labels";
+import type { DailyQuest } from "../types";
+
+export default function QuestHero({
+  quest,
+  action,
+}: {
+  quest: DailyQuest;
+  action?: { label: string; to: string };
+}) {
+  return (
+    <div className="sq-questhero">
+      <div style={{ maxWidth: 640 }}>
+        <div className="sq-questhero-title">
+          {QUEST_ICONS[quest.quest_type] ?? "📜"} Heutige Quest · {quest.title}
+        </div>
+        <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>{quest.narrative}</div>
+        <div style={{ marginTop: 8, color: "var(--color-accent-700)", fontSize: 14 }}>
+          {quest.reason}
+        </div>
+        <details style={{ marginTop: 8 }}>
+          <summary style={{ cursor: "pointer", color: "var(--color-accent-700)", fontSize: 14 }}>
+            Was steckt dahinter?
+          </summary>
+          <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
+            {quest.workout}
+          </div>
+        </details>
+      </div>
+      {action && (
+        <Link className="btn btn-primary" to={action.to} style={{ whiteSpace: "nowrap" }}>
+          {action.label}
+        </Link>
+      )}
+    </div>
+  );
+}

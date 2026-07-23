@@ -1095,6 +1095,132 @@ th {
   gap: 2px;
 }
 
+/* — Spiegel-Dashboard (Spiegel Dashboard.dc.html) — */
+
+/* Kopfzeile: Name links, Form-Stufe rechts. */
+.sq-dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Figur links (feste Spalte), Werte rechts. Am Handy gestapelt. */
+.sq-dash-grid {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 28px;
+  align-items: stretch;
+}
+.sq-dash-figure {
+  background: var(--color-accent-100);
+  border-radius: 24px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04), 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+.sq-dash-values { display: flex; flex-direction: column; gap: 20px; }
+
+/* Der Ring um die Spiegel-Figur: aussen der Fortschritt als conic-gradient,
+   innen die Figur, unten das Level-Abzeichen. */
+.sq-mirror-ring { position: relative; width: 280px; height: 280px; max-width: 100%; }
+.sq-mirror-ring-track { position: absolute; inset: 0; border-radius: 999px; }
+.sq-mirror-ring-inner {
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px;
+  background: var(--color-accent-2-200);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+/* Die vorhandene Figur fuellt den Innenkreis, statt auf ihren 160 px zu beharren. */
+.sq-mirror-ring-inner .mirror-figure { flex: none; width: 92%; height: 92%; }
+.sq-mirror-level {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--color-accent);
+  color: #fff;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+  white-space: nowrap;
+}
+
+/* Kennzahlen-Streifen (Schwelle, W/kg, Schwellen-HF, Fahrten). */
+.sq-kennzahlen {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: var(--color-neutral-100);
+  border-radius: 16px;
+  font-size: 14px;
+}
+.sq-kennzahlen .sep { color: var(--color-neutral-400); }
+
+/* Karten-Reihe unter dem Cockpit (Fokus, spaeter Messstufe). */
+.sq-cardrow { display: flex; gap: 20px; align-items: stretch; flex-wrap: wrap; }
+.sq-panel {
+  flex: 1;
+  min-width: 280px;
+  background: var(--color-neutral-100);
+  border-radius: 20px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+}
+.sq-panel-title { font-family: var(--font-heading); font-size: 18px; }
+.sq-panel-sub { margin-top: 4px; color: var(--color-neutral-700); font-size: 14px; }
+
+/* Skill-Zweige: Label, Balken, Zahl. */
+.sq-skillgrid {
+  display: grid;
+  grid-template-columns: 96px 1fr 40px;
+  gap: 8px 12px;
+  align-items: center;
+  font-size: 14px;
+}
+.sq-skillgrid .zahl { text-align: right; }
+
+/* Tages-Quest als Hero. */
+.sq-questhero {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-accent-100);
+  border: 1.5px solid var(--color-accent-200);
+  border-radius: 20px;
+  padding: 22px 26px;
+  flex-wrap: wrap;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
+}
+.sq-questhero-title { font-family: var(--font-heading); font-size: 22px; color: var(--color-accent-800); }
+
+@media (max-width: 899px) {
+  .sq-dash-grid { grid-template-columns: 1fr; gap: 16px; }
+  .sq-dash-figure { padding: 20px; border-radius: 20px; }
+  .sq-mirror-ring { width: 210px; height: 210px; }
+  .sq-mirror-ring-inner { inset: 12px; }
+  .sq-mirror-level { font-size: 16px; padding: 4px 16px; }
+  .sq-skillgrid { grid-template-columns: 70px 1fr 32px; font-size: 12px; }
+  .sq-questhero { padding: 16px; border-radius: 16px; }
+  .sq-questhero-title { font-size: 17px; }
+  .sq-panel { padding: 16px 18px; border-radius: 16px; }
+}
+
 /* — Rechtliches (Impressum/Datenschutz/Kontakt): eine ruhige Lesespalte — */
 .sq-legal {
   max-width: 760px;
