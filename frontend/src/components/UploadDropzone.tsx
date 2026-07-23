@@ -95,23 +95,21 @@ export default function UploadDropzone({
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") inputRef.current?.click();
         }}
-        style={{
-          border: `2px dashed ${over ? "var(--color-accent)" : "var(--color-neutral-300)"}`,
-          background: over ? "var(--color-accent-100)" : "var(--color-neutral-100)",
-          borderRadius: 20,
-          padding: "28px 24px",
-          textAlign: "center",
-          cursor: "pointer",
-        }}
+        className={`sq-drop${over ? " over" : ""}`}
       >
-        <div style={{ fontSize: 28 }} aria-hidden>
-          📥
+        <div style={{ fontSize: 34 }} aria-hidden>
+          ⬆️
         </div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 18, marginTop: 6 }}>
-          Fahrten hierher ziehen
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 20, marginTop: 8 }}>
+          Dateien hierher ziehen
         </div>
-        <div style={{ fontSize: 14, color: "var(--color-neutral-600)", marginTop: 4 }}>
-          {hint ?? "GPX, FIT oder TCX — auch mehrere auf einmal."}
+        <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 4 }}>
+          {hint ?? "oder klicken, um vom Gerät zu wählen"}
+        </div>
+        <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 16 }}>
+          <span className="sq-fmt">.GPX</span>
+          <span className="sq-fmt">.FIT</span>
+          <span className="sq-fmt">.TCX</span>
         </div>
         <input
           ref={inputRef}
@@ -127,24 +125,26 @@ export default function UploadDropzone({
       </div>
 
       {queue.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Bereit zum Import</div>
           {queue.map((file) => (
-            <div
-              key={`${file.name}:${file.size}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                background: "var(--color-neutral-100)",
-                borderRadius: 14,
-                padding: "10px 14px",
-                fontSize: 14,
-              }}
-            >
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            <div key={`${file.name}:${file.size}`} className="sq-queue-row">
+              <span style={{ fontSize: 18 }} aria-hidden>
+                📄
+              </span>
+              <span
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  fontSize: 14,
+                  fontWeight: 600,
+                }}
+              >
                 {file.name}
               </span>
-              <span style={{ color: "var(--color-neutral-600)" }}>
+              <span style={{ fontSize: 13, color: "var(--color-accent-2-700)" }}>
                 {(file.size / 1024).toFixed(0)} KB
               </span>
               <button

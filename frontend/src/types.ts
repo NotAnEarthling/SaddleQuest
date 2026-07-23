@@ -50,6 +50,8 @@ export interface Ride {
   // Zeit in Bewegung [s]; null bei Fahrten von vor der Einführung.
   moving_time_s: number | null;
   distance_m: number;
+  // Summierte Höhenmeter; null ohne Höhendaten oder bei Bestandsfahrten.
+  ascent_m: number | null;
   // Höchstgeschwindigkeit [m/s], bestes 5-Sekunden-Mittel; null wie oben.
   top_speed_mps: number | null;
   best_5min_w: number | null;

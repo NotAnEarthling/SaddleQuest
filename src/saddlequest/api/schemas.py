@@ -126,6 +126,11 @@ class RideOut(BaseModel):
     #: null bei Fahrten von vor der Einführung: Ihre Datei ist gelöscht.
     moving_time_s: float | None
     distance_m: float
+    #: Summierte Höhenmeter der Fahrt (core/skills.total_ascent_m). null bei
+    #: Fahrten ohne Höhendaten und bei Bestandsfahrten von vor der Einführung.
+    #: Wird beim Upload berechnet und lag bisher ungenutzt in der DB — die
+    #: Fahrtenliste zeigt sie als eigene Spalte.
+    ascent_m: float | None
     #: Höchstgeschwindigkeit [m/s] als bestes 5-Sekunden-Mittel, nicht als roher
     #: Maximalwert (der wäre GPS-Rauschen). null wie oben.
     top_speed_mps: float | None
