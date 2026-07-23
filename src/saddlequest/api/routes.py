@@ -17,6 +17,7 @@ from .schemas import (
     FocusIn,
     HistoryOut,
     LoginIn,
+    PasswordResetIn,
     QuestsOut,
     RegisterIn,
     RideOut,
@@ -202,6 +203,25 @@ def logout(
             session.delete(row)
             session.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+@router.post("/auth/password-reset", status_code=204)
+def request_password_reset(payload: PasswordResetIn) -> None:
+    """„Passwort vergessen" (§17) — nimmt die Anfrage an, verschickt noch nichts.
+
+    Antwortet IMMER 204, auch wenn es die Adresse nicht gibt. Eine ehrliche
+    Fehlermeldung waere hier das Gegenteil von ehrlich: Sie machte das Formular
+    zum Konto-Verzeichnis, mit dem sich Adresse fuer Adresse pruefen liesse,
+    wer bei Saddlequest angemeldet ist.
+
+    Bewusst wird die Adresse auch NICHT protokolliert — ein Stub, der still
+    fremde E-Mail-Adressen in die Logs schreibt, waere schlimmer als keiner.
+    Sobald SMTP steht (Go-Live mit echter Domain), kommt hier das Token samt
+    Ablauf dazu; das Frontend sagt dem Nutzer bis dahin klar, dass noch nichts
+    unterwegs ist.
+    """
+    # payload wird absichtlich nicht ausgewertet, siehe Docstring.
+    _ = payload
 
 
 @router.get("/auth/me", response_model=UserOut)

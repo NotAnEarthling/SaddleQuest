@@ -66,6 +66,20 @@ class LoginIn(BaseModel):
     remember_me: bool = False
 
 
+class PasswordResetIn(BaseModel):
+    """„Passwort vergessen" (§17) — vorerst ein Stub.
+
+    Bewusst NUR die Adresse und keine Auskunft darüber, ob es sie gibt: Wer
+    hier eine Fehlermeldung „Konto unbekannt" bekäme, könnte das Formular als
+    Verzeichnis benutzen und reihenweise prüfen, wer angemeldet ist.
+
+    Versendet wird noch nichts — es gibt bis zum Go-Live mit echter Domain
+    keinen SMTP-Weg (siehe RegisterIn). Die Route nimmt die Anfrage an und
+    antwortet neutral; das Frontend sagt das dem Nutzer auch so."""
+
+    email: str = Field(min_length=3, max_length=254)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
