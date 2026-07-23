@@ -209,7 +209,13 @@ export default function Onboarding() {
               fontSize: 13,
             }}
           >
-            {status?.ftp_w != null && (
+            {/* Die Schwelle erst NACH der Einstufung zeigen (form_stufe gesetzt),
+                nicht die vorlaeufige Messung ab Fahrt 1 — sonst verwechselt man
+                den Vorschauwert mit dem endgueltigen. Auf dieser Seite ist
+                form_stufe bis zum Abschluss immer null, die Zahl erscheint also
+                erst auf dem Spiegel. Das Revier bleibt: es ist eine Beobachtung,
+                kein Rang. */}
+            {status?.form_stufe != null && status.ftp_w != null && (
               <span style={{ background: "var(--color-bg)", borderRadius: 999, padding: "6px 14px" }}>
                 ~{Math.round(status.ftp_w)} W Schwelle
               </span>
@@ -236,11 +242,6 @@ export default function Onboarding() {
                   } — dann steht dein Start-Charakter und die erste echte Quest wartet.`
                 : "Deine Prüfung ist durch."}
           </div>
-          {!status?.ftp_w && done > 0 && (
-            <div style={{ fontSize: 13, color: "var(--color-accent-2-800)", textAlign: "center" }}>
-              Für die Schwelle braucht es eine Fahrt mit mindestens 20 Minuten am Stück.
-            </div>
-          )}
         </div>
       </div>
     </>
