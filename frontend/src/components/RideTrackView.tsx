@@ -16,9 +16,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import * as api from "./api";
-import { metricColor, routeScaleStops } from "./theme";
-import type { Ride, Track } from "./types";
+import * as api from "../api";
+import { metricColor, routeScaleStops } from "../theme";
+import type { Ride, Track } from "../types";
 
 type MetricKey = "speed" | "ele" | "power" | "hr";
 

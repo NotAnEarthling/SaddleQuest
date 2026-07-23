@@ -67,6 +67,18 @@ export async function deleteAccount(): Promise<void> {
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
 }
 
+// „Passwort vergessen": Der Server antwortet IMMER gleich, egal ob es zu der
+// Adresse ein Konto gibt. Sonst waere das Formular ein Verzeichnis, mit dem
+// sich reihenweise pruefen liesse, wer hier angemeldet ist.
+export async function requestPasswordReset(email: string): Promise<void> {
+  const response = await fetch(`${BASE}/auth/password-reset`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+}
+
 // --- Eigene Daten (§15): alles an die Session gebunden, keine id in der URL ----
 // Nach dem Ownership-Umbau (b/c) laufen alle Nutzer-Routen ueber /me; die
 // Identitaet kommt aus dem Session-Cookie, nicht aus einem Pfad-Parameter.

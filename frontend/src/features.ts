@@ -1,0 +1,20 @@
+// Feature-Flags: Bereiche, die im Design schon stehen, fachlich aber noch nicht
+// entschieden sind (§21 „Offene Entscheidungen").
+//
+// Bewusst Konstanten statt Env-Variablen: So faellt der abgeschaltete Code beim
+// Build raus, statt als toter Zweig mitzureisen. Umschalten = eine Zeile hier.
+//
+// Stand 23.07.2026: alle drei aus. Die Design-Entwuerfe liefern Belohnungen und
+// Kosmetik zwar mit (dort default an, Messstufe default aus), aber im Backend
+// gibt es dafuer weder Modell noch Endpoint — und Nils will die drei Bereiche
+// erst noch durchsprechen. Bis dahin zeigt die Oberflaeche nichts davon, statt
+// Platzhalter zu behaupten, die es nicht gibt (§3 „ehrlicher Spiegel").
+
+// Verdienbare Belohnungen: Titel, Proviant, Truhen (§11).
+export const showRewards = false;
+
+// Ausdrucks-Oekonomie: Rahmen, Trikots, Abzeichen fuer den Spiegel (§11).
+export const showCosmetics = false;
+
+// Datenguete-/Messstufe als sichtbare Leiter GPS -> HF -> Watt (§7/§16).
+export const showSensors = false;

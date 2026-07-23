@@ -6,8 +6,8 @@
 //
 // Farben kommen aus theme.ts (zentrale Design-Tokens), nicht mehr als Literale.
 
-import type { Status } from "./types";
-import { figureColor, stufeColor, stufeColorFallback, stufeColorUnranked } from "./theme";
+import type { Status } from "../types";
+import { figureColor, stufeColor, stufeColorFallback, stufeColorUnranked } from "../theme";
 
 export default function MirrorFigure({ status }: { status: Status }) {
   const eingestuft = status.form_stufe !== null;

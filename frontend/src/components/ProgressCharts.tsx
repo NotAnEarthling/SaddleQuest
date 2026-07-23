@@ -13,9 +13,9 @@
 // Zeitraum ohne Messung hinweg wuerde Daten behaupten, die es nicht gibt.
 
 import { useCallback, useEffect, useState } from "react";
-import * as api from "./api";
-import { skillColor } from "./theme";
-import type { History, HistoryPoint, HistorySpan } from "./types";
+import * as api from "../api";
+import { skillColor } from "../theme";
+import type { History, HistoryPoint, HistorySpan } from "../types";
 
 const SPANS: { key: HistorySpan; label: string }[] = [
   { key: "weeks", label: "Wochen" },

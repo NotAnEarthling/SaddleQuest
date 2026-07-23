@@ -9,8 +9,16 @@
      Dunkel-Variante weiter unten (.sq-dark aus den Entwuerfen).
      ════════════════════════════════════════════════════════════════════ */
 
-  --color-bg: #e9dcc6;
-  --color-surface: #f5ead8;
+  /* Drei Ebenen, exakt wie in den Entwuerfen:
+       --color-page     die Seitenflaeche, auf der alles liegt (.sq-page)
+       --color-bg       die Panel-/Karten-Flaeche darauf (im Design `var(--color-bg)`)
+       --color-surface  die noch etwas tiefere Flaeche innerhalb eines Panels
+     Wichtig fuer 1:1-Uebernahme: Design-Markup schreibt `background:var(--color-bg)`
+     fuer Karten. Waeren bg und page vertauscht, saessen alle Karten auf der
+     dunkleren Creme-Flaeche statt auf der hellen. */
+  --color-page: #e9dcc6;
+  --color-bg: #f5ead8;
+  --color-surface: #ebddc5;
   --color-text: #201e1d;
   --color-accent: #6d92a3;
   --color-accent-2: #7a8a5e;
@@ -29,9 +37,12 @@
   --color-accent-100: #ecf1f2;
   --color-accent-200: #d9e3e5;
   --color-accent-300: #bccdd1;
+  --color-accent-400: #9db4bc;
+  --color-accent-500: #84a1ac;
   --color-accent-600: #5a7d8c;
   --color-accent-700: #47636f;
   --color-accent-800: #374d57;
+  --color-accent-900: #26363d;
 
   --color-accent-2-100: #f0fae1;
   --color-accent-2-200: #e1eecc;
@@ -54,8 +65,8 @@
   /* --- Kompatibilitaets-Aliase: die bestehenden App-Klassen nutzen diese
      Namen. Sie zeigen jetzt auf die Design-System-Tokens, damit die ganze
      App die neue Farbwelt uebernimmt, ohne jede Regel anzufassen. --- */
-  --bg: var(--color-bg);
-  --card: var(--color-surface);
+  --bg: var(--color-page);
+  --card: var(--color-bg);
   --card-edge: var(--color-divider);
   --text: var(--color-text);
   --muted: color-mix(in srgb, var(--color-text) 55%, transparent);
@@ -95,50 +106,44 @@
   font-family: var(--font-body);
 }
 
-/* --- Dunkel-Variante (aus den Entwuerfen, .sq-dark). Greift automatisch nach
-   Systemeinstellung; data-theme="light|dark" kann das spaeter uebersteuern
-   (Umschalter kommt mit dem Screen-Umbau). --- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --color-bg: #232c31;
-    --color-surface: #2c363c;
-    --color-text: #e8edf0;
-    --color-divider: color-mix(in srgb, #e8edf0 18%, transparent);
-    --color-neutral-100: #2c363c;
-    --color-neutral-200: #38444b;
-    --color-neutral-300: #4a5860;
-    --color-neutral-400: #62727b;
-    --color-neutral-500: #829199;
-    --color-neutral-600: #a7b3ba;
-    --color-neutral-700: #c6ced3;
-    --color-neutral-800: #e2e7ea;
-    --color-accent-100: #2f3f47;
-    --color-accent-200: #3a4d57;
-    --color-accent-800: #cfe0e6;
-    --color-accent-2-100: #25332a;
-    --color-accent-2-200: #2f4238;
-    --color-accent-2-300: #3c5447;
-    --color-accent-2-500: #7fae8f;
-    --color-accent-2-600: #8fc0a0;
-    --color-accent-2-700: #c3ddca;
-    --color-accent-2-800: #dcebdf;
-    --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
-  }
-}
-
-:root[data-theme="dark"] {
+/* --- Dunkel-Variante: woertlich die `.sq-dark`-Blocks aus den Entwuerfen.
+   Die Klasse setzt hooks/useTheme.tsx ans <html> — eine Entscheidung fuer die
+   ganze App, nicht je Screen. Bewusst KEIN prefers-color-scheme mehr: der
+   Provider liest die Systemeinstellung einmal als Startwert, danach gilt die
+   Wahl des Nutzers aus dem localStorage. Zwei Mechanismen nebeneinander
+   haetten sich sonst gegenseitig ueberstimmt. --- */
+.sq-dark {
+  color-scheme: dark;
+  --color-page: #171d21;
   --color-bg: #232c31;
   --color-surface: #2c363c;
   --color-text: #e8edf0;
   --color-divider: color-mix(in srgb, #e8edf0 18%, transparent);
+  --color-neutral-100: #2c363c;
+  --color-neutral-200: #38444b;
+  --color-neutral-300: #4a5860;
+  --color-neutral-400: #62727b;
+  --color-neutral-500: #829199;
+  --color-neutral-600: #a7b3ba;
+  --color-neutral-700: #c6ced3;
+  --color-neutral-800: #e2e7ea;
   --color-accent-100: #2f3f47;
   --color-accent-200: #3a4d57;
   --color-accent-800: #cfe0e6;
   --color-accent-2-100: #25332a;
+  --color-accent-2-200: #2f4238;
+  --color-accent-2-300: #3c5447;
+  --color-accent-2-500: #7fae8f;
+  --color-accent-2-600: #8fc0a0;
+  --color-accent-2-700: #c3ddca;
   --color-accent-2-800: #dcebdf;
+  --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
+
+/* Die Seitenflaeche traegt `--color-page` (siehe Token-Block oben); das
+   bestehende `body { background: var(--bg) }` weiter unten zieht sie darueber,
+   weil `--bg` auf `--color-page` zeigt. */
 
 /* Ueberschriften in der Headline-Schrift des Design-Systems. */
 h1,
@@ -713,7 +718,7 @@ th {
   max-width: 640px;
   margin: 0 auto;
   padding: 0.55rem 1rem;
-  background: rgba(20, 22, 31, 0.95);
+  background: color-mix(in srgb, var(--color-bg) 95%, transparent);
   border-bottom: 1px solid var(--card-edge);
   backdrop-filter: blur(6px);
 }
@@ -758,3 +763,406 @@ th {
 .profil { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0 0 0.8rem; }
 .profil dt { color: var(--muted); }
 .profil dd { margin: 0; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DESIGN-SYSTEM — Komponenten-Klassen, 1:1 aus den Claude-Design-Entwuerfen
+   (design/*.dc.html + design/_ds/organic-…/styles.css).
+
+   Zwei Herkuenfte, bewusst getrennt gehalten:
+     .btn/.input/.tag/.table/.seg/.card-*  aus dem Design-System „organic"
+     .sq-*                                 aus den Saddlequest-Screens obendrauf
+
+   Die Entwuerfe schreiben ihre Werte grossteils als inline-styles auf Tokens.
+   Uebernommen sind hier nur die Dinge, die dort als KLASSE stehen — alles
+   andere bleibt im jeweiligen Screen, damit diese Datei nicht zum Abladeplatz
+   fuer Einzelfaelle wird.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* — Buttons — */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 10px 18px;
+  border-radius: 999px;
+}
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-secondary { border-color: var(--color-divider); }
+.btn-secondary:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.btn-ghost { color: var(--color-accent); background: none; padding-inline: 6px; }
+.btn-ghost:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.btn-block { width: 100%; }
+
+/* Der leichte 3D-Effekt der Entwuerfe: eine harte Kante nach unten plus
+   weicher Schatten, der beim Druecken zusammenfaellt. */
+.btn.btn-primary {
+  background: var(--color-accent);
+  color: #fff;
+  box-shadow: 0 4px 0 var(--color-accent-800), 0 6px 12px rgba(0, 0, 0, 0.22);
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+.btn.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--color-accent-800), 0 8px 16px rgba(0, 0, 0, 0.24);
+}
+.btn.btn-primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-accent-800), 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+.btn.btn-primary:disabled { transform: none; box-shadow: none; }
+
+/* — Formularfelder — */
+.sq-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-neutral-300);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  padding: 13px 16px;
+  border-radius: 14px;
+}
+.sq-input:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+.sq-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+/* — Segmented control (Anmelden/Registrieren, Zeitraum-Wahl) — */
+.sq-seg {
+  display: flex;
+  gap: 4px;
+  background: var(--color-neutral-100);
+  border-radius: 999px;
+  padding: 4px;
+}
+.sq-seg-opt {
+  flex: 1;
+  text-align: center;
+  padding: 10px;
+  border-radius: 999px;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  color: var(--color-neutral-600);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+.sq-seg-opt.active { background: var(--color-accent); color: #fff; }
+
+/* — Balken (XP, Form, Mana, Skills) — */
+.sq-bar-track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--color-neutral-200);
+  overflow: hidden;
+}
+.sq-bar-fill { height: 100%; border-radius: 999px; }
+
+/* — Navigation — */
+.sq-nav-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--color-neutral-700);
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: none;
+  text-align: left;
+  display: block;
+}
+.sq-nav-pill.active { background: var(--color-accent); color: #fff; }
+/* Waehrend der Aufnahmepruefung ist der Rest gesperrt (§7). */
+.sq-nav-pill.locked { color: var(--color-neutral-500); cursor: default; }
+
+/* — Fokus-Wahl (§12) — */
+.sq-focus-pill {
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 15px;
+  border: 1.5px solid var(--color-neutral-300);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--color-neutral-300);
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+.sq-focus-pill:hover { transform: translateY(-1px); }
+.sq-focus-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-neutral-300); }
+.sq-focus-pill.active {
+  background: var(--color-accent);
+  color: #fff;
+  border-color: var(--color-accent);
+  box-shadow: 0 3px 0 var(--color-accent-800);
+}
+
+/* — Schritt-Marke der Aufnahmepruefung — */
+.sq-step {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-size: 16px;
+  flex: none;
+}
+.sq-step-done { background: var(--color-accent); color: #fff; }
+.sq-step-open {
+  background: var(--color-accent-200);
+  color: var(--color-accent-800);
+  border: 2px dashed var(--color-accent);
+}
+
+/* — Karten mit der weichen Erhebung der Entwuerfe — */
+.sq-card3d { box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16); }
+
+/* — Spiegel-Figur: die SVG-Striche als Klassen, damit .sq-dark sie mitdreht — */
+.sq-figure-wheel { fill: none; stroke: var(--color-neutral-500); stroke-width: 7; }
+.sq-figure-frame {
+  fill: none;
+  stroke: var(--color-accent-2-700);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sq-figure-rider {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── App-Schale: Sidebar am Desktop, Hamburger-Overlay am Handy ──────────── */
+
+.sq-shell { min-height: 100vh; background: var(--color-page); }
+.sq-shell-inner { display: flex; align-items: stretch; min-height: 100vh; }
+
+.sq-sidebar {
+  width: 236px;
+  flex: none;
+  background: var(--color-neutral-100);
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  border-right: 1px solid var(--color-neutral-200);
+}
+.sq-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-size: 21px;
+  color: var(--color-accent);
+  padding: 0 8px;
+  text-decoration: none;
+}
+.sq-nav { display: flex; flex-direction: column; gap: 4px; }
+.sq-sidebar-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 8px;
+  color: var(--color-neutral-600);
+  font-size: 14px;
+}
+
+.sq-content { flex: 1; min-width: 0; background: var(--color-bg); }
+.sq-main { padding: 32px; display: flex; flex-direction: column; gap: 24px; }
+
+/* Runder Umschalter oben rechts — im Entwurf auf jedem Screen, hier global. */
+.sq-theme-toggle {
+  cursor: pointer;
+  border: 1.5px solid var(--color-neutral-300);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 15px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sq-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: conic-gradient(var(--color-accent), var(--color-accent-2-500));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #fff;
+  font-family: var(--font-heading);
+}
+
+/* Die Kopfleiste des Inhaltsbereichs (Avatar + Theme-Schalter). */
+.sq-content-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 20px 32px;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+/* Handy-Kopfleiste — am Desktop unsichtbar. */
+.sq-topbar { display: none; }
+.sq-hamburger {
+  cursor: pointer;
+  border: 1.5px solid var(--color-neutral-300);
+  background: var(--color-bg);
+  color: var(--color-text);
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  padding: 0;
+}
+.sq-navdrop {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 64px;
+  z-index: 50;
+  background: var(--color-bg);
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 8px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* — Aufnahmepruefung (Onboarding.dc.html): zwei Spalten, am Handy gestapelt — */
+.sq-onboarding-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  align-items: center;
+}
+@media (max-width: 899px) {
+  .sq-onboarding-grid { grid-template-columns: 1fr; gap: 20px; }
+  /* Am Handy steht die Einstufung oben — sie ist die Belohnung fuers Hochladen. */
+  .sq-onboarding-grid > :last-child { order: -1; }
+}
+
+/* — Landingpage (Landing.dc.html) — */
+.sq-landing {
+  min-height: 100vh;
+  background: var(--color-page);
+  font-family: var(--font-body);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+}
+.sq-landing-row {
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 26px 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sq-landing-grid {
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 30px 40px 64px;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 56px;
+  align-items: center;
+}
+.sq-landing-claim { font-family: var(--font-heading); font-size: 52px; line-height: 1.05; margin: 0; }
+.sq-feat-ic {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--color-accent-100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+}
+.sq-auth-card {
+  background: var(--color-bg);
+  border-radius: 26px;
+  box-shadow: var(--shadow-lg);
+  padding: 32px;
+}
+
+/* Der Entwurf ist ein festes 1180-px-Raster. Am Handy wird daraus eine Spalte,
+   die Anmeldemaske wandert nach oben — sie ist der Zweck der Seite. */
+@media (max-width: 899px) {
+  .sq-landing-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding: 20px 20px 40px;
+  }
+  .sq-landing-grid > .sq-auth-card { order: -1; }
+  .sq-landing-row { padding: 18px 20px; }
+  .sq-landing-claim { font-size: 34px; }
+}
+
+/* Unterhalb dieser Breite wird die Sidebar zum Hamburger-Overlay. Der Entwurf
+   zeigt Web- und Handy-Ansicht nebeneinander; hier ist es eine Ansicht. */
+@media (max-width: 899px) {
+  .sq-shell-inner { display: block; }
+  .sq-sidebar { display: none; }
+  .sq-topbar {
+    position: relative;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: 42px 1fr 42px;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--color-neutral-200);
+    background: var(--color-bg);
+  }
+  .sq-topbar-brand {
+    grid-column: 2;
+    text-align: center;
+    font-family: var(--font-heading);
+    font-size: 19px;
+    color: var(--color-accent);
+  }
+  .sq-content-head { display: none; }
+  .sq-main { padding: 20px; gap: 16px; }
+}
