@@ -89,6 +89,10 @@ export default function AppShell() {
             <button type="button" className="btn btn-ghost" onClick={() => void logout()}>
               Abmelden
             </button>
+            {/* Impressum muss von jeder Seite aus erreichbar sein. */}
+            <NavLink to="/impressum" style={{ fontSize: 13 }}>
+              Impressum &amp; Datenschutz
+            </NavLink>
           </div>
         </aside>
 

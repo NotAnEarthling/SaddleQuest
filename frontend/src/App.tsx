@@ -24,6 +24,7 @@ import Onboarding from "./pages/Onboarding";
 import Profil from "./pages/Profil";
 import Progression from "./pages/Progression";
 import Quests from "./pages/Quests";
+import Rechtliches from "./pages/Rechtliches";
 import RideAnalysis from "./pages/RideAnalysis";
 import Rides from "./pages/Rides";
 
@@ -36,6 +37,11 @@ export default function App() {
             <Route element={<PublicOnly />}>
               <Route path="/" element={<Landing />} />
             </Route>
+
+            {/* Impressum und Datenschutz muessen ohne Anmeldung erreichbar
+                sein — darum ausserhalb beider Guards, nicht unter PublicOnly
+                (Angemeldete sollen ebenfalls hinkommen). */}
+            <Route path="/impressum" element={<Rechtliches />} />
 
             <Route element={<RequireAuth />}>
               <Route path="/onboarding" element={<Onboarding />} />

@@ -1,16 +1,23 @@
 // Landingpage (/) — Kurzerklaerung + kombinierte Anmelde-/Registriermaske.
 // Uebernommen aus design/Landing.dc.html.
 //
-// EINE Abweichung vom Entwurf, bewusst und noetig: Der Entwurf fragt beim
-// Registrieren nur Heldenname, E-Mail und Passwort ab. Die API braucht aber
-// zusaetzlich Nutzername, Gewicht, Radgewicht, Radtyp, Geschlecht und
-// Geburtsjahr (types.ts RegisterPayload) — und PROJECT.md §16 nennt das Gewicht
-// ausdruecklich Pflichtfeld, weil es der groesste Hebel im Watt-Modell ist.
-// Darum ist das Registrieren zweistufig: Schritt 1 ist exakt der Entwurf,
-// Schritt 2 holt den Steckbrief nach. Der Entwurf bleibt der erste Eindruck,
-// ohne dass die Physik auf Annahmen laufen muss.
+// Zwei Festlegungen, die vom Entwurf abweichen:
+//
+// 1. Heldenname UND Nutzername waeren doppelt gemoppelt — entschieden am
+//    23.07.2026: Es gibt nur noch den Benutzernamen, er ist zugleich der
+//    Anzeigename. Das Backend hat weiterhin beide Felder (`username` fuers
+//    Anmelden, `name` fuers Anzeigen); wir schicken schlicht denselben Wert.
+//    Preis dieser Vereinfachung: `username` laesst nur Buchstaben, Zahlen,
+//    - und _ zu (api/schemas.py), Leerzeichen und Umlaute fallen damit weg.
+//
+// 2. Das Registrieren ist zweistufig. Der Entwurf fragt Gewicht, Geschlecht
+//    und Geburtsjahr nicht ab, die API braucht sie aber — und PROJECT.md §16
+//    nennt das Gewicht ausdruecklich Pflichtfeld, weil es der groesste Hebel
+//    im Watt-Modell ist. Schritt 1 ist der Entwurf, Schritt 2 holt den
+//    Steckbrief nach, damit die Physik nicht auf Annahmen laufen muss.
 
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import * as api from "../api";
 import { useAuth } from "../hooks/useAuth";
 import { SKILL_TREES } from "../labels";
@@ -25,9 +32,11 @@ export default function Landing() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
+  // „Eingeloggt bleiben" ist im Entwurf vorbelegt (state.rememberMe = true).
+  const [remember, setRemember] = useState(true);
 
   // Schritt 1 des Registrierens haelt seine Werte, bis Schritt 2 abschickt.
-  const [draft, setDraft] = useState({ name: "", email: "", password: "" });
+  const [draft, setDraft] = useState({ username: "", email: "", password: "" });
 
   const isLogin = mode === "login";
 
@@ -47,9 +56,9 @@ export default function Landing() {
       await login({
         identifier: String(data.get("identifier")),
         password: String(data.get("password")),
-        // Der Entwurf hat kein „angemeldet bleiben"-Haekchen. Wir bleiben bei
-        // dem Verhalten, das die App vorher hatte (Haekchen war vorbelegt).
-        remember_me: true,
+        // Steuert serverseitig, ob es ein dauerhaftes Cookie gibt oder nur
+        // eines bis zum Schliessen des Browsers (api/routes.py _issue_session).
+        remember_me: remember,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -62,7 +71,7 @@ export default function Landing() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setDraft({
-      name: String(data.get("name")),
+      username: String(data.get("username")).trim(),
       email: String(data.get("email")),
       password: String(data.get("password")),
     });
@@ -80,8 +89,10 @@ export default function Landing() {
       await register({
         email: draft.email,
         password: draft.password,
-        name: draft.name,
-        username: String(data.get("username")),
+        // Ein Name, zwei Felder: `username` meldet an, `name` steht in der
+        // Oberflaeche. Beide bekommen denselben Wert (siehe Kopfkommentar).
+        username: draft.username,
+        name: draft.username,
         rider_weight_kg: Number(data.get("rider_weight_kg")),
         bike_weight_kg: Number(data.get("bike_weight_kg")),
         bike_type: String(data.get("bike_type")),
@@ -246,11 +257,42 @@ export default function Landing() {
                     placeholder="••••••••"
                   />
                 </Field>
-                <div style={{ textAlign: "right", marginTop: -4 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
+                    marginTop: -2,
+                    alignItems: "flex-start",
+                  }}
+                >
+                  <label className="sq-check">
+                    <input
+                      type="checkbox"
+                      name="remember_me"
+                      checked={remember}
+                      onChange={(event) => setRemember(event.target.checked)}
+                    />
+                    <span className="box" aria-hidden>
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="#fff"
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </span>
+                    <span>Eingeloggt bleiben</span>
+                  </label>
                   <button
                     type="button"
                     className="btn btn-ghost"
-                    style={{ fontSize: 13 }}
+                    style={{ fontSize: 13, padding: 0 }}
                     onClick={() => setForgot(true)}
                   >
                     Passwort vergessen?
@@ -277,16 +319,24 @@ export default function Landing() {
               onSubmit={handleCredentials}
               style={{ display: "flex", flexDirection: "column", gap: 14 }}
             >
-              <Field label="Heldenname">
+              <Field label="Benutzername">
                 <input
                   className="sq-input"
-                  name="name"
+                  name="username"
                   type="text"
                   required
-                  maxLength={80}
-                  defaultValue={draft.name}
+                  minLength={3}
+                  maxLength={40}
+                  pattern="[A-Za-z0-9_\-]+"
+                  autoComplete="username"
+                  defaultValue={draft.username}
                   placeholder="z. B. Nils"
+                  title="Buchstaben, Zahlen, Bindestrich und Unterstrich"
                 />
+                <span className="field-hint">
+                  Damit meldest du dich an — und so steht dein Name in der App. Buchstaben,
+                  Zahlen, <code>-</code> und <code>_</code>.
+                </span>
               </Field>
               <Field label="E-Mail">
                 <input
@@ -330,16 +380,6 @@ export default function Landing() {
                 größte Hebel; Alter und Geschlecht zählen ausschließlich für die faire Einstufung,
                 nie fürs Leistungsmodell.
               </div>
-              <Field label="Nutzername">
-                <input
-                  className="sq-input"
-                  name="username"
-                  required
-                  minLength={3}
-                  maxLength={40}
-                  autoComplete="username"
-                />
-              </Field>
               <Field label="Dein Gewicht (kg)">
                 <input
                   className="sq-input"
@@ -426,9 +466,9 @@ export default function Landing() {
         >
           <span>© 2026 Saddlequest</span>
           <div style={{ display: "flex", gap: 20 }}>
-            <a href="#auth">Datenschutz</a>
-            <a href="#auth">Impressum</a>
-            <a href="#auth">Kontakt</a>
+            <Link to="/impressum#datenschutz">Datenschutz</Link>
+            <Link to="/impressum">Impressum</Link>
+            <Link to="/impressum#kontakt">Kontakt</Link>
           </div>
         </div>
       </div>
