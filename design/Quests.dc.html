@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/styles.css">
+<script src="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/_ds_bundle.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-heading: "Space Grotesk", "Figtree", system-ui, sans-serif;
+    --font-body: "Figtree", system-ui, sans-serif;
+    --color-accent:      #6d92a3;
+    --color-accent-100:  #ecf1f2;
+    --color-accent-200:  #d9e3e5;
+    --color-accent-300:  #bccdd1;
+    --color-accent-600:  #5a7d8c;
+    --color-accent-700:  #47636f;
+    --color-accent-800:  #374d57;
+  }
+  body { margin:0; background:#e9dcc6; }
+  h1, [style*="font-heading"] { letter-spacing:-0.02em; }
+  .sq-page { background:#e9dcc6; }
+  .sq-bar-track { height:14px; border-radius:999px; background:var(--color-neutral-200); overflow:hidden; }
+  .sq-bar-fill { height:100%; border-radius:999px; }
+  .sq-nav-pill { padding:8px 16px; border-radius:999px; font-family:var(--font-body); font-weight:600; font-size:15px; color:var(--color-neutral-700); text-decoration:none; cursor:pointer; }
+  .sq-nav-pill.active { background:var(--color-accent); color:#fff; }
+  .sq-card3d { box-shadow:0 6px 14px rgba(0,0,0,.16); }
+  .btn.btn-primary { box-shadow:0 4px 0 var(--color-accent-800), 0 6px 12px rgba(0,0,0,.22); transition:transform .06s ease, box-shadow .06s ease; }
+  .btn.btn-primary:hover { transform:translateY(-1px); box-shadow:0 5px 0 var(--color-accent-800), 0 8px 16px rgba(0,0,0,.24); }
+  .btn.btn-primary:active { transform:translateY(3px); box-shadow:0 1px 0 var(--color-accent-800), 0 2px 5px rgba(0,0,0,.2); }
+  .sq-dark.sq-page { background:#171d21; }
+  .sq-dark {
+    --color-bg:          #232c31;
+    --color-text:        #e8edf0;
+    --color-neutral-100: #2c363c;
+    --color-neutral-200: #38444b;
+    --color-neutral-300: #4a5860;
+    --color-neutral-400: #62727b;
+    --color-neutral-500: #829199;
+    --color-neutral-600: #a7b3ba;
+    --color-neutral-700: #c6ced3;
+    --color-neutral-800: #e2e7ea;
+    --color-accent-100:  #2f3f47;
+    --color-accent-200:  #3a4d57;
+    --color-accent-2-100:#25332a;
+    --color-accent-2-200:#2f4238;
+    --color-accent-2-300:#3c5447;
+    --color-accent-2-500:#7fae8f;
+    --color-accent-2-600:#8fc0a0;
+    --color-accent-2-700:#c3ddca;
+    --color-accent-2-800:#dcebdf;
+    --color-accent-800:#cfe0e6;
+    --shadow-lg:0 24px 60px rgba(0,0,0,.5);
+    --shadow-md:0 8px 22px rgba(0,0,0,.45);
+  }
+</style>
+</helmet>
+
+<section class="sq-page {{ rootClass }}" style="display:flex; flex-direction:column; gap:40px; padding:56px; font-family:var(--font-body); color:var(--color-text);">
+
+  <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:24px; max-width:1120px; flex-wrap:wrap;">
+    <div>
+      <h1 style="font-family:var(--font-heading); font-size:34px; margin:0; color:var(--color-text);">Quests</h1>
+      <div style="margin-top:6px; color:var(--color-neutral-700); font-size:16px;">Tages- & Wochen-Quests · gleicher Stil wie das Spiegel-Dashboard · Hell/Dunkel.</div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button onClick="{{ toggleMana }}" style="cursor:pointer; border:1.5px solid var(--color-accent-2-300); background:var(--color-accent-2-100); color:var(--color-accent-2-800); font-family:var(--font-body); font-weight:600; font-size:15px; padding:10px 18px; border-radius:999px;">{{ manaLabel }}</button>
+      <button onClick="{{ toggleTheme }}" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); font-family:var(--font-body); font-weight:600; font-size:15px; padding:10px 18px; border-radius:999px;">{{ themeLabel }}</button>
+    </div>
+  </div>
+
+  <!-- WEB -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Web-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Quest-Board</span>
+    </div>
+
+    <div style="width:1120px; background:var(--color-bg); border-radius:28px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <div style="display:flex; align-items:stretch;">
+        <aside style="width:236px; flex:none; background:var(--color-neutral-100); padding:28px 20px; display:flex; flex-direction:column; gap:24px; border-right:1px solid var(--color-neutral-200);">
+          <div style="display:flex; align-items:center; gap:10px; font-family:var(--font-heading); font-size:21px; color:var(--color-accent); padding:0 8px;"><span>🚴</span> Saddlequest</div>
+          <nav style="display:flex; flex-direction:column; gap:4px;">
+            <a class="sq-nav-pill">Spiegel</a>
+            <a class="sq-nav-pill active">Quests</a>
+            <a class="sq-nav-pill">Analyse</a>
+            <a class="sq-nav-pill">Fahrten</a>
+            <a class="sq-nav-pill">Profil</a>
+            <a class="sq-nav-pill">Einstellungen</a>
+          </nav>
+          <span style="margin-top:auto; color:var(--color-neutral-600); font-size:14px; padding:0 8px;">Abmelden</span>
+        </aside>
+
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; justify-content:flex-end; gap:16px; padding:20px 32px; border-bottom:1px solid var(--color-neutral-200);">
+            <span style="width:44px; height:44px; border-radius:999px; background:conic-gradient(var(--color-accent), var(--color-accent-2-500)); display:flex; align-items:center; justify-content:center; font-size:18px; color:#fff; font-family:var(--font-heading);">N</span>
+          </div>
+
+          <div style="padding:32px; display:flex; flex-direction:column; gap:24px;">
+            <div>
+              <div style="font-family:var(--font-heading); font-size:26px;">Deine Quests</div>
+              <div style="color:var(--color-neutral-700); margin-top:4px;">Getarnter Trainingsplan — angepasst an Revier, Form und Mana.</div>
+            </div>
+
+            <!-- Tages-Quest Hero -->
+            <sc-if value="{{ manaOk }}" hint-placeholder-val="{{ true }}">
+            <div style="background:var(--color-accent-100); border:1.5px solid var(--color-accent-200); border-radius:20px; padding:26px; display:flex; gap:24px; justify-content:space-between; align-items:center; flex-wrap:wrap;" class="sq-card3d">
+              <div style="max-width:640px;">
+                <span style="display:inline-block; background:var(--color-accent); color:#fff; font-size:12px; font-weight:700; padding:4px 12px; border-radius:999px; letter-spacing:.04em;">TAGES-QUEST</span>
+                <div style="font-family:var(--font-heading); font-size:24px; color:var(--color-accent-800); margin-top:10px;">⚔️ Der Hügel-Boss</div>
+                <div style="margin-top:6px; color:var(--color-neutral-800);">Vier Anläufe von je vier Minuten am Anstieg, nah an deiner Schwelle. Der Berg ruft — schüttel den Rost ab.</div>
+                <div style="margin-top:12px; display:flex; gap:18px; flex-wrap:wrap; font-size:14px; color:var(--color-neutral-700);">
+                  <span>⏱️ ~48 Min</span><span>🎯 4×4 Min @ 218 W</span><span>✦ Mana-Kosten: mittel</span><span>+120 XP</span>
+                </div>
+              </div>
+              <a class="btn btn-primary" style="white-space:nowrap;">Quest annehmen</a>
+            </div>
+            </sc-if>
+            <sc-if value="{{ overtrain }}" hint-placeholder-val="{{ false }}">
+            <div style="background:var(--color-neutral-100); border:1.5px solid var(--color-neutral-300); border-radius:20px; padding:26px; display:flex; gap:24px; justify-content:space-between; align-items:center; flex-wrap:wrap;" class="sq-card3d" data-comment-anchor="overtrain-gate-web">
+              <div style="max-width:640px;">
+                <span style="display:inline-block; background:var(--color-neutral-600); color:#fff; font-size:12px; font-weight:700; padding:4px 12px; border-radius:999px; letter-spacing:.04em;">RUHE-GEBOT</span>
+                <div style="font-family:var(--font-heading); font-size:24px; margin-top:10px;">🛌️ Regenerationstag</div>
+                <div style="margin-top:6px; color:var(--color-neutral-800);">Dein Mana ist auf <b>24 %</b> gefallen — zu niedrig für harte Intervalle. Der Hügel-Boss ist heute gesperrt; echte Stärke wächst in der Erholung.</div>
+                <div style="margin-top:12px; display:flex; gap:18px; flex-wrap:wrap; font-size:14px; color:var(--color-neutral-700);">
+                  <span>🔒 Boss gesperrt</span><span>✦ Mana lädt: +≈12 %/Tag</span><span>Nur leichte Fahrten erlaubt</span>
+                </div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <a class="btn btn-primary">Ruhefahrt · 30 Min Zone 1</a>
+                <span style="text-align:center; font-size:13px; color:var(--color-neutral-500);">oder heute ganz pausieren</span>
+              </div>
+            </div>
+            </sc-if>
+
+            <!-- Wochen-Quests -->
+            <div>
+              <div style="font-weight:700; font-size:15px; margin-bottom:12px;">Diese Woche <span style="color:var(--color-neutral-600); font-weight:500;">— 2 von 4 erledigt</span></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:18px;" class="sq-card3d">
+                  <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-family:var(--font-heading); font-size:17px;">Ausdauer-Marsch</span><span style="font-size:12px; color:var(--color-accent-2-700); font-weight:700;">✓ erledigt</span></div>
+                  <div style="color:var(--color-neutral-700); font-size:14px; margin-top:6px;">90 Min ruhige Grundlage, Zone 2.</div>
+                  <div class="sq-bar-track" style="height:9px; margin-top:12px;"><div class="sq-bar-fill" style="width:100%; background:var(--color-accent-2-500);"></div></div>
+                </div>
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:18px;" class="sq-card3d">
+                  <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-family:var(--font-heading); font-size:17px;">Sprint-Duell</span><span style="font-size:12px; color:var(--color-accent-2-700); font-weight:700;">✓ erledigt</span></div>
+                  <div style="color:var(--color-neutral-700); font-size:14px; margin-top:6px;">6× 20-Sekunden-Antritte.</div>
+                  <div class="sq-bar-track" style="height:9px; margin-top:12px;"><div class="sq-bar-fill" style="width:100%; background:var(--color-accent-2-500);"></div></div>
+                </div>
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:18px;" class="sq-card3d">
+                  <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-family:var(--font-heading); font-size:17px;">Der Hügel-Boss</span><span style="font-size:12px; color:var(--color-accent-700); font-weight:700;">heute</span></div>
+                  <div style="color:var(--color-neutral-700); font-size:14px; margin-top:6px;">4×4 Min am Anstieg.</div>
+                  <div class="sq-bar-track" style="height:9px; margin-top:12px;"><div class="sq-bar-fill" style="width:0%; background:var(--color-accent);"></div></div>
+                </div>
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:18px;" class="sq-card3d">
+                  <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-family:var(--font-heading); font-size:17px;">Langstrecken-Epos</span><span style="font-size:12px; color:var(--color-neutral-500); font-weight:700;">offen</span></div>
+                  <div style="color:var(--color-neutral-700); font-size:14px; margin-top:6px;">Eine lange Tour am Wochenende.</div>
+                  <div class="sq-bar-track" style="height:9px; margin-top:12px;"><div class="sq-bar-fill" style="width:0%; background:var(--color-accent);"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kampagne -->
+            <div data-comment-anchor="campaign-web">
+              <div style="font-weight:700; font-size:15px; margin-bottom:12px;">Kampagne <span style="color:var(--color-neutral-600); font-weight:500;">— Saison der Berge · Kapitel 2 von 4</span></div>
+              <div style="background:var(--color-accent-2-100); border-radius:18px; padding:22px; display:flex; gap:14px; flex-wrap:wrap;" class="sq-card3d">
+                <div style="flex:1; min-width:180px; background:var(--color-bg); border-radius:14px; padding:16px; opacity:.9;">
+                  <div style="font-size:12px; font-weight:700; color:var(--color-accent-2-700);">KAP. 1 · ✓ ABGESCHLOSSEN</div>
+                  <div style="font-family:var(--font-heading); font-size:17px; margin-top:6px;">Grundlage legen</div>
+                  <div style="font-size:13px; color:var(--color-neutral-600); margin-top:4px;">6 Stunden Zone 2 gesammelt.</div>
+                </div>
+                <div style="flex:1; min-width:180px; background:var(--color-bg); border:1.5px solid var(--color-accent); border-radius:14px; padding:16px;">
+                  <div style="font-size:12px; font-weight:700; color:var(--color-accent-800);">KAP. 2 · LÄUFT</div>
+                  <div style="font-family:var(--font-heading); font-size:17px; margin-top:6px; color:var(--color-accent-800);">Höhenluft</div>
+                  <div style="font-size:13px; color:var(--color-neutral-700); margin-top:4px;">3 von 5 Boss-Anstiegen bezwungen.</div>
+                  <div class="sq-bar-track" style="height:9px; margin-top:10px;"><div class="sq-bar-fill" style="width:60%; background:var(--color-accent);"></div></div>
+                </div>
+                <div style="flex:1; min-width:180px; background:var(--color-bg); border-radius:14px; padding:16px; opacity:.62;">
+                  <div style="font-size:12px; font-weight:700; color:var(--color-neutral-500);">KAP. 3 · 🔒 GESPERRT</div>
+                  <div style="font-family:var(--font-heading); font-size:17px; margin-top:6px;">Der Königspass</div>
+                  <div style="font-size:13px; color:var(--color-neutral-600); margin-top:4px;">Schließe Kapitel 2 ab, um zu öffnen.</div>
+                </div>
+                <div style="flex:1; min-width:180px; background:var(--color-bg); border-radius:14px; padding:16px; opacity:.62;">
+                  <div style="font-size:12px; font-weight:700; color:var(--color-neutral-500);">FINALE · 🔒</div>
+                  <div style="font-family:var(--font-heading); font-size:17px; margin-top:6px;">Gipfelsturm</div>
+                  <div style="font-size:13px; color:var(--color-neutral-600); margin-top:4px;">Titel-Belohnung: „Bergkönig“.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Adaptive Vorschläge -->
+            <div style="background:var(--color-accent-2-100); border-radius:18px; padding:22px;" class="sq-card3d">
+              <div style="font-weight:700; font-size:15px; color:var(--color-accent-2-800);">✦ Adaptiver Vorschlag</div>
+              <div style="color:var(--color-neutral-800); font-size:14px; margin-top:6px;">Dein Mana ist gefüllt und dein Revier ist hügelig — heute ist der beste Tag für den Hügel-Boss. Fühlst du dich müde, tausche gegen den Ausdauer-Marsch.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HANDY -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent-2-600); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Handy-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Quest-Board mit ausklappbarem Menü</span>
+    </div>
+
+    <div style="width:390px; background:var(--color-bg); border-radius:32px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <div style="position:relative; z-index:5;">
+        <div style="display:grid; grid-template-columns:42px 1fr 42px; align-items:center; padding:16px 20px; border-bottom:1px solid var(--color-neutral-200);">
+          <button onClick="{{ toggleNav }}" aria-label="Menü" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px;">{{ navIcon }}</button>
+          <span style="grid-column:2; text-align:center; font-family:var(--font-heading); font-size:19px; color:var(--color-accent);">Quests</span>
+        </div>
+        <div style="display:{{ navDisplay }}; position:absolute; left:16px; right:16px; top:64px; z-index:50; background:var(--color-bg); border:1px solid var(--color-neutral-200); border-radius:16px; box-shadow:var(--shadow-md); padding:8px; flex-direction:column; gap:2px;">
+          <a class="sq-nav-pill" style="display:block;">Spiegel</a>
+          <a class="sq-nav-pill active" style="display:block;">Quests</a>
+          <a class="sq-nav-pill" style="display:block;">Analyse</a>
+          <a class="sq-nav-pill" style="display:block;">Fahrten</a>
+          <a class="sq-nav-pill" style="display:block;">Profil</a>
+          <a class="sq-nav-pill" style="display:block; color:var(--color-neutral-600);">Abmelden</a>
+        </div>
+      </div>
+
+      <div style="padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
+        <sc-if value="{{ manaOk }}" hint-placeholder-val="{{ true }}">
+        <div style="background:var(--color-accent-100); border:1.5px solid var(--color-accent-200); border-radius:16px; padding:16px;" class="sq-card3d">
+          <span style="display:inline-block; background:var(--color-accent); color:#fff; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px;">TAGES-QUEST</span>
+          <div style="font-family:var(--font-heading); font-size:17px; color:var(--color-accent-800); margin-top:8px;">⚔️ Der Hügel-Boss</div>
+          <div style="margin-top:4px; font-size:13px; color:var(--color-neutral-800);">4×4 Min am Anstieg nahe deiner Schwelle. ~48 Min · +120 XP.</div>
+          <a class="btn btn-primary btn-block" style="margin-top:12px;">Quest annehmen</a>
+        </div>
+        </sc-if>
+        <sc-if value="{{ overtrain }}" hint-placeholder-val="{{ false }}">
+        <div style="background:var(--color-neutral-100); border:1.5px solid var(--color-neutral-300); border-radius:16px; padding:16px;" class="sq-card3d" data-comment-anchor="overtrain-gate-mobile">
+          <span style="display:inline-block; background:var(--color-neutral-600); color:#fff; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px;">RUHE-GEBOT</span>
+          <div style="font-family:var(--font-heading); font-size:17px; margin-top:8px;">🛌️ Regenerationstag</div>
+          <div style="margin-top:4px; font-size:13px; color:var(--color-neutral-800);">Mana 24 % — zu niedrig. Boss gesperrt, heute zählt nur Erholung.</div>
+          <a class="btn btn-primary btn-block" style="margin-top:12px;">Ruhefahrt · 30 Min Zone 1</a>
+        </div>
+        </sc-if>
+
+        <div style="font-weight:700; font-size:13px;">Diese Woche · 2/4</div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:var(--color-neutral-100); border-radius:14px; padding:12px;" class="sq-card3d"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Ausdauer-Marsch</span><span style="font-size:11px; color:var(--color-accent-2-700); font-weight:700;">✓</span></div><div class="sq-bar-track" style="height:7px; margin-top:8px;"><div class="sq-bar-fill" style="width:100%; background:var(--color-accent-2-500);"></div></div></div>
+          <div style="background:var(--color-neutral-100); border-radius:14px; padding:12px;" class="sq-card3d"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Sprint-Duell</span><span style="font-size:11px; color:var(--color-accent-2-700); font-weight:700;">✓</span></div><div class="sq-bar-track" style="height:7px; margin-top:8px;"><div class="sq-bar-fill" style="width:100%; background:var(--color-accent-2-500);"></div></div></div>
+          <div style="background:var(--color-neutral-100); border-radius:14px; padding:12px;" class="sq-card3d"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Der Hügel-Boss</span><span style="font-size:11px; color:var(--color-accent-700); font-weight:700;">heute</span></div><div class="sq-bar-track" style="height:7px; margin-top:8px;"><div class="sq-bar-fill" style="width:0%; background:var(--color-accent);"></div></div></div>
+          <div style="background:var(--color-neutral-100); border-radius:14px; padding:12px;" class="sq-card3d"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Langstrecken-Epos</span><span style="font-size:11px; color:var(--color-neutral-500); font-weight:700;">offen</span></div><div class="sq-bar-track" style="height:7px; margin-top:8px;"><div class="sq-bar-fill" style="width:0%; background:var(--color-accent);"></div></div></div>
+        </div>
+
+        <div style="font-weight:700; font-size:13px;">Kampagne · Saison der Berge</div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="background:var(--color-bg); border:1px solid var(--color-neutral-200); border-radius:12px; padding:11px; opacity:.9;"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Kap. 1 · Grundlage</span><span style="font-size:11px; color:var(--color-accent-2-700); font-weight:700;">✓</span></div></div>
+          <div style="background:var(--color-accent-100); border:1.5px solid var(--color-accent); border-radius:12px; padding:11px;"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px; color:var(--color-accent-800);">Kap. 2 · Höhenluft</span><span style="font-size:11px; color:var(--color-accent-800); font-weight:700;">3/5</span></div><div class="sq-bar-track" style="height:7px; margin-top:8px;"><div class="sq-bar-fill" style="width:60%; background:var(--color-accent);"></div></div></div>
+          <div style="background:var(--color-bg); border:1px solid var(--color-neutral-200); border-radius:12px; padding:11px; opacity:.6;"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Kap. 3 · Königspass</span><span style="font-size:11px; color:var(--color-neutral-500);">🔒</span></div></div>
+          <div style="background:var(--color-bg); border:1px solid var(--color-neutral-200); border-radius:12px; padding:11px; opacity:.6;"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Finale · Gipfelsturm</span><span style="font-size:11px; color:var(--color-neutral-500);">🔒</span></div></div>
+        </div>
+
+        <div style="background:var(--color-accent-2-100); border-radius:14px; padding:14px;" class="sq-card3d">
+          <div style="font-weight:700; font-size:13px; color:var(--color-accent-2-800);">✦ Adaptiver Vorschlag</div>
+          <div style="font-size:12px; color:var(--color-neutral-800); margin-top:4px;">Mana gefüllt, Revier hügelig — heute ist der Tag für den Boss.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { dark: false, navOpen: false, manaLow: false };
+  renderVals() {
+    const dark = this.state.dark;
+    return {
+      rootClass: dark ? "sq-dark" : "",
+      themeLabel: dark ? "☀️ Helles Design" : "🌙 Dunkles Design",
+      toggleTheme: () => this.setState(s => ({ dark: !s.dark })),
+      navIcon: this.state.navOpen ? "✕" : "☰",
+      navDisplay: this.state.navOpen ? "flex" : "none",
+      toggleNav: () => this.setState(s => ({ navOpen: !s.navOpen })),
+      manaOk: !this.state.manaLow,
+      overtrain: this.state.manaLow,
+      manaLabel: this.state.manaLow ? "✦ Mana: niedrig (24 %)" : "✦ Mana: hoch (72 %)",
+      toggleMana: () => this.setState(s => ({ manaLow: !s.manaLow })),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/styles.css">
+<script src="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/_ds_bundle.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-heading: "Space Grotesk", "Figtree", system-ui, sans-serif;
+    --font-body: "Figtree", system-ui, sans-serif;
+    --color-accent:      #6d92a3;
+    --color-accent-100:  #ecf1f2;
+    --color-accent-200:  #d9e3e5;
+    --color-accent-300:  #bccdd1;
+    --color-accent-600:  #5a7d8c;
+    --color-accent-700:  #47636f;
+    --color-accent-800:  #374d57;
+  }
+  body { margin:0; background:#e9dcc6; }
+  h1, [style*="font-heading"] { letter-spacing:-0.02em; }
+  a { color:var(--color-accent-700); }
+  a:hover { color:var(--color-accent-800); }
+  .sq-page { background:#e9dcc6; }
+  .sq-nav-pill { padding:8px 16px; border-radius:999px; font-family:var(--font-body); font-weight:600; font-size:15px; color:var(--color-neutral-700); text-decoration:none; cursor:pointer; }
+  .sq-nav-pill.active { background:var(--color-accent); color:#fff; }
+  .sq-card3d { box-shadow:0 6px 14px rgba(0,0,0,.16); }
+  .sq-drop { border:2px dashed var(--color-accent-300); background:var(--color-accent-100); border-radius:20px; padding:34px; text-align:center; transition:border-color .12s ease, background .12s ease; cursor:pointer; }
+  .sq-drop:hover { border-color:var(--color-accent); background:var(--color-accent-200); }
+  .sq-fmt { font-family:var(--font-heading); font-size:12px; font-weight:700; letter-spacing:.04em; padding:5px 12px; border-radius:999px; background:var(--color-bg); color:var(--color-accent-800); border:1.5px solid var(--color-accent-200); }
+  .sq-ride { display:grid; grid-template-columns:1fr 110px 100px 90px 130px; gap:14px; align-items:center; padding:16px 18px; border-radius:16px; background:var(--color-neutral-100); text-decoration:none; color:var(--color-text); }
+  .sq-ride:hover { background:var(--color-accent-100); }
+  .btn.btn-primary { box-shadow:0 4px 0 var(--color-accent-800), 0 6px 12px rgba(0,0,0,.22); transition:transform .06s ease, box-shadow .06s ease; }
+  .btn.btn-primary:hover { transform:translateY(-1px); box-shadow:0 5px 0 var(--color-accent-800), 0 8px 16px rgba(0,0,0,.24); }
+  .btn.btn-primary:active { transform:translateY(3px); box-shadow:0 1px 0 var(--color-accent-800), 0 2px 5px rgba(0,0,0,.2); }
+  .sq-dark.sq-page { background:#171d21; }
+  .sq-dark {
+    --color-bg:          #232c31;
+    --color-text:        #e8edf0;
+    --color-neutral-100: #2c363c;
+    --color-neutral-200: #38444b;
+    --color-neutral-300: #4a5860;
+    --color-neutral-400: #62727b;
+    --color-neutral-500: #829199;
+    --color-neutral-600: #a7b3ba;
+    --color-neutral-700: #c6ced3;
+    --color-neutral-800: #e2e7ea;
+    --color-accent-100:  #2f3f47;
+    --color-accent-200:  #3a4d57;
+    --color-accent-2-100:#25332a;
+    --color-accent-2-200:#2f4238;
+    --color-accent-2-300:#3c5447;
+    --color-accent-2-500:#7fae8f;
+    --color-accent-2-600:#8fc0a0;
+    --color-accent-2-700:#c3ddca;
+    --color-accent-2-800:#dcebdf;
+    --color-accent-800:#cfe0e6;
+    --shadow-lg:0 24px 60px rgba(0,0,0,.5);
+    --shadow-md:0 8px 22px rgba(0,0,0,.45);
+  }
+</style>
+</helmet>
+
+<section class="sq-page {{ rootClass }}" style="display:flex; flex-direction:column; gap:40px; padding:56px; font-family:var(--font-body); color:var(--color-text);">
+
+  <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:24px; max-width:1120px; flex-wrap:wrap;">
+    <div>
+      <h1 style="font-family:var(--font-heading); font-size:34px; margin:0; color:var(--color-text);">Fahrten</h1>
+      <div style="margin-top:6px; color:var(--color-neutral-700); font-size:16px;">Fahrten hochladen (GPX · FIT · TCX) & Verlauf · gleicher Stil · Hell/Dunkel.</div>
+    </div>
+    <button onClick="{{ toggleTheme }}" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); font-family:var(--font-body); font-weight:600; font-size:15px; padding:10px 18px; border-radius:999px;">{{ themeLabel }}</button>
+  </div>
+
+  <!-- WEB -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Web-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Upload & Fahrtenverlauf</span>
+    </div>
+
+    <div style="width:1120px; background:var(--color-bg); border-radius:28px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <div style="display:flex; align-items:stretch;">
+        <aside style="width:236px; flex:none; background:var(--color-neutral-100); padding:28px 20px; display:flex; flex-direction:column; gap:24px; border-right:1px solid var(--color-neutral-200);">
+          <div style="display:flex; align-items:center; gap:10px; font-family:var(--font-heading); font-size:21px; color:var(--color-accent); padding:0 8px;"><span>🚴</span> Saddlequest</div>
+          <nav style="display:flex; flex-direction:column; gap:4px;">
+            <a class="sq-nav-pill">Spiegel</a>
+            <a class="sq-nav-pill">Quests</a>
+            <a class="sq-nav-pill">Analyse</a>
+            <a class="sq-nav-pill active">Fahrten</a>
+            <a class="sq-nav-pill">Profil</a>
+            <a class="sq-nav-pill">Einstellungen</a>
+          </nav>
+          <span style="margin-top:auto; color:var(--color-neutral-600); font-size:14px; padding:0 8px;">Abmelden</span>
+        </aside>
+
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; justify-content:flex-end; gap:16px; padding:20px 32px; border-bottom:1px solid var(--color-neutral-200);">
+            <span style="width:44px; height:44px; border-radius:999px; background:conic-gradient(var(--color-accent), var(--color-accent-2-500)); display:flex; align-items:center; justify-content:center; font-size:18px; color:#fff; font-family:var(--font-heading);">N</span>
+          </div>
+
+          <div style="padding:32px; display:flex; flex-direction:column; gap:24px;">
+            <div>
+              <div style="font-family:var(--font-heading); font-size:26px;">Fahrt hochladen</div>
+              <div style="color:var(--color-neutral-700); margin-top:4px;">Lade deine Aufzeichnung hoch — wir lesen Strecke, Höhenprofil und Leistung aus und verwandeln sie in XP.</div>
+            </div>
+
+            <div class="sq-drop" onClick="{{ openPickerW }}" onDrop="{{ onDrop }}" onDragOver="{{ onDragOver }}" data-comment-anchor="upload-web">
+              <div style="font-size:34px;">⬆️</div>
+              <div style="font-family:var(--font-heading); font-size:20px; margin-top:8px;">Dateien hierher ziehen</div>
+              <div style="color:var(--color-neutral-700); font-size:14px; margin-top:4px;">oder klicken, um vom Gerät zu wählen</div>
+              <div style="display:flex; gap:8px; justify-content:center; margin-top:16px;">
+                <span class="sq-fmt">.GPX</span><span class="sq-fmt">.FIT</span><span class="sq-fmt">.TCX</span>
+              </div>
+              <input type="file" accept=".gpx,.fit,.tcx" multiple onChange="{{ onFiles }}" ref="{{ fileRefW }}" style="display:none;">
+            </div>
+
+            <sc-if value="{{ hasFiles }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex; flex-direction:column; gap:10px;" data-comment-anchor="queue-web">
+              <div style="font-weight:700; font-size:15px;">Bereit zum Import</div>
+              <sc-for list="{{ files }}" as="f" hint-placeholder-count="0">
+                <div style="display:flex; align-items:center; gap:12px; background:var(--color-accent-2-100); border-radius:14px; padding:12px 16px;">
+                  <span style="font-size:18px;">📄</span>
+                  <span style="flex:1; font-size:14px; font-weight:600;">{{ f.name }}</span>
+                  <span style="font-size:13px; color:var(--color-accent-2-700);">{{ f.status }}</span>
+                </div>
+              </sc-for>
+              <a class="btn btn-primary" style="align-self:flex-start; margin-top:4px;" onClick="{{ importAll }}">{{ importLabel }}</a>
+            </div>
+            </sc-if>
+
+            <div>
+              <div style="font-weight:700; font-size:15px; margin-bottom:12px;">Deine Fahrten <span style="color:var(--color-neutral-600); font-weight:500;">— zuletzt aufgezeichnet</span></div>
+              <div style="display:grid; grid-template-columns:1fr 110px 100px 90px 130px; gap:14px; padding:0 18px 8px; font-size:12px; color:var(--color-neutral-600); font-weight:700; letter-spacing:.03em;">
+                <span>FAHRT</span><span>DISTANZ</span><span>HÖHE</span><span>EFFORT</span><span>QUEST</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <a class="sq-ride sq-card3d">
+                  <div><div style="font-family:var(--font-heading); font-size:16px;">Anstiegs-Runde am Deister</div><div style="font-size:13px; color:var(--color-neutral-600);">Heute · 14:32 · GPX</div></div>
+                  <span style="font-family:var(--font-heading);">42,8 km</span><span style="font-family:var(--font-heading);">612 m</span><span style="font-family:var(--font-heading); color:var(--color-accent);">82</span>
+                  <span style="font-size:12px; color:var(--color-accent-2-700); font-weight:700;">✓ Hügel-Boss</span>
+                </a>
+                <a class="sq-ride sq-card3d">
+                  <div><div style="font-family:var(--font-heading); font-size:16px;">Feierabend-Grundlage</div><div style="font-size:13px; color:var(--color-neutral-600);">Gestern · 18:05 · FIT</div></div>
+                  <span style="font-family:var(--font-heading);">31,2 km</span><span style="font-family:var(--font-heading);">180 m</span><span style="font-family:var(--font-heading); color:var(--color-accent);">54</span>
+                  <span style="font-size:12px; color:var(--color-accent-2-700); font-weight:700;">✓ Ausdauer-Marsch</span>
+                </a>
+                <a class="sq-ride sq-card3d">
+                  <div><div style="font-family:var(--font-heading); font-size:16px;">Sprint-Intervalle Radweg</div><div style="font-size:13px; color:var(--color-neutral-600);">Mo · 07:12 · TCX</div></div>
+                  <span style="font-family:var(--font-heading);">24,6 km</span><span style="font-family:var(--font-heading);">95 m</span><span style="font-family:var(--font-heading); color:var(--color-accent);">67</span>
+                  <span style="font-size:12px; color:var(--color-accent-2-700); font-weight:700;">✓ Sprint-Duell</span>
+                </a>
+                <a class="sq-ride sq-card3d">
+                  <div><div style="font-family:var(--font-heading); font-size:16px;">Lange Tour ins Umland</div><div style="font-size:13px; color:var(--color-neutral-600);">So · 09:40 · GPX</div></div>
+                  <span style="font-family:var(--font-heading);">88,4 km</span><span style="font-family:var(--font-heading);">740 m</span><span style="font-family:var(--font-heading); color:var(--color-accent);">91</span>
+                  <span style="font-size:12px; color:var(--color-neutral-500); font-weight:700;">frei gefahren</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HANDY -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent-2-600); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Handy-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Upload & Verlauf mit ausklappbarem Menü</span>
+    </div>
+
+    <div style="width:390px; background:var(--color-bg); border-radius:32px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <div style="position:relative; z-index:5;">
+        <div style="display:grid; grid-template-columns:42px 1fr 42px; align-items:center; padding:16px 20px; border-bottom:1px solid var(--color-neutral-200);">
+          <button onClick="{{ toggleNav }}" aria-label="Menü" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px;">{{ navIcon }}</button>
+          <span style="grid-column:2; text-align:center; font-family:var(--font-heading); font-size:19px; color:var(--color-accent);">Fahrten</span>
+        </div>
+        <div style="display:{{ navDisplay }}; position:absolute; left:16px; right:16px; top:64px; z-index:50; background:var(--color-bg); border:1px solid var(--color-neutral-200); border-radius:16px; box-shadow:var(--shadow-md); padding:8px; flex-direction:column; gap:2px;">
+          <a class="sq-nav-pill" style="display:block;">Spiegel</a>
+          <a class="sq-nav-pill" style="display:block;">Quests</a>
+          <a class="sq-nav-pill" style="display:block;">Analyse</a>
+          <a class="sq-nav-pill active" style="display:block;">Fahrten</a>
+          <a class="sq-nav-pill" style="display:block;">Profil</a>
+          <a class="sq-nav-pill" style="display:block; color:var(--color-neutral-600);">Abmelden</a>
+        </div>
+      </div>
+
+      <div style="padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
+        <div class="sq-drop" style="padding:22px;" onClick="{{ openPickerM }}" data-comment-anchor="upload-mobile">
+          <div style="font-size:26px;">⬆️</div>
+          <div style="font-family:var(--font-heading); font-size:16px; margin-top:6px;">Fahrt hochladen</div>
+          <div style="display:flex; gap:6px; justify-content:center; margin-top:12px;">
+            <span class="sq-fmt" style="font-size:11px; padding:4px 10px;">.GPX</span><span class="sq-fmt" style="font-size:11px; padding:4px 10px;">.FIT</span><span class="sq-fmt" style="font-size:11px; padding:4px 10px;">.TCX</span>
+          </div>
+          <input type="file" accept=".gpx,.fit,.tcx" multiple onChange="{{ onFiles }}" ref="{{ fileRefM }}" style="display:none;">
+        </div>
+
+        <sc-if value="{{ hasFiles }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex; flex-direction:column; gap:8px;" data-comment-anchor="queue-mobile">
+          <div style="font-weight:700; font-size:13px;">Bereit zum Import</div>
+          <sc-for list="{{ files }}" as="f" hint-placeholder-count="0">
+            <div style="display:flex; align-items:center; gap:10px; background:var(--color-accent-2-100); border-radius:12px; padding:10px 12px; font-size:13px;"><span>📄</span><span style="flex:1; font-weight:600;">{{ f.name }}</span><span style="font-size:12px; color:var(--color-accent-2-700);">{{ f.status }}</span></div>
+          </sc-for>
+          <a class="btn btn-primary btn-block" onClick="{{ importAll }}">{{ importLabel }}</a>
+        </div>
+        </sc-if>
+
+        <div style="font-weight:700; font-size:13px;">Deine Fahrten</div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <a class="sq-card3d" style="background:var(--color-neutral-100); border-radius:14px; padding:12px; text-decoration:none; color:var(--color-text);"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Anstiegs-Runde am Deister</span><span style="font-family:var(--font-heading); color:var(--color-accent); font-size:14px;">82</span></div><div style="font-size:12px; color:var(--color-neutral-600); margin-top:3px;">Heute · 42,8 km · 612 m · GPX</div></a>
+          <a class="sq-card3d" style="background:var(--color-neutral-100); border-radius:14px; padding:12px; text-decoration:none; color:var(--color-text);"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Feierabend-Grundlage</span><span style="font-family:var(--font-heading); color:var(--color-accent); font-size:14px;">54</span></div><div style="font-size:12px; color:var(--color-neutral-600); margin-top:3px;">Gestern · 31,2 km · 180 m · FIT</div></a>
+          <a class="sq-card3d" style="background:var(--color-neutral-100); border-radius:14px; padding:12px; text-decoration:none; color:var(--color-text);"><div style="display:flex; justify-content:space-between;"><span style="font-family:var(--font-heading); font-size:14px;">Sprint-Intervalle Radweg</span><span style="font-family:var(--font-heading); color:var(--color-accent); font-size:14px;">67</span></div><div style="font-size:12px; color:var(--color-neutral-600); margin-top:3px;">Mo · 24,6 km · 95 m · TCX</div></a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { dark: false, navOpen: false, files: [] };
+  fileRefW = React.createRef();
+  fileRefM = React.createRef();
+
+  addFiles(fileList) {
+    const names = Array.from(fileList || []).map(f => ({ name: f.name, status: "bereit" }));
+    if (names.length) this.setState(s => ({ files: [...s.files, ...names] }));
+  }
+
+  renderVals() {
+    const dark = this.state.dark;
+    const files = this.state.files;
+    return {
+      rootClass: dark ? "sq-dark" : "",
+      themeLabel: dark ? "☀️ Helles Design" : "🌙 Dunkles Design",
+      toggleTheme: () => this.setState(s => ({ dark: !s.dark })),
+      navIcon: this.state.navOpen ? "✕" : "☰",
+      navDisplay: this.state.navOpen ? "flex" : "none",
+      toggleNav: () => this.setState(s => ({ navOpen: !s.navOpen })),
+      fileRefW: this.fileRefW,
+      fileRefM: this.fileRefM,
+      openPickerW: () => this.fileRefW.current && this.fileRefW.current.click(),
+      openPickerM: () => this.fileRefM.current && this.fileRefM.current.click(),
+      onFiles: (e) => this.addFiles(e.target.files),
+      onDrop: (e) => { e.preventDefault(); this.addFiles(e.dataTransfer.files); },
+      onDragOver: (e) => e.preventDefault(),
+      files,
+      hasFiles: files.length > 0,
+      importLabel: files.length > 1 ? `${files.length} Fahrten importieren` : "Fahrt importieren",
+      importAll: () => this.setState({ files: [] }),
+    };
+  }
+}
+</script>
+</body>
+</html>

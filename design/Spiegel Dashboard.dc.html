@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/styles.css">
+<script src="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/_ds_bundle.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-heading: "Space Grotesk", "Figtree", system-ui, sans-serif;
+    --font-body: "Figtree", system-ui, sans-serif;
+    --color-accent:      #6d92a3;
+    --color-accent-100:  #ecf1f2;
+    --color-accent-200:  #d9e3e5;
+    --color-accent-300:  #bccdd1;
+    --color-accent-600:  #5a7d8c;
+    --color-accent-700:  #47636f;
+    --color-accent-800:  #374d57;
+  }
+  body { margin:0; background:#e9dcc6; }
+  h1, [style*="font-heading"] { letter-spacing:-0.02em; }
+  .sq-page { background:#e9dcc6; }
+  .sq-bar-track { height:14px; border-radius:999px; background:var(--color-neutral-200); overflow:hidden; }
+  .sq-bar-fill { height:100%; border-radius:999px; }
+  .sq-nav-pill { padding:8px 16px; border-radius:999px; font-family:var(--font-body); font-weight:600; font-size:15px; color:var(--color-neutral-700); text-decoration:none; cursor:pointer; }
+  .sq-nav-pill.active { background:var(--color-accent); color:#fff; }
+  .sq-reward { display:flex; gap:12px; align-items:center; padding:14px; border-radius:16px; background:var(--color-neutral-100); box-shadow:0 6px 14px rgba(0,0,0,.16); }
+  .sq-reward.locked { opacity:.6; box-shadow:none; border:1.5px dashed var(--color-neutral-300); background:var(--color-bg); }
+  .sq-reward-ic { width:44px; height:44px; flex:none; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:20px; background:var(--color-accent-100); }
+  .sq-focus-pill { padding:12px 20px; border-radius:999px; font-family:var(--font-body); font-weight:600; font-size:15px; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); cursor:pointer; box-shadow:0 3px 0 var(--color-neutral-300); transition:transform .06s ease, box-shadow .06s ease; }
+  .sq-focus-pill:hover { transform:translateY(-1px); }
+  .sq-focus-pill:active { transform:translateY(2px); box-shadow:0 1px 0 var(--color-neutral-300); }
+  .sq-focus-pill.active { background:var(--color-accent); color:#fff; border-color:var(--color-accent); box-shadow:0 3px 0 var(--color-accent-800); }
+  .sq-sensor-step { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--color-neutral-200); background:var(--color-bg); }
+  .sq-sensor-step.now { border-color:var(--color-accent); background:var(--color-accent-100); }
+  .sq-sensor-step.locked { opacity:.62; }
+  .sq-sensor-dot { width:34px; height:34px; flex:none; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:16px; background:var(--color-neutral-200); color:var(--color-neutral-700); }
+  .sq-sensor-step.now .sq-sensor-dot { background:var(--color-accent); color:#fff; }
+  .sq-figure-wheel { fill:none; stroke:var(--color-neutral-500); stroke-width:7; }
+  .sq-figure-frame { fill:none; stroke:var(--color-accent-2-700); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
+  .sq-figure-rider { fill:none; stroke:var(--color-accent); stroke-width:11; stroke-linecap:round; stroke-linejoin:round; }
+  /* leichter 3D-Effekt für alle Buttons */
+  .btn.btn-primary { box-shadow:0 4px 0 var(--color-accent-800), 0 6px 12px rgba(0,0,0,.22); transition:transform .06s ease, box-shadow .06s ease; }
+  .btn.btn-primary:hover { transform:translateY(-1px); box-shadow:0 5px 0 var(--color-accent-800), 0 8px 16px rgba(0,0,0,.24); }
+  .btn.btn-primary:active { transform:translateY(3px); box-shadow:0 1px 0 var(--color-accent-800), 0 2px 5px rgba(0,0,0,.2); }
+  /* dunkles Theme */
+  .sq-dark.sq-page { background:#171d21; }
+  .sq-dark {
+    --color-bg:          #232c31;
+    --color-text:        #e8edf0;
+    --color-neutral-100: #2c363c;
+    --color-neutral-200: #38444b;
+    --color-neutral-300: #4a5860;
+    --color-neutral-400: #62727b;
+    --color-neutral-500: #829199;
+    --color-neutral-600: #a7b3ba;
+    --color-neutral-700: #c6ced3;
+    --color-neutral-800: #e2e7ea;
+    --color-accent-100:  #2f3f47;
+    --color-accent-200:  #3a4d57;
+    --color-accent-2-100:#25332a;
+    --color-accent-2-200:#2f4238;
+    --color-accent-2-300:#3c5447;
+    --color-accent-2-500:#7fae8f;
+    --color-accent-2-600:#8fc0a0;
+    --color-accent-2-700:#c3ddca;
+    --color-accent-2-800:#dcebdf;
+    --color-accent-800:#cfe0e6;
+    --shadow-lg:0 24px 60px rgba(0,0,0,.5);
+    --shadow-md:0 8px 22px rgba(0,0,0,.45);
+  }
+</style>
+</helmet>
+
+<section class="sq-page {{ rootClass }}" style="display:flex; flex-direction:column; gap:40px; padding:56px; font-family:var(--font-body); color:var(--color-text);">
+
+  <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:24px; max-width:1120px; flex-wrap:wrap;">
+    <div>
+      <h1 style="font-family:var(--font-heading); font-size:34px; margin:0; color:var(--color-text);">Spiegel-Dashboard</h1>
+      <div style="margin-top:6px; color:var(--color-neutral-700); font-size:16px;">Web = Sattelkarte, Handy = Heldenblatt · Hell/Dunkel umschaltbar.</div>
+    </div>
+    <button onClick="{{ toggleTheme }}" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); font-family:var(--font-body); font-weight:600; font-size:15px; padding:10px 18px; border-radius:999px; display:flex; align-items:center; gap:8px;">{{ themeLabel }}</button>
+  </div>
+
+  <!-- ============================ WEB (Sattelkarte) ============================ -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Web-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Sattelkarte — Zwei-Spalten-Cockpit, Figur links, Werte rechts</span>
+    </div>
+
+    <div style="width:1120px; background:var(--color-bg); border-radius:28px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <div style="display:flex; align-items:stretch;">
+        <aside style="width:236px; flex:none; background:var(--color-neutral-100); padding:28px 20px; display:flex; flex-direction:column; gap:24px; border-right:1px solid var(--color-neutral-200);">
+          <div style="display:flex; align-items:center; gap:10px; font-family:var(--font-heading); font-size:21px; color:var(--color-accent); padding:0 8px;"><span>🚴</span> Saddlequest</div>
+          <nav style="display:flex; flex-direction:column; gap:4px;">
+            <a class="sq-nav-pill active">Spiegel</a>
+            <a class="sq-nav-pill">Quests</a>
+            <a class="sq-nav-pill">Analyse</a>
+            <a class="sq-nav-pill">Fahrten</a>
+            <a class="sq-nav-pill">Profil</a>
+            <a class="sq-nav-pill">Einstellungen</a>
+          </nav>
+          <span style="margin-top:auto; color:var(--color-neutral-600); font-size:14px; padding:0 8px;">Abmelden</span>
+        </aside>
+
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; justify-content:flex-end; gap:16px; padding:20px 32px; border-bottom:1px solid var(--color-neutral-200);">
+            <div style="display:flex; align-items:center; gap:14px;">
+              <span style="width:44px; height:44px; border-radius:999px; background:conic-gradient(var(--color-accent), var(--color-accent-2-500)); display:flex; align-items:center; justify-content:center; font-size:18px; color:#fff; font-family:var(--font-heading);">N</span>
+            </div>
+          </div>
+
+      <div style="padding:32px; display:flex; flex-direction:column; gap:24px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
+          <div>
+            <div style="font-family:var(--font-heading); font-size:30px; line-height:1;">Nils</div>
+            <div style="color:var(--color-neutral-700); margin-top:4px;">Willkommen zurück im Sattel.</div>
+          </div>
+          <span style="background:var(--color-accent-2-100); color:var(--color-accent-2-800); border:1.5px solid var(--color-accent-2-300); padding:10px 20px; border-radius:999px; font-family:var(--font-heading); font-size:20px;">Wanderer II</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:360px 1fr; gap:28px; align-items:stretch;">
+          <div style="background:var(--color-accent-100); border-radius:24px; padding:28px; display:flex; flex-direction:column; align-items:center; gap:18px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.04), 0 12px 28px rgba(0,0,0,.16);">
+            <div style="position:relative; width:280px; height:280px;">
+              <div style="position:absolute; inset:0; border-radius:999px; background:conic-gradient(var(--color-neutral-300) 0% 47%, var(--color-accent) 47% 100%);"></div>
+              <div style="position:absolute; inset:14px; border-radius:999px; background:var(--color-accent-2-200); display:flex; align-items:flex-end; justify-content:center; overflow:hidden;">
+                <svg viewBox="0 0 240 170" style="width:88%; margin-bottom:6px;">
+                  <circle class="sq-figure-wheel" cx="58" cy="126" r="34"></circle>
+                  <circle class="sq-figure-wheel" cx="182" cy="126" r="34"></circle>
+                  <path class="sq-figure-frame" d="M58 126 L106 120 L96 90 L106 120 L168 98 L96 90 M168 98 L182 126 M168 98 L176 90"></path>
+                  <path class="sq-figure-rider" d="M96 90 L140 54 L176 96 M96 90 L112 118 L98 126"></path>
+                  <circle cx="150" cy="43" r="12" style="fill:var(--color-accent);"></circle>
+                </svg>
+              </div>
+              <div style="position:absolute; bottom:-6px; left:50%; transform:translateX(-50%); background:var(--color-accent); color:#fff; font-family:var(--font-heading); font-size:20px; padding:6px 20px; border-radius:999px; box-shadow:var(--shadow-md);">Level 7</div>
+            </div>
+            <div style="text-align:center; color:var(--color-accent-800); font-size:14px; line-height:1.4; max-width:250px;">Dein Spiegel wird mit jeder echten Fahrt kräftiger. <span style="opacity:.7;">(Platzhalter — echte Fahrer-Illustration folgt.)</span></div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:20px;">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+                <span style="font-weight:700; font-size:15px;">⭐ Charakter-Level <span style="color:var(--color-neutral-600); font-weight:500;">· bleibt für immer</span></span>
+                <span style="color:var(--color-neutral-700); font-size:14px;">320 / 600 XP</span>
+              </div>
+              <div class="sq-bar-track"><div class="sq-bar-fill" style="width:53%; background:var(--color-accent);"></div></div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+                <span style="font-weight:700; font-size:15px;">🌡️ Form-Stufe <span style="color:var(--color-neutral-600); font-weight:500;">· lebt mit deiner Fitness</span></span>
+                <span style="color:var(--color-neutral-700); font-size:14px;">Wanderer II → I · 53 %</span>
+              </div>
+              <div class="sq-bar-track"><div class="sq-bar-fill" style="width:53%; background:var(--color-accent-2-500);"></div></div>
+            </div>
+
+            <div style="display:flex; gap:20px; flex-wrap:wrap; padding:14px 18px; background:var(--color-neutral-100); border-radius:16px; font-size:14px;">
+              <span>Schwelle <b>218 W</b></span>
+              <span style="color:var(--color-neutral-400);">·</span>
+              <span><b>3,05 W/kg</b> <span style="color:var(--color-neutral-600);">(age-graded)</span></span>
+              <span style="color:var(--color-neutral-400);">·</span>
+              <span>❤️ <b>168 bpm</b> Schwelle</span>
+              <span style="color:var(--color-neutral-400);">·</span>
+              <span><b>34</b> Fahrten</span>
+            </div>
+
+            <div style="padding:16px 18px; background:var(--color-accent-2-100); border-radius:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+                <span style="font-weight:700; font-size:15px; color:var(--color-accent-2-800);">✦ Mana <span style="font-weight:500;">· dein Erholungszustand</span></span>
+                <span style="color:var(--color-accent-2-800); font-size:14px;">72 %</span>
+              </div>
+              <div class="sq-bar-track" style="background:var(--color-accent-2-200);"><div class="sq-bar-fill" style="width:72%; background:var(--color-accent-2-600);"></div></div>
+              <div style="margin-top:8px; color:var(--color-accent-2-800); font-size:14px;">Mana gefüllt — du bist bereit. Ein Boss wartet.</div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <span style="font-weight:700; font-size:15px;">Woher deine Stärke kommt <span style="color:var(--color-neutral-600); font-weight:500;">— gemessen, nicht gewählt</span></span>
+              <div style="display:grid; grid-template-columns:96px 1fr 40px; gap:8px 12px; align-items:center; font-size:14px;">
+                <span>Berg:</span><div class="sq-bar-track" style="height:11px;"><div class="sq-bar-fill" style="width:77%; background:var(--color-accent);"></div></div><span style="text-align:right;">240</span>
+                <span>Antritt:</span><div class="sq-bar-track" style="height:11px;"><div class="sq-bar-fill" style="width:29%; background:var(--color-accent);"></div></div><span style="text-align:right;">90</span>
+                <span>Ausdauer:</span><div class="sq-bar-track" style="height:11px;"><div class="sq-bar-fill" style="width:100%; background:var(--color-accent);"></div></div><span style="text-align:right;">310</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:20px; align-items:stretch; flex-wrap:wrap;">
+          <div style="flex:1; min-width:280px; background:var(--color-neutral-100); border-radius:20px; padding:22px 24px; display:flex; flex-direction:column; gap:14px; box-shadow:0 6px 14px rgba(0,0,0,.16);" data-comment-anchor="focus-picker-web">
+            <div>
+              <div style="font-family:var(--font-heading); font-size:18px;">Dein Fokus diese Saison</div>
+              <div style="margin-top:4px; color:var(--color-neutral-700); font-size:14px;">Lenkt, welche Quests dir bevorzugt vorgeschlagen werden. Jederzeit wechselbar.</div>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button onClick="{{ pickBerg }}" class="{{ bergCls }}">🏔 Bergfloh</button>
+              <button onClick="{{ pickAntritt }}" class="{{ antrittCls }}">⚡ Antritt</button>
+              <button onClick="{{ pickRouleur }}" class="{{ rouleurCls }}">🛡 Rouleur</button>
+            </div>
+            <div style="color:var(--color-accent-700); font-size:14px;">{{ focusHint }}</div>
+          </div>
+
+          <sc-if value="{{ showSensors }}" hint-placeholder-val="{{ false }}">
+          <div style="flex:1; min-width:280px; background:var(--color-neutral-100); border-radius:20px; padding:22px 24px; display:flex; flex-direction:column; gap:14px; box-shadow:0 6px 14px rgba(0,0,0,.16);" data-comment-anchor="sensor-card-web">
+            <div>
+              <div style="font-family:var(--font-heading); font-size:18px;">Deine Messstufe</div>
+              <div style="margin-top:4px; color:var(--color-neutral-700); font-size:14px;">Je genauer die Sensoren, desto schärfer deine Werte — und desto mehr Quest-Typen öffnen sich.</div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div class="sq-sensor-step"><span class="sq-sensor-dot">🛰</span><div style="flex:1;"><div style="font-weight:700; font-size:14px;">GPS &amp; Tempo</div><div style="font-size:13px; color:var(--color-neutral-600);">Basis — Strecke, Höhenmeter, Geschwindigkeit</div></div><span style="font-size:13px; color:var(--color-neutral-600);">aktiv</span></div>
+              <div class="sq-sensor-step now"><span class="sq-sensor-dot">❤️</span><div style="flex:1;"><div style="font-weight:700; font-size:14px; color:var(--color-accent-800);">Herzfrequenz</div><div style="font-size:13px; color:var(--color-accent-700);">Deine Stufe — Aufwand &amp; Erholung werden echt gemessen</div></div><span style="font-size:13px; font-weight:700; color:var(--color-accent-800);">jetzt</span></div>
+              <div class="sq-sensor-step locked"><span class="sq-sensor-dot">⚡</span><div style="flex:1;"><div style="font-weight:700; font-size:14px;">Wattmessung</div><div style="font-size:13px; color:var(--color-neutral-600);">Nächste Stufe — exakte W/kg &amp; Schwellen-Quests</div></div><span style="font-size:13px; color:var(--color-neutral-600);">🔒 offen</span></div>
+            </div>
+          </div>
+          </sc-if>
+        </div>
+
+        <div style="display:flex; gap:20px; align-items:center; justify-content:space-between; background:var(--color-accent-100); border:1.5px solid var(--color-accent-200); border-radius:20px; padding:22px 26px; flex-wrap:wrap; box-shadow:0 6px 14px rgba(0,0,0,.16);">
+          <div style="max-width:640px;">
+            <div style="font-family:var(--font-heading); font-size:22px; color:var(--color-accent-800);">⚔️ Heutige Quest · Der Hügel-Boss</div>
+            <div style="margin-top:6px; color:var(--color-neutral-800);">Vier Anläufe von je vier Minuten am Anstieg, nah an deiner Schwelle. Der Berg ruft — schüttel den Rost ab.</div>
+            <div style="margin-top:8px; color:var(--color-accent-700); font-size:14px;">Warum heute? Dein Revier ist hügelig und dein Mana ist gefüllt — der perfekte Tag für den Boss.</div>
+          </div>
+          <a class="btn btn-primary" style="white-space:nowrap;">Quest annehmen</a>
+        </div>
+
+        <sc-if value="{{ showRewards }}" hint-placeholder-val="{{ true }}">
+        <div data-comment-anchor="rewards-web">
+          <div style="font-weight:700; font-size:15px; margin-bottom:14px; display:flex; align-items:center; gap:10px;">Belohnungen <span style="color:var(--color-neutral-600); font-weight:500;">— Titel, verdient nicht gekauft</span> <span style="background:var(--color-neutral-200); color:var(--color-neutral-600); font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px;">in Arbeit</span></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;">
+            <div class="sq-reward"><span class="sq-reward-ic">🏷️</span><div><div style="font-weight:700; font-size:14px;">Titel „Hügeljäger“</div><div style="font-size:12px; color:var(--color-accent-2-700);">✓ aktiv getragen</div></div></div>
+            <div class="sq-reward"><span class="sq-reward-ic">🏅</span><div><div style="font-weight:700; font-size:14px;">Titel „Frühaufsteher“</div><div style="font-size:12px; color:var(--color-accent-2-700);">✓ freigeschaltet</div></div></div>
+            <div class="sq-reward locked"><span class="sq-reward-ic" style="background:var(--color-neutral-200);">👑</span><div><div style="font-weight:700; font-size:14px;">Titel „Bergkönig“</div><div style="font-size:12px; color:var(--color-neutral-600);">🔒 Kampagne abschließen</div></div></div>
+          </div>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ showCosmetics }}" hint-placeholder-val="{{ true }}">
+        <div data-comment-anchor="cosmetics-web">
+          <div style="font-weight:700; font-size:15px; margin-bottom:14px; display:flex; align-items:center; gap:10px;">Kosmetik <span style="color:var(--color-neutral-600); font-weight:500;">— Rahmen &amp; Trikots für deinen Spiegel</span> <span style="background:var(--color-neutral-200); color:var(--color-neutral-600); font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px;">in Arbeit</span></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;">
+            <div class="sq-reward"><span class="sq-reward-ic">⭕</span><div><div style="font-weight:700; font-size:14px;">Rahmen „Bronze-Speiche“</div><div style="font-size:12px; color:var(--color-accent-2-700);">✓ freigeschaltet</div></div></div>
+            <div class="sq-reward"><span class="sq-reward-ic">🟢</span><div><div style="font-weight:700; font-size:14px;">Trikot „Waldgrün“</div><div style="font-size:12px; color:var(--color-accent-2-700);">✓ freigeschaltet</div></div></div>
+            <div class="sq-reward locked"><span class="sq-reward-ic" style="background:var(--color-neutral-200);">⭕</span><div><div style="font-weight:700; font-size:14px;">Rahmen „Silber-Speiche“</div><div style="font-size:12px; color:var(--color-neutral-600);">🔒 Charakter-Level 10</div></div></div>
+            <div class="sq-reward locked"><span class="sq-reward-ic" style="background:var(--color-neutral-200);">🟡</span><div><div style="font-weight:700; font-size:14px;">Trikot „Sonnengelb“</div><div style="font-size:12px; color:var(--color-neutral-600);">🔒 Antritt Stufe 3</div></div></div>
+          </div>
+        </div>
+        </sc-if>
+      </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================ HANDY (Heldenblatt) ============================ -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent-2-600); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Handy-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Heldenblatt — mit ausklappbarem Menü</span>
+    </div>
+
+    <div style="width:390px; background:var(--color-bg); border-radius:32px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <!-- Mobile Topbar mit Dropdown -->
+      <div style="position:relative; z-index:5;">
+        <div style="display:grid; grid-template-columns:42px 1fr 42px; align-items:center; padding:16px 20px; border-bottom:1px solid var(--color-neutral-200);">
+          <button onClick="{{ toggleNav }}" aria-label="Menü" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px;">{{ navIcon }}</button>
+          <span style="grid-column:2; text-align:center; font-family:var(--font-heading); font-size:19px; color:var(--color-accent);">🚴 Saddlequest</span>
+        </div>
+        <div style="display:{{ navDisplay }}; position:absolute; left:16px; right:16px; top:64px; z-index:50; background:var(--color-bg); border:1px solid var(--color-neutral-200); border-radius:16px; box-shadow:var(--shadow-md); padding:8px; flex-direction:column; gap:2px;">
+          <a class="sq-nav-pill active" style="display:block;">Spiegel</a>
+          <a class="sq-nav-pill" style="display:block;">Quests</a>
+          <a class="sq-nav-pill" style="display:block;">Analyse</a>
+          <a class="sq-nav-pill" style="display:block;">Fahrten</a>
+          <a class="sq-nav-pill" style="display:block;">Profil</a>
+          <a class="sq-nav-pill" style="display:block; color:var(--color-neutral-600);">Abmelden</a>
+        </div>
+      </div>
+
+      <div style="background:var(--color-accent-2-100); padding:22px 20px 24px; display:flex; flex-direction:column; align-items:center; gap:8px;">
+        <span style="background:var(--color-accent); color:#fff; padding:5px 16px; border-radius:999px; font-family:var(--font-heading); font-size:15px;">Wanderer II</span>
+        <div style="position:relative; width:210px; height:210px;">
+          <div style="position:absolute; inset:0; border-radius:999px; background:conic-gradient(var(--color-accent-2-300) 0% 47%, var(--color-accent) 47% 100%);"></div>
+          <div style="position:absolute; inset:12px; border-radius:999px; background:var(--color-bg); display:flex; align-items:flex-end; justify-content:center; overflow:hidden;">
+            <svg viewBox="0 0 240 170" style="width:86%; margin-bottom:6px;">
+              <circle class="sq-figure-wheel" cx="58" cy="126" r="34"></circle>
+              <circle class="sq-figure-wheel" cx="182" cy="126" r="34"></circle>
+              <path class="sq-figure-frame" d="M58 126 L106 120 L96 90 L106 120 L168 98 L96 90 M168 98 L182 126 M168 98 L176 90"></path>
+              <path class="sq-figure-rider" d="M96 90 L140 54 L176 96 M96 90 L112 118 L98 126"></path>
+              <circle cx="150" cy="43" r="12" style="fill:var(--color-accent);"></circle>
+            </svg>
+          </div>
+          <div style="position:absolute; bottom:-4px; left:50%; transform:translateX(-50%); background:var(--color-accent); color:#fff; font-family:var(--font-heading); font-size:16px; padding:4px 16px; border-radius:999px;">Level 7</div>
+        </div>
+        <div style="font-family:var(--font-heading); font-size:22px;">Nils</div>
+      </div>
+      <div style="padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div style="background:var(--color-accent-100); border-radius:14px; padding:12px; box-shadow:0 6px 14px rgba(0,0,0,.16);"><div style="font-size:12px; color:var(--color-accent-800);">⭐ Level</div><div style="font-family:var(--font-heading); font-size:22px; color:var(--color-accent-800);">7</div><div class="sq-bar-track" style="height:8px; margin-top:8px;"><div class="sq-bar-fill" style="width:53%; background:var(--color-accent);"></div></div></div>
+          <div style="background:var(--color-accent-2-100); border-radius:14px; padding:12px; box-shadow:0 6px 14px rgba(0,0,0,.16);"><div style="font-size:12px; color:var(--color-accent-2-800);">🌡️ Form</div><div style="font-family:var(--font-heading); font-size:18px; color:var(--color-accent-2-800);">Wanderer II</div><div class="sq-bar-track" style="height:8px; margin-top:8px; background:var(--color-accent-2-200);"><div class="sq-bar-fill" style="width:53%; background:var(--color-accent-2-600);"></div></div></div>
+        </div>
+        <div style="display:flex; gap:10px; font-size:12px;">
+          <div style="flex:1; background:var(--color-neutral-100); border-radius:12px; padding:10px; text-align:center; box-shadow:0 6px 14px rgba(0,0,0,.16);"><div style="color:var(--color-neutral-600);">Schwelle</div><div style="font-family:var(--font-heading); font-size:16px;">218 W</div></div>
+          <div style="flex:1; background:var(--color-neutral-100); border-radius:12px; padding:10px; text-align:center; box-shadow:0 6px 14px rgba(0,0,0,.16);"><div style="color:var(--color-neutral-600);">W/kg</div><div style="font-family:var(--font-heading); font-size:16px;">3,05</div></div>
+          <div style="flex:1; background:var(--color-accent-2-100); border-radius:12px; padding:10px; text-align:center; box-shadow:0 6px 14px rgba(0,0,0,.16);"><div style="color:var(--color-accent-2-800);">Mana</div><div style="font-family:var(--font-heading); font-size:16px; color:var(--color-accent-2-800);">72 %</div></div>
+        </div>
+        <div>
+          <div style="font-weight:700; font-size:13px; margin-bottom:8px;">Skill-Zweige</div>
+          <div style="display:grid; grid-template-columns:70px 1fr 32px; gap:6px 10px; align-items:center; font-size:12px;">
+            <span>Berg</span><div class="sq-bar-track" style="height:9px;"><div class="sq-bar-fill" style="width:77%; background:var(--color-accent);"></div></div><span style="text-align:right;">240</span>
+            <span>Antritt</span><div class="sq-bar-track" style="height:9px;"><div class="sq-bar-fill" style="width:29%; background:var(--color-accent);"></div></div><span style="text-align:right;">90</span>
+            <span>Rouleur</span><div class="sq-bar-track" style="height:9px;"><div class="sq-bar-fill" style="width:100%; background:var(--color-accent);"></div></div><span style="text-align:right;">310</span>
+          </div>
+        </div>
+        <div data-comment-anchor="focus-picker-mobile">
+          <div style="font-weight:700; font-size:13px; margin-bottom:8px;">Dein Fokus <span style="color:var(--color-neutral-600); font-weight:500;">· lenkt deine Quests</span></div>
+          <div style="display:flex; gap:8px;">
+            <button onClick="{{ pickBerg }}" class="{{ bergCls }}" style="flex:1; padding:9px 4px; font-size:13px;">🏔 Berg</button>
+            <button onClick="{{ pickAntritt }}" class="{{ antrittCls }}" style="flex:1; padding:9px 4px; font-size:13px;">⚡ Antritt</button>
+            <button onClick="{{ pickRouleur }}" class="{{ rouleurCls }}" style="flex:1; padding:9px 4px; font-size:13px;">🛡 Rouleur</button>
+          </div>
+        </div>
+        <sc-if value="{{ showSensors }}" hint-placeholder-val="{{ false }}">
+        <div data-comment-anchor="sensor-card-mobile">
+          <div style="font-weight:700; font-size:13px; margin-bottom:8px;">Messstufe <span style="color:var(--color-neutral-600); font-weight:500;">· GPS → HF → Watt</span></div>
+          <div style="display:flex; gap:8px; font-size:12px; text-align:center;">
+            <div style="flex:1; background:var(--color-neutral-100); border-radius:12px; padding:10px 6px;"><div style="font-size:16px;">🛰</div><div style="margin-top:2px; color:var(--color-neutral-600);">GPS</div></div>
+            <div style="flex:1; background:var(--color-accent-100); border:1.5px solid var(--color-accent); border-radius:12px; padding:10px 6px;"><div style="font-size:16px;">❤️</div><div style="margin-top:2px; font-weight:700; color:var(--color-accent-800);">HF · jetzt</div></div>
+            <div style="flex:1; background:var(--color-neutral-100); border-radius:12px; padding:10px 6px; opacity:.62;"><div style="font-size:16px;">⚡</div><div style="margin-top:2px; color:var(--color-neutral-600);">🔒 Watt</div></div>
+          </div>
+        </div>
+        </sc-if>
+        <div style="background:var(--color-accent-100); border:1.5px solid var(--color-accent-200); border-radius:16px; padding:16px; box-shadow:0 6px 14px rgba(0,0,0,.16);">
+          <div style="font-family:var(--font-heading); font-size:17px; color:var(--color-accent-800);">⚔️ Der Hügel-Boss</div>
+          <div style="margin-top:4px; font-size:13px; color:var(--color-neutral-800);">4×4 Min am Anstieg nahe deiner Schwelle. Revier hügelig, Mana gefüllt — heute ist der Tag.</div>
+          <a class="btn btn-primary btn-block" style="margin-top:12px;">Quest annehmen</a>
+        </div>
+        <sc-if value="{{ showRewards }}" hint-placeholder-val="{{ true }}">
+        <div style="font-weight:700; font-size:13px;" data-comment-anchor="rewards-mobile">Belohnungen · Titel <span style="background:var(--color-neutral-200); color:var(--color-neutral-600); font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px;">in Arbeit</span></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span style="display:flex; align-items:center; gap:6px; background:var(--color-neutral-100); border-radius:999px; padding:7px 12px; font-size:12px; box-shadow:0 6px 14px rgba(0,0,0,.16);">🏷️ Hügeljäger</span>
+          <span style="display:flex; align-items:center; gap:6px; background:var(--color-neutral-100); border-radius:999px; padding:7px 12px; font-size:12px; box-shadow:0 6px 14px rgba(0,0,0,.16);">🏅 Frühaufsteher</span>
+          <span style="display:flex; align-items:center; gap:6px; border:1.5px dashed var(--color-neutral-300); border-radius:999px; padding:7px 12px; font-size:12px; color:var(--color-neutral-600);">🔒 Bergkönig</span>
+        </div>
+        </sc-if>
+        <sc-if value="{{ showCosmetics }}" hint-placeholder-val="{{ true }}">
+        <div style="font-weight:700; font-size:13px;" data-comment-anchor="cosmetics-mobile">Kosmetik <span style="background:var(--color-neutral-200); color:var(--color-neutral-600); font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px;">in Arbeit</span></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span style="display:flex; align-items:center; gap:6px; background:var(--color-neutral-100); border-radius:999px; padding:7px 12px; font-size:12px; box-shadow:0 6px 14px rgba(0,0,0,.16);">⭕ Bronze-Speiche</span>
+          <span style="display:flex; align-items:center; gap:6px; background:var(--color-neutral-100); border-radius:999px; padding:7px 12px; font-size:12px; box-shadow:0 6px 14px rgba(0,0,0,.16);">🟢 Waldgrün</span>
+          <span style="display:flex; align-items:center; gap:6px; border:1.5px dashed var(--color-neutral-300); border-radius:999px; padding:7px 12px; font-size:12px; color:var(--color-neutral-600);">🔒 Silber-Speiche</span>
+          <span style="display:flex; align-items:center; gap:6px; border:1.5px dashed var(--color-neutral-300); border-radius:999px; padding:7px 12px; font-size:12px; color:var(--color-neutral-600);">🔒 Sonnengelb</span>
+        </div>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showSensors&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Noch in Arbeit&quot;,&quot;label&quot;:&quot;Messstufe zeigen&quot;},&quot;showRewards&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Noch in Arbeit&quot;,&quot;label&quot;:&quot;Belohnungen (Titel) zeigen&quot;},&quot;showCosmetics&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Noch in Arbeit&quot;,&quot;label&quot;:&quot;Kosmetik zeigen&quot;}}">
+class Component extends DCLogic {
+  state = { dark: false, navOpen: false };
+  renderVals() {
+    const dark = this.state.dark;
+    const f = this.state.focus || "rouleur";
+    const cls = k => f === k ? "sq-focus-pill active" : "sq-focus-pill";
+    const hints = {
+      berg: "Fokus Bergfloh — kurze, steile Anstiege und Wiederholungsintervalle.",
+      antritt: "Fokus Antritt — explosive Sprints und Sekunden-Spitzen.",
+      rouleur: "Fokus Rouleur — lange, gleichmäßige Blocks nah an der Schwelle.",
+    };
+    return {
+      rootClass: dark ? "sq-dark" : "",
+      themeLabel: dark ? "☀️ Helles Design" : "🌙 Dunkles Design",
+      toggleTheme: () => this.setState(s => ({ dark: !s.dark })),
+      navIcon: this.state.navOpen ? "✕" : "☰",
+      navDisplay: this.state.navOpen ? "flex" : "none",
+      toggleNav: () => this.setState(s => ({ navOpen: !s.navOpen })),
+      bergCls: cls("berg"), antrittCls: cls("antritt"), rouleurCls: cls("rouleur"),
+      pickBerg: () => this.setState({ focus: "berg" }),
+      pickAntritt: () => this.setState({ focus: "antritt" }),
+      pickRouleur: () => this.setState({ focus: "rouleur" }),
+      focusHint: hints[f],
+      showRewards: this.props.showRewards ?? true,
+      showCosmetics: this.props.showCosmetics ?? true,
+      showSensors: this.props.showSensors ?? false,
+    };
+  }
+}
+</script>
+</body>
+</html>

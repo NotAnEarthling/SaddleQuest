@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/styles.css">
+<script src="_ds/organic-48cccf95-cce2-4112-974b-2b4aafa008b3/_ds_bundle.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-heading: "Space Grotesk", "Figtree", system-ui, sans-serif;
+    --font-body: "Figtree", system-ui, sans-serif;
+    --color-accent:      #6d92a3;
+    --color-accent-100:  #ecf1f2;
+    --color-accent-200:  #d9e3e5;
+    --color-accent-300:  #bccdd1;
+    --color-accent-600:  #5a7d8c;
+    --color-accent-700:  #47636f;
+    --color-accent-800:  #374d57;
+  }
+  body { margin:0; background:#e9dcc6; }
+  h1, [style*="font-heading"] { letter-spacing:-0.02em; }
+  .sq-page { background:#e9dcc6; }
+  .sq-bar-track { height:14px; border-radius:999px; background:var(--color-neutral-200); overflow:hidden; }
+  .sq-bar-fill { height:100%; border-radius:999px; }
+  .sq-nav-pill { padding:8px 16px; border-radius:999px; font-family:var(--font-body); font-weight:600; font-size:15px; color:var(--color-neutral-700); text-decoration:none; cursor:pointer; }
+  .sq-nav-pill.active { background:var(--color-accent); color:#fff; }
+  .sq-card3d { box-shadow:0 6px 14px rgba(0,0,0,.16); }
+  .sq-rpe { cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); width:44px; height:44px; border-radius:12px; font-family:var(--font-heading); font-size:16px; display:flex; align-items:center; justify-content:center; }
+  .sq-rpe:hover { border-color:var(--color-accent); background:var(--color-accent-100); }
+  .btn.btn-primary { box-shadow:0 4px 0 var(--color-accent-800), 0 6px 12px rgba(0,0,0,.22); transition:transform .06s ease, box-shadow .06s ease; }
+  .btn.btn-primary:hover { transform:translateY(-1px); box-shadow:0 5px 0 var(--color-accent-800), 0 8px 16px rgba(0,0,0,.24); }
+  .btn.btn-primary:active { transform:translateY(3px); box-shadow:0 1px 0 var(--color-accent-800), 0 2px 5px rgba(0,0,0,.2); }
+  .sq-dark.sq-page { background:#171d21; }
+  .sq-dark {
+    --color-bg:          #232c31;
+    --color-text:        #e8edf0;
+    --color-neutral-100: #2c363c;
+    --color-neutral-200: #38444b;
+    --color-neutral-300: #4a5860;
+    --color-neutral-400: #62727b;
+    --color-neutral-500: #829199;
+    --color-neutral-600: #a7b3ba;
+    --color-neutral-700: #c6ced3;
+    --color-neutral-800: #e2e7ea;
+    --color-accent-100:  #2f3f47;
+    --color-accent-200:  #3a4d57;
+    --color-accent-2-100:#25332a;
+    --color-accent-2-200:#2f4238;
+    --color-accent-2-300:#3c5447;
+    --color-accent-2-500:#7fae8f;
+    --color-accent-2-600:#8fc0a0;
+    --color-accent-2-700:#c3ddca;
+    --color-accent-2-800:#dcebdf;
+    --color-accent-800:#cfe0e6;
+    --shadow-lg:0 24px 60px rgba(0,0,0,.5);
+    --shadow-md:0 8px 22px rgba(0,0,0,.45);
+  }
+</style>
+</helmet>
+
+<section class="sq-page {{ rootClass }}" style="display:flex; flex-direction:column; gap:40px; padding:56px; font-family:var(--font-body); color:var(--color-text);">
+
+  <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:24px; max-width:1120px; flex-wrap:wrap;">
+    <div>
+      <h1 style="font-family:var(--font-heading); font-size:34px; margin:0; color:var(--color-text);">Ride-Analyse</h1>
+      <div style="margin-top:6px; color:var(--color-neutral-700); font-size:16px;">Fahrt-Detail · Höhenprofil, Effort-Score & RPE · gleicher Stil · Hell/Dunkel.</div>
+    </div>
+    <button onClick="{{ toggleTheme }}" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); font-family:var(--font-body); font-weight:600; font-size:15px; padding:10px 18px; border-radius:999px;">{{ themeLabel }}</button>
+  </div>
+
+  <!-- WEB -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Web-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Fahrt-Detail</span>
+    </div>
+
+    <div style="width:1120px; background:var(--color-bg); border-radius:28px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <div style="display:flex; align-items:stretch;">
+        <aside style="width:236px; flex:none; background:var(--color-neutral-100); padding:28px 20px; display:flex; flex-direction:column; gap:24px; border-right:1px solid var(--color-neutral-200);">
+          <div style="display:flex; align-items:center; gap:10px; font-family:var(--font-heading); font-size:21px; color:var(--color-accent); padding:0 8px;"><span>🚴</span> Saddlequest</div>
+          <nav style="display:flex; flex-direction:column; gap:4px;">
+            <a class="sq-nav-pill">Spiegel</a>
+            <a class="sq-nav-pill">Quests</a>
+            <a class="sq-nav-pill">Analyse</a>
+            <a class="sq-nav-pill active">Fahrten</a>
+            <a class="sq-nav-pill">Profil</a>
+            <a class="sq-nav-pill">Einstellungen</a>
+          </nav>
+          <span style="margin-top:auto; color:var(--color-neutral-600); font-size:14px; padding:0 8px;">Abmelden</span>
+        </aside>
+
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; justify-content:flex-end; gap:16px; padding:20px 32px; border-bottom:1px solid var(--color-neutral-200);">
+            <span style="width:44px; height:44px; border-radius:999px; background:conic-gradient(var(--color-accent), var(--color-accent-2-500)); display:flex; align-items:center; justify-content:center; font-size:18px; color:#fff; font-family:var(--font-heading);">N</span>
+          </div>
+
+          <div style="padding:32px; display:flex; flex-direction:column; gap:24px;">
+            <div style="display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+              <div>
+                <div style="font-family:var(--font-heading); font-size:26px;">Anstiegs-Runde am Deister</div>
+                <div style="color:var(--color-neutral-700); margin-top:4px;">Heute · 14:32 · 42,8 km · 1:38 h</div>
+              </div>
+              <span style="background:var(--color-accent-100); color:var(--color-accent-800); border:1.5px solid var(--color-accent-200); padding:8px 16px; border-radius:999px; font-family:var(--font-heading); font-size:15px;">Quest erfüllt: Hügel-Boss</span>
+            </div>
+
+            <!-- Karte + Höhenprofil -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+              <div style="background:var(--color-neutral-100); border-radius:18px; padding:0; overflow:hidden; min-height:220px; position:relative;" class="sq-card3d">
+                <svg viewBox="0 0 400 220" style="width:100%; height:100%; display:block;">
+                  <rect width="400" height="220" fill="var(--color-accent-100)"></rect>
+                  <path d="M30 180 C 90 120, 120 200, 180 150 S 300 60, 370 90" fill="none" stroke="var(--color-accent)" stroke-width="5" stroke-linecap="round"></path>
+                  <circle cx="30" cy="180" r="7" fill="var(--color-accent-2-600)"></circle>
+                  <circle cx="370" cy="90" r="7" fill="var(--color-accent)"></circle>
+                </svg>
+                <span style="position:absolute; top:12px; left:14px; display:flex; align-items:center; gap:7px; background:var(--color-bg); color:var(--color-accent-800); font-size:12px; font-weight:700; padding:5px 12px; border-radius:999px; box-shadow:0 3px 8px rgba(0,0,0,.14);" data-comment-anchor="terrain-web">⛰ Terrain erkannt: Hügelig · 14 hm/km</span>
+                <span style="position:absolute; bottom:12px; left:14px; background:var(--color-bg); color:var(--color-neutral-700); font-size:12px; padding:4px 10px; border-radius:999px;">Streckenkarte (Platzhalter)</span>
+              </div>
+              <div style="background:var(--color-neutral-100); border-radius:18px; padding:18px;" class="sq-card3d">
+                <div style="font-weight:700; font-size:15px; margin-bottom:8px;">Höhenprofil <span style="color:var(--color-neutral-600); font-weight:500;">· 612 hm</span></div>
+                <svg viewBox="0 0 400 150" style="width:100%; height:150px; display:block;">
+                  <defs><linearGradient id="elev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--color-accent)" stop-opacity="0.5"></stop><stop offset="1" stop-color="var(--color-accent)" stop-opacity="0.05"></stop></linearGradient></defs>
+                  <path d="M0 130 L40 110 L80 118 L120 70 L160 88 L200 40 L240 66 L280 30 L320 74 L360 96 L400 84 L400 150 L0 150 Z" fill="url(#elev)"></path>
+                  <path d="M0 130 L40 110 L80 118 L120 70 L160 88 L200 40 L240 66 L280 30 L320 74 L360 96 L400 84" fill="none" stroke="var(--color-accent)" stroke-width="3"></path>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Effort-Score + Kennzahlen -->
+            <div style="display:grid; grid-template-columns:300px 1fr; gap:20px; align-items:stretch;">
+              <div style="background:var(--color-accent-2-100); border-radius:18px; padding:22px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;" class="sq-card3d">
+                <div style="position:relative; width:180px; height:180px;">
+                  <div style="position:absolute; inset:0; border-radius:999px; background:conic-gradient(var(--color-accent) 0% 82%, var(--color-accent-2-300) 82% 100%);"></div>
+                  <div style="position:absolute; inset:16px; border-radius:999px; background:var(--color-bg); display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                    <div style="font-family:var(--font-heading); font-size:40px; line-height:1;">82</div>
+                    <div style="font-size:12px; color:var(--color-neutral-600);">Effort-Score</div>
+                  </div>
+                </div>
+                <div style="font-size:13px; color:var(--color-accent-2-800); text-align:center;">Harte, saubere Einheit — nah an deiner Schwelle.</div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;">
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:16px;" class="sq-card3d"><div style="font-size:13px; color:var(--color-neutral-600);">Ø Leistung</div><div style="font-family:var(--font-heading); font-size:24px;">201 W</div></div>
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:16px;" class="sq-card3d"><div style="font-size:13px; color:var(--color-neutral-600);">Normalisiert</div><div style="font-family:var(--font-heading); font-size:24px;">224 W</div></div>
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:16px;" class="sq-card3d"><div style="font-size:13px; color:var(--color-neutral-600);">Ø Herzfrequenz</div><div style="font-family:var(--font-heading); font-size:24px;">159 bpm</div></div>
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:16px;" class="sq-card3d"><div style="font-size:13px; color:var(--color-neutral-600);">Höhenmeter</div><div style="font-family:var(--font-heading); font-size:24px;">612 m</div></div>
+                <div style="background:var(--color-neutral-100); border-radius:16px; padding:16px;" class="sq-card3d"><div style="font-size:13px; color:var(--color-neutral-600);">Kalorien</div><div style="font-family:var(--font-heading); font-size:24px;">1.140</div></div>
+                <div style="background:var(--color-accent-100); border-radius:16px; padding:16px;" class="sq-card3d"><div style="font-size:13px; color:var(--color-accent-800);">XP erhalten</div><div style="font-family:var(--font-heading); font-size:24px; color:var(--color-accent-800);">+120</div></div>
+              </div>
+            </div>
+
+            <!-- Kalibrierungs-Hinweis -->
+            <div style="background:var(--color-neutral-100); border:1.5px solid var(--color-neutral-200); border-radius:18px; padding:20px 22px; display:flex; gap:18px; align-items:center; justify-content:space-between; flex-wrap:wrap;" class="sq-card3d" data-comment-anchor="calibration-web">
+              <div style="display:flex; gap:14px; align-items:flex-start; max-width:620px;">
+                <span style="width:40px; height:40px; flex:none; border-radius:999px; background:var(--color-accent-2-100); display:flex; align-items:center; justify-content:center; font-size:18px;">❤️</span>
+                <div>
+                  <div style="font-weight:700; font-size:15px;">Leistung geschätzt aus der Herzfrequenz</div>
+                  <div style="color:var(--color-neutral-700); font-size:14px; margin-top:4px;">Ohne Powermeter modellieren wir deine Watt aus HF, Steigung und Tempo — gut für Trends, mit ~±8 % Unschärfe. Ein Powermeter eicht deine Zahlen exakt und schaltet Schwellen-Quests frei.</div>
+                  <div style="display:flex; align-items:center; gap:10px; margin-top:12px;">
+                    <span style="font-size:13px; color:var(--color-neutral-600);">Datengüte</span>
+                    <div class="sq-bar-track" style="width:180px; height:10px;"><div class="sq-bar-fill" style="width:62%; background:var(--color-accent-2-500);"></div></div>
+                    <span style="font-size:13px; font-weight:700; color:var(--color-accent-2-700);">HF-basiert</span>
+                  </div>
+                </div>
+              </div>
+              <a class="btn btn-primary" style="white-space:nowrap;">Powermeter koppeln</a>
+            </div>
+
+            <!-- RPE -->
+            <div style="background:var(--color-accent-100); border:1.5px solid var(--color-accent-200); border-radius:18px; padding:22px;" class="sq-card3d">
+              <div style="font-family:var(--font-heading); font-size:18px; color:var(--color-accent-800);">Wie hart hat sich das angefühlt?</div>
+              <div style="color:var(--color-neutral-700); font-size:14px; margin:6px 0 14px;">Dein Gefühl (RPE 1–10) kalibriert die nächsten Quests — ehrlich statt nur Zahlen.</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="sq-rpe">1</button><button class="sq-rpe">2</button><button class="sq-rpe">3</button><button class="sq-rpe">4</button><button class="sq-rpe">5</button><button class="sq-rpe">6</button><button class="sq-rpe" style="border-color:var(--color-accent); background:var(--color-accent); color:#fff;">7</button><button class="sq-rpe">8</button><button class="sq-rpe">9</button><button class="sq-rpe">10</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HANDY -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="background:var(--color-accent-2-600); color:#fff; font-family:var(--font-heading); font-size:16px; padding:8px 18px; border-radius:999px;">Handy-Ansicht</span>
+      <span style="color:var(--color-neutral-700); font-size:15px;">Fahrt-Detail mit ausklappbarem Menü</span>
+    </div>
+
+    <div style="width:390px; background:var(--color-bg); border-radius:32px; box-shadow:var(--shadow-lg); overflow:hidden;">
+      <div style="position:relative; z-index:5;">
+        <div style="display:grid; grid-template-columns:42px 1fr 42px; align-items:center; padding:16px 20px; border-bottom:1px solid var(--color-neutral-200);">
+          <button onClick="{{ toggleNav }}" aria-label="Menü" style="cursor:pointer; border:1.5px solid var(--color-neutral-300); background:var(--color-bg); color:var(--color-text); width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px;">{{ navIcon }}</button>
+          <span style="grid-column:2; text-align:center; font-family:var(--font-heading); font-size:19px; color:var(--color-accent);">Fahrt</span>
+        </div>
+        <div style="display:{{ navDisplay }}; position:absolute; left:16px; right:16px; top:64px; z-index:50; background:var(--color-bg); border:1px solid var(--color-neutral-200); border-radius:16px; box-shadow:var(--shadow-md); padding:8px; flex-direction:column; gap:2px;">
+          <a class="sq-nav-pill" style="display:block;">Spiegel</a>
+          <a class="sq-nav-pill" style="display:block;">Quests</a>
+          <a class="sq-nav-pill" style="display:block;">Analyse</a>
+          <a class="sq-nav-pill active" style="display:block;">Fahrten</a>
+          <a class="sq-nav-pill" style="display:block;">Profil</a>
+          <a class="sq-nav-pill" style="display:block; color:var(--color-neutral-600);">Abmelden</a>
+        </div>
+      </div>
+
+      <div style="padding:18px 20px; display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <div style="font-family:var(--font-heading); font-size:18px;">Anstiegs-Runde am Deister</div>
+          <div style="color:var(--color-neutral-700); font-size:13px; margin-top:2px;">Heute · 42,8 km · 1:38 h</div>
+        </div>
+        <div style="background:var(--color-neutral-100); border-radius:14px; padding:14px;" class="sq-card3d">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <span style="font-weight:700; font-size:12px;">Höhenprofil · 612 hm</span>
+            <span style="display:flex; align-items:center; gap:5px; background:var(--color-accent-100); color:var(--color-accent-800); font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px;" data-comment-anchor="terrain-mobile">⛰ Hügelig</span>
+          </div>
+          <svg viewBox="0 0 400 120" style="width:100%; height:90px; display:block;">
+            <defs><linearGradient id="elevm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--color-accent)" stop-opacity="0.5"></stop><stop offset="1" stop-color="var(--color-accent)" stop-opacity="0.05"></stop></linearGradient></defs>
+            <path d="M0 100 L40 84 L80 92 L120 54 L160 68 L200 30 L240 52 L280 24 L320 58 L360 76 L400 66 L400 120 L0 120 Z" fill="url(#elevm)"></path>
+            <path d="M0 100 L40 84 L80 92 L120 54 L160 68 L200 30 L240 52 L280 24 L320 58 L360 76 L400 66" fill="none" stroke="var(--color-accent)" stroke-width="3"></path>
+          </svg>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px; background:var(--color-accent-2-100); border-radius:14px; padding:14px;" class="sq-card3d">
+          <div style="position:relative; width:88px; height:88px; flex:none;">
+            <div style="position:absolute; inset:0; border-radius:999px; background:conic-gradient(var(--color-accent) 0% 82%, var(--color-accent-2-300) 82% 100%);"></div>
+            <div style="position:absolute; inset:9px; border-radius:999px; background:var(--color-bg); display:flex; flex-direction:column; align-items:center; justify-content:center;"><div style="font-family:var(--font-heading); font-size:24px; line-height:1;">82</div><div style="font-size:10px; color:var(--color-neutral-600);">Effort</div></div>
+          </div>
+          <div style="font-size:12px; color:var(--color-accent-2-800);">Harte, saubere Einheit — nah an deiner Schwelle. <b>+120 XP</b></div>
+        </div>
+        <div style="display:flex; gap:8px; font-size:11px;">
+          <div style="flex:1; background:var(--color-neutral-100); border-radius:12px; padding:10px; text-align:center;" class="sq-card3d"><div style="color:var(--color-neutral-600);">NP</div><div style="font-family:var(--font-heading); font-size:15px;">224 W</div></div>
+          <div style="flex:1; background:var(--color-neutral-100); border-radius:12px; padding:10px; text-align:center;" class="sq-card3d"><div style="color:var(--color-neutral-600);">Ø HF</div><div style="font-family:var(--font-heading); font-size:15px;">159</div></div>
+          <div style="flex:1; background:var(--color-neutral-100); border-radius:12px; padding:10px; text-align:center;" class="sq-card3d"><div style="color:var(--color-neutral-600);">hm</div><div style="font-family:var(--font-heading); font-size:15px;">612</div></div>
+        </div>
+        <div style="background:var(--color-neutral-100); border:1.5px solid var(--color-neutral-200); border-radius:14px; padding:14px; display:flex; gap:12px; align-items:flex-start;" class="sq-card3d" data-comment-anchor="calibration-mobile">
+          <span style="width:32px; height:32px; flex:none; border-radius:999px; background:var(--color-accent-2-100); display:flex; align-items:center; justify-content:center; font-size:15px;">❤️</span>
+          <div>
+            <div style="font-weight:700; font-size:13px;">Watt aus HF geschätzt · ±8 %</div>
+            <div style="font-size:12px; color:var(--color-neutral-700); margin-top:3px;">Powermeter koppeln für exakte Werte &amp; Schwellen-Quests.</div>
+          </div>
+        </div>
+        <div style="background:var(--color-accent-100); border:1.5px solid var(--color-accent-200); border-radius:14px; padding:14px;" class="sq-card3d">
+          <div style="font-family:var(--font-heading); font-size:14px; color:var(--color-accent-800);">Wie hart war's? (RPE)</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:10px;">
+            <button class="sq-rpe" style="width:30px; height:34px; font-size:13px; border-radius:9px;">4</button>
+            <button class="sq-rpe" style="width:30px; height:34px; font-size:13px; border-radius:9px;">5</button>
+            <button class="sq-rpe" style="width:30px; height:34px; font-size:13px; border-radius:9px;">6</button>
+            <button class="sq-rpe" style="width:30px; height:34px; font-size:13px; border-radius:9px; border-color:var(--color-accent); background:var(--color-accent); color:#fff;">7</button>
+            <button class="sq-rpe" style="width:30px; height:34px; font-size:13px; border-radius:9px;">8</button>
+            <button class="sq-rpe" style="width:30px; height:34px; font-size:13px; border-radius:9px;">9</button>
+            <button class="sq-rpe" style="width:34px; height:34px; font-size:12px; border-radius:9px;">10</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { dark: false, navOpen: false };
+  renderVals() {
+    const dark = this.state.dark;
+    return {
+      rootClass: dark ? "sq-dark" : "",
+      themeLabel: dark ? "☀️ Helles Design" : "🌙 Dunkles Design",
+      toggleTheme: () => this.setState(s => ({ dark: !s.dark })),
+      navIcon: this.state.navOpen ? "✕" : "☰",
+      navDisplay: this.state.navOpen ? "flex" : "none",
+      toggleNav: () => this.setState(s => ({ navOpen: !s.navOpen })),
+    };
+  }
+}
+</script>
+</body>
+</html>
