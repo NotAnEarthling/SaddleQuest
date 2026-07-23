@@ -19,8 +19,18 @@ import {
 import * as api from "../api";
 import type { Quests, Ride, Status } from "../types";
 
-// Die Aufnahmepruefung sind die ersten drei Fahrten (§7).
+// Die Aufnahmepruefung verlangt drei Fahrten von je mindestens 20 Minuten am
+// Stueck (§7, api/services.qualifying_rides). Kuerzere Fahrten werden verbucht
+// und bringen XP, zaehlen aber NICHT fuer die Einstufung — sie ergeben keine
+// 20-Min-Anstrengung und damit keine Kapazitaets-Aussage.
 export const ONBOARDING_RIDES = 3;
+
+// Eine Fahrt zaehlt fuer die Pruefung, wenn sie ein 20-Min-Bestwert-Fenster
+// hat. Genau dieselbe Regel wie im Backend (best_20min_w is not None), damit
+// die x/3-Anzeige nicht luegt.
+export function isQualifyingRide(ride: { best_20min_w: number | null }): boolean {
+  return ride.best_20min_w !== null;
+}
 
 interface DashApi {
   status: Status | null;
@@ -78,9 +88,17 @@ export function useDash(): DashApi {
   return context;
 }
 
-// Aufnahmepruefung bestanden? Solange der Status noch nicht da ist, lautet die
-// ehrliche Antwort „weiss ich nicht" — der Guard wartet dann, statt zu raten.
+// Aufnahmepruefung bestanden? Das entscheidet allein die EINSTUFUNG, nicht die
+// Zahl der Fahrten: form_stufe ist genau dann gesetzt, wenn drei qualifizierende
+// Fahrten vorliegen (§7, api/services.ftp_for_classification). Es ist dasselbe
+// Signal, an dem die Quest-Engine die Aufnahmepruefung ein- und ausblendet —
+// darum kann der Guard hier nie mit dem Coach auseinanderlaufen.
+//
+// Der frueher benutzte ride_count war falsch: Er zaehlte auch eine
+// Vier-Minuten-Fahrt als bestanden, waehrend Coach und Einstufung sie
+// (korrekt) verwarfen. Solange der Status fehlt, lautet die ehrliche Antwort
+// „weiss ich nicht" — der Guard wartet dann, statt zu raten.
 export function isOnboardingDone(status: Status | null): boolean | null {
   if (!status) return null;
-  return status.ride_count >= ONBOARDING_RIDES;
+  return status.form_stufe !== null;
 }

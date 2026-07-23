@@ -10,7 +10,7 @@
 
 import { Navigate } from "react-router-dom";
 import UploadDropzone from "../components/UploadDropzone";
-import { ONBOARDING_RIDES, isOnboardingDone, useDash } from "../hooks/useDash";
+import { ONBOARDING_RIDES, isOnboardingDone, isQualifyingRide, useDash } from "../hooks/useDash";
 import { formStufeLabel } from "../labels";
 
 // Was die drei Fahrten leisten sollen. Der Nutzer faehrt, wie er will (§7) —
@@ -28,7 +28,12 @@ export default function Onboarding() {
   // Fertig? Dann gehoert der Nutzer auf den Spiegel, nicht mehr hierher.
   if (isOnboardingDone(status)) return <Navigate to="/dashboard" replace />;
 
-  const done = Math.min(rides.length, ONBOARDING_RIDES);
+  // Fortschritt zaehlt nur qualifizierende Fahrten (>= 20 Min) — genau wie die
+  // Einstufung im Backend. Eine kurze Fahrt zaehlt hoch (ride_count), aber nicht
+  // hier.
+  const qualifiziert = rides.filter(isQualifyingRide).length;
+  const zuKurz = rides.length - qualifiziert;
+  const done = Math.min(qualifiziert, ONBOARDING_RIDES);
   const percent = Math.round((done / ONBOARDING_RIDES) * 100);
   const stufe = formStufeLabel(status?.form_stufe, status?.form_division);
 
@@ -114,8 +119,28 @@ export default function Onboarding() {
             </div>
           </div>
 
+          {zuKurz > 0 && (
+            <div
+              style={{
+                background: "var(--color-accent-2-100)",
+                border: "1.5px solid var(--color-accent-2-300)",
+                color: "var(--color-accent-2-800)",
+                borderRadius: 14,
+                padding: "12px 16px",
+                fontSize: 14,
+              }}
+            >
+              {zuKurz === 1
+                ? "Eine deiner Fahrten war kürzer als 20 Minuten am Stück."
+                : `${zuKurz} deiner Fahrten waren kürzer als 20 Minuten am Stück.`}{" "}
+              Sie ist verbucht und bringt XP, zählt aber nicht für die Einstufung: Aus so kurzen
+              Fahrten lässt sich deine Schwelle nicht ablesen. Für die Prüfung brauchst du{" "}
+              {ONBOARDING_RIDES} Fahrten von jeweils mindestens 20 Minuten.
+            </div>
+          )}
+
           <UploadDropzone
-            hint={`Fahrt ${done + 1} von ${ONBOARDING_RIDES} — GPX, FIT oder TCX.`}
+            hint={`Qualifizierende Fahrt ${done + 1} von ${ONBOARDING_RIDES} — mind. 20 Min, GPX, FIT oder TCX.`}
             onUploaded={refresh}
           />
         </div>
