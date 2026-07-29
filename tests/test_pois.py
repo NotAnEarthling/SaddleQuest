@@ -12,7 +12,12 @@ import pytest
 
 from saddlequest.core.constants import POI_DISCOVERY_RADIUS_M, POI_MAX_ACCURACY_M
 from saddlequest.core.models import TrackPoint
-from saddlequest.core.pois import PoiPoint, check_presence, pois_near_track
+from saddlequest.core.pois import (
+    PoiPoint,
+    check_presence,
+    poi_category_from_tags,
+    pois_near_track,
+)
 
 _M_PER_DEG_LAT = 111_320.0
 _LAT0 = 52.5
@@ -113,3 +118,44 @@ def test_poi_specific_radius_overrides_default():
 def test_empty_inputs_yield_empty_set():
     assert pois_near_track([], [], radius_m=50.0) == frozenset()
     assert pois_near_track([_pt(_LAT0, _LON0)], [], radius_m=50.0) == frozenset()
+
+
+# --- poi_category_from_tags (OSM-Tags → Kategorie) --------------------------
+
+
+@pytest.mark.parametrize(
+    "tags,expected",
+    [
+        ({"tourism": "viewpoint"}, "viewpoint"),
+        ({"natural": "peak"}, "peak"),
+        ({"man_made": "tower", "tower:type": "observation"}, "tower"),
+        ({"man_made": "observation_tower"}, "tower"),
+        ({"historic": "castle"}, "castle"),
+        ({"historic": "fort"}, "castle"),
+        ({"historic": "ruins"}, "ruins"),
+        ({"historic": "monument"}, "monument"),
+        ({"historic": "memorial"}, "monument"),
+        ({"natural": "waterfall"}, "waterfall"),
+        ({"waterway": "waterfall"}, "waterfall"),
+        ({"tourism": "artwork"}, "artwork"),
+        ({"tourism": "attraction"}, "attraction"),
+    ],
+)
+def test_category_mapping(tags, expected):
+    assert poi_category_from_tags(tags) == expected
+
+
+def test_plain_tower_without_observation_is_not_a_poi():
+    # man_made=tower ohne observation (Strommast/Wasserturm) zählt NICHT.
+    assert poi_category_from_tags({"man_made": "tower"}) is None
+    assert poi_category_from_tags({"man_made": "tower", "tower:type": "cooling"}) is None
+
+
+def test_castle_wins_over_attraction():
+    # Reihenfolge: die spezifische Kategorie schlägt das breite "attraction".
+    assert poi_category_from_tags({"historic": "castle", "tourism": "attraction"}) == "castle"
+
+
+def test_uninteresting_or_empty_tags_yield_none():
+    assert poi_category_from_tags({}) is None
+    assert poi_category_from_tags({"amenity": "bench"}) is None

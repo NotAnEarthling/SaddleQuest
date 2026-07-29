@@ -4,7 +4,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-from saddlequest.adapters.overpass import track_bbox, ways_from_overpass_json
+from saddlequest.adapters.overpass import (
+    pois_from_overpass_json,
+    track_bbox,
+    ways_from_overpass_json,
+)
 from saddlequest.core.constants import Surface
 from saddlequest.core.models import TrackPoint
 
@@ -67,3 +71,39 @@ def test_track_bbox_mit_puffer():
 def test_track_bbox_ohne_punkte():
     with pytest.raises(ValueError):
         track_bbox([])
+
+
+POI_FIXTURE = {
+    "elements": [
+        # Node: lat/lon direkt.
+        {"type": "node", "id": 10, "lat": 52.5, "lon": 13.4,
+         "tags": {"tourism": "viewpoint", "name": "Schöner Blick"}},
+        # Way mit Schwerpunkt (out center) — z. B. ein Schloss.
+        {"type": "way", "id": 20, "center": {"lat": 52.6, "lon": 13.5},
+         "tags": {"historic": "castle", "name": "Burg Beispiel"}},
+        # Relation mit Schwerpunkt, ohne name-Tag.
+        {"type": "relation", "id": 30, "center": {"lat": 52.7, "lon": 13.6},
+         "tags": {"natural": "peak"}},
+        # Uninteressant → entfällt.
+        {"type": "node", "id": 40, "lat": 52.0, "lon": 13.0,
+         "tags": {"amenity": "bench"}},
+        # Kategorie ok, aber ohne Koordinate → entfällt.
+        {"type": "way", "id": 50, "tags": {"tourism": "attraction"}},
+    ]
+}
+
+
+def test_pois_parsen():
+    pois = pois_from_overpass_json(POI_FIXTURE)
+    assert len(pois) == 3
+    by_ref = {p.osm_ref: p for p in pois}
+    assert by_ref["node/10"].category == "viewpoint"
+    assert by_ref["node/10"].name == "Schöner Blick"
+    assert by_ref["node/10"].latitude_deg == pytest.approx(52.5)
+    assert by_ref["way/20"].category == "castle"
+    assert by_ref["relation/30"].category == "peak"
+    assert by_ref["relation/30"].name is None  # kein name-Tag → nichts erfinden
+
+
+def test_pois_leere_antwort():
+    assert pois_from_overpass_json({}) == []

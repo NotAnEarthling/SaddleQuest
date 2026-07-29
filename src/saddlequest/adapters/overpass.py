@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ..core.models import TrackPoint
+from ..core.pois import PoiCandidate, poi_category_from_tags
 from ..core.surfaces import SurfaceWay, surface_from_tags
 
 DEFAULT_OVERPASS_URL = "https://overpass-api.de/api/interpreter"
@@ -101,6 +102,100 @@ def fetch_ways(
         cache_file.write_text(raw, encoding="utf-8")
 
     return ways_from_overpass_json(data)
+
+
+#: Overpass-Selektoren der POI-Kategorien (§10.1). Was hier gefragt wird, muss
+#: core.pois.poi_category_from_tags klassifizieren können — der Fixture-Test über
+#: alle Kategorien hält beide Seiten synchron. `man_made=tower` bewusst nur mit
+#: tower:type=observation (sonst kämen Strommasten und Wassertürme mit).
+_POI_SELECTORS: tuple[str, ...] = (
+    '["tourism"="viewpoint"]',
+    '["natural"="peak"]',
+    '["man_made"="tower"]["tower:type"="observation"]',
+    '["man_made"="observation_tower"]',
+    '["historic"="castle"]',
+    '["historic"="fort"]',
+    '["historic"="ruins"]',
+    '["historic"="monument"]',
+    '["historic"="memorial"]',
+    '["natural"="waterfall"]',
+    '["waterway"="waterfall"]',
+    '["tourism"="artwork"]',
+    '["tourism"="attraction"]',
+)
+
+
+def pois_from_overpass_json(data: dict) -> list[PoiCandidate]:
+    """Reines Parsen: Overpass-JSON → PoiCandidate-Liste.
+
+    Verarbeitet Nodes (lat/lon direkt) wie Ways/Relations (Schwerpunkt aus
+    ``out center``). Elemente ohne interessante Kategorie oder ohne Koordinate
+    entfallen still — der Aufrufer bekommt nur brauchbare POIs.
+    """
+    candidates: list[PoiCandidate] = []
+    for element in data.get("elements", []):
+        etype = element.get("type")
+        if etype not in ("node", "way", "relation"):
+            continue
+        tags = element.get("tags", {})
+        category = poi_category_from_tags(tags)
+        if category is None:
+            continue
+        if etype == "node":
+            lat, lon = element.get("lat"), element.get("lon")
+        else:
+            center = element.get("center") or {}
+            lat, lon = center.get("lat"), center.get("lon")
+        if lat is None or lon is None:
+            continue
+        candidates.append(
+            PoiCandidate(
+                osm_ref=f"{etype}/{element.get('id')}",
+                category=category,
+                name=tags.get("name"),
+                latitude_deg=float(lat),
+                longitude_deg=float(lon),
+            )
+        )
+    return candidates
+
+
+def fetch_pois(
+    bbox: tuple[float, float, float, float],
+    cache_dir: str | Path,
+    overpass_url: str = DEFAULT_OVERPASS_URL,
+    timeout_s: float = 25.0,
+) -> list[PoiCandidate]:
+    """Alle POI-Kategorien in der Bounding-Box (Süd, West, Nord, Ost), mit Cache.
+
+    Kachel-basiertes Nachladen (§10.1): Der Aufrufer fragt je Kartenausschnitt an,
+    das Ergebnis wird — wie bei ``fetch_ways`` — je Box genau einmal geholt und
+    auf Platte gelegt. `out center` liefert für Flächen (Schloss als Way/Relation)
+    einen Punkt, sodass jeder POI eine Koordinate hat.
+    """
+    south, west, north, east = bbox
+    cache_dir = Path(cache_dir)
+    cache_file = cache_dir / f"pois_{south:.4f}_{west:.4f}_{north:.4f}_{east:.4f}.json"
+
+    if cache_file.exists():
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+    else:
+        selectors = "".join(
+            f"nwr{sel}({south:.6f},{west:.6f},{north:.6f},{east:.6f});"
+            for sel in _POI_SELECTORS
+        )
+        query = f"[out:json][timeout:{int(timeout_s)}];({selectors});out center tags;"
+        request = urllib.request.Request(
+            overpass_url,
+            data=query.encode("utf-8"),
+            headers={"User-Agent": "saddlequest-dev/0.1 (POI-Erkundung)"},
+        )
+        raw = _fetch_with_retry(request, timeout_s)
+        data = json.loads(raw)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(raw, encoding="utf-8")
+
+    return pois_from_overpass_json(data)
 
 
 #: Overpass ist ein geteilter Gratis-Dienst: 429 (Rate-Limit) und 504

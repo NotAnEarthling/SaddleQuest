@@ -19,7 +19,7 @@ weil es eine reine Funktion ist, ist es hier voll testbar (der Moat).
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from .constants import POI_DISCOVERY_RADIUS_M, POI_MAX_ACCURACY_M
@@ -124,3 +124,59 @@ def pois_near_track(
                 reached.add(poi.poi_id)
                 break
     return frozenset(reached)
+
+
+# --- OSM-Herkunft: Tags → Kategorie (§10.1) ---------------------------------
+# Analog zu core/surfaces.surface_from_tags: die Deutung von OSM-Tags ist
+# Domänenwissen und gehört in den Kern; der Overpass-Adapter iteriert nur das
+# JSON und ruft hier an. Die Kategorie steuert Icon und Erzählung, nicht die
+# Physik — darum ein schlichter String, kein Enum-Zwang (das Vokabular wächst).
+
+#: (OSM-Key, OSM-Value, Saddlequest-Kategorie) — der Reihenfolge nach geprüft,
+#: erste Übereinstimmung gewinnt. Attraktion/Kunstwerk bewusst ZULETZT, damit ein
+#: als „attraction" mitgetaggtes Schloss trotzdem als „castle" zählt.
+_CATEGORY_BY_TAG: tuple[tuple[str, str, str], ...] = (
+    ("tourism", "viewpoint", "viewpoint"),
+    ("natural", "peak", "peak"),
+    ("man_made", "observation_tower", "tower"),
+    ("historic", "castle", "castle"),
+    ("historic", "fort", "castle"),
+    ("historic", "ruins", "ruins"),
+    ("historic", "monument", "monument"),
+    ("historic", "memorial", "monument"),
+    ("natural", "waterfall", "waterfall"),
+    ("waterway", "waterfall", "waterfall"),
+    ("tourism", "artwork", "artwork"),
+    ("tourism", "attraction", "attraction"),
+)
+
+
+def poi_category_from_tags(tags: Mapping[str, str]) -> str | None:
+    """OSM-Tags → Saddlequest-Kategorie, oder None (kein POI, der uns interessiert).
+
+    Sonderfall Turm: `man_made=tower` ist zu breit (Strommast, Wasserturm, …) —
+    nur ein Aussichtsturm (`tower:type=observation`) zählt. Daneben deckt
+    `man_made=observation_tower` (die neuere Schreibweise) die Tabelle ab.
+    """
+    if tags.get("man_made") == "tower" and tags.get("tower:type") == "observation":
+        return "tower"
+    for key, value, category in _CATEGORY_BY_TAG:
+        if tags.get(key) == value:
+            return category
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class PoiCandidate:
+    """Ein aus OSM gelesener POI, fertig zum Upsert in die `pois`-Tabelle.
+
+    `osm_ref` ist die stabile OSM-Identität "typ/id" (z. B. "node/240109189");
+    daran hängt die Deduplizierung, damit derselbe Punkt über mehrere Viewport-
+    Abfragen hinweg nur einmal entsteht.
+    """
+
+    osm_ref: str
+    category: str
+    name: str | None
+    latitude_deg: float
+    longitude_deg: float
