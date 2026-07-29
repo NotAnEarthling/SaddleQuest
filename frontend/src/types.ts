@@ -224,3 +224,36 @@ export interface Quests {
   weekly: WeeklyQuest | null;
   exploration: Exploration | null;
 }
+
+// --- POI-Erkundung / Entdecker-Karte (§10.1) ---
+
+// Ein Punkt auf der Karte (PoiOut). Fog of War: `name` ist null, solange der
+// Punkt nicht entdeckt (bzw. selbst angelegt) ist — dann zeigt die UI nur die
+// Kategorie. `has_photo` sagt, ob es zur eigenen Entdeckung eine Trophäe gibt.
+export interface Poi {
+  id: number;
+  source: string; // "osm" | "custom"
+  category: string;
+  latitude_deg: number;
+  longitude_deg: number;
+  discovered: boolean;
+  name: string | null;
+  has_photo: boolean;
+}
+
+// Ergebnis eines Live-Check-ins (DiscoveryResultOut). `within` = die Entdeckung
+// zählt; `reason`: "ok" | "already" | "too_far" | "accuracy_too_poor".
+export interface DiscoveryResult {
+  within: boolean;
+  reason: string;
+  distance_m: number;
+  poi: Poi;
+}
+
+// Kartenausschnitt (Süd/West/Nord/Ost) für die Viewport-Abfrage.
+export interface Bbox {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}

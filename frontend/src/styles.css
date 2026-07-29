@@ -1673,3 +1673,64 @@ th {
   .sq-content-head { display: none; }
   .sq-main { padding: 20px; gap: 16px; }
 }
+
+/* --- Entdecker-Karte (§10.1) ------------------------------------------------ */
+
+.discover-map {
+  height: 60vh;
+  min-height: 340px;
+  margin-top: 0.6rem;
+  border: 1px solid var(--card-edge);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.sq-discover-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.4rem;
+}
+
+/* Leaflet umschließt das DivIcon mit eigenem Rahmen — hier neutralisiert. */
+.sq-poi-divicon {
+  background: transparent;
+  border: 0;
+}
+
+.sq-poi-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 2px solid var(--card-edge);
+  font-size: 17px;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  opacity: 0.78; /* unentdeckt = zurückgenommen (Fog of War) */
+  cursor: pointer;
+}
+
+.sq-poi-marker.discovered {
+  opacity: 1;
+  border-color: var(--color-accent-2-500);
+}
+
+.sq-poi-marker.custom {
+  opacity: 1;
+  border-color: var(--color-accent);
+}
+
+.sq-poi-photo {
+  display: block;
+  margin-top: 10px;
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 10px;
+  border: 1px solid var(--card-edge);
+}

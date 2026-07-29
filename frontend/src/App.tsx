@@ -20,6 +20,7 @@ import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
 import Dashboard from "./pages/Dashboard";
 import Einstellungen from "./pages/Einstellungen";
+import Entdecken from "./pages/Entdecken";
 import Landing from "./pages/Landing";
 import Onboarding from "./pages/Onboarding";
 import Profil from "./pages/Profil";
@@ -50,6 +51,7 @@ export default function App() {
               <Route element={<RequireOnboarding />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/quests" element={<Quests />} />
+                <Route path="/entdecken" element={<Entdecken />} />
                 <Route path="/rides" element={<Rides />} />
                 <Route path="/rides/:id" element={<RideAnalysis />} />
                 <Route path="/progression" element={<Progression />} />

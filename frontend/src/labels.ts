@@ -56,3 +56,26 @@ export function formStufeLabel(
   const name = STUFEN_NAMEN[stufe] ?? stufe;
   return division ? `${name} ${ROEMISCH[division] ?? ""}`.trim() : name;
 }
+
+// POI-Kategorien der Entdecker-Karte (§10.1). Die `key`-Werte sind der Vertrag
+// zum Backend (core/pois.poi_category_from_tags); nur die Labels sind frei.
+export const POI_CATEGORY: Record<string, { label: string; icon: string }> = {
+  viewpoint: { label: "Aussichtspunkt", icon: "🔭" },
+  peak: { label: "Gipfel", icon: "⛰️" },
+  tower: { label: "Aussichtsturm", icon: "🗼" },
+  castle: { label: "Burg & Schloss", icon: "🏰" },
+  ruins: { label: "Ruine", icon: "🏚️" },
+  monument: { label: "Denkmal", icon: "🗿" },
+  waterfall: { label: "Wasserfall", icon: "💧" },
+  artwork: { label: "Kunstwerk", icon: "🎨" },
+  attraction: { label: "Sehenswürdigkeit", icon: "✨" },
+  custom: { label: "Eigener Punkt", icon: "📍" },
+};
+
+export function poiCategoryLabel(category: string): string {
+  return POI_CATEGORY[category]?.label ?? category;
+}
+
+export function poiCategoryIcon(category: string): string {
+  return POI_CATEGORY[category]?.icon ?? "📍";
+}

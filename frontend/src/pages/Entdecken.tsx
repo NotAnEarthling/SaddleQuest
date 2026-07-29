@@ -1,0 +1,360 @@
+// Entdecker-Karte (/entdecken, §10.1) — der Erkundungs-Modus neben den Quests.
+//
+// Eine Leaflet-Karte, zentriert auf die AKTUELLE GPS-Position (nicht den
+// Wohnort — man erkundet, was um einen herum ist). POIs kommen pro Ausschnitt
+// vom Server (der lädt fehlende OSM-Kacheln nach). Fog of War: unentdeckte
+// Punkte sind ein „❓"-Marker mit Kategorie-Rahmen, der Name wird erst mit der
+// Entdeckung enthüllt.
+//
+// Entdecken = Live-Check-in: Der Nutzer steht vor dem POI, macht per Kamera ein
+// Foto, das Gerät meldet Position + Genauigkeit, und der SERVER rechnet den
+// Abstand selbst (core/pois.check_presence). Kein Fahrradcomputer, kein Import
+// nötig — hingehen, Foto, entdeckt.
+//
+// Kamera bewusst über <input capture> statt getUserMedia: das öffnet auf dem
+// Handy direkt die Kamera-App und liefert eine fertige Datei — robuster als ein
+// eigenes Video/Canvas-Gebastel, und über HTTPS (Tailscale) erlaubt.
+//
+// Kacheln laufen wie in RideTrackView über den eigenen /api/tiles-Proxy (§15).
+
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import * as api from "../api";
+import { poiCategoryIcon, poiCategoryLabel } from "../labels";
+import type { Poi } from "../types";
+
+// Unterhalb dieser Zoomstufe wird nicht nachgeladen: zu weit raus wären es zu
+// viele POIs (und zu viele Overpass-Kacheln). Passt zum Server-Deckel.
+const MIN_ZOOM = 11;
+// Fallback, wenn keine Standortfreigabe da ist: Mitte Deutschlands, weit raus.
+const GERMANY_CENTER: [number, number] = [51.163, 10.447];
+
+/** Aktuelle Geräteposition als Promise (Browser-Geolocation-API). */
+function currentPosition(): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (!("geolocation" in navigator)) {
+      reject(new Error("Standort wird von diesem Gerät nicht unterstützt."));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true,
+      timeout: 12000,
+      maximumAge: 5000,
+    });
+  });
+}
+
+/** Marker-Icon: Kategorie-Emoji, unentdeckt als „❓" (Fog of War). */
+function markerIcon(poi: Poi): L.DivIcon {
+  const revealed = poi.discovered || poi.source === "custom";
+  const glyph = revealed ? poiCategoryIcon(poi.category) : "❓";
+  const cls = [
+    "sq-poi-marker",
+    poi.discovered ? "discovered" : "",
+    poi.source === "custom" ? "custom" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return L.divIcon({
+    html: `<span class="${cls}">${glyph}</span>`,
+    className: "sq-poi-divicon",
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+}
+
+type Flash = { kind: "ok" | "info" | "error"; text: string };
+
+export default function Entdecken() {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const poiLayerRef = useRef<L.LayerGroup | null>(null);
+  const meLayerRef = useRef<L.LayerGroup | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const loadTimer = useRef<number | undefined>(undefined);
+
+  const [pois, setPois] = useState<Poi[]>([]);
+  const [selected, setSelected] = useState<Poi | null>(null);
+  const [zoomedOut, setZoomedOut] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadPois = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.getZoom() < MIN_ZOOM) {
+      setPois([]);
+      setZoomedOut(true);
+      return;
+    }
+    setZoomedOut(false);
+    const b = map.getBounds();
+    setLoading(true);
+    try {
+      const list = await api.listPois({
+        south: b.getSouth(),
+        west: b.getWest(),
+        north: b.getNorth(),
+        east: b.getEast(),
+      });
+      setPois(list);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const scheduleLoad = useCallback(() => {
+    window.clearTimeout(loadTimer.current);
+    loadTimer.current = window.setTimeout(() => void loadPois(), 350);
+  }, [loadPois]);
+
+  const locate = useCallback(
+    async (initial: boolean) => {
+      try {
+        const pos = await currentPosition();
+        const map = mapRef.current;
+        if (!map) return;
+        const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        map.setView(here, Math.max(map.getZoom(), 14));
+        const me = meLayerRef.current;
+        if (me) {
+          me.clearLayers();
+          L.circleMarker(here, {
+            radius: 7,
+            color: "#2b6fb3",
+            weight: 2,
+            fillColor: "#4a90d9",
+            fillOpacity: 0.9,
+          })
+            .bindTooltip("Du bist hier")
+            .addTo(me);
+        }
+        void loadPois();
+      } catch {
+        // Beim ersten Laden bleibt die Deutschland-Übersicht stehen — kein
+        // Fehler-Popup, nur der Hinweis in der Karte. Beim manuellen Tippen
+        // dagegen deutlich sagen, dass die Freigabe fehlt.
+        if (!initial) {
+          setFlash({ kind: "error", text: "Standort nicht verfügbar — bitte die Freigabe erlauben." });
+        }
+      }
+    },
+    [loadPois],
+  );
+
+  // Karte einmalig aufbauen.
+  useEffect(() => {
+    if (!boxRef.current || mapRef.current) return;
+    const map = L.map(boxRef.current, { attributionControl: true }).setView(GERMANY_CENTER, 6);
+    L.tileLayer("/api/tiles/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap",
+    }).addTo(map);
+    poiLayerRef.current = L.layerGroup().addTo(map);
+    meLayerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    map.on("moveend", scheduleLoad);
+    // Leaflet misst den Container manchmal zu früh (0 px), wenn die Seite noch
+    // einläuft — ein Tick später neu vermessen.
+    setTimeout(() => map.invalidateSize(), 0);
+    void locate(true);
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      poiLayerRef.current = null;
+      meLayerRef.current = null;
+    };
+  }, [scheduleLoad, locate]);
+
+  // Marker neu setzen, wenn sich die POIs ändern.
+  useEffect(() => {
+    const layer = poiLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    for (const poi of pois) {
+      const marker = L.marker([poi.latitude_deg, poi.longitude_deg], { icon: markerIcon(poi) });
+      marker.on("click", () => {
+        setFlash(null);
+        setSelected(poi);
+      });
+      marker.addTo(layer);
+    }
+  }, [pois]);
+
+  function beginDiscover() {
+    setFlash(null);
+    fileRef.current?.click();
+  }
+
+  async function onPhotoPicked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = ""; // erlaubt, dasselbe Foto erneut zu wählen
+    if (!file || !selected) return;
+    const target = selected;
+    setBusy(true);
+    setFlash({ kind: "info", text: "Prüfe deinen Standort…" });
+    try {
+      const pos = await currentPosition();
+      const result = await api.discoverPoi(target.id, {
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+        photo: file,
+      });
+      if (result.reason === "ok" || result.reason === "already") {
+        setPois((prev) => prev.map((p) => (p.id === result.poi.id ? result.poi : p)));
+        setSelected(result.poi);
+        setFlash({
+          kind: "ok",
+          text:
+            result.reason === "already"
+              ? "Diesen Ort hattest du schon entdeckt."
+              : `🎉 Entdeckt: ${result.poi.name ?? "Unbekannter Ort"}!`,
+        });
+      } else if (result.reason === "too_far") {
+        setFlash({
+          kind: "info",
+          text: `Noch ${Math.round(result.distance_m)} m entfernt — geh näher ran und versuch es nochmal.`,
+        });
+      } else {
+        setFlash({
+          kind: "info",
+          text: "Dein GPS ist gerade zu ungenau. Kurz unter freiem Himmel warten und nochmal.",
+        });
+      }
+    } catch {
+      // Häufigster Fall: Standort-Freigabe fehlt oder der Fix kam nicht zustande.
+      setFlash({
+        kind: "error",
+        text: "Standort nötig — bitte die Standort-Freigabe im Browser erlauben und nochmal.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const discoveredCount = pois.filter((p) => p.discovered).length;
+
+  return (
+    <>
+      <div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Entdecken</div>
+        <div style={{ color: "var(--muted)", marginTop: 4 }}>
+          Fahr los und finde die unbekannten Punkte in deiner Umgebung — steh davor, mach ein Foto,
+          entdeckt. Läuft neben Training und Quests, ganz für sich.
+        </div>
+      </div>
+
+      <div className="sq-discover-bar">
+        <button type="button" className="btn btn-ghost" onClick={() => void locate(false)}>
+          📍 Mein Standort
+        </button>
+        <span style={{ color: "var(--muted)", fontSize: 13 }}>
+          {loading
+            ? "Lade Umgebung…"
+            : zoomedOut
+              ? "Zoom näher heran, um Punkte zu sehen."
+              : `${pois.length} Punkte im Ausschnitt · ${discoveredCount} entdeckt`}
+        </span>
+      </div>
+
+      <div className="discover-map" ref={boxRef} />
+
+      {error && <p className="error">{error}</p>}
+
+      {selected ? (
+        <PoiPanel poi={selected} busy={busy} flash={flash} onDiscover={beginDiscover} />
+      ) : (
+        <p className="reason">Tippe einen Marker an, um einen Ort auszuwählen.</p>
+      )}
+
+      {/* Öffnet auf dem Handy direkt die Kamera; auf dem Desktop den Dateidialog. */}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => void onPhotoPicked(e)}
+        style={{ display: "none" }}
+      />
+    </>
+  );
+}
+
+function PoiPanel({
+  poi,
+  busy,
+  flash,
+  onDiscover,
+}: {
+  poi: Poi;
+  busy: boolean;
+  flash: Flash | null;
+  onDiscover: () => void;
+}) {
+  const revealed = poi.discovered || poi.source === "custom";
+  return (
+    <div className="sq-questcard">
+      <div className="sq-questcard-head">
+        <span className="sq-questcard-title">
+          {revealed ? poiCategoryIcon(poi.category) : "❓"}{" "}
+          {revealed ? (poi.name ?? poiCategoryLabel(poi.category)) : "Unbekannter Ort"}
+        </span>
+        <span
+          className="sq-questcard-status"
+          style={{
+            color: poi.discovered ? "var(--color-accent-2-700)" : "var(--color-neutral-500)",
+          }}
+        >
+          {poi.discovered ? "✓ entdeckt" : "unentdeckt"}
+        </span>
+      </div>
+
+      <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>
+        {poiCategoryLabel(poi.category)}
+        {!poi.discovered &&
+          " · Steh direkt davor, dann zählt es. Der Name verrät sich erst mit der Entdeckung."}
+      </div>
+
+      {poi.discovered && poi.has_photo && (
+        <img
+          src={api.poiPhotoUrl(poi.id)}
+          alt="Deine Trophäe"
+          className="sq-poi-photo"
+          loading="lazy"
+        />
+      )}
+
+      {flash && (
+        <p
+          className={flash.kind === "error" ? "error" : "reason"}
+          style={
+            flash.kind === "ok"
+              ? { color: "var(--color-accent-2-700)", fontWeight: 600 }
+              : undefined
+          }
+        >
+          {flash.text}
+        </p>
+      )}
+
+      {!poi.discovered && (
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={busy}
+          onClick={onDiscover}
+          style={{ marginTop: 10 }}
+        >
+          {busy ? "Prüfe…" : "📷 Ich bin hier — entdecken"}
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,9 +1,12 @@
 // Dünner fetch-Wrapper auf die Saddlequest-API (via Vite-Proxy unter /api).
 
 import type {
+  Bbox,
+  DiscoveryResult,
   History,
   HistorySpan,
   LoginPayload,
+  Poi,
   ProfileUpdate,
   Quests,
   RegisterPayload,
@@ -170,4 +173,51 @@ export function uploadRide(file: File, useOsm: boolean): Promise<Ride> {
     method: "POST",
     body: form,
   });
+}
+
+// --- POI-Erkundung / Entdecker-Karte (§10.1) ----------------------------------
+
+// POIs im Kartenausschnitt. Der Server lädt fehlende Kacheln aus OSM nach und
+// maskiert unentdeckte Namen (Fog of War) — hier reicht die Bounding-Box.
+export function listPois(bbox: Bbox): Promise<Poi[]> {
+  const q = new URLSearchParams({
+    south: String(bbox.south),
+    west: String(bbox.west),
+    north: String(bbox.north),
+    east: String(bbox.east),
+  });
+  return request<Poi[]>(`/me/pois?${q.toString()}`);
+}
+
+// Live-Check-in: eigene Position (+ Genauigkeit) und ein Foto hochladen. Der
+// Server prüft die Nähe selbst und antwortet mit within/reason/distance.
+export function discoverPoi(
+  poiId: number,
+  data: { lat: number; lon: number; accuracy: number | null; photo: File | null },
+): Promise<DiscoveryResult> {
+  const form = new FormData();
+  form.append("lat", String(data.lat));
+  form.append("lon", String(data.lon));
+  if (data.accuracy !== null) form.append("accuracy", String(data.accuracy));
+  if (data.photo) form.append("photo", data.photo);
+  return request<DiscoveryResult>(`/me/pois/${poiId}/discover`, { method: "POST", body: form });
+}
+
+// Einen eigenen POI anlegen (hybride Quelle, §10.1).
+export function createPoi(payload: {
+  category: string;
+  name: string | null;
+  latitude_deg: number;
+  longitude_deg: number;
+}): Promise<Poi> {
+  return request<Poi>("/me/pois", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+// URL des eigenen Trophäen-Fotos (same-origin, Cookie geht automatisch mit).
+export function poiPhotoUrl(poiId: number): string {
+  return `${BASE}/me/pois/${poiId}/photo`;
 }
