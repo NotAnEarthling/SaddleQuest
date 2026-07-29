@@ -21,13 +21,18 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
+from ..core.areas import tile_of, tiles_in_bbox
+from ..core.constants import AREA_TILE_ZOOM
 from ..core.history import HistorySpan
 from ..db.models import AuthSession, Poi, PoiDiscovery, Ride, User
 from ..db.session import get_session
 from . import services
 from .schemas import (
+    AreasOut,
     DiscoveryResultOut,
     EmailChangeIn,
+    ExploreAreaIn,
+    ExploreAreaOut,
     FocusIn,
     HistoryOut,
     LoginIn,
@@ -642,3 +647,52 @@ def get_poi_photo(
     if not path.exists():
         raise HTTPException(status_code=404, detail="Foto-Datei fehlt.")
     return FileResponse(path)
+
+
+# --- Erkundungs-Felder / graue Karte (§10.1) --------------------------------
+
+
+@router.get("/me/areas", response_model=AreasOut)
+def list_areas(
+    south: float,
+    west: float,
+    north: float,
+    east: float,
+    user: User = Depends(get_current_user),
+) -> AreasOut:
+    """Aufgedeckte Felder im Kartenausschnitt (§10.1) — auf die Box eingegrenzt,
+    damit nicht die ganze Historie mitkommt. Das Frontend legt Grau über den
+    Rest."""
+    if north < south or east < west:
+        raise HTTPException(
+            status_code=422, detail="Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West)."
+        )
+    x_min, y_min, x_max, y_max = tiles_in_bbox(south, west, north, east)
+    tiles = [
+        (x, y)
+        for x, y in (tuple(t) for t in (user.explored_areas or []))
+        if x_min <= x <= x_max and y_min <= y <= y_max
+    ]
+    return AreasOut(zoom=AREA_TILE_ZOOM, tiles=tiles)
+
+
+@router.post("/me/areas/explore", response_model=ExploreAreaOut)
+def explore_area(
+    payload: ExploreAreaIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> ExploreAreaOut:
+    """Live vor Ort das Feld aufdecken, in dem der Spieler steht (§10.1).
+
+    Bei einem ~1,5-km-Feld ist GPS-Streuung vernachlässigbar — es genügt, welche
+    Kachel die gemeldete Position trifft; ein Genauigkeits-Deckel wie bei den
+    POIs ist hier nicht nötig. Idempotent: ein schon graues Feld wird aufgedeckt,
+    ein bereits offenes bleibt offen (`newly=false`)."""
+    x, y = tile_of(payload.lat, payload.lon)
+    known = {tuple(t) for t in (user.explored_areas or [])}
+    newly = (x, y) not in known
+    if newly:
+        known.add((x, y))
+        user.explored_areas = sorted(list(t) for t in known)
+        session.commit()
+    return ExploreAreaOut(zoom=AREA_TILE_ZOOM, x=x, y=y, newly=newly)

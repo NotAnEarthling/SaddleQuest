@@ -43,6 +43,7 @@ from ..core.hr import (
     hr_series,
     hr_tss,
 )
+from ..core.areas import tiles_from_track
 from ..core.parsers import parse_ride
 from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
 from ..core.pois import check_presence
@@ -285,6 +286,15 @@ def process_upload(
             # Historie monoton erweitern; JSON speichert Listen, keine Tupel/Sets.
             besucht = {tuple(cell) for cell in (user.explored_cells or [])}
             user.explored_cells = sorted(list(cell) for cell in besucht | set(zellen))
+
+    # Erkundungs-Felder (§10.1, graue Karte): jede vom Track berührte ~1,5-km-
+    # Kachel aufdecken. Anders als der Schotter braucht das KEIN OSM (reine
+    # GPS-Position) und gilt auch fürs E-Bike — gefahren ist gefahren. Reine
+    # Vereinigung, reihenfolgeunabhängig, darum kein Recompute wie bei new_gravel.
+    felder = tiles_from_track(points)
+    if felder:
+        bekannt = {tuple(t) for t in (user.explored_areas or [])}
+        user.explored_areas = sorted(list(t) for t in bekannt | felder)
 
     # Score-Quelle nach Genauigkeit (§15): Powermeter (misst Watt direkt) >
     # Herzfrequenz (innere Last) > GPS-Physik-Schätzung. Watt braucht es immer

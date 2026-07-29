@@ -403,6 +403,33 @@ class PoiCreateIn(BaseModel):
     longitude_deg: float = Field(ge=-180, le=180)
 
 
+class AreasOut(BaseModel):
+    """Aufgedeckte Erkundungs-Felder im Kartenausschnitt (§10.1).
+
+    `zoom` ist die Rasterstufe (AREA_TILE_ZOOM), `tiles` die (x, y)-Kacheln, die
+    der Nutzer schon erkundet hat — das Frontend legt Grau über alle ANDEREN
+    Felder im Ausschnitt."""
+
+    zoom: int
+    tiles: list[tuple[int, int]]
+
+
+class ExploreAreaIn(BaseModel):
+    """Live-Aufdecken des Feldes, in dem der Spieler gerade steht (§10.1)."""
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class ExploreAreaOut(BaseModel):
+    """Das (nun) aufgedeckte Feld. `newly` = war es vorher noch grau?"""
+
+    zoom: int
+    x: int
+    y: int
+    newly: bool
+
+
 class DiscoveryResultOut(BaseModel):
     """Ergebnis eines Live-Check-ins (§10.1).
 
