@@ -123,45 +123,52 @@ export default function Entdecken() {
     loadTimer.current = window.setTimeout(() => void loadPois(), 350);
   }, [loadPois]);
 
-  const locate = useCallback(
-    async (initial: boolean) => {
-      setLocating(true);
-      try {
-        const pos = await currentPosition();
-        const map = mapRef.current;
-        if (!map) return;
-        const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        map.setView(here, Math.max(map.getZoom(), 15));
-        const me = meLayerRef.current;
-        if (me) {
-          me.clearLayers();
-          L.circleMarker(here, {
-            radius: 7,
-            color: "#2b6fb3",
-            weight: 2,
-            fillColor: "#4a90d9",
-            fillOpacity: 0.9,
-          })
-            .bindTooltip("Du bist hier")
-            .addTo(me);
-        }
-        setNotice(null);
-        void loadPois();
-      } catch {
-        // iOS zeigt den Standort-Dialog oft nur nach einer Nutzer-Geste. Beim
-        // ersten (automatischen) Laden darum sanft auf den Button verweisen,
-        // beim manuellen Tippen deutlicher, wo die Freigabe hängt.
-        setNotice(
-          initial
-            ? 'Für die Karte auf deinen Standort: tippe „📍 Mein Standort" und erlaube die Freigabe.'
-            : "Standort nicht verfügbar. Bitte die Standort-Freigabe für diese Seite erlauben (iOS: Einstellungen → Safari → Standort → Erlauben).",
-        );
-      } finally {
-        setLocating(false);
+  const locate = useCallback(async () => {
+    setLocating(true);
+    try {
+      const pos = await currentPosition();
+      const map = mapRef.current;
+      if (!map) return;
+      const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+      map.setView(here, Math.max(map.getZoom(), 15));
+      const me = meLayerRef.current;
+      if (me) {
+        me.clearLayers();
+        L.circleMarker(here, {
+          radius: 7,
+          color: "#2b6fb3",
+          weight: 2,
+          fillColor: "#4a90d9",
+          fillOpacity: 0.9,
+        })
+          .bindTooltip("Du bist hier")
+          .addTo(me);
       }
-    },
-    [loadPois],
-  );
+      setNotice(null);
+      void loadPois();
+    } catch (err) {
+      // Fehler nach Ursache unterscheiden — sonst rät der Nutzer, warum kein
+      // Standort kommt. code 1 = Freigabe verweigert/blockiert (dann zeigt iOS
+      // KEIN Popup, es muss in den Einstellungen umgestellt werden), 3 = Timeout.
+      const code = (err as GeolocationPositionError | undefined)?.code;
+      if (code === 1) {
+        setNotice(
+          'Standort für diese Seite ist blockiert — darum kommt kein Popup. iPhone: Einstellungen → ' +
+            'Safari → Standort → „Fragen" (oder Ortungsdienste → Safari → „Beim Verwenden"). Danach die ' +
+            'Seite neu laden und nochmal „Mein Standort" tippen.',
+        );
+      } else if (code === 3) {
+        setNotice("Die Standort-Suche hat zu lange gedauert. Kurz unter freiem Himmel nochmal versuchen.");
+      } else {
+        setNotice(
+          "Standort momentan nicht ermittelbar. Prüfe, ob die Ortungsdienste an sind " +
+            "(iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste).",
+        );
+      }
+    } finally {
+      setLocating(false);
+    }
+  }, [loadPois]);
 
   // Karte einmalig aufbauen.
   useEffect(() => {
@@ -187,14 +194,18 @@ export default function Entdecken() {
     // (bei Deutschland-Zoom: „Zoom näher heran") — sonst bliebe der Startzustand
     // fälschlich bei „0 Punkte im Ausschnitt".
     void loadPois();
-    void locate(true);
+    // Standort NICHT automatisch abfragen: iOS zeigt den Dialog zuverlässig nur
+    // als Reaktion auf eine echte Nutzer-Geste. Ein Auto-Aufruf beim Laden kann
+    // die Freigabe still auf „verweigert" setzen — danach kommt gar kein Popup
+    // mehr. Darum triggert erst der „Mein Standort"-Button die Ortung.
+    setNotice('Tippe „📍 Mein Standort", um die Karte auf deine Umgebung zu zentrieren.');
     return () => {
       map.remove();
       mapRef.current = null;
       poiLayerRef.current = null;
       meLayerRef.current = null;
     };
-  }, [scheduleLoad, locate, loadPois]);
+  }, [scheduleLoad, loadPois]);
 
   // Marker neu setzen, wenn sich die POIs ändern.
   useEffect(() => {
@@ -255,12 +266,18 @@ export default function Entdecken() {
           text: "Dein GPS ist gerade zu ungenau. Kurz unter freiem Himmel warten und nochmal.",
         });
       }
-    } catch {
-      // Häufigster Fall: Standort-Freigabe fehlt oder der Fix kam nicht zustande.
-      setFlash({
-        kind: "error",
-        text: "Standort nötig — bitte die Standort-Freigabe im Browser erlauben und nochmal.",
-      });
+    } catch (err) {
+      const code = (err as GeolocationPositionError | undefined)?.code;
+      if (code === 1) {
+        setFlash({
+          kind: "error",
+          text: 'Standort blockiert — kein Popup möglich. iPhone: Einstellungen → Safari → Standort → „Fragen", dann Seite neu laden.',
+        });
+      } else if (code === 2 || code === 3) {
+        setFlash({ kind: "error", text: "Standort ließ sich nicht ermitteln — kurz unter freiem Himmel warten und nochmal." });
+      } else {
+        setFlash({ kind: "error", text: "Etwas ging beim Entdecken schief. Bitte nochmal versuchen." });
+      }
     } finally {
       setBusy(false);
     }
@@ -279,7 +296,7 @@ export default function Entdecken() {
       </div>
 
       <div className="sq-discover-bar">
-        <button type="button" className="btn btn-ghost" onClick={() => void locate(false)}>
+        <button type="button" className="btn btn-ghost" onClick={() => void locate()}>
           📍 Mein Standort
         </button>
         <span style={{ color: "var(--muted)", fontSize: 13 }}>
