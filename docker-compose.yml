@@ -55,6 +55,8 @@ services:
     volumes:
       # OSM-/Overpass-Cache ueberlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache
+      # Trophäen-Fotos der POI-Entdeckungen (§10.1) — Nutzerdaten, persistent.
+      - photos:/app/photos
     depends_on:
       # Nicht mehr direkt an der DB: `migrate` haengt schon an db/service_healthy
       # und muss zusaetzlich DURCH sein, bevor die App Tabellen erwartet.
@@ -72,3 +74,4 @@ services:
 volumes:
   pgdata:
   osmcache:
+  photos:

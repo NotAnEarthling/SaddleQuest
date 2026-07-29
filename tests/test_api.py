@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from saddlequest.api import create_app
+from saddlequest.api import create_app, services
 from saddlequest.api.routes import MAX_UPLOAD_BYTES
 from saddlequest.core.constants import ONBOARDING_RIDES, Surface
+from saddlequest.core.pois import PoiCandidate
 from saddlequest.core.surfaces import SurfaceWay
 from saddlequest.db.migrate import upgrade_head
 
@@ -38,7 +39,11 @@ def app(tmp_path):
     # (eigener Cookie-Jar = eigene Sitzung) gegen dieselbe DB aufmachen koennen.
     database_url = f"sqlite:///{tmp_path / 'test.db'}"
     upgrade_head(database_url)
-    return create_app(database_url=database_url, osm_cache_dir=tmp_path / "cache")
+    return create_app(
+        database_url=database_url,
+        osm_cache_dir=tmp_path / "cache",
+        photos_dir=tmp_path / "photos",
+    )
 
 
 @pytest.fixture()
@@ -1277,3 +1282,162 @@ def test_kachel_ungueltige_koordinaten_400(client):
 def test_kachel_verlangt_anmeldung(client):
     # Kein offener Proxy: ohne Sitzung 401 (sonst fremde Weiterleitung möglich).
     assert client.get("/tiles/14/8800/5370.png").status_code == 401
+
+
+# --- POI-Erkundung / Entdecker-Karte (§10.1) --------------------------------
+
+# POIs innerhalb EINER 0.1°-Kachel um (52.50, 13.40), damit genau ein
+# (gemockter) Overpass-Aufruf nötig ist — kein Netz im Test.
+_FAKE_POIS = [
+    PoiCandidate(osm_ref="node/1", category="viewpoint", name="Turmblick",
+                 latitude_deg=52.505, longitude_deg=13.405),
+    PoiCandidate(osm_ref="node/2", category="castle", name="Burg Test",
+                 latitude_deg=52.506, longitude_deg=13.406),
+]
+
+_BBOX = {"south": 52.50, "west": 13.40, "north": 52.51, "east": 13.41}
+
+
+@pytest.fixture()
+def fake_overpass_pois(monkeypatch):
+    """Ersetzt den Overpass-Abruf durch feste POIs — die Verdrahtung zählt, nicht das Netz."""
+    monkeypatch.setattr(services, "fetch_pois", lambda *a, **k: list(_FAKE_POIS))
+
+
+def _poi_ids(client) -> dict[str, int]:
+    """Kategorie -> POI-id aus der Viewport-Antwort."""
+    resp = client.get("/me/pois", params=_BBOX)
+    assert resp.status_code == 200, resp.text
+    return {p["category"]: p["id"] for p in resp.json()}
+
+
+def test_viewport_seedet_und_maskiert_namen(client, fake_overpass_pois):
+    _register(client)
+    resp = client.get("/me/pois", params=_BBOX)
+    assert resp.status_code == 200, resp.text
+    pois = resp.json()
+    assert len(pois) == 2
+    for poi in pois:
+        assert poi["discovered"] is False
+        assert poi["source"] == "osm"
+        # Fog of War: unentdeckt -> kein Name.
+        assert poi["name"] is None
+
+
+def test_ungueltiger_ausschnitt_422(client, fake_overpass_pois):
+    _register(client)
+    bad = {"south": 52.6, "west": 13.4, "north": 52.5, "east": 13.5}  # Nord < Süd
+    assert client.get("/me/pois", params=bad).status_code == 422
+
+
+def test_live_checkin_entdeckt_und_enthuellt(client, fake_overpass_pois):
+    _register(client)
+    poi_id = _poi_ids(client)["viewpoint"]
+    resp = client.post(
+        f"/me/pois/{poi_id}/discover",
+        data={"lat": 52.505, "lon": 13.405, "accuracy": 10},
+        files={"photo": ("trophy.jpg", b"\xff\xd8\xff\xe0-jpeg-bytes", "image/jpeg")},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["within"] is True
+    assert body["reason"] == "ok"
+    assert body["poi"]["discovered"] is True
+    assert body["poi"]["name"] == "Turmblick"  # jetzt enthüllt
+    assert body["poi"]["has_photo"] is True
+
+    # Danach in der Viewport-Liste als entdeckt (mit Namen) geführt.
+    again = {p["id"]: p for p in client.get("/me/pois", params=_BBOX).json()}
+    assert again[poi_id]["discovered"] is True
+    assert again[poi_id]["name"] == "Turmblick"
+
+    # Foto ist abrufbar.
+    photo = client.get(f"/me/pois/{poi_id}/photo")
+    assert photo.status_code == 200
+    assert photo.content.startswith(b"\xff\xd8\xff")
+
+
+def test_live_checkin_zu_weit_weg(client, fake_overpass_pois):
+    _register(client)
+    poi_id = _poi_ids(client)["viewpoint"]
+    resp = client.post(
+        f"/me/pois/{poi_id}/discover",
+        data={"lat": 52.90, "lon": 13.90, "accuracy": 8},  # ~40 km entfernt
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["within"] is False
+    assert body["reason"] == "too_far"
+    assert body["distance_m"] > 1000
+    # Nicht entdeckt -> Name bleibt maskiert.
+    assert body["poi"]["name"] is None
+
+
+def test_live_checkin_zweimal_ist_already(client, fake_overpass_pois):
+    _register(client)
+    poi_id = _poi_ids(client)["castle"]
+    first = client.post(
+        f"/me/pois/{poi_id}/discover", data={"lat": 52.506, "lon": 13.406, "accuracy": 5}
+    )
+    assert first.json()["reason"] == "ok"
+    second = client.post(
+        f"/me/pois/{poi_id}/discover", data={"lat": 52.506, "lon": 13.406, "accuracy": 5}
+    )
+    assert second.status_code == 200
+    assert second.json()["reason"] == "already"
+    assert second.json()["within"] is True
+
+
+def test_discover_unbekannter_poi_404(client):
+    _register(client)
+    resp = client.post(
+        "/me/pois/999999/discover", data={"lat": 52.5, "lon": 13.4, "accuracy": 5}
+    )
+    assert resp.status_code == 404
+
+
+def test_eigenen_poi_anlegen(client):
+    _register(client)
+    resp = client.post(
+        "/me/pois",
+        json={"category": "custom", "name": "Meine Bank am Fluss",
+              "latitude_deg": 52.52, "longitude_deg": 13.41},
+    )
+    assert resp.status_code == 201, resp.text
+    poi = resp.json()
+    assert poi["source"] == "custom"
+    assert poi["discovered"] is False
+    # Eigener Punkt: Name sofort sichtbar (kein Fog of War fürs selbst Angelegte).
+    assert poi["name"] == "Meine Bank am Fluss"
+
+
+def test_pois_verlangen_anmeldung(client):
+    assert client.get("/me/pois", params=_BBOX).status_code == 401
+
+
+def test_konto_loeschen_entfernt_poi_entdeckungen(app, monkeypatch):
+    # poi_discoveries haengt am Nutzer (ondelete CASCADE greift auf SQLite nicht) —
+    # delete_account raeumt sie explizit ab. Eigene POIs bleiben global bestehen,
+    # nur der Melder-Verweis wird auf NULL gesetzt.
+    from saddlequest.db.models import Poi, PoiDiscovery
+
+    monkeypatch.setattr(services, "fetch_pois", lambda *a, **k: list(_FAKE_POIS))
+    with TestClient(app) as client:
+        _register(client)
+        poi_id = _poi_ids(client)["viewpoint"]
+        client.post(
+            "/me/pois",
+            json={"category": "custom", "name": "Eigen", "latitude_deg": 52.52,
+                  "longitude_deg": 13.41},
+        )
+        assert client.post(
+            f"/me/pois/{poi_id}/discover",
+            data={"lat": 52.505, "lon": 13.405, "accuracy": 10},
+        ).json()["reason"] == "ok"
+        assert client.delete("/auth/me").status_code == 204
+
+    with app.state.session_factory() as session:
+        assert session.query(PoiDiscovery).count() == 0
+        customs = session.query(Poi).filter(Poi.source == "custom").all()
+        assert len(customs) == 1  # der eigene Punkt bleibt
+        assert customs[0].created_by_user_id is None  # Melder gelöst

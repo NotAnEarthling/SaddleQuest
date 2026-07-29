@@ -3,23 +3,38 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, UploadFile
-from sqlalchemy import delete, select
+from fastapi import (
+    APIRouter,
+    Cookie,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
+from fastapi.responses import FileResponse
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.history import HistorySpan
-from ..db.models import AuthSession, Ride, User
+from ..db.models import AuthSession, Poi, PoiDiscovery, Ride, User
 from ..db.session import get_session
 from . import services
 from .schemas import (
+    DiscoveryResultOut,
     EmailChangeIn,
     FocusIn,
     HistoryOut,
     LoginIn,
     PasswordChangeIn,
     PasswordResetIn,
+    PoiCreateIn,
+    PoiOut,
     ProfileIn,
     QuestsOut,
     RegisterIn,
@@ -248,6 +263,13 @@ def delete_account(
     for ride in list(user.rides):
         session.delete(ride)
     session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    # POI-Entdeckungen des Nutzers mit (§10.1). Die eigenen POIs (source=custom)
+    # bleiben global bestehen — nur der Melder-Verweis wird gelöst (SET NULL von
+    # Hand, weil SQLite die FK-Regel ohne PRAGMA nicht fährt).
+    session.execute(delete(PoiDiscovery).where(PoiDiscovery.user_id == user.id))
+    session.execute(
+        update(Poi).where(Poi.created_by_user_id == user.id).values(created_by_user_id=None)
+    )
     session.delete(user)
     session.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
@@ -475,3 +497,148 @@ def get_quests_today(user: User = Depends(get_current_user)) -> dict:
     if quests.get("exploration") is not None:
         quests["exploration"]["quest"] = _flatten(quests["exploration"]["quest"])
     return quests
+
+
+# --- POI-Erkundung / Entdecker-Karte (§10.1) --------------------------------
+
+_PHOTO_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
+
+
+def _poi_out(poi: Poi, discovered: bool, has_photo: bool) -> PoiOut:
+    """DB-POI -> API-Sicht des Nutzers. Fog of War: Name nur, wenn entdeckt (oder
+    selbst angelegt — den eigenen Punkt kennt man ohnehin)."""
+    reveal = discovered or poi.source == "custom"
+    return PoiOut(
+        id=poi.id,
+        source=poi.source,
+        category=poi.category,
+        latitude_deg=poi.latitude_deg,
+        longitude_deg=poi.longitude_deg,
+        discovered=discovered,
+        name=poi.name if reveal else None,
+        has_photo=has_photo,
+    )
+
+
+def _photo_ext(photo: UploadFile) -> str:
+    """Sichere Dateiendung aus Content-Type/Name — Default .jpg (Handy-Standard)."""
+    content_type = (photo.content_type or "").lower()
+    if "png" in content_type:
+        return ".png"
+    if "webp" in content_type:
+        return ".webp"
+    if "jpeg" in content_type or "jpg" in content_type:
+        return ".jpg"
+    suffix = Path(photo.filename or "").suffix.lower()
+    return suffix if suffix in _PHOTO_EXTS else ".jpg"
+
+
+@router.get("/me/pois", response_model=list[PoiOut])
+def list_pois(
+    request: Request,
+    south: float,
+    west: float,
+    north: float,
+    east: float,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[PoiOut]:
+    """POIs im Kartenausschnitt (§10.1) — lädt fehlende Kacheln aus OSM nach.
+
+    Fog of War: unentdeckte OSM-Punkte kommen ohne Namen (nur Ort + Kategorie);
+    der Name wird erst mit der Entdeckung enthüllt.
+    """
+    if north < south or east < west:
+        raise HTTPException(
+            status_code=422, detail="Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West)."
+        )
+    pois, discovered = services.pois_in_bbox(
+        session, user, south, west, north, east, request.app.state.osm_cache_dir
+    )
+    session.commit()  # aus OSM nachgeladene POIs festschreiben
+    return [_poi_out(p, p.id in discovered, has_photo=False) for p in pois]
+
+
+@router.post("/me/pois", response_model=PoiOut, status_code=201)
+def create_poi(
+    payload: PoiCreateIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> PoiOut:
+    """Einen eigenen POI ergänzen (§10.1, hybride Quelle)."""
+    poi = Poi(
+        source="custom",
+        category=payload.category,
+        name=payload.name,
+        latitude_deg=payload.latitude_deg,
+        longitude_deg=payload.longitude_deg,
+        created_by_user_id=user.id,
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    session.add(poi)
+    session.commit()
+    session.refresh(poi)
+    return _poi_out(poi, discovered=False, has_photo=False)
+
+
+@router.post("/me/pois/{poi_id}/discover", response_model=DiscoveryResultOut)
+async def discover_poi(
+    poi_id: int,
+    request: Request,
+    lat: float = Form(...),
+    lon: float = Form(...),
+    accuracy: float | None = Form(default=None),
+    photo: UploadFile | None = File(default=None),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> DiscoveryResultOut:
+    """Live-Check-in (§10.1): Der Server prüft die Nähe selbst und speichert bei
+    Erfolg Entdeckung + Trophäen-Foto. Zu weit weg / zu ungenau → within=false."""
+    photo_bytes: bytes | None = None
+    photo_ext = ""
+    if photo is not None:
+        photo_bytes = await _read_limited(photo)
+        photo_ext = _photo_ext(photo)
+    outcome = services.discover_poi(
+        session,
+        user,
+        poi_id,
+        lat,
+        lon,
+        accuracy,
+        photo_bytes,
+        photo_ext,
+        request.app.state.photos_dir,
+    )
+    if outcome is None:
+        raise HTTPException(status_code=404, detail=f"POI {poi_id} nicht gefunden.")
+    session.commit()
+    within = outcome.reason in ("ok", "already")
+    has_photo = bool(outcome.discovery is not None and outcome.discovery.photo_ref)
+    return DiscoveryResultOut(
+        within=within,
+        reason=outcome.reason,
+        distance_m=round(outcome.distance_m, 1),
+        poi=_poi_out(outcome.poi, discovered=within, has_photo=has_photo),
+    )
+
+
+@router.get("/me/pois/{poi_id}/photo")
+def get_poi_photo(
+    poi_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FileResponse:
+    """Das eigene Trophäen-Foto zu einem entdeckten POI (§10.1)."""
+    discovery = session.scalar(
+        select(PoiDiscovery).where(
+            PoiDiscovery.user_id == user.id, PoiDiscovery.poi_id == poi_id
+        )
+    )
+    if discovery is None or not discovery.photo_ref:
+        raise HTTPException(status_code=404, detail="Kein Foto zu dieser Entdeckung.")
+    path = Path(request.app.state.photos_dir) / discovery.photo_ref
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Foto-Datei fehlt.")
+    return FileResponse(path)

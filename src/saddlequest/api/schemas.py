@@ -374,3 +374,44 @@ class StatusOut(BaseModel):
     #: Anzahl Fahrten MIT Höhendaten, aus denen das Revier stammt (≤ 10).
     #: 0 = noch keine — dann ist terrain null.
     terrain_sample_size: int
+
+
+class PoiOut(BaseModel):
+    """Ein POI auf der Entdecker-Karte (§10.1), aus Sicht des angemeldeten Nutzers.
+
+    Fog of War: `name` ist nur gesetzt, wenn der Nutzer den Punkt schon entdeckt
+    hat (oder ihn selbst angelegt hat) — unentdeckte OSM-Punkte bleiben ein
+    Mystery-Marker mit Kategorie-Icon, aber ohne Namen. `has_photo` sagt, ob es
+    zu DIESER Entdeckung ein Trophäen-Foto gibt."""
+
+    id: int
+    source: str  # "osm" | "custom"
+    category: str
+    latitude_deg: float
+    longitude_deg: float
+    discovered: bool
+    name: str | None = None
+    has_photo: bool = False
+
+
+class PoiCreateIn(BaseModel):
+    """Ein eigener POI (§10.1, hybride Quelle) — von Hand ergänzter Lieblingspunkt."""
+
+    category: str = Field(min_length=1, max_length=32)
+    name: str | None = Field(default=None, max_length=200)
+    latitude_deg: float = Field(ge=-90, le=90)
+    longitude_deg: float = Field(ge=-180, le=180)
+
+
+class DiscoveryResultOut(BaseModel):
+    """Ergebnis eines Live-Check-ins (§10.1).
+
+    `within` = die Entdeckung zählt (frisch entdeckt ODER schon entdeckt);
+    `reason` ist der Grund: "ok" | "already" | "too_far" | "accuracy_too_poor".
+    `distance_m` ist der serverseitig gerechnete Abstand — die UI kann daraus
+    „noch 120 m" machen. `poi` ist der aktualisierte Punkt (bei Erfolg mit Namen)."""
+
+    within: bool
+    reason: str
+    distance_m: float
+    poi: PoiOut

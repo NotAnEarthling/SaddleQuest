@@ -19,6 +19,7 @@ def create_app(
     database_url: str | None = None,
     osm_cache_dir: str | Path = "cache/overpass",
     tile_cache_dir: str | Path = "cache/tiles",
+    photos_dir: str | Path = "photos",
 ) -> FastAPI:
     engine = make_engine(database_url)
     session_factory = sessionmaker(engine, expire_on_commit=False)
@@ -29,6 +30,10 @@ def create_app(
     # Hintergrundkacheln der Detailkarte und liefert sie unter eigener Origin —
     # kein Dritter sieht am Ausschnitt, wo der Nutzer fährt.
     app.state.tile_cache_dir = Path(tile_cache_dir)
+    # Trophäen-Fotos der POI-Entdeckungen (§10.1). Nutzer-DATEN, kein Cache —
+    # gehört auf ein persistentes Volume (docker-compose*.yml), nicht neben den
+    # verwerfbaren OSM-Cache. Der POI-Service legt das Verzeichnis bei Bedarf an.
+    app.state.photos_dir = Path(photos_dir)
     # Fürs Testen zugänglich (z. B. Prüfung auf verwaiste Zeilen nach dem
     # Löschen); der Request-Pfad nutzt weiter die get_session-Dependency.
     app.state.session_factory = session_factory

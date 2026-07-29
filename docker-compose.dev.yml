@@ -50,6 +50,9 @@ services:
       # SQLite-Datei — dasselbe Volume wie migrate, damit die migrierte DB
       # auch die ist, die das Backend öffnet.
       - dbdata:/data
+      # Trophäen-Fotos der POI-Entdeckungen (§10.1) — Nutzerdaten, müssen
+      # Rebuilds überleben (create_app: photos_dir default /app/photos).
+      - photos:/app/photos
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -70,3 +73,4 @@ volumes:
   # mit den Volumes der Stable-Instanz.
   dbdata:
   osmcache:
+  photos:
