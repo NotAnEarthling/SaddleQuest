@@ -6,6 +6,12 @@ eisernen Design-Prinzipien in §3 (nicht verhandelbar). Vor größeren Arbeiten 
 relevanten Abschnitte lesen: §8 (Effort-Scoring/Physik), §17 (Architektur),
 §19 (Bau-Reihenfolge).
 
+## Kommunikation
+
+- **Zeitangaben immer in deutscher Zeit** (Zeitzone `Europe/Berlin`, also CET/CEST)
+  angeben — z. B. bei Session-Limits oder Deploy-Zeiten. Nicht UTC, nicht die
+  Server-Zeit ungefragt durchreichen.
+
 ## Architektur-Grundsatz
 
 Der Domänen-Kern (`src/saddlequest/core/`) ist ein **reines Python-Modul**:
