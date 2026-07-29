@@ -78,8 +78,10 @@ export default function Entdecken() {
   const [selected, setSelected] = useState<Poi | null>(null);
   const [zoomedOut, setZoomedOut] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<Flash | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadPois = useCallback(async () => {
@@ -116,12 +118,13 @@ export default function Entdecken() {
 
   const locate = useCallback(
     async (initial: boolean) => {
+      setLocating(true);
       try {
         const pos = await currentPosition();
         const map = mapRef.current;
         if (!map) return;
         const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        map.setView(here, Math.max(map.getZoom(), 14));
+        map.setView(here, Math.max(map.getZoom(), 15));
         const me = meLayerRef.current;
         if (me) {
           me.clearLayers();
@@ -135,14 +138,19 @@ export default function Entdecken() {
             .bindTooltip("Du bist hier")
             .addTo(me);
         }
+        setNotice(null);
         void loadPois();
       } catch {
-        // Beim ersten Laden bleibt die Deutschland-Übersicht stehen — kein
-        // Fehler-Popup, nur der Hinweis in der Karte. Beim manuellen Tippen
-        // dagegen deutlich sagen, dass die Freigabe fehlt.
-        if (!initial) {
-          setFlash({ kind: "error", text: "Standort nicht verfügbar — bitte die Freigabe erlauben." });
-        }
+        // iOS zeigt den Standort-Dialog oft nur nach einer Nutzer-Geste. Beim
+        // ersten (automatischen) Laden darum sanft auf den Button verweisen,
+        // beim manuellen Tippen deutlicher, wo die Freigabe hängt.
+        setNotice(
+          initial
+            ? 'Für die Karte auf deinen Standort: tippe „📍 Mein Standort" und erlaube die Freigabe.'
+            : "Standort nicht verfügbar. Bitte die Standort-Freigabe für diese Seite erlauben (iOS: Einstellungen → Safari → Standort → Erlauben).",
+        );
+      } finally {
+        setLocating(false);
       }
     },
     [loadPois],
@@ -163,6 +171,10 @@ export default function Entdecken() {
     // Leaflet misst den Container manchmal zu früh (0 px), wenn die Seite noch
     // einläuft — ein Tick später neu vermessen.
     setTimeout(() => map.invalidateSize(), 0);
+    // Einmal die aktuelle (Fallback-)Sicht bewerten, damit der Hinweis stimmt
+    // (bei Deutschland-Zoom: „Zoom näher heran") — sonst bliebe der Startzustand
+    // fälschlich bei „0 Punkte im Ausschnitt".
+    void loadPois();
     void locate(true);
     return () => {
       map.remove();
@@ -170,7 +182,7 @@ export default function Entdecken() {
       poiLayerRef.current = null;
       meLayerRef.current = null;
     };
-  }, [scheduleLoad, locate]);
+  }, [scheduleLoad, locate, loadPois]);
 
   // Marker neu setzen, wenn sich die POIs ändern.
   useEffect(() => {
@@ -256,13 +268,21 @@ export default function Entdecken() {
           📍 Mein Standort
         </button>
         <span style={{ color: "var(--muted)", fontSize: 13 }}>
-          {loading
-            ? "Lade Umgebung…"
-            : zoomedOut
-              ? "Zoom näher heran, um Punkte zu sehen."
-              : `${pois.length} Punkte im Ausschnitt · ${discoveredCount} entdeckt`}
+          {locating
+            ? "Suche deinen Standort…"
+            : loading
+              ? "Lade Umgebung…"
+              : zoomedOut
+                ? 'Zoom näher heran (oder „Mein Standort"), dann erscheinen die Punkte.'
+                : `${pois.length} Punkte im Ausschnitt · ${discoveredCount} entdeckt`}
         </span>
       </div>
+
+      {notice && (
+        <p className="reason" style={{ marginTop: 4 }}>
+          {notice}
+        </p>
+      )}
 
       <div className="discover-map" ref={boxRef} />
 
