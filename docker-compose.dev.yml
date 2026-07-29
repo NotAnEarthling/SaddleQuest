@@ -1,0 +1,72 @@
+# Saddlequest — ZWEITE (Development-) Instanz, parallel zur Stable-Instanz.
+#
+# Zweck: dieselbe Codebasis als eigenständige Instanz auf demselben Raspberry Pi
+# laufen lassen — anderer Port, eigene Daten, eigenes Auto-Deploy —, um Stable-
+# und Entwicklungsstand gleichzeitig zeigen zu können. Die Stable-Instanz
+# (docker-compose.yml, Postgres, :8080, gespeist aus Forgejo) bleibt davon
+# vollständig unberührt.
+#
+# Bewusste Unterschiede zur Stable-Instanz:
+#   * KEIN Postgres. Auf 1 GB RAM wäre ein zweiter Postgres neben dem ersten
+#     riskant; für einen einzelnen Betrachter genügt SQLite bei weitem. Der Code
+#     unterstützt SQLite als Default (db/session.py), die Alembic-Migrationen
+#     laufen auf SQLite UND Postgres (CLAUDE.md).
+#   * Eigener Image-Tag (saddlequest-backend-dev), damit die Builds beider
+#     Instanzen sich nicht gegenseitig überschreiben.
+#   * Web-Port 8090 statt 8080 (per WEB_PORT überschreibbar).
+#
+# Start (auf dem Pi, im GitHub-Klon; Projektname trennt uns von der Stable-Instanz):
+#   COMPOSE_PROJECT_NAME=saddlequest-dev \
+#   docker compose -f docker-compose.dev.yml up -d --build
+# Erreichbar: http://<pi>:8090  (via Tailscale)
+#
+# Das Auto-Deploy (deploy/saddlequest-dev-deploy.{service,timer}) setzt
+# COMPOSE_FILE und COMPOSE_PROJECT_NAME als Env — dann genügt der unveränderte
+# deploy/autodeploy.sh.
+services:
+  # One-Shot: fährt die Alembic-Migrationen gegen die SQLite-Datei und beendet
+  # sich. Gleiche Logik wie in der Stable-Instanz — schlägt eine Migration fehl,
+  # startet das Backend gar nicht erst. Teilt sich das dbdata-Volume mit dem
+  # Backend, damit beide dieselbe .db-Datei sehen.
+  migrate:
+    build: .
+    image: saddlequest-backend-dev
+    restart: "no"
+    command: ["python", "-m", "saddlequest.db.migrate"]
+    environment:
+      SADDLEQUEST_DATABASE_URL: sqlite:////data/saddlequest.db
+    volumes:
+      - dbdata:/data
+
+  backend:
+    build: .
+    image: saddlequest-backend-dev
+    restart: unless-stopped
+    environment:
+      SADDLEQUEST_DATABASE_URL: sqlite:////data/saddlequest.db
+    volumes:
+      # OSM-/Overpass-Cache überlebt Rebuilds (spart Requests + Rate-Limits).
+      - osmcache:/app/cache
+      # SQLite-Datei — dasselbe Volume wie migrate, damit die migrierte DB
+      # auch die ist, die das Backend öffnet.
+      - dbdata:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      # Anderer Host-Port als die Stable-Instanz (8080). Intern lauscht nginx
+      # weiter auf 80 und proxyt /api an backend:8000 — das gebaute Frontend
+      # spricht die API rein relativ über /api an, ist also portunabhängig.
+      - "${WEB_PORT:-8090}:80"
+    depends_on:
+      - backend
+
+volumes:
+  # Projekt-präfixiert (COMPOSE_PROJECT_NAME=saddlequest-dev) → kollidiert nicht
+  # mit den Volumes der Stable-Instanz.
+  dbdata:
+  osmcache:

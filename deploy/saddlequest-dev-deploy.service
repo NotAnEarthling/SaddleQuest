@@ -1,0 +1,20 @@
+[Unit]
+Description=Saddlequest DEV: bei neuem Commit auf GitHubs origin/main neu bauen und starten
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Eigener Klon (aus GitHub!) und eigener Compose-Projektname/-File, damit diese
+# Instanz die Stable-Instanz (/home/pi/Saddlequest, Forgejo, :8080) nicht
+# berührt. COMPOSE_FILE und COMPOSE_PROJECT_NAME liest `docker compose` nativ —
+# darum genügt der unveränderte deploy/autodeploy.sh.
+User=pi
+Environment=REPO=/home/pi/Saddlequest-dev
+Environment=BRANCH=main
+Environment=COMPOSE_FILE=docker-compose.dev.yml
+Environment=COMPOSE_PROJECT_NAME=saddlequest-dev
+ExecStart=/home/pi/Saddlequest-dev/deploy/autodeploy.sh
+# Der Build kann auf einem Pi 3 B+ dauern — lieber großzügig.
+TimeoutStartSec=1800

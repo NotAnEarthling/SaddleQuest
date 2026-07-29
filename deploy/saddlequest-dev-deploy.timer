@@ -1,0 +1,16 @@
+[Unit]
+Description=Saddlequest DEV: alle 2 Minuten auf neue Commits (GitHub main) prüfen
+
+[Timer]
+# Gegen die Stable-Instanz (OnBootSec=1min) um eine Minute versetzt, damit nicht
+# beide Timer gleichzeitig einen schweren Frontend-Build auf dem 1-GB-Pi
+# anstoßen. Danach ebenfalls alle 2 min; der Lauf ist billig (ein git fetch),
+# solange sich nichts geändert hat.
+OnBootSec=2min
+OnUnitActiveSec=2min
+# Verpasste Läufe (Pi war aus) direkt nachholen.
+Persistent=true
+Unit=saddlequest-dev-deploy.service
+
+[Install]
+WantedBy=timers.target
