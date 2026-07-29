@@ -468,6 +468,15 @@ POI_DISCOVERY_RADIUS_M = 50.0
 #: Fix" statt einer erschlichenen Entdeckung. Startwert (§21).
 POI_MAX_ACCURACY_M = 50.0
 
+#: Kachel-Zoomstufe des Erkundungs-Feldrasters (§10.1, Squadrats-artig). Zoom 14
+#: ergibt bei mitteleuropäischer Breite ~1,5 km große Felder — groß genug, dass
+#: eine Tour eine befriedigende Spur aufdeckt, klein genug, dass es verdient
+#: wirkt. Bewusst das Slippy-Map-Kachelraster: global stabil und exakt deckungs-
+#: gleich mit der Basiskarte, sodass die grauen Felder sauber liegen. Ein Feld
+#: gilt als erkundet, sobald eine GPS-Position (live oder aus einer Fahrt) darin
+#: liegt — kein Punkt pro Feld, das ganze Quadrat ist das Ziel. Startwert (§21).
+AREA_TILE_ZOOM = 14
+
 
 # --- Gelände-Boss / Revier-Ableitung (PROJECT.md §9/§12, tunebar) --------------
 # Der harte Slot (Schwellen-Intervalle) ist gelände-UNABHÄNGIG — dieselbe Arbeit

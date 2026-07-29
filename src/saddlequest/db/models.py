@@ -51,6 +51,12 @@ class User(Base):
     #: [lat_idx, lon_idx]-Paare (JSON kennt keine Tupel/Sets). Wächst monoton;
     #: verhindert, dass dieselbe Schotterstraße zweimal als „neu" zählt.
     explored_cells: Mapped[list] = mapped_column(JSON, default=list)
+    #: Aufgedeckte Erkundungs-Felder (§10.1, graue Karte) als [x, y]-Slippy-Map-
+    #: Kacheln bei AREA_TILE_ZOOM. Wächst monoton (eine Vereinigung, reihenfolge-
+    #: unabhängig): ein Feld ist aufgedeckt, sobald eine Position — live oder aus
+    #: einer Fahrt — darin lag. Getrennt von explored_cells: anderes Raster
+    #: (grobe Felder statt 50-m-Gravel-Zellen), andere Bedeutung.
+    explored_areas: Mapped[list] = mapped_column(JSON, default=list)
 
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
