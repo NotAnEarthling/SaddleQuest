@@ -257,3 +257,18 @@ export interface Bbox {
   north: number;
   east: number;
 }
+
+// Aufgedeckte Erkundungs-Felder im Ausschnitt (AreasOut): (x,y)-Slippy-Kacheln
+// bei `zoom`. Das Frontend legt Grau über alle NICHT enthaltenen Felder.
+export interface Areas {
+  zoom: number;
+  tiles: [number, number][];
+}
+
+// Ergebnis des Live-Aufdeckens (ExploreAreaOut). newly = war vorher grau.
+export interface ExploreAreaResult {
+  zoom: number;
+  x: number;
+  y: number;
+  newly: boolean;
+}

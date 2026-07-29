@@ -37,6 +37,25 @@ const MIN_ZOOM = 11;
 // Fallback, wenn keine Standortfreigabe da ist: Mitte Deutschlands, weit raus.
 const GERMANY_CENTER: [number, number] = [51.163, 10.447];
 
+// Feldraster (§10.1) — muss zum Backend AREA_TILE_ZOOM (=14) passen.
+const AREA_ZOOM = 14;
+// Grau erst ab dieser KARTEN-Zoomstufe zeichnen: weiter draußen wären es zu
+// viele Rechtecke, und die ~1,5-km-Felder zu klein zum Erkennen.
+const FOG_MIN_ZOOM = 12;
+// Sicherheitsdeckel gegen eine Rechteck-Flut bei ungünstigem Ausschnitt.
+const FOG_MAX_TILES = 900;
+
+// Slippy-Map-Umrechnungen (dieselbe Formel wie core/areas.py) für die Grau-
+// Rechtecke: Kachel-Index ↔ Grad. tileY2lat liefert den NORDrand einer Kachel.
+const lon2tileX = (lon: number, z: number) => Math.floor(((lon + 180) / 360) * 2 ** z);
+const lat2tileY = (lat: number, z: number) =>
+  Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
+const tileX2lon = (x: number, z: number) => (x / 2 ** z) * 360 - 180;
+const tileY2lat = (y: number, z: number) => {
+  const n = Math.PI - (2 * Math.PI * y) / 2 ** z;
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+};
+
 /** Aktuelle Geräteposition als Promise (Browser-Geolocation-API). */
 function currentPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
@@ -77,7 +96,9 @@ export default function Entdecken() {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const poiLayerRef = useRef<L.MarkerClusterGroup | null>(null);
+  const fogLayerRef = useRef<L.LayerGroup | null>(null);
   const meLayerRef = useRef<L.LayerGroup | null>(null);
+  const exploredRef = useRef<Set<string>>(new Set());
   const fileRef = useRef<HTMLInputElement | null>(null);
   const loadTimer = useRef<number | undefined>(undefined);
 
@@ -118,10 +139,66 @@ export default function Entdecken() {
     }
   }, []);
 
+  // Graue Rechtecke über alle NICHT erkundeten Felder im Ausschnitt zeichnen.
+  // Rechtecke liegen in Leaflets overlayPane — also automatisch UNTER den
+  // Markern (markerPane) und dem „Du bist hier"-Punkt.
+  const drawFog = useCallback(() => {
+    const map = mapRef.current;
+    const layer = fogLayerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    if (map.getZoom() < FOG_MIN_ZOOM) return;
+    const b = map.getBounds();
+    const xMin = lon2tileX(b.getWest(), AREA_ZOOM);
+    const xMax = lon2tileX(b.getEast(), AREA_ZOOM);
+    const yMin = lat2tileY(b.getNorth(), AREA_ZOOM);
+    const yMax = lat2tileY(b.getSouth(), AREA_ZOOM);
+    if ((xMax - xMin + 1) * (yMax - yMin + 1) > FOG_MAX_TILES) return;
+    const explored = exploredRef.current;
+    for (let x = xMin; x <= xMax; x++) {
+      for (let y = yMin; y <= yMax; y++) {
+        if (explored.has(`${x},${y}`)) continue; // erkundet → Karte durchlassen
+        L.rectangle(
+          [
+            [tileY2lat(y + 1, AREA_ZOOM), tileX2lon(x, AREA_ZOOM)],
+            [tileY2lat(y, AREA_ZOOM), tileX2lon(x + 1, AREA_ZOOM)],
+          ],
+          { stroke: false, fillColor: "#5b6470", fillOpacity: 0.5, interactive: false },
+        ).addTo(layer);
+      }
+    }
+  }, []);
+
+  const loadAreas = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.getZoom() < FOG_MIN_ZOOM) {
+      fogLayerRef.current?.clearLayers();
+      return;
+    }
+    const b = map.getBounds();
+    try {
+      const res = await api.listAreas({
+        south: b.getSouth(),
+        west: b.getWest(),
+        north: b.getNorth(),
+        east: b.getEast(),
+      });
+      exploredRef.current = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
+    } catch {
+      // Bei einem Fehler das bisherige Set behalten — lieber leicht veraltetes
+      // Grau als ein Flackern.
+    }
+    drawFog();
+  }, [drawFog]);
+
   const scheduleLoad = useCallback(() => {
     window.clearTimeout(loadTimer.current);
-    loadTimer.current = window.setTimeout(() => void loadPois(), 350);
-  }, [loadPois]);
+    loadTimer.current = window.setTimeout(() => {
+      void loadPois();
+      void loadAreas();
+    }, 350);
+  }, [loadPois, loadAreas]);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -134,18 +211,23 @@ export default function Entdecken() {
       const me = meLayerRef.current;
       if (me) {
         me.clearLayers();
-        L.circleMarker(here, {
-          radius: 7,
-          color: "#2b6fb3",
-          weight: 2,
-          fillColor: "#4a90d9",
-          fillOpacity: 0.9,
+        // Als Marker (nicht circleMarker), damit der Punkt in Leaflets
+        // markerPane liegt und immer ÜBER den grauen Feld-Rechtecken sichtbar ist.
+        L.marker(here, {
+          icon: L.divIcon({
+            className: "",
+            html: '<span class="sq-here-dot"></span>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          }),
+          interactive: false,
         })
           .bindTooltip("Du bist hier")
           .addTo(me);
       }
       setNotice(null);
       void loadPois();
+      void loadAreas();
     } catch (err) {
       // Fehler nach Ursache unterscheiden — sonst rät der Nutzer, warum kein
       // Standort kommt. code 1 = Freigabe verweigert/blockiert (dann zeigt iOS
@@ -168,7 +250,7 @@ export default function Entdecken() {
     } finally {
       setLocating(false);
     }
-  }, [loadPois]);
+  }, [loadPois, loadAreas]);
 
   // Karte einmalig aufbauen.
   useEffect(() => {
@@ -178,6 +260,8 @@ export default function Entdecken() {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap",
     }).addTo(map);
+    // Grau-Layer unter den Markern (die Pane-Reihenfolge sorgt ohnehin dafür).
+    fogLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.markerClusterGroup({
       maxClusterRadius: 60,
       showCoverageOnHover: false,
@@ -194,6 +278,7 @@ export default function Entdecken() {
     // (bei Deutschland-Zoom: „Zoom näher heran") — sonst bliebe der Startzustand
     // fälschlich bei „0 Punkte im Ausschnitt".
     void loadPois();
+    void loadAreas();
     // Standort NICHT automatisch abfragen: iOS zeigt den Dialog zuverlässig nur
     // als Reaktion auf eine echte Nutzer-Geste. Ein Auto-Aufruf beim Laden kann
     // die Freigabe still auf „verweigert" setzen — danach kommt gar kein Popup
@@ -203,9 +288,10 @@ export default function Entdecken() {
       map.remove();
       mapRef.current = null;
       poiLayerRef.current = null;
+      fogLayerRef.current = null;
       meLayerRef.current = null;
     };
-  }, [scheduleLoad, loadPois]);
+  }, [scheduleLoad, loadPois, loadAreas]);
 
   // Marker neu setzen, wenn sich die POIs ändern.
   useEffect(() => {
@@ -228,6 +314,29 @@ export default function Entdecken() {
   function beginDiscover() {
     setFlash(null);
     fileRef.current?.click();
+  }
+
+  // Live das Feld aufdecken, in dem man gerade steht (§10.1). Nutzt denselben
+  // Standort wie „Mein Standort"; das Grau über dem eigenen Feld verschwindet.
+  async function exploreHere() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const pos = await currentPosition();
+      const res = await api.exploreArea(pos.coords.latitude, pos.coords.longitude);
+      exploredRef.current.add(`${res.x},${res.y}`);
+      drawFog();
+      setNotice(res.newly ? "🟩 Neues Feld aufgedeckt!" : "Dieses Feld hattest du schon offen.");
+    } catch (err) {
+      const code = (err as GeolocationPositionError | undefined)?.code;
+      setNotice(
+        code === 1
+          ? 'Standort blockiert — iPhone: Einstellungen → Safari → Standort → „Fragen", dann neu laden.'
+          : "Standort ließ sich nicht ermitteln — kurz unter freiem Himmel warten und nochmal.",
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function onPhotoPicked(event: ChangeEvent<HTMLInputElement>) {
@@ -290,14 +399,23 @@ export default function Entdecken() {
       <div>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Entdecken</div>
         <div style={{ color: "var(--muted)", marginTop: 4 }}>
-          Fahr los und finde die unbekannten Punkte in deiner Umgebung — steh davor, mach ein Foto,
-          entdeckt. Läuft neben Training und Quests, ganz für sich.
+          Graue Felder sind noch unerkundet — du deckst sie auf, indem du hindurchfährst (aus
+          hochgeladenen Fahrten) oder vor Ort „Feld aufdecken" tippst. Dazu die unbekannten Punkte:
+          steh davor, mach ein Foto, entdeckt. Läuft neben Training und Quests, ganz für sich.
         </div>
       </div>
 
       <div className="sq-discover-bar">
         <button type="button" className="btn btn-ghost" onClick={() => void locate()}>
           📍 Mein Standort
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={busy}
+          onClick={() => void exploreHere()}
+        >
+          🟩 Feld aufdecken
         </button>
         <span style={{ color: "var(--muted)", fontSize: 13 }}>
           {locating

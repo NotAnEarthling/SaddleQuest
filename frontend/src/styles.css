@@ -1734,3 +1734,15 @@ th {
   border-radius: 10px;
   border: 1px solid var(--card-edge);
 }
+
+/* „Du bist hier"-Punkt auf der Entdecker-Karte (liegt in der markerPane, also
+   immer über den grauen Feld-Rechtecken). */
+.sq-here-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #4a90d9;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px rgba(43, 111, 179, 0.4), 0 1px 3px rgba(0, 0, 0, 0.4);
+}

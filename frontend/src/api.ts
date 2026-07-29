@@ -1,8 +1,10 @@
 // Dünner fetch-Wrapper auf die Saddlequest-API (via Vite-Proxy unter /api).
 
 import type {
+  Areas,
   Bbox,
   DiscoveryResult,
+  ExploreAreaResult,
   History,
   HistorySpan,
   LoginPayload,
@@ -220,4 +222,26 @@ export function createPoi(payload: {
 // URL des eigenen Trophäen-Fotos (same-origin, Cookie geht automatisch mit).
 export function poiPhotoUrl(poiId: number): string {
   return `${BASE}/me/pois/${poiId}/photo`;
+}
+
+// --- Erkundungs-Felder / graue Karte (§10.1) ----------------------------------
+
+// Aufgedeckte Felder im Kartenausschnitt (fürs Grau-Legen über den Rest).
+export function listAreas(bbox: Bbox): Promise<Areas> {
+  const q = new URLSearchParams({
+    south: String(bbox.south),
+    west: String(bbox.west),
+    north: String(bbox.north),
+    east: String(bbox.east),
+  });
+  return request<Areas>(`/me/areas?${q.toString()}`);
+}
+
+// Live das Feld aufdecken, in dem man gerade steht.
+export function exploreArea(lat: number, lon: number): Promise<ExploreAreaResult> {
+  return request<ExploreAreaResult>("/me/areas/explore", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lat, lon }),
+  });
 }
