@@ -414,22 +414,6 @@ class AreasOut(BaseModel):
     tiles: list[tuple[int, int]]
 
 
-class ExploreAreaIn(BaseModel):
-    """Live-Aufdecken des Feldes, in dem der Spieler gerade steht (§10.1)."""
-
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
-
-
-class ExploreAreaOut(BaseModel):
-    """Das (nun) aufgedeckte Feld. `newly` = war es vorher noch grau?"""
-
-    zoom: int
-    x: int
-    y: int
-    newly: bool
-
-
 class DiscoveryResultOut(BaseModel):
     """Ergebnis eines Live-Check-ins (§10.1).
 

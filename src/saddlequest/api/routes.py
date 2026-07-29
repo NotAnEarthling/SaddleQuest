@@ -21,7 +21,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
-from ..core.areas import tile_of, tiles_in_bbox
+from ..core.areas import tiles_in_bbox
 from ..core.constants import AREA_TILE_ZOOM
 from ..core.history import HistorySpan
 from ..db.models import AuthSession, Poi, PoiDiscovery, Ride, User
@@ -31,8 +31,6 @@ from .schemas import (
     AreasOut,
     DiscoveryResultOut,
     EmailChangeIn,
-    ExploreAreaIn,
-    ExploreAreaOut,
     FocusIn,
     HistoryOut,
     LoginIn,
@@ -676,23 +674,7 @@ def list_areas(
     return AreasOut(zoom=AREA_TILE_ZOOM, tiles=tiles)
 
 
-@router.post("/me/areas/explore", response_model=ExploreAreaOut)
-def explore_area(
-    payload: ExploreAreaIn,
-    user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
-) -> ExploreAreaOut:
-    """Live vor Ort das Feld aufdecken, in dem der Spieler steht (§10.1).
-
-    Bei einem ~1,5-km-Feld ist GPS-Streuung vernachlässigbar — es genügt, welche
-    Kachel die gemeldete Position trifft; ein Genauigkeits-Deckel wie bei den
-    POIs ist hier nicht nötig. Idempotent: ein schon graues Feld wird aufgedeckt,
-    ein bereits offenes bleibt offen (`newly=false`)."""
-    x, y = tile_of(payload.lat, payload.lon)
-    known = {tuple(t) for t in (user.explored_areas or [])}
-    newly = (x, y) not in known
-    if newly:
-        known.add((x, y))
-        user.explored_areas = sorted(list(t) for t in known)
-        session.commit()
-    return ExploreAreaOut(zoom=AREA_TILE_ZOOM, x=x, y=y, newly=newly)
+# Kein Live-„Feld aufdecken" (mehr): Felder verdient man ausschließlich durch
+# echtes Fahren — beim Fahrt-Upload deckt process_upload alle vom Track
+# berührten Felder auf. Das hält den Erkundungs-Fortschritt ehrlich (§3, kein
+# Cheese), anders als die POIs, die man live vor Ort per Foto entdeckt.

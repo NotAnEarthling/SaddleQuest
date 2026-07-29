@@ -316,29 +316,6 @@ export default function Entdecken() {
     fileRef.current?.click();
   }
 
-  // Live das Feld aufdecken, in dem man gerade steht (§10.1). Nutzt denselben
-  // Standort wie „Mein Standort"; das Grau über dem eigenen Feld verschwindet.
-  async function exploreHere() {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const pos = await currentPosition();
-      const res = await api.exploreArea(pos.coords.latitude, pos.coords.longitude);
-      exploredRef.current.add(`${res.x},${res.y}`);
-      drawFog();
-      setNotice(res.newly ? "🟩 Neues Feld aufgedeckt!" : "Dieses Feld hattest du schon offen.");
-    } catch (err) {
-      const code = (err as GeolocationPositionError | undefined)?.code;
-      setNotice(
-        code === 1
-          ? 'Standort blockiert — iPhone: Einstellungen → Safari → Standort → „Fragen", dann neu laden.'
-          : "Standort ließ sich nicht ermitteln — kurz unter freiem Himmel warten und nochmal.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function onPhotoPicked(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     event.target.value = ""; // erlaubt, dasselbe Foto erneut zu wählen
@@ -399,23 +376,15 @@ export default function Entdecken() {
       <div>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Entdecken</div>
         <div style={{ color: "var(--muted)", marginTop: 4 }}>
-          Graue Felder sind noch unerkundet — du deckst sie auf, indem du hindurchfährst (aus
-          hochgeladenen Fahrten) oder vor Ort „Feld aufdecken" tippst. Dazu die unbekannten Punkte:
-          steh davor, mach ein Foto, entdeckt. Läuft neben Training und Quests, ganz für sich.
+          Graue Felder sind noch unerkundet — du deckst sie auf, indem du hindurchfährst und die
+          Fahrt hochlädst. Die unbekannten Punkte (❓) entdeckst du dagegen vor Ort: hinfahren,
+          Foto, entdeckt. Läuft neben Training und Quests, ganz für sich.
         </div>
       </div>
 
       <div className="sq-discover-bar">
         <button type="button" className="btn btn-ghost" onClick={() => void locate()}>
           📍 Mein Standort
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={busy}
-          onClick={() => void exploreHere()}
-        >
-          🟩 Feld aufdecken
         </button>
         <span style={{ color: "var(--muted)", fontSize: 13 }}>
           {locating

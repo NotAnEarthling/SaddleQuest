@@ -4,7 +4,6 @@ import type {
   Areas,
   Bbox,
   DiscoveryResult,
-  ExploreAreaResult,
   History,
   HistorySpan,
   LoginPayload,
@@ -237,11 +236,5 @@ export function listAreas(bbox: Bbox): Promise<Areas> {
   return request<Areas>(`/me/areas?${q.toString()}`);
 }
 
-// Live das Feld aufdecken, in dem man gerade steht.
-export function exploreArea(lat: number, lon: number): Promise<ExploreAreaResult> {
-  return request<ExploreAreaResult>("/me/areas/explore", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lat, lon }),
-  });
-}
+// Felder deckt man ausschließlich übers Fahren auf (uploadRide) — es gibt
+// bewusst keinen Live-„Feld aufdecken"-Aufruf.

@@ -1444,39 +1444,25 @@ def test_konto_loeschen_entfernt_poi_entdeckungen(app, monkeypatch):
 
 
 # --- Erkundungs-Felder / graue Karte (§10.1) --------------------------------
+# Felder deckt man NUR durch echtes Fahren auf (Fahrt-Upload) — es gibt bewusst
+# kein Live-„Feld aufdecken" (das waere gegen §3, kein Cheese).
 
 
-def test_feld_live_aufdecken(client):
-    _register(client)
-    r = client.post("/me/areas/explore", json={"lat": 52.52, "lon": 13.405})
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["newly"] is True
-    assert body["zoom"] == 14
-    x, y = body["x"], body["y"]
-
-    # Dasselbe Feld nochmal → nicht mehr neu, gleiche Kachel.
-    again = client.post("/me/areas/explore", json={"lat": 52.52, "lon": 13.405})
-    assert again.json()["newly"] is False
-    assert [again.json()["x"], again.json()["y"]] == [x, y]
-
-    # Im Ausschnitt drumherum als aufgedeckt gefuehrt.
-    areas = client.get(
-        "/me/areas", params={"south": 52.50, "west": 13.39, "north": 52.54, "east": 13.42}
+def test_upload_deckt_felder_auf_und_bbox_grenzt_ein(client):
+    user = _create_user(client)
+    resp = _upload(client, user["id"], "tour.gpx", _long_gpx_bytes())
+    assert resp.status_code == 201, resp.text
+    # Der Synthetik-Track laeuft bei lon 13.0 von lat 52.0 nach Norden → Felder da.
+    nah = client.get(
+        "/me/areas", params={"south": 51.99, "west": 12.99, "north": 52.10, "east": 13.01}
     )
-    assert areas.status_code == 200
-    assert areas.json()["zoom"] == 14
-    assert [x, y] in areas.json()["tiles"]
-
-
-def test_areas_bbox_grenzt_ein(client):
-    _register(client)
-    client.post("/me/areas/explore", json={"lat": 52.52, "lon": 13.405})
+    assert nah.status_code == 200
+    assert nah.json()["zoom"] == 14
+    assert len(nah.json()["tiles"]) > 0
     # Weit weg (Muenchen) → im Ausschnitt kein Feld.
     weit = client.get(
         "/me/areas", params={"south": 48.0, "west": 11.0, "north": 48.1, "east": 11.1}
     )
-    assert weit.status_code == 200
     assert weit.json()["tiles"] == []
 
 
@@ -1486,19 +1472,13 @@ def test_ungueltiger_area_ausschnitt_422(client):
     assert client.get("/me/areas", params=bad).status_code == 422
 
 
-def test_upload_deckt_felder_auf(client):
-    user = _create_user(client)
-    resp = _upload(client, user["id"], "tour.gpx", _long_gpx_bytes())
-    assert resp.status_code == 201, resp.text
-    # Der Synthetik-Track laeuft bei lon 13.0 von lat 52.0 nach Norden.
-    areas = client.get(
-        "/me/areas", params={"south": 51.99, "west": 12.99, "north": 52.10, "east": 13.01}
-    )
-    assert areas.status_code == 200
-    assert len(areas.json()["tiles"]) > 0
+def test_kein_live_feld_endpoint(client):
+    # Der fruehere Live-„Feld aufdecken"-Endpoint ist entfernt: Felder gibt es
+    # ausschliesslich uebers Fahren.
+    _register(client)
+    assert client.post("/me/areas/explore", json={"lat": 52.5, "lon": 13.4}).status_code in (404, 405)
 
 
 def test_areas_verlangen_anmeldung(client):
     box = {"south": 52.5, "west": 13.4, "north": 52.6, "east": 13.5}
     assert client.get("/me/areas", params=box).status_code == 401
-    assert client.post("/me/areas/explore", json={"lat": 52.5, "lon": 13.4}).status_code == 401
