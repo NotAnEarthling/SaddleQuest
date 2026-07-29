@@ -339,6 +339,38 @@ Trainingsziel; die Mechanik *ist* echtes Coaching.
 - **Verifizierbar:** gegen echte Fahrtdaten geprüft (Untergrund, Zonen, Dauer). Keine Selbstauskunft,
   kein Cheese.
 
+### 10.1 Interaktive Entdecker-Karte (POI-Erkundung) — *entschieden am 29.07.2026*
+
+Ausbau von Typ 4 zu einem eigenen, sichtbaren **Erkundungs-Modus**: eine Karte (Leaflet, bereits
+im Frontend) mit **Points of Interest** (Aussichtspunkte, Gipfel, historische Orte, Türme …).
+Unentdeckte POIs erscheinen als *Mystery-Marker* („Fog of War"), bei Entdeckung enthüllt. Das ist
+eine **additive** Spielschleife *neben* Trainingsplan und Quests — ein weiterer Grund, aufs Rad zu
+steigen —, ausdrücklich **nicht** teil der 80/20-Gate-Kaskade.
+
+**Zwei Wege, ein Ziel (Inklusion, §3):** Ein POI gilt als entdeckt durch
+1. **Live-Check-in vor Ort** — die Seite fragt (nach Erlaubnis) **Kamera + Standort** ab; der
+   **Server** rechnet den Abstand Spieler↔POI neu (`haversine_m`) und akzeptiert bei
+   `Abstand − GPS-Genauigkeit ≤ Radius`. Das Foto ist **Trophäe + Beleg**, nicht der Türsteher.
+   Bewusst **auch für Nutzer ohne Fahrradcomputer/Strava/Komoot** — reines „hingehen, Foto, entdeckt"
+   (Squadrats-Gefühl), **oder**
+2. **Fahrt-Track** — eine importierte Fahrt kam am POI vorbei (nutzt die vorhandene
+   `exploration.py`-Nähelogik) — für die Aufzeichnungs-Fraktion.
+
+Beide speisen dieselbe Entdeckungs-Historie.
+
+**POI-Quelle:** hybrid — Grundstock automatisch aus **OSM/Overpass** (kein Handpflege-Zwang),
+plus manuell ergänzbare eigene Lieblingspunkte.
+
+**Ehrliche Vertrauensstufe (wahrt §3, §10):** Live-GPS ist fälschbar (Fake-GPS, DevTools). Das ist
+hier zulässig, weil dieser **Sammel-Layer die Form-Stufe/Fitness-Figur NICHT anfasst** — der
+„ehrliche Spiegel" bleibt fahrtdaten-basiert. Die POI-Sammlung ist eine leichtere Vertrauensstufe
+(wie Geocaching); wer schummelt, bescheißt nur sich selbst. Belohnung darum als eigener
+Entdecker-/Sammel-Strang (Badges/Kosmetik, ggf. moderates XP), **nie** als Fitness-Vorteil.
+
+**Technische Voraussetzung:** Kamera (`getUserMedia`) und Standort (`Geolocation`) laufen im Browser
+nur im **sicheren Kontext (HTTPS)**. Produktiv über **Tailscale `serve`** gelöst (echtes
+Let's-Encrypt-Zertifikat je Instanz), nicht über die Plain-HTTP-Ports.
+
 ---
 
 ## 11. Belohnungssystem

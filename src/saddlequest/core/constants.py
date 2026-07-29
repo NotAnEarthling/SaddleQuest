@@ -452,6 +452,22 @@ EXPLORATION_CELL_M = 50.0
 #: Startwert (§21).
 EXPLORATION_MIN_NEW_GRAVEL_M = 300.0
 
+#: Standard-Radius [m], innerhalb dessen ein Spieler als „am POI" gilt (§10.1).
+#: Muss die typische Handy-GPS-Streuung (±5–20 m) verkraften, ohne dass man
+#: „ungefähr in der Nähe" schon als Entdeckung durchgeht — die Prüfung zieht
+#: zusätzlich die vom Gerät gemeldete Genauigkeit ab (Abstand − Genauigkeit ≤
+#: Radius). Einzelne POIs dürfen den Wert überschreiben (großer Aussichtsberg vs.
+#: exakter Grenzstein). Startwert (§21).
+POI_DISCOVERY_RADIUS_M = 50.0
+
+#: Schlechteste noch akzeptierte GPS-Genauigkeit [m] für einen Live-Check-in
+#: (§10.1). Nötig, weil die Prüfung die gemeldete Genauigkeit als Toleranz vom
+#: Abstand abzieht: Ohne Deckel würde ein Gerät, das absichtlich eine riesige
+#: Ungenauigkeit meldet, JEDEN Punkt „treffen" (Abstand − Genauigkeit ≤ 0). Wer
+#: schlechter als dieser Wert ortet, bekommt „zu ungenau, geh näher/warte auf
+#: Fix" statt einer erschlichenen Entdeckung. Startwert (§21).
+POI_MAX_ACCURACY_M = 50.0
+
 
 # --- Gelände-Boss / Revier-Ableitung (PROJECT.md §9/§12, tunebar) --------------
 # Der harte Slot (Schwellen-Intervalle) ist gelände-UNABHÄNGIG — dieselbe Arbeit

@@ -229,3 +229,103 @@ class RideTrack(Base):
     data: Mapped[dict] = mapped_column(JSON, default=dict)
 
     ride: Mapped[Ride] = relationship(back_populates="track")
+
+
+class Poi(Base):
+    """Ein Entdeckungspunkt der interaktiven Erkundungs-Karte (§10.1).
+
+    GLOBAL, nicht pro Nutzer: derselbe Aussichtspunkt ist für alle derselbe Ort.
+    Wer ihn schon entdeckt hat, steht in `PoiDiscovery` — die Trennung Punkt ↔
+    Entdeckung ist dieselbe Idee wie Fahrt ↔ Erkundungs-Zelle (exploration.py):
+    der Ort ändert sich nie, die Antwort „schon entdeckt?" hängt am Nutzer.
+    """
+
+    __tablename__ = "pois"
+
+    #: Ein aus OSM importierter POI darf nie doppelt angelegt werden. `osm_ref`
+    #: ist die OSM-Identität als "typ/id" (z. B. "node/240109189"); NULL für
+    #: eigene, von Hand ergänzte Punkte. Mehrere NULLs sind unter einem
+    #: UNIQUE-Index erlaubt (Postgres wie SQLite) — eigene POIs kollidieren also
+    #: nicht miteinander. Name explizit, weil SQLite ihn im Batch-Modus braucht.
+    __table_args__ = (UniqueConstraint("osm_ref", name="uq_pois_osm_ref"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Herkunft: "osm" (automatisch aus Overpass) oder "custom" (eigener Punkt).
+    source: Mapped[str] = mapped_column(String(16))
+    #: OSM-Identität "typ/id"; NULL bei eigenen Punkten (siehe Constraint oben).
+    osm_ref: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    #: Normalisierte Kategorie ("viewpoint", "peak", "historic", "tower", …),
+    #: aus den OSM-Tags abgeleitet — steuert Icon und ggf. Standard-Radius.
+    category: Mapped[str] = mapped_column(String(32))
+    #: Anzeigename; NULL, wenn OSM keinen `name`-Tag trug (dann greift die UI auf
+    #: die Kategorie zurück — nichts erfinden, §3).
+    name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    latitude_deg: Mapped[float]
+    longitude_deg: Mapped[float]
+    #: Optionaler POI-eigener Entdeckungsradius [m]; NULL → globaler Default
+    #: (POI_DISCOVERY_RADIUS_M). Ein weitläufiger Aussichtsberg darf großzügiger
+    #: sein als ein exakter Grenzstein.
+    discovery_radius_m: Mapped[float | None] = mapped_column(nullable=True)
+    #: Wer den eigenen Punkt angelegt hat (Provenienz); NULL für OSM-Import.
+    #: SET NULL statt CASCADE: ein von A angelegter POI bleibt bestehen, wenn A
+    #: gelöscht wird — der Ort verschwindet nicht mit seinem Melder.
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+    discoveries: Mapped[list["PoiDiscovery"]] = relationship(
+        back_populates="poi", cascade="all, delete-orphan"
+    )
+
+
+class PoiDiscovery(Base):
+    """Ein Nutzer hat einen POI entdeckt (§10.1) — höchstens einmal je Punkt.
+
+    Zwei Wege führen hierher (beide landen in derselben Tabelle, das ist der
+    Inklusions-Gewinn): `method="live_gps"` (Kamera + Standort vor Ort) oder
+    `method="ride_track"` (eine importierte Fahrt kam vorbei). Die Felder
+    `captured_*`/`distance_m` sind der Prüf-Beleg des Live-Check-ins; sie bleiben
+    für den Track-Weg leer.
+    """
+
+    __tablename__ = "poi_discoveries"
+
+    #: Ein POI zählt pro Nutzer nur einmal — der zweite Besuch bringt nichts Neues
+    #: (wie „schon befahrene Zelle" in exploration.py). Riegel gegen doppeltes
+    #: Verbuchen bei zwei schnellen Check-ins; Name explizit für SQLite-Batch.
+    __table_args__ = (
+        UniqueConstraint("user_id", "poi_id", name="uq_poi_discoveries_user_poi"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    poi_id: Mapped[int] = mapped_column(
+        ForeignKey("pois.id", ondelete="CASCADE"), index=True
+    )
+    #: "live_gps" oder "ride_track" — wie die Entdeckung belegt wurde.
+    method: Mapped[str] = mapped_column(String(16))
+    #: Beim Track-Weg die Fahrt, die vorbeikam; NULL beim Live-Check-in. SET NULL,
+    #: damit das Löschen einer Fahrt die Entdeckung nicht mitreißt (der Punkt
+    #: WURDE entdeckt — die Trophäe bleibt).
+    ride_id: Mapped[int | None] = mapped_column(
+        ForeignKey("rides.id", ondelete="SET NULL"), nullable=True
+    )
+    #: Dateiname des Trophäen-Fotos im privaten Foto-Volume; NULL, wenn keins
+    #: (z. B. Track-Entdeckung). Die Datei selbst liegt NICHT in der DB.
+    photo_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    #: Gemeldete Spielerposition + Genauigkeit beim Live-Check-in — der Audit-Beleg
+    #: der serverseitigen Abstandsprüfung. NULL beim Track-Weg.
+    captured_latitude_deg: Mapped[float | None] = mapped_column(nullable=True)
+    captured_longitude_deg: Mapped[float | None] = mapped_column(nullable=True)
+    captured_accuracy_m: Mapped[float | None] = mapped_column(nullable=True)
+    #: Serverseitig gerechneter Abstand Spieler↔POI [m] zum Zeitpunkt der
+    #: Entdeckung (Nachvollziehbarkeit); NULL beim Track-Weg.
+    distance_m: Mapped[float | None] = mapped_column(nullable=True)
+    discovered_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship()
+    poi: Mapped[Poi] = relationship(back_populates="discoveries")
+    ride: Mapped[Ride | None] = relationship()
