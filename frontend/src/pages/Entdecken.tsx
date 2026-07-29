@@ -20,6 +20,13 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+// Marker-Clustering: nahe Punkte werden zu einem Bündel mit Zahl gefasst und
+// splitten beim Reinzoomen auf — sonst ertränken dichte Städte (Potsdam!) die
+// Karte in Hunderten überlappenden Markern. Import augmentiert L um
+// markerClusterGroup (Seiteneffekt) + bringt die Cluster-Styles mit.
+import "leaflet.markercluster";
+import "leaflet.markercluster/dist/MarkerCluster.css";
+import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import * as api from "../api";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
@@ -69,7 +76,7 @@ type Flash = { kind: "ok" | "info" | "error"; text: string };
 export default function Entdecken() {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const poiLayerRef = useRef<L.LayerGroup | null>(null);
+  const poiLayerRef = useRef<L.MarkerClusterGroup | null>(null);
   const meLayerRef = useRef<L.LayerGroup | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const loadTimer = useRef<number | undefined>(undefined);
@@ -164,7 +171,12 @@ export default function Entdecken() {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap",
     }).addTo(map);
-    poiLayerRef.current = L.layerGroup().addTo(map);
+    poiLayerRef.current = L.markerClusterGroup({
+      maxClusterRadius: 60,
+      showCoverageOnHover: false,
+      chunkedLoading: true,
+    });
+    map.addLayer(poiLayerRef.current);
     meLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     map.on("moveend", scheduleLoad);
@@ -189,14 +201,17 @@ export default function Entdecken() {
     const layer = poiLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
-    for (const poi of pois) {
+    // Gebündelt hinzufügen (addLayers) statt einzeln — deutlich schneller bei
+    // Hunderten Markern, und chunkedLoading hält die UI flüssig.
+    const markers = pois.map((poi) => {
       const marker = L.marker([poi.latitude_deg, poi.longitude_deg], { icon: markerIcon(poi) });
       marker.on("click", () => {
         setFlash(null);
         setSelected(poi);
       });
-      marker.addTo(layer);
-    }
+      return marker;
+    });
+    layer.addLayers(markers);
   }, [pois]);
 
   function beginDiscover() {
