@@ -16,6 +16,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from ..adapters.overpass import fetch_pois, fetch_ways
+from ..adapters.weather import fetch_weather
 from ..core.activity import is_ebike_sport, non_cycling_reason
 from ..core.classification import classify_form_stufe, classify_sub_stufe, graded_wkg
 from ..core.constants import (
@@ -63,6 +64,7 @@ from ..core.speed import best_window_speed_mps, moving_time_s
 from ..core.terrain import TerrainProfile, TerrainSample, classify_terrain
 from ..core.track import TrackSample, compress_track
 from ..core.surfaces import match_surfaces, surface_shares
+from ..core.weather import classify_weather
 from ..db.models import Poi as PoiRow
 from ..db.models import PoiDiscovery as PoiDiscoveryRow
 from ..db.models import Ride as RideRow
@@ -197,6 +199,7 @@ def process_upload(
     data: bytes,
     use_osm: bool,
     osm_cache_dir: Path,
+    use_weather: bool = False,
 ) -> RideRow:
     """Hochgeladene FIT-/GPX-Datei -> verbuchte Fahrt mit Kennzahlen.
 
@@ -296,6 +299,34 @@ def process_upload(
         bekannt = {tuple(t) for t in (user.explored_areas or [])}
         user.explored_areas = sorted(list(t) for t in bekannt | felder)
 
+    # Wetter (§11, Achievements): opt-in und best-effort wie der OSM-Abgleich —
+    # Open-Meteo ist ein kostenloser Fremddienst, ein Ausfall darf die Fahrt nicht
+    # kosten. Ein Ort (Fahrt-Start, auf 0,1° gerundet) + der Datumsbereich genügen;
+    # den Track ordnet classify_weather stundenweise ein. Der Wetter-Cache teilt
+    # sich das osm_cache_dir (eigene Dateinamen).
+    weather_summary: dict = {}
+    if use_weather and points:
+        try:
+            hourly = fetch_weather(
+                points[0].latitude_deg,
+                points[0].longitude_deg,
+                times[0].date(),
+                times[-1].date(),
+                osm_cache_dir,
+            )
+            rw = classify_weather(points, hourly)
+            weather_summary = {
+                "clear_m": round(rw.clear_m, 1),
+                "rain_m": round(rw.rain_m, 1),
+                "snow_m": round(rw.snow_m, 1),
+                "cloud_m": round(rw.cloud_m, 1),
+                "headwind_m": round(rw.headwind_m, 1),
+                "temp_min_c": rw.temperature_min_c,
+                "temp_max_c": rw.temperature_max_c,
+            }
+        except (OSError, ValueError) as exc:
+            logger.warning("Wetterabruf übersprungen (%s): %s", type(exc).__name__, exc)
+
     # Score-Quelle nach Genauigkeit (§15): Powermeter (misst Watt direkt) >
     # Herzfrequenz (innere Last) > GPS-Physik-Schätzung. Watt braucht es immer
     # für Bestwerte/FTP/Einstufung/Skills — HF liefert nur den besseren
@@ -369,6 +400,7 @@ def process_upload(
         # Fahrten. None bleibt None, wenn kein OSM-Abgleich lief (nicht
         # verifizierbar -> keine Behauptung, §10).
         new_gravel_m=None if surfaces is None else 0.0,
+        weather=weather_summary,
     )
 
     # Verdichtete Zeitreihe für die Detailansicht (Karte + Kurven, §3) — JETZT,

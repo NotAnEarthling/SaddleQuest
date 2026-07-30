@@ -361,6 +361,7 @@ async def upload_ride(
     file: UploadFile,
     request: Request,
     use_osm: bool = True,
+    use_weather: bool = False,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Ride:
@@ -372,6 +373,7 @@ async def upload_ride(
             data=data,
             use_osm=use_osm,
             osm_cache_dir=request.app.state.osm_cache_dir,
+            use_weather=use_weather,
         )
     except services.DuplicateRideError as err:
         # 409, nicht 422: die Datei ist nicht kaputt, sie ist nur nicht neu (§15.1).

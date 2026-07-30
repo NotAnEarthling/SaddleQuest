@@ -1482,3 +1482,43 @@ def test_kein_live_feld_endpoint(client):
 def test_areas_verlangen_anmeldung(client):
     box = {"south": 52.5, "west": 13.4, "north": 52.6, "east": 13.5}
     assert client.get("/me/areas", params=box).status_code == 401
+
+
+# --- Wetter beim Upload (§11, Achievements) ---------------------------------
+
+
+def test_upload_holt_wetter_wenn_aktiviert(client, app, monkeypatch):
+    from datetime import datetime as _dt
+
+    from saddlequest.core.weather import HourWeather
+    from saddlequest.db.models import Ride
+
+    # Regen-Stunde (Code 63) fuer die Stunde der Synthetik-Fahrt (10:00 UTC) —
+    # kein Netz.
+    monkeypatch.setattr(
+        services,
+        "fetch_weather",
+        lambda *a, **k: {_dt(2026, 7, 1, 10, 0): HourWeather(63, 9.0, 4.0, 200.0)},
+    )
+    user = _create_user(client)
+    resp = client.post(
+        "/me/rides",
+        params={"use_osm": "false", "use_weather": "true"},
+        files={"file": ("regen.gpx", _long_gpx_bytes(), "application/octet-stream")},
+    )
+    assert resp.status_code == 201, resp.text
+    with app.state.session_factory() as session:
+        ride = session.query(Ride).filter(Ride.user_id == user["id"]).first()
+        assert ride is not None
+        assert ride.weather.get("rain_m", 0) > 0
+
+
+def test_upload_ohne_wetter_flag_bleibt_leer(client, app):
+    # Default use_weather=false → kein Netzabruf, leeres Wetter (Offline-Garantie).
+    from saddlequest.db.models import Ride
+
+    user = _create_user(client)
+    assert _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).status_code == 201
+    with app.state.session_factory() as session:
+        ride = session.query(Ride).filter(Ride.user_id == user["id"]).first()
+        assert ride.weather == {}

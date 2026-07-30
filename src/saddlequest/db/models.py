@@ -160,6 +160,11 @@ class Ride(Base):
     #: String-Schlüssel, daher "lat_idx,lon_idx". Leer für Fahrten ohne
     #: OSM-Abgleich und für die, die vor dieser Rechnung verbucht wurden.
     gravel_cells: Mapped[dict] = mapped_column(JSON, default=dict)
+    #: Wetter-Zusammenfassung der Fahrt (§11, Achievements): Meter je Bedingung
+    #: (clear/rain/snow/cloud) + Gegenwind-Meter + Temperaturspanne, beim Upload
+    #: aus Open-Meteo geholt (opt-in, best-effort). Leer, wenn kein Wetterabruf
+    #: lief — Netzfehler, use_weather=false, oder Fahrt vor der Einführung.
+    weather: Mapped[dict] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(back_populates="rides")
     #: Verdichtete Zeitreihe (Karte + Kurven, §3), eigene Tabelle statt Spalte —

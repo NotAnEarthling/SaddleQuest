@@ -170,7 +170,9 @@ export function setRideRpe(rideId: number, rpe: number): Promise<Ride> {
 export function uploadRide(file: File, useOsm: boolean): Promise<Ride> {
   const form = new FormData();
   form.append("file", file);
-  return request<Ride>(`/me/rides?use_osm=${useOsm}`, {
+  // use_weather=true: fuer die Wetter-Achievements holt der Server beim Upload
+  // das historische Wetter der Fahrt (best-effort, §11).
+  return request<Ride>(`/me/rides?use_osm=${useOsm}&use_weather=true`, {
     method: "POST",
     body: form,
   });

@@ -468,6 +468,12 @@ POI_DISCOVERY_RADIUS_M = 50.0
 #: Fix" statt einer erschlichenen Entdeckung. Startwert (§21).
 POI_MAX_ACCURACY_M = 50.0
 
+#: Mindest-Gegenwindkomponente [m/s], ab der ein Streckenabschnitt als „gegen den
+#: Wind" zählt (Achievements). ~3 m/s (≈11 km/h) — spürbarer Widerstand, nicht
+#: schon jedes Lüftchen. Die Komponente ist windspeed·cos(Fahrtrichtung −
+#: Windherkunft); nur der Gegenwind-Anteil (positiv) zählt. Startwert (§21).
+WEATHER_HEADWIND_MIN_MS = 3.0
+
 #: Kachel-Zoomstufe des Erkundungs-Feldrasters (§10.1, Squadrats-artig). Zoom 14
 #: ergibt bei mitteleuropäischer Breite ~1,5 km große Felder — groß genug, dass
 #: eine Tour eine befriedigende Spur aufdeckt, klein genug, dass es verdient
