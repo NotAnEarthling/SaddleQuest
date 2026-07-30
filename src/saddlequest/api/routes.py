@@ -47,6 +47,7 @@ from .schemas import (
     StatusOut,
     TrackOut,
     UserOut,
+    WeatherBackfillOut,
 )
 from .security import hash_password, new_session_token, verify_password
 
@@ -693,3 +694,14 @@ def list_achievements(
 ) -> list[dict]:
     """Alle Abzeichen des Nutzers mit erreichter Stufe und Fortschritt (§11)."""
     return services.user_achievements(session, user)
+
+
+@router.post("/me/achievements/backfill-weather", response_model=WeatherBackfillOut)
+def backfill_weather(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Wetter für bestehende Fahrten mit Track nachladen (§11) — für die Wetter-
+    Achievements rückwirkend. Fahrten ohne Track können nicht nachgebessert werden."""
+    return services.backfill_weather(session, user, request.app.state.osm_cache_dir)

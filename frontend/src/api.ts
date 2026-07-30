@@ -247,3 +247,10 @@ export function listAreas(bbox: Bbox): Promise<Areas> {
 export function listAchievements(): Promise<Achievement[]> {
   return request<Achievement[]>("/me/achievements");
 }
+
+// Wetter fuer bestehende Fahrten mit Track nachladen (rueckwirkend, §11).
+export function backfillWeather(): Promise<{ updated: number; skipped: number }> {
+  return request<{ updated: number; skipped: number }>("/me/achievements/backfill-weather", {
+    method: "POST",
+  });
+}

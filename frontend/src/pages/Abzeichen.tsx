@@ -83,6 +83,8 @@ function AchievementCard({ a }: { a: Achievement }) {
 export default function Abzeichen() {
   const [items, setItems] = useState<Achievement[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +96,24 @@ export default function Abzeichen() {
       active = false;
     };
   }, []);
+
+  async function runBackfill() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await api.backfillWeather();
+      setItems(await api.listAchievements());
+      setMsg(
+        res.updated > 0
+          ? `Wetter für ${res.updated} Fahrt(en) ergänzt${res.skipped ? ` · ${res.skipped} ohne Track übersprungen` : ""}.`
+          : "Nichts nachzuladen — alle Fahrten haben schon Wetter oder keinen gespeicherten Track.",
+      );
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (error) return <p className="error">{error}</p>;
   if (!items) return <p>Lade Abzeichen…</p>;
@@ -118,6 +138,12 @@ export default function Abzeichen() {
         <div style={{ color: "var(--muted)", marginTop: 4 }}>
           Verdient durch echtes Fahren — {earned} von {items.length} angefangen. Fünf Stufen je
           Abzeichen: Bronze, Silber, Gold, Platin, Diamant.
+        </div>
+        <div className="sq-discover-bar">
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void runBackfill()}>
+            {busy ? "Lade Wetter…" : "☁️ Wetter für alte Fahrten nachladen"}
+          </button>
+          {msg && <span style={{ color: "var(--muted)", fontSize: 13 }}>{msg}</span>}
         </div>
       </div>
 

@@ -10,7 +10,7 @@ import tempfile
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -65,7 +65,8 @@ from ..core.terrain import TerrainProfile, TerrainSample, classify_terrain
 from ..core.track import TrackSample, compress_track
 from ..core.surfaces import match_surfaces, surface_shares
 from ..core.achievements import AchievementStats, evaluate as evaluate_achievements
-from ..core.weather import classify_weather
+from ..core.models import TrackPoint
+from ..core.weather import RideWeather, classify_weather
 from ..db.models import Poi as PoiRow
 from ..db.models import PoiDiscovery as PoiDiscoveryRow
 from ..db.models import Ride as RideRow
@@ -121,6 +122,19 @@ def _track_payload(samples: Sequence[TrackSample]) -> dict:
     if any(s.power_w is not None for s in samples):
         payload["power"] = [s.power_w for s in samples]
     return payload
+
+
+def _weather_summary(rw: RideWeather) -> dict:
+    """RideWeather → JSON-Zusammenfassung für die Spalte rides.weather (§11)."""
+    return {
+        "clear_m": round(rw.clear_m, 1),
+        "rain_m": round(rw.rain_m, 1),
+        "snow_m": round(rw.snow_m, 1),
+        "cloud_m": round(rw.cloud_m, 1),
+        "headwind_m": round(rw.headwind_m, 1),
+        "temp_min_c": rw.temperature_min_c,
+        "temp_max_c": rw.temperature_max_c,
+    }
 
 
 def _recompute_new_gravel(user: UserRow, rides: Sequence[RideRow]) -> None:
@@ -315,16 +329,7 @@ def process_upload(
                 times[-1].date(),
                 osm_cache_dir,
             )
-            rw = classify_weather(points, hourly)
-            weather_summary = {
-                "clear_m": round(rw.clear_m, 1),
-                "rain_m": round(rw.rain_m, 1),
-                "snow_m": round(rw.snow_m, 1),
-                "cloud_m": round(rw.cloud_m, 1),
-                "headwind_m": round(rw.headwind_m, 1),
-                "temp_min_c": rw.temperature_min_c,
-                "temp_max_c": rw.temperature_max_c,
-            }
+            weather_summary = _weather_summary(classify_weather(points, hourly))
         except (OSError, ValueError) as exc:
             logger.warning("Wetterabruf übersprungen (%s): %s", type(exc).__name__, exc)
 
@@ -1050,3 +1055,51 @@ def user_achievements(session, user: UserRow) -> list[dict]:
         }
         for p in evaluate_achievements(stats)
     ]
+
+
+def backfill_weather(session, user: UserRow, cache_dir: Path) -> dict:
+    """Wetter für bestehende Fahrten MIT gespeichertem Track nachladen (§11).
+
+    Rückwirkend für die Wetter-Achievements: Fahrten ohne Wetter, aber mit Track,
+    bekommen aus dem Track (Zeit + Ort) ihr historisches Wetter. Bestandsfahrten
+    ohne Track lassen sich nicht nachbessern und werden übersprungen. Best-effort:
+    ein Netzfehler bei einer Fahrt überspringt nur diese.
+    """
+    updated = 0
+    skipped = 0
+    for ride in user.rides:
+        if ride.weather:  # schon Wetter → nichts zu tun
+            skipped += 1
+            continue
+        data = ride.track.data if ride.track is not None else None
+        lats = (data or {}).get("lat") or []
+        lons = (data or {}).get("lon") or []
+        if not lats or len(lats) != len(lons):
+            skipped += 1  # keine (brauchbare) Route
+            continue
+        ts = (data or {}).get("t") or [0] * len(lats)
+        base = ride.start_time  # naives UTC
+        points = [
+            TrackPoint(
+                time=base + timedelta(seconds=int(ts[i])),
+                latitude_deg=lats[i],
+                longitude_deg=lons[i],
+            )
+            for i in range(len(lats))
+        ]
+        try:
+            hourly = fetch_weather(
+                points[0].latitude_deg,
+                points[0].longitude_deg,
+                points[0].time.date(),
+                points[-1].time.date(),
+                cache_dir,
+            )
+            ride.weather = _weather_summary(classify_weather(points, hourly))
+            updated += 1
+        except (OSError, ValueError) as exc:
+            logger.warning("Wetter-Backfill übersprungen (%s): %s", type(exc).__name__, exc)
+            skipped += 1
+    if updated:
+        session.commit()
+    return {"updated": updated, "skipped": skipped}

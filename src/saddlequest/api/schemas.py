@@ -433,6 +433,13 @@ class AchievementOut(BaseModel):
     thresholds: list[float]
 
 
+class WeatherBackfillOut(BaseModel):
+    """Ergebnis des Wetter-Nachladens (§11): wie viele Fahrten aktualisiert/übersprungen."""
+
+    updated: int
+    skipped: int
+
+
 class DiscoveryResultOut(BaseModel):
     """Ergebnis eines Live-Check-ins (§10.1).
 

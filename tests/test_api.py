@@ -1550,3 +1550,35 @@ def test_achievements_spiegeln_gefahrene_strecke(client):
 
 def test_achievements_verlangen_anmeldung(client):
     assert client.get("/me/achievements").status_code == 401
+
+
+def test_wetter_backfill_fuellt_alte_fahrten(client, app, monkeypatch):
+    from datetime import datetime as _dt
+
+    from saddlequest.core.weather import HourWeather
+
+    user = _create_user(client)
+    # Fahrt OHNE Wetter hochladen (Default use_weather=false).
+    assert _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).status_code == 201
+    before = {a["id"]: a for a in client.get("/me/achievements").json()}
+    assert before["sun"]["value"] == 0
+
+    # Backfill mit klarem Wetter (Code 0) fuer die Fahrt-Stunde (10:00 UTC).
+    monkeypatch.setattr(
+        services,
+        "fetch_weather",
+        lambda *a, **k: {_dt(2026, 7, 1, 10, 0): HourWeather(0, 20.0, 2.0, 180.0)},
+    )
+    r = client.post("/me/achievements/backfill-weather")
+    assert r.status_code == 200, r.text
+    assert r.json()["updated"] >= 1
+
+    after = {a["id"]: a for a in client.get("/me/achievements").json()}
+    assert after["sun"]["value"] > 0  # Sonnenanbeter zaehlt jetzt
+
+    # Zweiter Lauf: nichts mehr nachzuladen (idempotent).
+    assert client.post("/me/achievements/backfill-weather").json()["updated"] == 0
+
+
+def test_backfill_verlangt_anmeldung(client):
+    assert client.post("/me/achievements/backfill-weather").status_code == 401
