@@ -39,22 +39,57 @@ const GERMANY_CENTER: [number, number] = [51.163, 10.447];
 
 // Feldraster (§10.1) — muss zum Backend AREA_TILE_ZOOM (=14) passen.
 const AREA_ZOOM = 14;
-// Grau erst ab dieser KARTEN-Zoomstufe zeichnen: weiter draußen wären es zu
-// viele Rechtecke, und die ~1,5-km-Felder zu klein zum Erkennen.
-const FOG_MIN_ZOOM = 12;
-// Sicherheitsdeckel gegen eine Rechteck-Flut bei ungünstigem Ausschnitt.
-const FOG_MAX_TILES = 900;
 
-// Slippy-Map-Umrechnungen (dieselbe Formel wie core/areas.py) für die Grau-
-// Rechtecke: Kachel-Index ↔ Grad. tileY2lat liefert den NORDrand einer Kachel.
-const lon2tileX = (lon: number, z: number) => Math.floor(((lon + 180) / 360) * 2 ** z);
-const lat2tileY = (lat: number, z: number) =>
-  Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
-const tileX2lon = (x: number, z: number) => (x / 2 ** z) * 360 - 180;
-const tileY2lat = (y: number, z: number) => {
-  const n = Math.PI - (2 * Math.PI * y) / 2 ** z;
-  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-};
+// Fog-of-War als Canvas-GridLayer: JEDE Kartenkachel wird zunächst komplett grau
+// gefüllt, dann werden die erkundeten Felder wieder ausgestanzt (die bunte Karte
+// scheint durch). Der Clou gegenüber Einzel-Rechtecken: die Kosten hängen nur an
+// der (kleinen) Zahl ERKUNDETER Felder, nicht an den vielen grauen — darum bleibt
+// das Grau auf JEDER Zoomstufe stehen, auch ganz rausgezoomt. Leaflet kümmert
+// sich dabei um Kachel-Positionierung und Zoom.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const FogGridLayer = (L.GridLayer as any).extend({
+  _explored: new Set<string>(),
+  setExplored(this: any, explored: Set<string>) {
+    this._explored = explored;
+    this.redraw();
+  },
+  createTile(this: any, coords: { x: number; y: number; z: number }) {
+    const size = this.getTileSize();
+    const canvas = document.createElement("canvas");
+    canvas.width = size.x;
+    canvas.height = size.y;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+    ctx.fillStyle = "rgba(91, 100, 112, 0.5)";
+    ctx.fillRect(0, 0, size.x, size.y);
+    const explored: Set<string> = this._explored;
+    ctx.globalCompositeOperation = "destination-out"; // ab hier: „wegradieren"
+    if (coords.z <= AREA_ZOOM) {
+      // Eine Kartenkachel deckt mehrere Felder ab → nur die erkundeten ausstanzen.
+      const factor = 2 ** (AREA_ZOOM - coords.z);
+      const baseX = coords.x * factor;
+      const baseY = coords.y * factor;
+      const px = size.x / factor;
+      for (const key of explored) {
+        const comma = key.indexOf(",");
+        const ex = +key.slice(0, comma);
+        const ey = +key.slice(comma + 1);
+        if (ex >= baseX && ex < baseX + factor && ey >= baseY && ey < baseY + factor) {
+          // Math.ceil, damit ein winziges Feld beim Rauszoomen sichtbar bleibt.
+          ctx.fillRect((ex - baseX) * px, (ey - baseY) * px, Math.ceil(px), Math.ceil(px));
+        }
+      }
+    } else {
+      // Reingezoomt: die Kachel liegt ganz in EINEM Feld → ganz grau oder ganz frei.
+      const factor = 2 ** (coords.z - AREA_ZOOM);
+      const ax = Math.floor(coords.x / factor);
+      const ay = Math.floor(coords.y / factor);
+      if (explored.has(`${ax},${ay}`)) ctx.fillRect(0, 0, size.x, size.y);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    return canvas;
+  },
+});
 
 /** Aktuelle Geräteposition als Promise (Browser-Geolocation-API). */
 function currentPosition(): Promise<GeolocationPosition> {
@@ -96,9 +131,8 @@ export default function Entdecken() {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const poiLayerRef = useRef<L.MarkerClusterGroup | null>(null);
-  const fogLayerRef = useRef<L.LayerGroup | null>(null);
+  const fogLayerRef = useRef<L.GridLayer | null>(null);
   const meLayerRef = useRef<L.LayerGroup | null>(null);
-  const exploredRef = useRef<Set<string>>(new Set());
   const fileRef = useRef<HTMLInputElement | null>(null);
   const loadTimer = useRef<number | undefined>(undefined);
 
@@ -139,43 +173,13 @@ export default function Entdecken() {
     }
   }, []);
 
-  // Graue Rechtecke über alle NICHT erkundeten Felder im Ausschnitt zeichnen.
-  // Rechtecke liegen in Leaflets overlayPane — also automatisch UNTER den
-  // Markern (markerPane) und dem „Du bist hier"-Punkt.
-  const drawFog = useCallback(() => {
-    const map = mapRef.current;
-    const layer = fogLayerRef.current;
-    if (!map || !layer) return;
-    layer.clearLayers();
-    if (map.getZoom() < FOG_MIN_ZOOM) return;
-    const b = map.getBounds();
-    const xMin = lon2tileX(b.getWest(), AREA_ZOOM);
-    const xMax = lon2tileX(b.getEast(), AREA_ZOOM);
-    const yMin = lat2tileY(b.getNorth(), AREA_ZOOM);
-    const yMax = lat2tileY(b.getSouth(), AREA_ZOOM);
-    if ((xMax - xMin + 1) * (yMax - yMin + 1) > FOG_MAX_TILES) return;
-    const explored = exploredRef.current;
-    for (let x = xMin; x <= xMax; x++) {
-      for (let y = yMin; y <= yMax; y++) {
-        if (explored.has(`${x},${y}`)) continue; // erkundet → Karte durchlassen
-        L.rectangle(
-          [
-            [tileY2lat(y + 1, AREA_ZOOM), tileX2lon(x, AREA_ZOOM)],
-            [tileY2lat(y, AREA_ZOOM), tileX2lon(x + 1, AREA_ZOOM)],
-          ],
-          { stroke: false, fillColor: "#5b6470", fillOpacity: 0.5, interactive: false },
-        ).addTo(layer);
-      }
-    }
-  }, []);
-
+  // Erkundete Felder des Ausschnitts holen und der Fog-Ebene geben — die malt
+  // das Grau selbst (auf jeder Zoomstufe). Kein Zoom-Deckel mehr: rausgezoomt
+  // ist die Box groß, liefert aber nur die (wenigen) erkundeten Felder.
   const loadAreas = useCallback(async () => {
     const map = mapRef.current;
-    if (!map) return;
-    if (map.getZoom() < FOG_MIN_ZOOM) {
-      fogLayerRef.current?.clearLayers();
-      return;
-    }
+    const fog = fogLayerRef.current as (L.GridLayer & { setExplored?: (s: Set<string>) => void }) | null;
+    if (!map || !fog?.setExplored) return;
     const b = map.getBounds();
     try {
       const res = await api.listAreas({
@@ -184,13 +188,11 @@ export default function Entdecken() {
         north: b.getNorth(),
         east: b.getEast(),
       });
-      exploredRef.current = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
+      fog.setExplored(new Set(res.tiles.map(([x, y]) => `${x},${y}`)));
     } catch {
-      // Bei einem Fehler das bisherige Set behalten — lieber leicht veraltetes
-      // Grau als ein Flackern.
+      // Bei einem Fehler das bisherige Grau behalten — kein Flackern.
     }
-    drawFog();
-  }, [drawFog]);
+  }, []);
 
   const scheduleLoad = useCallback(() => {
     window.clearTimeout(loadTimer.current);
@@ -260,8 +262,11 @@ export default function Entdecken() {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap",
     }).addTo(map);
-    // Grau-Layer unter den Markern (die Pane-Reihenfolge sorgt ohnehin dafür).
-    fogLayerRef.current = L.layerGroup().addTo(map);
+    // Fog-of-War (Canvas-GridLayer) in der overlayPane: über der Basiskarte,
+    // aber unter den Markern.
+    const fog = new FogGridLayer({ pane: "overlayPane" });
+    fogLayerRef.current = fog;
+    fog.addTo(map);
     poiLayerRef.current = L.markerClusterGroup({
       maxClusterRadius: 60,
       showCoverageOnHover: false,
