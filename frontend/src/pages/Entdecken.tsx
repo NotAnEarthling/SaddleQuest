@@ -60,7 +60,8 @@ const FogGridLayer = (L.GridLayer as any).extend({
     canvas.height = size.y;
     const ctx = canvas.getContext("2d");
     if (!ctx) return canvas;
-    ctx.fillStyle = "rgba(91, 100, 112, 0.5)";
+    // Dunkles Grau, damit die aufgedeckten (bunten) Felder klar herausstechen.
+    ctx.fillStyle = "rgba(38, 43, 54, 0.66)";
     ctx.fillRect(0, 0, size.x, size.y);
     const explored: Set<string> = this._explored;
     ctx.globalCompositeOperation = "destination-out"; // ab hier: „wegradieren"
