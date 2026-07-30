@@ -1027,6 +1027,7 @@ def _achievement_stats(session, user: UserRow) -> AchievementStats:
         rain_km=wsum("rain_m") / 1000.0,
         snow_km=wsum("snow_m") / 1000.0,
         sun_km=wsum("clear_m") / 1000.0,
+        cloud_km=wsum("cloud_m") / 1000.0,
         headwind_km=wsum("headwind_m") / 1000.0,
         cold_rides=temp_ride_count("temp_min_c", lambda t: t < 0.0),
         hot_rides=temp_ride_count("temp_max_c", lambda t: t > 30.0),

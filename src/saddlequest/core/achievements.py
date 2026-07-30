@@ -45,6 +45,7 @@ class AchievementStats:
     rain_km: float = 0.0
     snow_km: float = 0.0
     sun_km: float = 0.0
+    cloud_km: float = 0.0  # bewölkt & trocken
     headwind_km: float = 0.0
     cold_rides: int = 0  # Fahrten mit Tiefsttemperatur < 0 °C
     hot_rides: int = 0  # Fahrten mit Höchsttemperatur > 30 °C
@@ -94,6 +95,8 @@ ACHIEVEMENTS: tuple[Achievement, ...] = (
                 (5, 20, 60, 150, 400), lambda s: s.snow_km),
     Achievement("sun", "Sonnenanbeter", "Kilometer bei Sonnenschein gefahren.", "Wetter", "km",
                 (100, 500, 1500, 4000, 10000), lambda s: s.sun_km),
+    Achievement("cloud", "Wolkenschieber", "Kilometer bei bewölktem, trockenem Wetter.",
+                "Wetter", "km", (100, 500, 1500, 4000, 10000), lambda s: s.cloud_km),
     Achievement("cold", "Frostbeule", "Fahrten bei unter 0 °C.", "Wetter", "Fahrten",
                 (1, 5, 15, 40, 100), lambda s: s.cold_rides),
     Achievement("heat", "Hitzkopf", "Fahrten bei über 30 °C.", "Wetter", "Fahrten",

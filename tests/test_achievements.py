@@ -77,3 +77,10 @@ def test_tier_order_passt_zu_enum():
     assert TIER_ORDER[0] is Tier.BRONZE
     assert TIER_ORDER[-1] is Tier.DIAMANT
     assert len(TIER_ORDER) == 5
+
+
+def test_wolkenschieber_zaehlt_bewoelkte_km():
+    stats = AchievementStats(cloud_km=120)  # Bronze = 100
+    cloud = _by_id(evaluate(stats))["cloud"]
+    assert cloud.name == "Wolkenschieber"
+    assert cloud.tier == "bronze"
