@@ -28,6 +28,7 @@ from ..db.models import AuthSession, Poi, PoiDiscovery, Ride, User
 from ..db.session import get_session
 from . import services
 from .schemas import (
+    AchievementOut,
     AreasOut,
     DiscoveryResultOut,
     EmailChangeIn,
@@ -680,3 +681,15 @@ def list_areas(
 # echtes Fahren — beim Fahrt-Upload deckt process_upload alle vom Track
 # berührten Felder auf. Das hält den Erkundungs-Fortschritt ehrlich (§3, kein
 # Cheese), anders als die POIs, die man live vor Ort per Foto entdeckt.
+
+
+# --- Achievements / Abzeichen (§11) -----------------------------------------
+
+
+@router.get("/me/achievements", response_model=list[AchievementOut])
+def list_achievements(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    """Alle Abzeichen des Nutzers mit erreichter Stufe und Fortschritt (§11)."""
+    return services.user_achievements(session, user)

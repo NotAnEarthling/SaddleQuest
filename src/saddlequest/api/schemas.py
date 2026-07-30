@@ -414,6 +414,25 @@ class AreasOut(BaseModel):
     tiles: list[tuple[int, int]]
 
 
+class AchievementOut(BaseModel):
+    """Ein Abzeichen aus Sicht des Nutzers (§11): Wert, erreichte Stufe, Fortschritt.
+
+    `tier` = null (noch nicht Bronze) | "bronze" … "diamant". `next_threshold` =
+    null bei Diamant (dann läuft der Wert weiter, ohne Aufstieg). `thresholds`
+    trägt alle fünf Stufengrenzen für die Anzeige."""
+
+    id: str
+    name: str
+    description: str
+    group: str
+    unit: str
+    value: float
+    tier: str | None
+    next_threshold: float | None
+    progress: float
+    thresholds: list[float]
+
+
 class DiscoveryResultOut(BaseModel):
     """Ergebnis eines Live-Check-ins (§10.1).
 

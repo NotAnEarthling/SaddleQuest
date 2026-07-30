@@ -1,6 +1,7 @@
 // Dünner fetch-Wrapper auf die Saddlequest-API (via Vite-Proxy unter /api).
 
 import type {
+  Achievement,
   Areas,
   Bbox,
   DiscoveryResult,
@@ -240,3 +241,9 @@ export function listAreas(bbox: Bbox): Promise<Areas> {
 
 // Felder deckt man ausschließlich übers Fahren auf (uploadRide) — es gibt
 // bewusst keinen Live-„Feld aufdecken"-Aufruf.
+
+// --- Achievements / Abzeichen (§11) -------------------------------------------
+
+export function listAchievements(): Promise<Achievement[]> {
+  return request<Achievement[]>("/me/achievements");
+}

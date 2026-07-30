@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ..adapters.overpass import fetch_pois, fetch_ways
 from ..adapters.weather import fetch_weather
@@ -64,6 +64,7 @@ from ..core.speed import best_window_speed_mps, moving_time_s
 from ..core.terrain import TerrainProfile, TerrainSample, classify_terrain
 from ..core.track import TrackSample, compress_track
 from ..core.surfaces import match_surfaces, surface_shares
+from ..core.achievements import AchievementStats, evaluate as evaluate_achievements
 from ..core.weather import classify_weather
 from ..db.models import Poi as PoiRow
 from ..db.models import PoiDiscovery as PoiDiscoveryRow
@@ -980,3 +981,72 @@ def discover_poi(
     session.add(discovery)
     session.flush()
     return DiscoveryOutcome("ok", check.distance_m, poi, discovery)
+
+
+# --- Achievements (§11) ------------------------------------------------------
+
+
+def _is_night_ride(row: RideRow) -> bool:
+    """Nachtfahrt? Startstunde (naives UTC) >= 22 oder < 5 — grobe, ehrliche Nacht."""
+    hour = row.start_time.hour
+    return hour >= 22 or hour < 5
+
+
+def _achievement_stats(session, user: UserRow) -> AchievementStats:
+    """Aggregierte Kennzahlen eines Nutzers als Eingabe der Abzeichen-Auswertung."""
+    rides = list(user.rides)
+    poi_count = (
+        session.scalar(
+            select(func.count())
+            .select_from(PoiDiscoveryRow)
+            .where(PoiDiscoveryRow.user_id == user.id)
+        )
+        or 0
+    )
+
+    def wsum(key: str) -> float:
+        return sum((r.weather or {}).get(key, 0.0) or 0.0 for r in rides)
+
+    def temp_ride_count(key: str, keep) -> int:
+        n = 0
+        for r in rides:
+            value = (r.weather or {}).get(key)
+            if value is not None and keep(value):
+                n += 1
+        return n
+
+    return AchievementStats(
+        total_distance_km=sum(r.distance_m for r in rides) / 1000.0,
+        total_ascent_m=sum(r.ascent_m for r in rides if r.ascent_m is not None),
+        longest_ride_km=max((r.distance_m for r in rides), default=0.0) / 1000.0,
+        rain_km=wsum("rain_m") / 1000.0,
+        snow_km=wsum("snow_m") / 1000.0,
+        sun_km=wsum("clear_m") / 1000.0,
+        headwind_km=wsum("headwind_m") / 1000.0,
+        cold_rides=temp_ride_count("temp_min_c", lambda t: t < 0.0),
+        hot_rides=temp_ride_count("temp_max_c", lambda t: t > 30.0),
+        explored_fields=len(user.explored_areas or []),
+        discovered_pois=int(poi_count),
+        new_gravel_km=sum(r.new_gravel_m for r in rides if r.new_gravel_m is not None) / 1000.0,
+        night_rides=sum(1 for r in rides if _is_night_ride(r)),
+    )
+
+
+def user_achievements(session, user: UserRow) -> list[dict]:
+    """Alle Abzeichen des Nutzers mit erreichter Stufe und Fortschritt (§11)."""
+    stats = _achievement_stats(session, user)
+    return [
+        {
+            "id": p.id,
+            "name": p.name,
+            "description": p.description,
+            "group": p.group,
+            "unit": p.unit,
+            "value": p.value,
+            "tier": p.tier,
+            "next_threshold": p.next_threshold,
+            "progress": p.progress,
+            "thresholds": list(p.thresholds),
+        }
+        for p in evaluate_achievements(stats)
+    ]

@@ -18,6 +18,7 @@ import AppShell from "./components/AppShell";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
+import Abzeichen from "./pages/Abzeichen";
 import Dashboard from "./pages/Dashboard";
 import Einstellungen from "./pages/Einstellungen";
 import Entdecken from "./pages/Entdecken";
@@ -52,6 +53,7 @@ export default function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/quests" element={<Quests />} />
                 <Route path="/entdecken" element={<Entdecken />} />
+                <Route path="/abzeichen" element={<Abzeichen />} />
                 <Route path="/rides" element={<Rides />} />
                 <Route path="/rides/:id" element={<RideAnalysis />} />
                 <Route path="/progression" element={<Progression />} />

@@ -1522,3 +1522,31 @@ def test_upload_ohne_wetter_flag_bleibt_leer(client, app):
     with app.state.session_factory() as session:
         ride = session.query(Ride).filter(Ride.user_id == user["id"]).first()
         assert ride.weather == {}
+
+
+# --- Achievements / Abzeichen (§11) -----------------------------------------
+
+
+def test_achievements_katalog_fuer_frischen_nutzer(client):
+    _register(client)
+    r = client.get("/me/achievements")
+    assert r.status_code == 200
+    data = r.json()
+    assert len(data) >= 13
+    ids = {a["id"] for a in data}
+    assert {"rain", "snow", "sun", "headwind", "distance", "fields", "pois", "night"} <= ids
+    for a in data:
+        assert a["tier"] is None  # frischer Nutzer: nichts erreicht
+        assert len(a["thresholds"]) == 5
+        assert a["next_threshold"] == a["thresholds"][0]
+
+
+def test_achievements_spiegeln_gefahrene_strecke(client):
+    user = _create_user(client)
+    assert _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).status_code == 201
+    data = {a["id"]: a for a in client.get("/me/achievements").json()}
+    assert data["distance"]["value"] > 0  # Strecke wird gezaehlt
+
+
+def test_achievements_verlangen_anmeldung(client):
+    assert client.get("/me/achievements").status_code == 401

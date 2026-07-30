@@ -1,0 +1,136 @@
+// Abzeichen (/abzeichen, §11) — verdiente Erfolge aus echten Fahrdaten.
+//
+// Fünf Stufen je Abzeichen (Bronze→Diamant); ab Diamant zählt der Wert weiter,
+// ohne Aufstieg. Die Werte kommen fertig ausgewertet vom Server
+// (/me/achievements); hier nur Gruppierung und Anzeige im Karten-Stil.
+
+import { useEffect, useState } from "react";
+import * as api from "../api";
+import { TIER_META, TIER_SEQUENCE } from "../labels";
+import type { Achievement } from "../types";
+
+function fmt(n: number): string {
+  return n.toLocaleString("de-DE", { maximumFractionDigits: 0 });
+}
+
+function TierBadge({ tier }: { tier: string | null }) {
+  if (!tier) {
+    return <span className="sq-tier-badge none">noch offen</span>;
+  }
+  const meta = TIER_META[tier];
+  return (
+    <span className="sq-tier-badge" style={{ background: meta.color }}>
+      {meta.label}
+    </span>
+  );
+}
+
+function TierPips({ tier }: { tier: string | null }) {
+  const reached = tier ? TIER_SEQUENCE.indexOf(tier as (typeof TIER_SEQUENCE)[number]) : -1;
+  return (
+    <span className="sq-tier-pips" aria-hidden>
+      {TIER_SEQUENCE.map((t, i) => (
+        <i
+          key={t}
+          className="sq-tier-pip"
+          title={TIER_META[t].label}
+          style={{
+            background: i <= reached ? TIER_META[t].color : "transparent",
+            borderColor: TIER_META[t].color,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function AchievementCard({ a }: { a: Achievement }) {
+  const reached = a.tier ? TIER_SEQUENCE.indexOf(a.tier as (typeof TIER_SEQUENCE)[number]) : -1;
+  const nextTier = a.next_threshold !== null ? TIER_META[TIER_SEQUENCE[reached + 1]] : null;
+  const barColor = a.tier ? TIER_META[a.tier].color : "var(--color-neutral-500)";
+
+  return (
+    <div className="sq-questcard">
+      <div className="sq-questcard-head">
+        <span className="sq-questcard-title">{a.name}</span>
+        <TierBadge tier={a.tier} />
+      </div>
+      <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>{a.description}</div>
+
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 10 }}>
+        <span style={{ fontFamily: "var(--font-heading)", fontSize: 22 }}>{fmt(a.value)}</span>
+        <span style={{ color: "var(--muted)", fontSize: 13 }}>{a.unit}</span>
+        <span style={{ marginLeft: "auto" }}>
+          <TierPips tier={a.tier} />
+        </span>
+      </div>
+
+      <div className="sq-bar-track" style={{ height: 9, marginTop: 10 }}>
+        <div
+          className="sq-bar-fill"
+          style={{ width: `${Math.round(a.progress * 100)}%`, background: barColor }}
+        />
+      </div>
+      <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 6 }}>
+        {nextTier
+          ? `Nächste Stufe: ${nextTier.label} bei ${fmt(a.next_threshold as number)} ${a.unit}`
+          : "✦ Höchste Stufe erreicht — läuft weiter"}
+      </div>
+    </div>
+  );
+}
+
+export default function Abzeichen() {
+  const [items, setItems] = useState<Achievement[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listAchievements()
+      .then((list) => active && setItems(list))
+      .catch((err) => active && setError(err instanceof Error ? err.message : String(err)));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!items) return <p>Lade Abzeichen…</p>;
+
+  // In Gruppen zerlegen, Reihenfolge wie vom Server geliefert.
+  const groups: string[] = [];
+  const byGroup: Record<string, Achievement[]> = {};
+  for (const a of items) {
+    if (!byGroup[a.group]) {
+      byGroup[a.group] = [];
+      groups.push(a.group);
+    }
+    byGroup[a.group].push(a);
+  }
+
+  const earned = items.filter((a) => a.tier !== null).length;
+
+  return (
+    <>
+      <div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Abzeichen</div>
+        <div style={{ color: "var(--muted)", marginTop: 4 }}>
+          Verdient durch echtes Fahren — {earned} von {items.length} angefangen. Fünf Stufen je
+          Abzeichen: Bronze, Silber, Gold, Platin, Diamant.
+        </div>
+      </div>
+
+      {groups.map((group) => (
+        <div key={group}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>{group}</div>
+          <div className="sq-quest-grid">
+            {byGroup[group].map((a) => (
+              <AchievementCard key={a.id} a={a} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}

@@ -1746,3 +1746,35 @@ th {
   border: 2px solid #fff;
   box-shadow: 0 0 0 2px rgba(43, 111, 179, 0.4), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
+
+/* --- Abzeichen (§11) -------------------------------------------------------- */
+
+.sq-tier-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+.sq-tier-badge.none {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--card-edge);
+  text-shadow: none;
+  font-weight: 500;
+}
+
+.sq-tier-pips {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.sq-tier-pip {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid;
+}

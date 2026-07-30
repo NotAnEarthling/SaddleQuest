@@ -265,3 +265,19 @@ export interface Areas {
   zoom: number;
   tiles: [number, number][];
 }
+
+// Ein Abzeichen (AchievementOut, §11): Wert, erreichte Stufe, Fortschritt.
+// tier: null = noch nicht Bronze; "bronze"…"diamant". next_threshold: null bei
+// Diamant (Wert laeuft weiter ohne Aufstieg). thresholds: alle 5 Stufengrenzen.
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  group: string;
+  unit: string;
+  value: number;
+  tier: string | null;
+  next_threshold: number | null;
+  progress: number;
+  thresholds: number[];
+}

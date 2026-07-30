@@ -79,3 +79,15 @@ export function poiCategoryLabel(category: string): string {
 export function poiCategoryIcon(category: string): string {
   return POI_CATEGORY[category]?.icon ?? "📍";
 }
+
+// Achievement-Stufen (§11). Reihenfolge Bronze → Diamant; Farben fuer die
+// Abzeichen-Seite (funktionieren in hell wie dunkel).
+export const TIER_SEQUENCE = ["bronze", "silber", "gold", "platin", "diamant"] as const;
+
+export const TIER_META: Record<string, { label: string; color: string }> = {
+  bronze: { label: "Bronze", color: "#c47b3f" },
+  silber: { label: "Silber", color: "#9aa4ac" },
+  gold: { label: "Gold", color: "#d9a800" },
+  platin: { label: "Platin", color: "#7fa7b8" },
+  diamant: { label: "Diamant", color: "#4ec3d8" },
+};
