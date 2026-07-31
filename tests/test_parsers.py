@@ -122,3 +122,42 @@ def test_gpx_ohne_typ_hat_keine_sportart(tmp_path):
 def test_beispieldatei_ohne_sportart(ride):
     # sample.gpx trägt kein <type> — muss None sein, nicht "" oder "text/html".
     assert ride.sport is None
+
+
+def _browser_recorded_gpx() -> str:
+    """Exakt das Format, das die Browser-Aufnahme erzeugt (frontend lib/recording.ts).
+
+    Vertrag zwischen Front- und Backend: `<type>cycling</type>`, Höhe optional,
+    Zeit als ISO-8601 mit Millisekunden und 'Z' (JS toISOString())."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<gpx version="1.1" creator="Saddlequest" '
+        'xmlns="http://www.topografix.com/GPX/1/1">\n'
+        "  <trk>\n"
+        "    <name>Feierabendrunde am Kanal</name>\n"
+        "    <type>cycling</type>\n"
+        "    <trkseg>\n"
+        '      <trkpt lat="52.520000" lon="13.405000"><ele>34.0</ele>'
+        "<time>2026-07-31T16:00:00.000Z</time></trkpt>\n"
+        '      <trkpt lat="52.521000" lon="13.406000"><time>2026-07-31T16:00:05.000Z</time></trkpt>\n'
+        '      <trkpt lat="52.522000" lon="13.407000"><ele>35.5</ele>'
+        "<time>2026-07-31T16:00:10.000Z</time></trkpt>\n"
+        "    </trkseg>\n"
+        "  </trk>\n"
+        "</gpx>\n"
+    )
+
+
+def test_browser_aufnahme_gpx_wird_als_radfahrt_gelesen(tmp_path):
+    from saddlequest.core.activity import non_cycling_reason
+
+    path = tmp_path / "aufnahme.gpx"
+    path.write_text(_browser_recorded_gpx(), encoding="utf-8")
+    ride = parse_gpx(path)
+    assert ride.source_format == "gpx"
+    assert ride.sport == "cycling"
+    assert len(ride.points) == 3
+    # Höhe nur, wo der trkpt eine hat (der mittlere Punkt trägt keine).
+    assert ride.points[1].elevation_m is None
+    # `<type>cycling</type>` ist eine eindeutige Rad-Deklaration → kein Tempo-Gate.
+    assert non_cycling_reason(ride) is None

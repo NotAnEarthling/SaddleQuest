@@ -1849,6 +1849,74 @@ th {
 .sq-radwetter-day.off {
   opacity: 0.4;
 }
+
+/* — Fahrt aufzeichnen (§9/§15) — */
+.sq-rec-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.sq-rec-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+@media (max-width: 560px) {
+  .sq-rec-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.sq-rec-stat {
+  text-align: center;
+  padding: 0.7rem 0.4rem;
+  border: 1px solid var(--card-edge);
+  border-radius: 12px;
+  background: var(--card);
+}
+.sq-rec-stat-value {
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.sq-rec-stat-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 0.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sq-rec-badge {
+  align-self: flex-start;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.sq-rec-badge.live {
+  color: var(--fatigue);
+  animation: sq-rec-pulse 1.6s ease-in-out infinite;
+}
+@keyframes sq-rec-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.sq-rec-map {
+  width: 100%;
+  height: 340px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--card-edge);
+}
+.sq-rec-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sq-rec-controls .btn {
+  flex: 1 1 auto;
+}
 .sq-radwetter-star {
   color: var(--color-accent-2-700);
   font-size: 0.7rem;

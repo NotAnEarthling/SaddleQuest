@@ -29,6 +29,7 @@ const NAV: NavItem[] = [
   { to: "/entdecken", label: "Entdecken" },
   { to: "/abzeichen", label: "Abzeichen" },
   { to: "/progression", label: "Analyse" },
+  { to: "/aufzeichnen", label: "Aufzeichnen" },
   { to: "/rides", label: "Fahrten" },
   { to: "/profil", label: "Profil" },
   { to: "/einstellungen", label: "Einstellungen" },

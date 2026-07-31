@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
 import Abzeichen from "./pages/Abzeichen";
+import Aufzeichnen from "./pages/Aufzeichnen";
 import Dashboard from "./pages/Dashboard";
 import Einstellungen from "./pages/Einstellungen";
 import Entdecken from "./pages/Entdecken";
@@ -56,6 +57,7 @@ export default function App() {
                 <Route path="/abzeichen" element={<Abzeichen />} />
                 <Route path="/rides" element={<Rides />} />
                 <Route path="/rides/:id" element={<RideAnalysis />} />
+                <Route path="/aufzeichnen" element={<Aufzeichnen />} />
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/profil" element={<Profil />} />
                 <Route path="/einstellungen" element={<Einstellungen />} />
