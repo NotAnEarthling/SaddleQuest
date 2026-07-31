@@ -13,6 +13,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -51,6 +52,9 @@ export function DashProvider({ children }: { children: ReactNode }) {
   const [rides, setRides] = useState<Ride[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Zeitpunkt des letzten Ladens — damit das Neuladen beim Zurueckkehren nicht
+  // bei jedem Fokuswechsel feuert.
+  const lastLoadedRef = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -67,11 +71,31 @@ export function DashProvider({ children }: { children: ReactNode }) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
+      lastLoadedRef.current = Date.now();
     }
   }, []);
 
   useEffect(() => {
     void refresh();
+  }, [refresh]);
+
+  // Beim Zurueckkehren in die App neu laden: Form/Ermuedung/Mana rechnen gegen
+  // HEUTE — kommt man an einem neuen Tag zurueck, muss die Frische nachziehen
+  // (der Erholungszustand fuellt sich pro Ruhetag). Ohne das zeigte die App
+  // ewig den Stand vom Oeffnen. Gedrosselt, damit rasche Fokuswechsel nicht
+  // wiederholt laden.
+  useEffect(() => {
+    const maybeRefresh = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastLoadedRef.current < 15000) return;
+      void refresh();
+    };
+    window.addEventListener("focus", maybeRefresh);
+    document.addEventListener("visibilitychange", maybeRefresh);
+    return () => {
+      window.removeEventListener("focus", maybeRefresh);
+      document.removeEventListener("visibilitychange", maybeRefresh);
+    };
   }, [refresh]);
 
   const value = useMemo<DashApi>(
