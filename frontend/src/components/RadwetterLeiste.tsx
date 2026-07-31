@@ -1,14 +1,15 @@
 // Radwetter-Leiste: die nächsten Tage im Fahrgebiet als gut/okay/schlecht (§9/§11).
 //
-// Selbstladend (eigener fetch), damit sie ohne Umbau in jede Seite passt. Zeigt
-// nichts, solange es kein Fahrgebiet gibt (noch keine Fahrt mit Track) — dann
-// kennt der Server keinen Ort. Das „Fahrgebiet" ist der Start der jüngsten Fahrt.
+// Selbstladend, wenn keine `days` übergeben werden — so passt sie ohne Umbau in
+// jede Seite. Wer die Vorhersage schon hat (Quests-Seite, für den Quest-Tag-
+// Tipp), reicht sie als Prop herein und markiert per `highlightDate` den besten
+// Tag. Zeigt nichts, solange es kein Fahrgebiet gibt (keine Fahrt mit Track).
 
 import { useEffect, useState } from "react";
 import * as api from "../api";
 import type { ForecastDay } from "../types";
 
-const RATING: Record<string, { emoji: string; label: string }> = {
+export const RATING: Record<string, { emoji: string; label: string }> = {
   good: { emoji: "🟢", label: "gut" },
   ok: { emoji: "🟡", label: "okay" },
   bad: { emoji: "🔴", label: "schlecht" },
@@ -16,7 +17,8 @@ const RATING: Record<string, { emoji: string; label: string }> = {
 
 const WEEKDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
-function dayLabel(iso: string, index: number): string {
+/** „Heute"/„Morgen"/Wochentag zu einem ISO-Datum an Position `index` der Liste. */
+export function dayLabel(iso: string, index: number): string {
   if (index === 0) return "Heute";
   if (index === 1) return "Morgen";
   return WEEKDAY[new Date(`${iso}T00:00:00`).getDay()];
@@ -28,22 +30,31 @@ function subLine(day: ForecastDay): string {
   return "";
 }
 
-export default function RadwetterLeiste() {
-  const [days, setDays] = useState<ForecastDay[] | null>(null);
+export default function RadwetterLeiste({
+  days: daysProp,
+  highlightDate,
+}: {
+  days?: ForecastDay[];
+  highlightDate?: string;
+} = {}) {
+  const [fetched, setFetched] = useState<ForecastDay[] | null>(daysProp ?? null);
 
   useEffect(() => {
+    if (daysProp !== undefined) {
+      setFetched(daysProp);
+      return;
+    }
     let active = true;
     api
       .getForecast(7)
-      .then((d) => active && setDays(d))
-      .catch(() => active && setDays([]));
+      .then((d) => active && setFetched(d))
+      .catch(() => active && setFetched([]));
     return () => {
       active = false;
     };
-  }, []);
+  }, [daysProp]);
 
-  // Nichts anzeigen, solange geladen wird oder es kein Fahrgebiet gibt.
-  if (!days || days.length === 0) return null;
+  if (!fetched || fetched.length === 0) return null;
 
   return (
     <div>
@@ -54,12 +65,13 @@ export default function RadwetterLeiste() {
         </span>
       </div>
       <div className="sq-radwetter">
-        {days.map((day, index) => {
+        {fetched.map((day, index) => {
           const r = RATING[day.rating] ?? RATING.ok;
+          const best = highlightDate === day.date;
           return (
             <div
               key={day.date}
-              className="sq-radwetter-day"
+              className={`sq-radwetter-day${best ? " best" : ""}`}
               title={`${r.label} · Fahrbarkeit ${day.score}/100`}
             >
               <div className="sq-radwetter-wd">{dayLabel(day.date, index)}</div>
@@ -68,6 +80,7 @@ export default function RadwetterLeiste() {
                 {day.temp_max_c !== null ? `${Math.round(day.temp_max_c)}°` : "–"}
               </div>
               <div className="sq-radwetter-sub">{subLine(day)}</div>
+              {best && <div className="sq-radwetter-star">★</div>}
             </div>
           );
         })}

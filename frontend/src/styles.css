@@ -1813,3 +1813,13 @@ th {
   margin-top: 0.15rem;
   min-height: 1em;
 }
+
+.sq-radwetter-day.best {
+  border-color: var(--color-accent-2-500);
+  box-shadow: 0 0 0 1px var(--color-accent-2-500);
+}
+.sq-radwetter-star {
+  color: var(--color-accent-2-700);
+  font-size: 0.7rem;
+  margin-top: 0.1rem;
+}

@@ -13,18 +13,41 @@
 //  · vier einzeln benannte Wochen-Quests; die API liefert Zaehler (Ausfahrten,
 //    Bossfights), darauf bilde ich sie ehrlich ab
 
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import RadwetterLeiste from "../components/RadwetterLeiste";
+import * as api from "../api";
+import RadwetterLeiste, { RATING, dayLabel } from "../components/RadwetterLeiste";
 import { useDash } from "../hooks/useDash";
 import { QUEST_ICONS } from "../labels";
-import type { DailyQuest } from "../types";
+import type { DailyQuest, ForecastDay } from "../types";
 
 export default function Quests() {
   const { quests, status } = useDash();
+  const [forecast, setForecast] = useState<ForecastDay[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getForecast(7)
+      .then((f) => active && setForecast(f))
+      .catch(() => {
+        /* Radwetter ist Beiwerk — ohne Fahrgebiet/Netz bleibt es einfach leer. */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   if (!quests) return <p>Lade Quests…</p>;
 
   const ruhetag = quests.daily.quest_type === "recovery";
   const mana = status?.mana ?? null;
+  // Bester Fahrtag der Vorhersage (höchste Fahrbarkeit) = Vorschlag, wann man die
+  // Quest angeht. Alle heutigen Quests wollen dasselbe: einen gut fahrbaren Tag.
+  const bestDay = forecast.length
+    ? forecast.reduce((best, day) => (day.score > best.score ? day : best))
+    : null;
+  const bestIndex = bestDay ? forecast.indexOf(bestDay) : -1;
 
   return (
     <>
@@ -35,7 +58,21 @@ export default function Quests() {
         </div>
       </div>
 
-      <RadwetterLeiste />
+      {forecast.length > 0 && (
+        <div>
+          <RadwetterLeiste days={forecast} highlightDate={bestDay?.date} />
+          {bestDay && (
+            <p className="reason" style={{ marginTop: 8 }}>
+              {(RATING[bestDay.rating] ?? RATING.ok).emoji}{" "}
+              {bestDay.rating === "bad"
+                ? `Die nächsten Tage sind eher ungünstig — am ehesten ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`
+                : bestIndex === 0
+                  ? `Heute ist ein guter Tag für deine Quest (Fahrbarkeit ${bestDay.score}/100).`
+                  : `Bester Tag für deine Quest: ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`}
+            </p>
+          )}
+        </div>
+      )}
 
       {ruhetag ? (
         <RuheGebot quest={quests.daily} mana={mana} />
