@@ -1248,15 +1248,23 @@ def disconnect_calendar(session, user: UserRow) -> None:
     session.commit()
 
 
-def weather_forecast(session, user: UserRow, cache_dir: Path, days: int = 7) -> list[dict]:
+def weather_forecast(
+    session,
+    user: UserRow,
+    cache_dir: Path,
+    days: int = 7,
+    location: tuple[float, float] | None = None,
+) -> list[dict]:
     """Radwetter der nächsten Tage am Fahrgebiet (§9/§11) — gute/schlechte Tage.
 
-    Ort = Start der jüngsten Fahrt mit Track (kein Standort-Dialog nötig). Ohne
-    solche Fahrt gibt es (noch) kein Fahrgebiet → leere Liste. Best-effort: ein
-    Netzfehler liefert leer, statt die Seite zu sprengen. Ist ein Kalender
-    verbunden, markiert `calendar_busy` die durch Termine belegten Tage.
+    `location` (§9): expliziter Ort (GPS-Knopf „ich fahre HIER") — so folgt die
+    Vorhersage demselben Ort wie die Quests. Ohne ihn der Start der jüngsten
+    Fahrt mit Track (kein Standort-Dialog nötig). Ohne beides gibt es (noch) kein
+    Fahrgebiet → leere Liste. Best-effort: ein Netzfehler liefert leer, statt die
+    Seite zu sprengen. Ist ein Kalender verbunden, markiert `calendar_busy` die
+    durch Termine belegten Tage.
     """
-    location = _last_ride_location(list(user.rides))
+    location = location or _last_ride_location(list(user.rides))
     if location is None:
         return []
     try:

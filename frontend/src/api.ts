@@ -278,9 +278,12 @@ export function listAchievements(): Promise<Achievement[]> {
   return request<Achievement[]>("/me/achievements");
 }
 
-// Radwetter der naechsten Tage im Fahrgebiet (§9/§11).
-export function getForecast(days = 7): Promise<ForecastDay[]> {
-  return request<ForecastDay[]>(`/me/weather/forecast?days=${days}`);
+// Radwetter der naechsten Tage im Fahrgebiet (§9/§11). Optionale coords =
+// aktueller Standort (GPS-Knopf), damit die Vorhersage demselben Ort folgt
+// wie die Quests statt dem letzten Fahrort.
+export function getForecast(days = 7, coords?: { lat: number; lon: number }): Promise<ForecastDay[]> {
+  const loc = coords ? `&lat=${coords.lat}&lon=${coords.lon}` : "";
+  return request<ForecastDay[]>(`/me/weather/forecast?days=${days}${loc}`);
 }
 
 // Wetter fuer bestehende Fahrten mit Track nachladen (rueckwirkend, §11).

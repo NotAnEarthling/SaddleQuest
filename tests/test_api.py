@@ -1620,6 +1620,24 @@ def test_radwetter_ohne_fahrt_ist_leer(client):
     assert client.get("/me/weather/forecast").json() == []
 
 
+def test_radwetter_folgt_dem_gps_standort(client, monkeypatch):
+    from datetime import date as _d
+
+    from saddlequest.core.weather import DailyForecast
+
+    monkeypatch.setattr(
+        services,
+        "fetch_forecast",
+        lambda *a, **k: [DailyForecast(_d(2026, 7, 1), 1, 24.0, 12.0, 0.0, 3.0)],
+    )
+    _register(client)  # KEINE Fahrt → ohne Standort wäre es leer
+    assert client.get("/me/weather/forecast").json() == []
+    # Mit GPS-Standort liefert die Vorhersage auch ohne Fahrt ein Fahrgebiet.
+    mit_ort = client.get("/me/weather/forecast", params={"lat": 47.0, "lon": 11.0}).json()
+    assert len(mit_ort) == 1
+    assert mit_ort[0]["rating"] == "good"
+
+
 def test_radwetter_verlangt_anmeldung(client):
     assert client.get("/me/weather/forecast").status_code == 401
 

@@ -53,9 +53,13 @@ export default function Quests() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        api
-          .getQuests({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-          .then((q) => setOrtQuests(q))
+        const coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        // Quests UND Radwetter an denselben Ort binden — beide folgen dem GPS.
+        Promise.all([api.getQuests(coords), api.getForecast(7, coords)])
+          .then(([q, f]) => {
+            setOrtQuests(q);
+            setForecast(f);
+          })
           .catch((err) => setOrtFehler(err instanceof Error ? err.message : String(err)))
           .finally(() => setOrtBusy(false));
       },

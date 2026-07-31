@@ -760,13 +760,19 @@ def list_achievements(
 def get_weather_forecast(
     request: Request,
     days: int = 7,
+    lat: float | None = None,
+    lon: float | None = None,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> list[dict]:
     """Radwetter der nächsten Tage am Fahrgebiet (§9/§11) — leere Liste, solange
-    es keine Fahrt mit Track gibt (dann kennt der Server das Fahrgebiet nicht)."""
+    es keine Fahrt mit Track gibt (dann kennt der Server das Fahrgebiet nicht).
+
+    Optionale `lat`/`lon`: der aktuelle Standort (GPS-Knopf), damit die
+    Vorhersage demselben Ort folgt wie die Quests."""
+    location = (lat, lon) if lat is not None and lon is not None else None
     return services.weather_forecast(
-        session, user, request.app.state.osm_cache_dir, max(1, min(14, days))
+        session, user, request.app.state.osm_cache_dir, max(1, min(14, days)), location=location
     )
 
 
