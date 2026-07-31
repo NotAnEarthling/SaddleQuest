@@ -103,6 +103,26 @@ def test_huegeliges_revier_bekommt_den_huegel_boss():
     assert "Anstieg" in quest.narrative
 
 
+def test_wind_faerbt_den_gegenwind_boss():
+    # Weht es am Fahrort, nennt der Gegenwind-Boss den Wind wörtlich.
+    windig = daily_quest({}, TODAY, FormStufe.WANDERER, terrain=Terrain.FLACH, windy_today=True)
+    still = daily_quest({}, TODAY, FormStufe.WANDERER, terrain=Terrain.FLACH, windy_today=False)
+    assert windig.title == "Der Gegenwind-Boss"
+    assert "heute steht der Wind wirklich" in windig.narrative
+    assert "heute steht der Wind wirklich" not in still.narrative
+    # Nur die Narrative ändert sich — das Trainingsziel bleibt identisch (§3).
+    assert windig.workout == still.workout
+    assert windig.intervals == still.intervals
+
+
+def test_wind_erzwingt_niemals_eine_harte_quest():
+    # Der Moat: Wetter ändert das WAS/Wie-es-heißt, nie das OB. Zwei harte Tage
+    # in Folge → Erholungs-Quest, egal wie es weht.
+    loads = _loads((1, 100.0), (2, 100.0))
+    quest = daily_quest(loads, TODAY, FormStufe.WANDERER, windy_today=True)
+    assert quest.quest_type is QuestType.RECOVERY
+
+
 def test_climber_fokus_erzwingt_den_anstieg_auch_im_flachen():
     # Aspiration schlägt Revier (§12): Wer Bergfahrer werden will, sucht den
     # Anstieg — auch wenn der Alltag flach ist.

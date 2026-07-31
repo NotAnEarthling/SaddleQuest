@@ -319,10 +319,27 @@ class ExplorationOut(BaseModel):
     completed: bool
 
 
+class QuestContextOut(BaseModel):
+    """Worauf die Quests heute abgestimmt sind (§9, standortbasiert) — sichtbar
+    gemacht, damit die Anpassung nachvollziehbar ist (§3)."""
+
+    #: Gelände am Fahrort: "flach" | "huegelig" | null (unbekannt).
+    terrain: str | None
+    #: Woher das Gelände stammt: "location" (Höhen-Relief am Ort) |
+    #: "history" (aus den letzten Fahrten) | null.
+    terrain_source: str | None
+    #: Woher der Ort stammt: "gps" (aktueller Standort) |
+    #: "last_ride" (letzte Fahrt) | null (kein Ort bekannt).
+    location_source: str | None
+    #: Weht am Ort heute kräftig Wind? (färbt den Gegenwind-Boss)
+    windy: bool
+
+
 class QuestsOut(BaseModel):
     daily: QuestOut
     weekly: WeeklyQuestOut | None
     exploration: ExplorationOut | None
+    context: QuestContextOut
 
 
 class StatusOut(BaseModel):

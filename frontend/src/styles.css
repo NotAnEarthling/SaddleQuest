@@ -1850,6 +1850,27 @@ th {
   opacity: 0.4;
 }
 
+/* — Quest-Kontext: worauf die Quests heute abgestimmt sind (§9) — */
+.sq-quest-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--card-edge);
+  border-radius: 12px;
+  background: var(--card);
+}
+.sq-quest-context-info {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.sq-quest-context-src {
+  font-weight: 500;
+  color: var(--muted);
+}
+
 /* — Fahrt aufzeichnen (§9/§15) — */
 .sq-rec-hero {
   display: flex;

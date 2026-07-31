@@ -225,10 +225,24 @@ export interface Exploration {
   completed: boolean;
 }
 
+// Worauf die heutigen Quests abgestimmt sind (§9, standortbezogen) — sichtbar
+// gemacht, damit die Anpassung nachvollziehbar ist (§3).
+export interface QuestContext {
+  // Gelände am Fahrort: "flach" | "huegelig" | null (unbekannt).
+  terrain: string | null;
+  // Woher das Gelände stammt: "location" (Höhen-Relief) | "history" | null.
+  terrain_source: string | null;
+  // Woher der Ort stammt: "gps" | "last_ride" | null.
+  location_source: string | null;
+  // Weht am Ort heute kräftig Wind?
+  windy: boolean;
+}
+
 export interface Quests {
   daily: DailyQuest;
   weekly: WeeklyQuest | null;
   exploration: Exploration | null;
+  context: QuestContext;
 }
 
 // --- POI-Erkundung / Entdecker-Karte (§10.1) ---

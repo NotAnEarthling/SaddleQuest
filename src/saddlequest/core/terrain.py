@@ -33,7 +33,11 @@ from datetime import datetime
 from enum import Enum
 from statistics import median
 
-from .constants import REVIER_WINDOW_RIDES, TERRAIN_FLAT_MAX_M_PER_KM
+from .constants import (
+    REVIER_WINDOW_RIDES,
+    TERRAIN_FLAT_MAX_M_PER_KM,
+    TERRAIN_HILLY_MIN_RELIEF_M,
+)
 
 
 class Terrain(Enum):
@@ -109,3 +113,15 @@ def classify_terrain(
     mid = median(per_km)
     terrain = Terrain.FLACH if mid <= TERRAIN_FLAT_MAX_M_PER_KM else Terrain.HUEGELIG
     return TerrainProfile(terrain=terrain, median_m_per_km=mid, sample_size=len(per_km))
+
+
+def classify_location_terrain(relief_m: float) -> Terrain:
+    """Revier aus dem Höhen-RELIEF um einen Ort (§9, standortbasiert).
+
+    Ergänzt `classify_terrain` (das aus Fahrten ableitet) um einen VORAUS-
+    schauenden Blick: die Geländespanne rund um eine Position sagt sofort, ob
+    dort Anstiege warten — entscheidend für den Urlaubsort, an dem noch keine
+    Fahrt vorliegt. Dieselben zwei Zustände, dieselbe Ehrlichkeit über die Grenze
+    (siehe Modul-Docstring): unter der Reliefschwelle flach, sonst hügelig.
+    """
+    return Terrain.FLACH if relief_m < TERRAIN_HILLY_MIN_RELIEF_M else Terrain.HUEGELIG

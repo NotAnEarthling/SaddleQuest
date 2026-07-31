@@ -481,6 +481,25 @@ WEATHER_RAIN_MIN_MM = 0.5
 #: Windherkunft); nur der Gegenwind-Anteil (positiv) zählt. Startwert (§21).
 WEATHER_HEADWIND_MIN_MS = 3.0
 
+#: Höhen-Relief [m] über dem Stichproben-Raster (~5 km), ab dem ein ORT als
+#: hügelig gilt (§9 Gelände-Boss, standortbasiert). Anders als die Fahrten-
+#: Ableitung (hm/km entlang einer Route) misst das die Geländespanne UM einen
+#: Punkt — so weiß die Quest sofort am Urlaubsort, ob es dort Anstiege gibt,
+#: ohne erst mehrere Bergfahrten abzuwarten. 120 m Spanne über 5 km trennt das
+#: flache Tiefland (Brandenburg: wenige Dutzend Meter) von echtem Relief.
+#: Startwert (§21), bewusst wie die hügelige Fahrten-Schwelle noch UNVALIDIERT.
+TERRAIN_HILLY_MIN_RELIEF_M = 120.0
+
+#: Halbe Kantenlänge des Höhen-Rasters in Grad (~0,02° ≈ 2,2 km je Schritt, 5×5
+#: Punkte ⇒ ~±4,4 km Kantenlänge, 25 Punkte ≤ Open-Meteo-Limit von 100/Abruf).
+ELEVATION_GRID_STEP_DEG = 0.02
+ELEVATION_GRID_HALF_STEPS = 2
+
+#: Windgeschwindigkeit [m/s] (Tages-Maximum der Vorhersage), ab der ein Tag als
+#: „windig" gilt und der Gegenwind-Boss den Wind wörtlich nennt. ~6 m/s (≈22
+#: km/h) — spürbar, nicht schon jede Brise. Startwert (§21), tunebar.
+QUEST_WINDY_DAY_MIN_MS = 6.0
+
 #: Ab wie vielen Stunden belegter Termine ein Tag als „keine Zeit zum Fahren"
 #: gilt (§9, Kalender-Anbindung). Ein Ganztags-Termin (der als „beschäftigt"
 #: markiert ist) sperrt den Tag ohnehin; für zeitlich begrenzte Termine ist erst

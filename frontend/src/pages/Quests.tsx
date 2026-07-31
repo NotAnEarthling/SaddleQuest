@@ -19,11 +19,16 @@ import * as api from "../api";
 import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/RadwetterLeiste";
 import { useDash } from "../hooks/useDash";
 import { QUEST_ICONS } from "../labels";
-import type { DailyQuest, ForecastDay } from "../types";
+import type { DailyQuest, ForecastDay, Quests as QuestsData } from "../types";
 
 export default function Quests() {
-  const { quests, status } = useDash();
+  const { quests: dashQuests, status } = useDash();
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
+  // GPS-Override: „ich fahre HIER" — überschreibt den automatisch abgeleiteten
+  // Fahrort (letzte Fahrt) durch den aktuellen Standort. Erst beim Klick.
+  const [ortQuests, setOrtQuests] = useState<QuestsData | null>(null);
+  const [ortBusy, setOrtBusy] = useState(false);
+  const [ortFehler, setOrtFehler] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +43,39 @@ export default function Quests() {
     };
   }, []);
 
+  function standortAktualisieren() {
+    setOrtBusy(true);
+    setOrtFehler(null);
+    if (!("geolocation" in navigator)) {
+      setOrtBusy(false);
+      setOrtFehler("Standort wird von diesem Gerät nicht unterstützt.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        api
+          .getQuests({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+          .then((q) => setOrtQuests(q))
+          .catch((err) => setOrtFehler(err instanceof Error ? err.message : String(err)))
+          .finally(() => setOrtBusy(false));
+      },
+      (err) => {
+        setOrtBusy(false);
+        const code = (err as GeolocationPositionError | undefined)?.code;
+        setOrtFehler(
+          code === 1
+            ? "Standort ist blockiert — bitte in den Einstellungen freigeben."
+            : "Standort momentan nicht ermittelbar.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
+    );
+  }
+
+  const quests = ortQuests ?? dashQuests;
   if (!quests) return <p>Lade Quests…</p>;
+
+  const ctx = quests.context;
 
   const ruhetag = quests.daily.quest_type === "recovery";
   const mana = status?.mana ?? null;
@@ -66,6 +103,37 @@ export default function Quests() {
           Getarnter Trainingsplan — angepasst an Revier, Form und Mana.
         </div>
       </div>
+
+      <div className="sq-quest-context">
+        <span className="sq-quest-context-info">
+          {geländeLabel(ctx.terrain)}
+          {ctx.terrain && (
+            <span className="sq-quest-context-src">
+              {ctx.location_source === "gps"
+                ? " · aktueller Standort"
+                : ctx.location_source === "last_ride"
+                  ? " · letzter Fahrort"
+                  : ""}
+              {ctx.windy ? " · windig 💨" : ""}
+            </span>
+          )}
+        </span>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={standortAktualisieren}
+          disabled={ortBusy}
+        >
+          {ortBusy ? "Suche…" : "📍 Standort aktualisieren"}
+        </button>
+      </div>
+      {ortFehler && <p className="error">{ortFehler}</p>}
+      {ortQuests && (
+        <p className="reason" style={{ marginTop: -4 }}>
+          Quests auf deinen aktuellen Standort abgestimmt — dein Trainingsstand (Form, Mana) bleibt
+          unverändert.
+        </p>
+      )}
 
       {forecast.length > 0 && (
         <div>
@@ -180,6 +248,14 @@ export default function Quests() {
       </p>
     </>
   );
+}
+
+// Gelände-Etikett für die Kontext-Leiste. null (unbekannt) → neutraler Hinweis,
+// statt etwas zu behaupten (§3).
+function geländeLabel(terrain: string | null): string {
+  if (terrain === "huegelig") return "🏔️ hügeliges Gelände";
+  if (terrain === "flach") return "🌾 flaches Gelände";
+  return "Gelände noch unbekannt";
 }
 
 function TagesQuest({ quest }: { quest: DailyQuest }) {

@@ -1746,3 +1746,64 @@ def test_calendar_ohne_verbindung_ist_nie_busy(client, monkeypatch):
 def test_calendar_verlangt_anmeldung(client):
     assert client.put("/me/calendar", json={"ics_url": "https://x/y.ics"}).status_code == 401
     assert client.delete("/me/calendar").status_code == 401
+
+
+# --- Standortbezogene Quests: Gelände + Wetter am Ort (§9) -------------------
+
+
+def _windy_forecast():
+    from datetime import date as _d
+
+    from saddlequest.core.weather import DailyForecast
+
+    return lambda *a, **k: [DailyForecast(_d.today(), 1, 22.0, 12.0, 0.0, 9.0)]  # 9 m/s Wind
+
+
+def test_quests_context_immer_dabei(client):
+    _register(client)
+    ctx = client.get("/me/quests/today").json()["context"]
+    assert set(ctx) == {"terrain", "terrain_source", "location_source", "windy"}
+
+
+def test_quests_gps_relief_macht_huegeliges_gelaende(client, monkeypatch):
+    # Höhen-Relief am (per GPS übergebenen) Ort entscheidet das Gelände sofort —
+    # ohne dass dort je eine Fahrt vorliegen muss (Urlaubsort).
+    monkeypatch.setattr(services, "fetch_relief", lambda *a, **k: 600.0)  # alpin
+    monkeypatch.setattr(services, "fetch_forecast", _windy_forecast())
+    _register(client)
+    ctx = client.get("/me/quests/today", params={"lat": 47.0, "lon": 11.0}).json()["context"]
+    assert ctx["terrain"] == "huegelig"
+    assert ctx["terrain_source"] == "location"
+    assert ctx["location_source"] == "gps"
+    assert ctx["windy"] is True
+
+
+def test_quests_flaches_relief_ist_flach(client, monkeypatch):
+    monkeypatch.setattr(services, "fetch_relief", lambda *a, **k: 20.0)  # Tiefland
+    monkeypatch.setattr(services, "fetch_forecast", lambda *a, **k: [])
+    _register(client)
+    ctx = client.get("/me/quests/today", params={"lat": 52.5, "lon": 13.4}).json()["context"]
+    assert ctx["terrain"] == "flach"
+    assert ctx["terrain_source"] == "location"
+    assert ctx["windy"] is False
+
+
+def test_quests_relief_ausfall_faellt_auf_historie_zurueck(client, monkeypatch):
+    # Netzfehler beim Relief → kein Absturz: Gelände kommt dann aus den Fahrten
+    # (hier keine mit Höhen → unbekannt), der Ort bleibt aber als GPS erkannt.
+    def _boom(*a, **k):
+        raise OSError("kein Netz")
+
+    monkeypatch.setattr(services, "fetch_relief", _boom)
+    monkeypatch.setattr(services, "fetch_forecast", lambda *a, **k: [])
+    _register(client)
+    ctx = client.get("/me/quests/today", params={"lat": 47.0, "lon": 11.0}).json()["context"]
+    assert ctx["terrain_source"] in (None, "history")
+    assert ctx["location_source"] == "gps"
+
+
+def test_quests_ohne_gps_ohne_fahrt_hat_keinen_ort(client, monkeypatch):
+    monkeypatch.setattr(services, "fetch_relief", lambda *a, **k: 600.0)
+    _register(client)  # keine Fahrt → kein letzter Fahrort
+    ctx = client.get("/me/quests/today").json()["context"]
+    assert ctx["location_source"] is None

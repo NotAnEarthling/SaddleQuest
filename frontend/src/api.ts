@@ -94,8 +94,12 @@ export function getStatus(): Promise<Status> {
   return request<Status>("/me/status");
 }
 
-export function getQuests(): Promise<Quests> {
-  return request<Quests>("/me/quests/today");
+// Optionale lat/lon = aktueller Standort (GPS-Knopf „ich fahre HIER"): Gelände
+// und Wetter der Quests richten sich dann nach diesem Ort, nicht nach dem
+// letzten Fahrort. Der Trainingsstand bleibt davon unberührt (§9).
+export function getQuests(coords?: { lat: number; lon: number }): Promise<Quests> {
+  const q = coords ? `?lat=${coords.lat}&lon=${coords.lon}` : "";
+  return request<Quests>(`/me/quests/today${q}`);
 }
 
 export function listRides(): Promise<Ride[]> {

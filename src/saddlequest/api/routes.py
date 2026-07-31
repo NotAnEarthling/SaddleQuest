@@ -540,9 +540,21 @@ def get_history(
 
 
 @router.get("/me/quests/today", response_model=QuestsOut)
-def get_quests_today(user: User = Depends(get_current_user)) -> dict:
-    """„Was soll ich heute tun?" — die tägliche Coaching-Entscheidung (§9)."""
-    quests = services.user_quests(user)
+def get_quests_today(
+    request: Request,
+    lat: float | None = None,
+    lon: float | None = None,
+    user: User = Depends(get_current_user),
+) -> dict:
+    """„Was soll ich heute tun?" — die tägliche Coaching-Entscheidung (§9).
+
+    Optionale `lat`/`lon`: der aktuelle Standort (GPS-Knopf „ich fahre HIER"),
+    für den Gelände + Wetter gelten. Ohne sie nimmt der Server den letzten
+    Fahrort. Der Trainingsstand (Form/Mana) bleibt davon unberührt."""
+    location = (lat, lon) if lat is not None and lon is not None else None
+    quests = services.user_quests(
+        user, location=location, cache_dir=request.app.state.osm_cache_dir
+    )
     quest_fields = ("title", "narrative", "workout", "duration_min", "intervals", "reason")
 
     def _flatten(quest) -> dict:

@@ -120,6 +120,7 @@ def daily_quest(
     focus: SkillTree | None = None,
     rides_done: int = 0,
     terrain: Terrain | None = None,
+    windy_today: bool = False,
 ) -> Quest:
     """Die tägliche Entscheidung: „Was soll ich heute tun?" (§9, schnelle Schleife).
 
@@ -138,6 +139,11 @@ def daily_quest(
     Intervalle sind gelände-unabhängig); nur die Narrative passt sich an. None =
     Revier unbekannt → wie flach behandelt (die vorsichtige Wahl). Ändert wie
     der Fokus nur das WAS/Wie-es-heißt, nie OB hart gefahren wird.
+
+    `windy_today` (§9, standort-Wetter): weht es am Fahrort heute kräftig, nennt
+    der Gegenwind-Boss den Wind wörtlich („heute steht er wirklich"). Wie Revier
+    und Fokus ändert das NUR die Narrative — nie das OB. Die Gates bleiben rein
+    trainingsgesteuert; das Wetter darf keine harte Einheit erzwingen (§3).
     """
     if stufe is None:
         return _onboarding(rides_done)
@@ -183,9 +189,19 @@ def daily_quest(
         return _sprint_ambush(stufe, reason="Mana voll — dein Sprinter-Fokus ruft.")
     if focus is SkillTree.CLIMBER:
         return _hill_boss(
-            stufe, reason="Mana voll — dein Climber-Fokus ruft.", focus=focus, terrain=terrain
+            stufe,
+            reason="Mana voll — dein Climber-Fokus ruft.",
+            focus=focus,
+            terrain=terrain,
+            windy_today=windy_today,
         )
-    return _hill_boss(stufe, reason="Mana voll — ein Boss wartet.", focus=focus, terrain=terrain)
+    return _hill_boss(
+        stufe,
+        reason="Mana voll — ein Boss wartet.",
+        focus=focus,
+        terrain=terrain,
+        windy_today=windy_today,
+    )
 
 
 def weekly_quest(stufe: FormStufe) -> WeeklyQuest:
@@ -340,6 +356,7 @@ def _hill_boss(
     *,
     focus: SkillTree | None = None,
     terrain: Terrain | None = None,
+    windy_today: bool = False,
 ) -> Quest:
     """Der harte Schwellen-Slot, verpackt nach Revier und Fokus (§9 Gelände-Boss).
 
@@ -369,10 +386,15 @@ def _hill_boss(
         )
     else:
         title = "Der Gegenwind-Boss"
+        wind_satz = (
+            " Und heute steht der Wind wirklich — nutz ihn als deinen Anstieg."
+            if windy_today
+            else " Kein Anstieg nötig — die Schwelle ist überall gleich hart."
+        )
         narrative = (
             f"Stelle dich dem Boss: {count}×{minutes} Minuten hart auf langer "
             f"Gerade oder gegen den Wind, dazwischen je {minutes} Minuten "
-            "verschnaufen. Kein Anstieg nötig — die Schwelle ist überall gleich hart."
+            f"verschnaufen.{wind_satz}"
         )
     return Quest(
         quest_type=QuestType.HILL_BOSS,

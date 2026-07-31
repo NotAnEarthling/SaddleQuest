@@ -16,6 +16,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 
 from ..adapters.calendar import CalendarError, busy_days_from_ics, fetch_ics
+from ..adapters.elevation import fetch_relief
 from ..adapters.overpass import fetch_pois, fetch_ways
 from ..adapters.weather import fetch_forecast, fetch_weather
 from ..core.activity import is_ebike_sport, non_cycling_reason
@@ -29,6 +30,7 @@ from ..core.constants import (
     FITNESS_TIME_CONSTANT_DAYS,
     ONBOARDING_RIDES,
     POI_DISCOVERY_RADIUS_M,
+    QUEST_WINDY_DAY_MIN_MS,
     TOP_SPEED_WINDOW_S,
     BikeType,
     Sex,
@@ -62,7 +64,13 @@ from ..core.history import (
 )
 from ..core.skills import skill_points, skill_shares, suggested_focus, total_ascent_m
 from ..core.speed import best_window_speed_mps, moving_time_s
-from ..core.terrain import TerrainProfile, TerrainSample, classify_terrain
+from ..core.terrain import (
+    Terrain,
+    TerrainProfile,
+    TerrainSample,
+    classify_location_terrain,
+    classify_terrain,
+)
 from ..core.track import TrackSample, compress_track
 from ..core.surfaces import match_surfaces, surface_shares
 from ..core.achievements import AchievementStats, evaluate as evaluate_achievements
@@ -620,11 +628,47 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
     return status
 
 
-def user_quests(user: UserRow, today: date | None = None) -> dict:
+def _location_terrain(location: tuple[float, float], cache_dir: Path) -> Terrain | None:
+    """Revier aus dem Höhen-Relief am Ort (§9), best-effort.
+
+    Netzfehler → None: der Aufrufer fällt dann auf die fahrtenbasierte Ableitung
+    zurück, statt zu scheitern."""
+    try:
+        relief = fetch_relief(location[0], location[1], cache_dir)
+    except (OSError, ValueError) as exc:
+        logger.warning("Orts-Relief übersprungen (%s): %s", type(exc).__name__, exc)
+        return None
+    return classify_location_terrain(relief)
+
+
+def _windy_today(location: tuple[float, float], cache_dir: Path, today: date) -> bool:
+    """Weht am Ort heute kräftig Wind? (§9, für den Gegenwind-Boss) — best-effort."""
+    try:
+        forecasts = fetch_forecast(location[0], location[1], 2, cache_dir)
+    except (OSError, ValueError) as exc:
+        logger.warning("Wind-Check übersprungen (%s): %s", type(exc).__name__, exc)
+        return False
+    day = next((f for f in forecasts if f.day == today), forecasts[0] if forecasts else None)
+    return bool(day and day.windspeed_max_ms is not None and day.windspeed_max_ms >= QUEST_WINDY_DAY_MIN_MS)
+
+
+def user_quests(
+    user: UserRow,
+    today: date | None = None,
+    *,
+    location: tuple[float, float] | None = None,
+    cache_dir: Path | None = None,
+) -> dict:
     """Tages- und Wochen-Quest für den Quest-Endpoint (§9/§10).
 
     Die Gates entscheiden über die RPE-kalibrierte Last — wer die Fahrten
-    härter erlebt, als das GPS-Modell schätzt, bekommt früher Erholung."""
+    härter erlebt, als das GPS-Modell schätzt, bekommt früher Erholung.
+
+    `location` (§9, standortbasiert): der Ort, für den Gelände + Wetter gelten.
+    Übergeben = aktueller Standort (GPS, „ich fahre HIER"); sonst der Start der
+    jüngsten Fahrt mit Track. So passen sich Boss-Narrative und Wind dem
+    Urlaubsort an, während Form/Mana (der Trainingsstand) mit dem Körper reisen.
+    Ohne `cache_dir` (Tests, Offline) bleibt alles fahrtenbasiert wie zuvor."""
     today = today or date.today()
     rides = list(user.rides)
     daily_load = _daily_load(rides, user_calibration(rides))
@@ -636,9 +680,32 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
+    # Ort bestimmen: expliziter Standort (GPS) schlägt den letzten Fahrort.
+    if location is not None:
+        loc, location_source = location, "gps"
+    else:
+        loc = _last_ride_location(rides)
+        location_source = "last_ride" if loc is not None else None
+
     # Revier verpackt den harten Slot als „am Anstieg" oder „gegen den Wind"
-    # (§9 Gelände-Boss); Unbekanntes wird wie flach behandelt.
-    terrain = _terrain_profile(rides).terrain
+    # (§9 Gelände-Boss). Vorrang hat das ORTS-Relief (weiß sofort am Urlaubsort,
+    # ob es Anstiege gibt); scheitert der Abruf, greift die fahrtenbasierte
+    # Ableitung. Unbekanntes wird wie flach behandelt.
+    terrain: Terrain | None = None
+    terrain_source: str | None = None
+    if loc is not None and cache_dir is not None:
+        terrain = _location_terrain(loc, cache_dir)
+        if terrain is not None:
+            terrain_source = "location"
+    if terrain is None:
+        terrain = _terrain_profile(rides).terrain
+        terrain_source = "history" if terrain is not None else None
+
+    windy = (
+        _windy_today(loc, cache_dir, today)
+        if loc is not None and cache_dir is not None
+        else False
+    )
 
     # Nur die 20-Min-Fahrten zaehlen fuer die Pruefung — genau das verspricht
     # der Quest-Text (§7).
@@ -649,6 +716,7 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         focus=focus,
         rides_done=len(qualifying_rides(rides)),
         terrain=terrain,
+        windy_today=windy,
     )
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
@@ -657,6 +725,12 @@ def user_quests(user: UserRow, today: date | None = None) -> dict:
         "daily": quest,
         "weekly": None,
         "exploration": _exploration_status(user, rides) if stufe is not None else None,
+        "context": {
+            "terrain": terrain.value if terrain is not None else None,
+            "terrain_source": terrain_source,
+            "location_source": location_source,
+            "windy": windy,
+        },
     }
     if stufe is not None:
         weekly = weekly_quest(stufe)
