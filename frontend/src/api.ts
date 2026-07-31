@@ -4,6 +4,7 @@ import type {
   Achievement,
   Areas,
   Bbox,
+  CampaignsOverview,
   ForecastDay,
   DiscoveryResult,
   History,
@@ -180,6 +181,29 @@ export function connectCalendar(ics_url: string): Promise<{ connected: boolean }
 // Kalender trennen (§9): die Empfehlung ignoriert Termine danach wieder.
 export function disconnectCalendar(): Promise<{ connected: boolean }> {
   return request<{ connected: boolean }>("/me/calendar", { method: "DELETE" });
+}
+
+// --- Kampagnen / Story-Bögen (§10 Typ 3) --------------------------------------
+
+// Übersicht: aktiver Stand (wird serverseitig fortgeschrieben), Katalog,
+// Vorschlag, Chronik.
+export function getCampaigns(): Promise<CampaignsOverview> {
+  return request<CampaignsOverview>("/me/campaigns");
+}
+
+// Kampagne starten oder wechseln. Achtung: ein Wechsel VERWIRFT den Fortschritt
+// der laufenden Kampagne — die UI warnt davor.
+export function startCampaign(campaignId: string): Promise<CampaignsOverview> {
+  return request<CampaignsOverview>("/me/campaigns/active", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ campaign_id: campaignId }),
+  });
+}
+
+// Laufende Kampagne abbrechen — Fortschritt verfällt, kein Chronik-Eintrag.
+export function abandonCampaign(): Promise<CampaignsOverview> {
+  return request<CampaignsOverview>("/me/campaigns/active", { method: "DELETE" });
 }
 
 export function setFocus(focus: string | null): Promise<User> {

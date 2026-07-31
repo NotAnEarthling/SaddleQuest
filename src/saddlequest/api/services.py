@@ -766,6 +766,8 @@ def _campaign_view(campaign, state: CampaignState, stats: ChapterStats, stufe, n
         "hard_rides_target": chapter.hard_rides_target,
         "goals": goals,
         "fraction": fraction,
+        # Kurzliste aller Etappen für den Kartenpfad (Titel + Art je Kapitel).
+        "chapters": [{"title": c.title, "kind": c.kind.value} for c in campaign.chapters],
     }
 
 

@@ -238,11 +238,65 @@ export interface QuestContext {
   windy: boolean;
 }
 
+// --- Kampagnen / Story-Bögen (§10 Typ 3) ---
+
+export interface CampaignGoal {
+  label: string;
+  current: number;
+  target: number;
+  done: boolean;
+}
+
+// Der Stand der laufenden Kampagne — Grundlage für Kurzband und Kampagnen-Seite.
+export interface ActiveCampaign {
+  campaign_id: string;
+  title: string;
+  subtitle: string;
+  narrative: string;
+  title_reward: string;
+  focus: string;
+  chapter_index: number;
+  chapter_count: number;
+  chapter_title: string;
+  chapter_narrative: string;
+  chapter_workout: string;
+  chapter_kind: string; // "build" | "specific" | "recovery" | "finale"
+  goals: CampaignGoal[];
+  fraction: number;
+  // Alle Etappen (Titel + Art) für den Kartenpfad.
+  chapters: { title: string; kind: string }[];
+}
+
+export interface CampaignCatalogItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  focus: string;
+  narrative: string;
+  title_reward: string;
+  chapter_count: number;
+}
+
+export interface CampaignRecord {
+  campaign_id: string;
+  title: string;
+  completed_at: string;
+}
+
+export interface CampaignsOverview {
+  active: ActiveCampaign | null;
+  suggested_id: string;
+  catalog: CampaignCatalogItem[];
+  chronik: CampaignRecord[];
+}
+
 export interface Quests {
   daily: DailyQuest;
   weekly: WeeklyQuest | null;
   exploration: Exploration | null;
   context: QuestContext;
+  // Aktive Kampagne (§10 Typ 3) oder null — fürs Kurzband über den Quests.
+  campaign: ActiveCampaign | null;
 }
 
 // --- POI-Erkundung / Entdecker-Karte (§10.1) ---

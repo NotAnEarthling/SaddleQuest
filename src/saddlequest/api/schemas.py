@@ -344,6 +344,13 @@ class CampaignGoalOut(BaseModel):
     done: bool
 
 
+class CampaignChapterBriefOut(BaseModel):
+    """Ein Kapitel in Kurzform — fürs Etappen-Band des Kartenpfads."""
+
+    title: str
+    kind: str
+
+
 class ActiveCampaignOut(BaseModel):
     """Der Stand der laufenden Kampagne (§10 Typ 3) — für Kurzband und Seite."""
 
@@ -365,6 +372,8 @@ class ActiveCampaignOut(BaseModel):
     goals: list[CampaignGoalOut]
     #: Fortschritt 0..1 über alle Teilziele.
     fraction: float
+    #: Alle Etappen in Kurzform (Titel + Art) für den Kartenpfad.
+    chapters: list[CampaignChapterBriefOut]
 
 
 class QuestsOut(BaseModel):

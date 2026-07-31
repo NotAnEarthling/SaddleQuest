@@ -26,6 +26,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: "/dashboard", label: "Spiegel" },
   { to: "/quests", label: "Quests" },
+  { to: "/kampagne", label: "Kampagne" },
   { to: "/entdecken", label: "Entdecken" },
   { to: "/abzeichen", label: "Abzeichen" },
   { to: "/progression", label: "Analyse" },

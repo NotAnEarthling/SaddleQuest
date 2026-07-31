@@ -23,6 +23,7 @@ import Aufzeichnen from "./pages/Aufzeichnen";
 import Dashboard from "./pages/Dashboard";
 import Einstellungen from "./pages/Einstellungen";
 import Entdecken from "./pages/Entdecken";
+import Kampagne from "./pages/Kampagne";
 import Landing from "./pages/Landing";
 import Onboarding from "./pages/Onboarding";
 import Profil from "./pages/Profil";
@@ -53,6 +54,7 @@ export default function App() {
               <Route element={<RequireOnboarding />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/quests" element={<Quests />} />
+                <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/entdecken" element={<Entdecken />} />
                 <Route path="/abzeichen" element={<Abzeichen />} />
                 <Route path="/rides" element={<Rides />} />

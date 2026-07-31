@@ -16,6 +16,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
+import type { ActiveCampaign } from "../types";
 import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/RadwetterLeiste";
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { useDash } from "../hooks/useDash";
@@ -94,6 +95,8 @@ export default function Quests() {
           Getarnter Trainingsplan — angepasst an Revier, Form und Mana.
         </div>
       </div>
+
+      {quests.campaign && <KampagnenBand campaign={quests.campaign} />}
 
       <div className="sq-quest-context">
         <span className="sq-quest-context-info">
@@ -233,6 +236,26 @@ export default function Quests() {
         <Link to="/rides">Fahrten</Link> hoch. Abhaken kann man hier nichts.
       </p>
     </>
+  );
+}
+
+// Kurzband der aktiven Kampagne über den Tages-Quests: verweist mit einem
+// Fortschrittsbalken aufs aktuelle Kapitel (§10 Typ 3). Voll auf der Kampagnen-Seite.
+function KampagnenBand({ campaign }: { campaign: ActiveCampaign }) {
+  const pct = Math.round(campaign.fraction * 100);
+  return (
+    <Link to="/kampagne" className="sq-camp-band">
+      <div className="sq-camp-band-head">
+        <span>
+          🗺️ <b>{campaign.title}</b> · Kapitel {campaign.chapter_index + 1}/{campaign.chapter_count}:{" "}
+          {campaign.chapter_title}
+        </span>
+        <span style={{ color: "var(--color-neutral-600)", fontSize: 13 }}>{pct} %</span>
+      </div>
+      <div className="sq-bar-track" style={{ height: 7, marginTop: 8 }}>
+        <div className="sq-bar-fill" style={{ width: `${pct}%`, background: "var(--color-accent-500)" }} />
+      </div>
+    </Link>
   );
 }
 
