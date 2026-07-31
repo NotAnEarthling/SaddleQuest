@@ -66,8 +66,19 @@ class User(Base):
     #: verbunden. Read-only-Adresse (kein OAuth); wird nie an den Client zurück-
     #: gegeben, nur der Verbunden-Zustand.
     calendar_ics_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    #: Aktive Kampagne (§10 Typ 3), höchstens eine. JSON-Zustand:
+    #: {"campaign_id", "chapter_index", "chapter_started_at" (ISO),
+    #: "xp_granted_chapters": [int]}. NULL = keine Kampagne aktiv. Der
+    #: Fortschritt selbst wird aus der Fahrten-Historie neu berechnet — hier
+    #: steht nur, WELCHES Kapitel seit WANN läuft und welche XP schon flossen.
+    #: Ein Kampagnen-Wechsel verwirft diesen Zustand (Fortschritt verfällt).
+    active_campaign: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
 
     rides: Mapped[list["Ride"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    #: Abgeschlossene Kampagnen (die Chronik/Hall of Fame). Löschen kaskadiert.
+    campaign_records: Mapped[list["CampaignRecord"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -349,3 +360,28 @@ class PoiDiscovery(Base):
     user: Mapped[User] = relationship()
     poi: Mapped[Poi] = relationship(back_populates="discoveries")
     ride: Mapped[Ride | None] = relationship()
+
+
+class CampaignRecord(Base):
+    """Eine abgeschlossene Kampagne (§10 Typ 3) — die Chronik/Hall of Fame.
+
+    Ein dauerhafter Eintrag pro durchgespieltem Bogen: der verdiente Titel und
+    wann. Bewusst eine eigene Tabelle (nicht nur JSON am Nutzer): sie wächst
+    monoton, ist die Grundlage einer späteren öffentlichen Bestenliste und
+    überlebt jeden Kampagnen-Wechsel (anders als der aktive Zustand, der beim
+    Wechsel verfällt).
+    """
+
+    __tablename__ = "campaign_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: Kampagnen-Kennung aus core/campaigns (z. B. "bergkoenigreich").
+    campaign_id: Mapped[str] = mapped_column(String(32))
+    #: Der verdiente Titel (z. B. „Bergkönig") — die kosmetische Belohnung.
+    title: Mapped[str] = mapped_column(String(80))
+    completed_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship(back_populates="campaign_records")
