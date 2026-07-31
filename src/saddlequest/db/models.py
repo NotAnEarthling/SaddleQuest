@@ -73,6 +73,12 @@ class User(Base):
     #: steht nur, WELCHES Kapitel seit WANN läuft und welche XP schon flossen.
     #: Ein Kampagnen-Wechsel verwirft diesen Zustand (Fortschritt verfällt).
     active_campaign: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    #: Kumulierte Kampagnen-Belohnungs-XP (§10 Typ 3). BEWUSSTE §5-Ausnahme: Diese
+    #: XP fließen in die Level-Achse, obwohl §5 „nur durch echtes Fahren" fordert —
+    #: gerechtfertigt, weil ein Kapitel NUR durch verifiziertes Fahren abschließbar
+    #: ist (der Bonus ist ein Meilenstein-Aufschlag auf echte Arbeit, kein
+    #: Shortcut). Persistent, weil nicht aus den Fahrten rückrechenbar; wächst nur.
+    campaign_bonus_xp: Mapped[float] = mapped_column(default=0.0)
 
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"

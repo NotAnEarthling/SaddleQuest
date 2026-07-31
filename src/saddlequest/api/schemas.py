@@ -335,11 +335,77 @@ class QuestContextOut(BaseModel):
     windy: bool
 
 
+class CampaignGoalOut(BaseModel):
+    """Ein Teilziel des aktuellen Kapitels (nachprüfbar, §3)."""
+
+    label: str
+    current: float
+    target: float
+    done: bool
+
+
+class ActiveCampaignOut(BaseModel):
+    """Der Stand der laufenden Kampagne (§10 Typ 3) — für Kurzband und Seite."""
+
+    campaign_id: str
+    title: str
+    subtitle: str
+    narrative: str
+    title_reward: str
+    #: Fokus, den die Kampagne für ihre Dauer setzt (SkillTree.value).
+    focus: str
+    chapter_index: int
+    chapter_count: int
+    chapter_title: str
+    chapter_narrative: str
+    #: „Was steckt dahinter" — das Trainingsziel im Klartext (§16).
+    chapter_workout: str
+    #: "build" | "specific" | "recovery" | "finale".
+    chapter_kind: str
+    goals: list[CampaignGoalOut]
+    #: Fortschritt 0..1 über alle Teilziele.
+    fraction: float
+
+
 class QuestsOut(BaseModel):
     daily: QuestOut
     weekly: WeeklyQuestOut | None
     exploration: ExplorationOut | None
     context: QuestContextOut
+    #: Aktive Kampagne (§10 Typ 3) oder null. Das Frontend zeigt daraus das
+    #: Kurzband über den Tages-Quests.
+    campaign: ActiveCampaignOut | None
+
+
+class CampaignCatalogItemOut(BaseModel):
+    id: str
+    title: str
+    subtitle: str
+    focus: str
+    narrative: str
+    title_reward: str
+    chapter_count: int
+
+
+class CampaignRecordOut(BaseModel):
+    campaign_id: str
+    title: str
+    completed_at: str
+
+
+class CampaignsOverviewOut(BaseModel):
+    """Kampagnen-Seite: aktiver Stand + Katalog + Vorschlag + Chronik (§10 Typ 3)."""
+
+    active: ActiveCampaignOut | None
+    #: Vorgeschlagene Kampagne (passend zu Fokus/Revier).
+    suggested_id: str
+    catalog: list[CampaignCatalogItemOut]
+    #: Hall of Fame: abgeschlossene Kampagnen, neueste zuerst.
+    chronik: list[CampaignRecordOut]
+
+
+class CampaignStartIn(BaseModel):
+    campaign_id: str
 
 
 class StatusOut(BaseModel):

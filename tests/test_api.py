@@ -1825,3 +1825,67 @@ def test_quests_ohne_gps_ohne_fahrt_hat_keinen_ort(client, monkeypatch):
     _register(client)  # keine Fahrt → kein letzter Fahrort
     ctx = client.get("/me/quests/today").json()["context"]
     assert ctx["location_source"] is None
+
+
+# --- Kampagnen / Story-Bögen (§10 Typ 3) ------------------------------------
+
+
+def test_kampagnen_uebersicht_default(client):
+    _register(client)
+    ov = client.get("/me/campaigns").json()
+    assert ov["active"] is None
+    assert {c["id"] for c in ov["catalog"]} == {"bergkoenigreich", "fernstrasse", "hinterhalt"}
+    assert ov["suggested_id"] in {"bergkoenigreich", "fernstrasse", "hinterhalt"}
+    assert ov["chronik"] == []
+
+
+def test_kampagnen_vorschlag_folgt_dem_fokus(client):
+    _register(client, focus="climber")
+    assert client.get("/me/campaigns").json()["suggested_id"] == "bergkoenigreich"
+
+
+def test_kampagne_starten_erscheint_in_quests(client):
+    _register(client)
+    ov = client.put("/me/campaigns/active", json={"campaign_id": "bergkoenigreich"}).json()
+    assert ov["active"]["campaign_id"] == "bergkoenigreich"
+    assert ov["active"]["chapter_index"] == 0
+    # Das Kurzband kommt über die Quest-Antwort mit.
+    camp = client.get("/me/quests/today").json()["campaign"]
+    assert camp["campaign_id"] == "bergkoenigreich"
+    assert camp["focus"] == "climber"
+
+
+def test_kampagne_wechsel_verwirft_fortschritt(client):
+    _register(client)
+    client.put("/me/campaigns/active", json={"campaign_id": "bergkoenigreich"})
+    ov = client.put("/me/campaigns/active", json={"campaign_id": "hinterhalt"}).json()
+    assert ov["active"]["campaign_id"] == "hinterhalt"
+    assert ov["active"]["chapter_index"] == 0  # frisch, kein alter Fortschritt
+
+
+def test_kampagne_abbrechen(client):
+    _register(client)
+    client.put("/me/campaigns/active", json={"campaign_id": "fernstrasse"})
+    ov = client.delete("/me/campaigns/active").json()
+    assert ov["active"] is None
+
+
+def test_kampagne_unbekannte_id_422(client):
+    _register(client)
+    assert client.put("/me/campaigns/active", json={"campaign_id": "nope"}).status_code == 422
+
+
+def test_kampagne_liefert_die_wochenziele(client):
+    user = _register(client)
+    _pass_onboarding(client, user["id"])  # Form-Stufe da → Wochen-Quest erscheint
+    client.put("/me/campaigns/active", json={"campaign_id": "bergkoenigreich"})
+    quests = client.get("/me/quests/today").json()
+    assert quests["campaign"] is not None
+    # Während einer Kampagne trägt die Wochen-Quest den Kampagnen-/Kapitel-Titel.
+    assert quests["weekly"]["title"].startswith("Das Bergkönigreich")
+
+
+def test_kampagnen_verlangen_anmeldung(client):
+    assert client.get("/me/campaigns").status_code == 401
+    assert client.put("/me/campaigns/active", json={"campaign_id": "fernstrasse"}).status_code == 401
+    assert client.delete("/me/campaigns/active").status_code == 401

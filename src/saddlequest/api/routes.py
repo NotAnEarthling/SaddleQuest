@@ -35,6 +35,8 @@ from .schemas import (
     AvailabilityOut,
     CalendarIn,
     CalendarOut,
+    CampaignsOverviewOut,
+    CampaignStartIn,
     DiscoveryResultOut,
     EmailChangeIn,
     FocusIn,
@@ -545,15 +547,17 @@ def get_quests_today(
     lat: float | None = None,
     lon: float | None = None,
     user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> dict:
     """„Was soll ich heute tun?" — die tägliche Coaching-Entscheidung (§9).
 
     Optionale `lat`/`lon`: der aktuelle Standort (GPS-Knopf „ich fahre HIER"),
     für den Gelände + Wetter gelten. Ohne sie nimmt der Server den letzten
-    Fahrort. Der Trainingsstand (Form/Mana) bleibt davon unberührt."""
+    Fahrort. Der Trainingsstand (Form/Mana) bleibt davon unberührt. Die Session
+    erlaubt der Kampagne (§10 Typ 3), ihren Fortschritt hier fortzuschreiben."""
     location = (lat, lon) if lat is not None and lon is not None else None
     quests = services.user_quests(
-        user, location=location, cache_dir=request.app.state.osm_cache_dir
+        user, location=location, cache_dir=request.app.state.osm_cache_dir, session=session
     )
     quest_fields = ("title", "narrative", "workout", "duration_min", "intervals", "reason")
 
@@ -564,6 +568,44 @@ def get_quests_today(
     if quests.get("exploration") is not None:
         quests["exploration"]["quest"] = _flatten(quests["exploration"]["quest"])
     return quests
+
+
+# --- Kampagnen / Story-Bögen (§10 Typ 3) ------------------------------------
+
+
+@router.get("/me/campaigns", response_model=CampaignsOverviewOut)
+def get_campaigns(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Kampagnen-Übersicht: aktiver Stand (wird hier fortgeschrieben), Katalog,
+    Vorschlag und Chronik (§10 Typ 3)."""
+    return services.campaigns_overview(session, user)
+
+
+@router.put("/me/campaigns/active", response_model=CampaignsOverviewOut)
+def start_campaign(
+    payload: CampaignStartIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Kampagne starten oder wechseln. Ein Wechsel VERWIRFT den Fortschritt der
+    laufenden Kampagne — das Frontend warnt davor (§10 Typ 3)."""
+    try:
+        services.start_campaign(session, user, payload.campaign_id)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+    return services.campaigns_overview(session, user)
+
+
+@router.delete("/me/campaigns/active", response_model=CampaignsOverviewOut)
+def abandon_campaign(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Laufende Kampagne abbrechen — Fortschritt verfällt, kein Chronik-Eintrag."""
+    services.abandon_campaign(session, user)
+    return services.campaigns_overview(session, user)
 
 
 # --- POI-Erkundung / Entdecker-Karte (§10.1) --------------------------------

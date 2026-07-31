@@ -54,9 +54,17 @@ def level_for_xp(total_xp: float) -> int:
     return level
 
 
-def character_progress(daily_load: Mapping[date, float]) -> CharacterProgress:
-    """Fahrt-Historie rein → Level-Stand raus (für Status-Endpoint & Spiegel)."""
-    total = sum(daily_xp(daily_load).values())
+def character_progress(
+    daily_load: Mapping[date, float], bonus_xp: float = 0.0
+) -> CharacterProgress:
+    """Fahrt-Historie rein → Level-Stand raus (für Status-Endpoint & Spiegel).
+
+    `bonus_xp` ist eine bewusste §5-Ausnahme (Kampagnen-Meilenstein-Belohnung,
+    §10 Typ 3): Sie kommt nicht direkt aus einer einzelnen Fahrt, ist aber nur
+    durch verifiziertes Fahren verdienbar — ein Aufschlag auf echte Arbeit, kein
+    Shortcut. Wächst nur, darum bleibt die „Level sinkt nie"-Garantie erhalten.
+    """
+    total = sum(daily_xp(daily_load).values()) + max(0.0, bonus_xp)
     level = level_for_xp(total)
     floor = xp_threshold(level)
     return CharacterProgress(

@@ -123,6 +123,18 @@ def test_finale_schliesst_die_kampagne_mit_titel_und_bonus():
     assert res.reward_awarded == CHAPTER_REWARD + FINALE_REWARD_BONUS
 
 
+def test_bonus_xp_hebt_das_level_paragraph5_ausnahme():
+    # Die bewusste §5-Ausnahme: verifizierte Kampagnen-Belohnung fließt ins Level.
+    from saddlequest.core.progression import character_progress
+
+    ohne = character_progress({})
+    mit = character_progress({}, bonus_xp=500.0)
+    assert ohne.total_xp == 0.0 and ohne.level == 1
+    assert mit.total_xp == 500.0 and mit.level > ohne.level
+    # Negativ wird geschluckt (nie Abzug) — „Level sinkt nie".
+    assert character_progress({}, bonus_xp=-100.0).total_xp == 0.0
+
+
 def test_offenes_kapitel_bleibt_unveraendert():
     state = _state(0, NOW - timedelta(days=3))
     res = step_campaign(BERG, state, ChapterStats(ride_count=1), FormStufe.PFADFINDER, NOW)

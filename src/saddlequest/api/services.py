@@ -20,6 +20,16 @@ from ..adapters.elevation import fetch_relief
 from ..adapters.overpass import fetch_pois, fetch_ways
 from ..adapters.weather import fetch_forecast, fetch_weather
 from ..core.activity import is_ebike_sport, non_cycling_reason
+from ..core.campaigns import (
+    CAMPAIGNS,
+    RECOVERY_CHAPTER_DAYS,
+    CampaignState,
+    ChapterKind,
+    ChapterStats,
+    evaluate_chapter,
+    step_campaign,
+    suggest_campaign,
+)
 from ..core.classification import classify_form_stufe, classify_sub_stufe, graded_wkg
 from ..core.constants import (
     BEST_EFFORT_LONG_WINDOW_S,
@@ -28,6 +38,7 @@ from ..core.constants import (
     CRR_DEFAULTS,
     EXPLORATION_MIN_NEW_GRAVEL_M,
     FITNESS_TIME_CONSTANT_DAYS,
+    HARD_DAY_SCORE,
     ONBOARDING_RIDES,
     POI_DISCOVERY_RADIUS_M,
     QUEST_WINDY_DAY_MIN_MS,
@@ -76,6 +87,7 @@ from ..core.surfaces import match_surfaces, surface_shares
 from ..core.achievements import AchievementStats, evaluate as evaluate_achievements
 from ..core.models import TrackPoint
 from ..core.weather import RideWeather, classify_weather, rideability
+from ..db.models import CampaignRecord as CampaignRecordRow
 from ..db.models import Poi as PoiRow
 from ..db.models import PoiDiscovery as PoiDiscoveryRow
 from ..db.models import Ride as RideRow
@@ -547,7 +559,9 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
     rides = list(user.rides)
     # XP laufen über die ROHE Last: die Stolz-Achse darf durch eine
     # RPE-Nachkalibrierung nie rückwirkend schrumpfen (§5 „sinkt nie").
-    progress = character_progress(_daily_load(rides))
+    # Plus die Kampagnen-Belohnungs-XP (bewusste §5-Ausnahme, nur durch
+    # verifiziertes Fahren verdient — siehe models.User.campaign_bonus_xp).
+    progress = character_progress(_daily_load(rides), user.campaign_bonus_xp or 0.0)
     calibration = user_calibration(rides)
     terrain = _terrain_profile(rides)
     status: dict = {
@@ -652,12 +666,252 @@ def _windy_today(location: tuple[float, float], cache_dir: Path, today: date) ->
     return bool(day and day.windspeed_max_ms is not None and day.windspeed_max_ms >= QUEST_WINDY_DAY_MIN_MS)
 
 
+# --- Kampagnen (§10 Typ 3) ---------------------------------------------------
+
+
+def _utcnow_naive() -> datetime:
+    """Aktuelle Zeit als naives UTC — passend zu den naiv-UTC-Startzeiten der DB."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _campaign_state_from_json(data: dict | None) -> CampaignState | None:
+    if not data:
+        return None
+    try:
+        return CampaignState(
+            campaign_id=str(data["campaign_id"]),
+            chapter_index=int(data["chapter_index"]),
+            chapter_started_at=datetime.fromisoformat(data["chapter_started_at"]),
+            xp_granted_chapters=tuple(data.get("xp_granted_chapters", [])),
+        )
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def _campaign_state_to_json(state: CampaignState) -> dict:
+    return {
+        "campaign_id": state.campaign_id,
+        "chapter_index": state.chapter_index,
+        "chapter_started_at": state.chapter_started_at.isoformat(),
+        "xp_granted_chapters": list(state.xp_granted_chapters),
+    }
+
+
+def _ride_is_hard(ride: RideRow, calibration: float) -> bool:
+    """Eine „harte" Fahrt (Bossfight-Kandidat): kalibrierter Effort ≥ Tages-Schwelle."""
+    return ride.effort_score is not None and ride.effort_score * calibration >= HARD_DAY_SCORE
+
+
+def _chapter_stats(
+    rides: Sequence[RideRow], since: datetime, calibration: float
+) -> ChapterStats:
+    """Verdichtete Kennzahlen der Fahrten seit `since` fürs aktuelle Kapitel."""
+    ride_count = hard = 0
+    base_s = dist_m = ascent = 0.0
+    best_dist_km = best_asc = best_speed_kmh = 0.0
+    for r in rides:
+        if r.start_time < since:
+            continue
+        ride_count += 1
+        if _ride_is_hard(r, calibration):
+            hard += 1
+        else:
+            base_s += r.moving_time_s or 0.0
+        dist_m += r.distance_m
+        best_dist_km = max(best_dist_km, r.distance_m / 1000.0)
+        if r.ascent_m is not None:
+            ascent += r.ascent_m
+            best_asc = max(best_asc, r.ascent_m)
+        if r.top_speed_mps is not None:
+            best_speed_kmh = max(best_speed_kmh, r.top_speed_mps * 3.6)
+    return ChapterStats(
+        ride_count=ride_count,
+        hard_ride_count=hard,
+        base_hours=base_s / 3600.0,
+        total_distance_km=dist_m / 1000.0,
+        total_ascent_m=ascent,
+        best_single_distance_km=best_dist_km,
+        best_single_ascent_m=best_asc,
+        best_single_top_speed_kmh=best_speed_kmh,
+    )
+
+
+def _campaign_view(campaign, state: CampaignState, stats: ChapterStats, stufe, now: datetime) -> dict:
+    """API-Sicht der aktiven Kampagne: Kapitel, Ziele, Fortschritt (nachprüfbar, §3)."""
+    chapter = campaign.chapters[state.chapter_index]
+    if chapter.kind is ChapterKind.RECOVERY:
+        tage = max(0, (now - state.chapter_started_at).days)
+        goals = [{"label": "Rasttage", "current": float(tage), "target": float(RECOVERY_CHAPTER_DAYS), "done": tage >= RECOVERY_CHAPTER_DAYS}]
+        fraction = min(1.0, tage / RECOVERY_CHAPTER_DAYS)
+    elif stufe is None:
+        goals, fraction = [], 0.0
+    else:
+        prog = evaluate_chapter(chapter, stats, stufe)
+        goals = [{"label": g.label, "current": g.current, "target": g.target, "done": g.done} for g in prog.items]
+        fraction = prog.fraction
+    return {
+        "campaign_id": campaign.id,
+        "title": campaign.title,
+        "subtitle": campaign.subtitle,
+        "narrative": campaign.narrative,
+        "title_reward": campaign.title_reward,
+        "focus": campaign.focus.value,
+        "chapter_index": state.chapter_index,
+        "chapter_count": len(campaign.chapters),
+        "chapter_title": chapter.title,
+        "chapter_narrative": chapter.narrative,
+        "chapter_workout": chapter.workout,
+        "chapter_kind": chapter.kind.value,
+        "rides_target": chapter.rides_target,
+        "hard_rides_target": chapter.hard_rides_target,
+        "goals": goals,
+        "fraction": fraction,
+    }
+
+
+def _campaign_view_readonly(
+    user: UserRow, stufe, rides: Sequence[RideRow], calibration: float, now: datetime | None = None
+) -> dict | None:
+    """Aktive Kampagne NUR ansehen, ohne fortzuschreiben/persistieren (ohne
+    Session, z. B. in Tests)."""
+    state = _campaign_state_from_json(user.active_campaign)
+    if state is None:
+        return None
+    campaign = CAMPAIGNS.get(state.campaign_id)
+    if campaign is None:
+        return None
+    now = now or _utcnow_naive()
+    stats = _chapter_stats(rides, state.chapter_started_at, calibration)
+    return _campaign_view(campaign, state, stats, stufe, now)
+
+
+def sync_campaign(
+    session,
+    user: UserRow,
+    stufe,
+    rides: Sequence[RideRow],
+    calibration: float,
+    now: datetime | None = None,
+) -> dict | None:
+    """Kampagnen-Fortschritt anhand echter Fahrten fortschreiben + Sicht liefern.
+
+    Schaltet höchstens EIN Kapitel je Aufruf weiter, schreibt Belohnungs-XP gut
+    (§5-Ausnahme, verifiziert), trägt eine abgeschlossene Kampagne in die Chronik
+    ein und leert dann den aktiven Zustand. Ohne aktive/gültige Kampagne → None.
+    """
+    state = _campaign_state_from_json(user.active_campaign)
+    if state is None:
+        return None
+    campaign = CAMPAIGNS.get(state.campaign_id)
+    if campaign is None:  # unbekannte id (z. B. entfernte Kampagne) → sauber leeren
+        user.active_campaign = None
+        session.commit()
+        return None
+    now = now or _utcnow_naive()
+
+    # Vor der Einstufung (§7) wird nicht fortgeschrieben — nur angezeigt.
+    if stufe is None:
+        return _campaign_view(campaign, state, ChapterStats(), stufe, now)
+
+    stats = _chapter_stats(rides, state.chapter_started_at, calibration)
+    result = step_campaign(campaign, state, stats, stufe, now)
+
+    changed = False
+    if result.reward_awarded:
+        user.campaign_bonus_xp = (user.campaign_bonus_xp or 0.0) + result.reward_awarded
+        changed = True
+    if result.campaign_completed:
+        session.add(
+            CampaignRecordRow(
+                user_id=user.id,
+                campaign_id=campaign.id,
+                title=result.title_awarded or campaign.title_reward,
+                completed_at=now,
+            )
+        )
+        user.active_campaign = None
+        session.commit()
+        return {
+            "campaign_id": campaign.id,
+            "just_completed": True,
+            "title_reward": campaign.title_reward,
+            "title": campaign.title,
+        }
+    if result.state is not None and result.state != state:
+        user.active_campaign = _campaign_state_to_json(result.state)
+        changed = True
+    if changed:
+        session.commit()
+
+    final = result.state or state
+    final_stats = _chapter_stats(rides, final.chapter_started_at, calibration)
+    return _campaign_view(campaign, final, final_stats, stufe, now)
+
+
+def start_campaign(session, user: UserRow, campaign_id: str, now: datetime | None = None) -> None:
+    """Kampagne starten. Überschreibt eine laufende (Fortschritt verfällt — die
+    UI warnt davor); das ist der bewusst gewählte Wechsel-Weg."""
+    if campaign_id not in CAMPAIGNS:
+        raise ValueError(f"Unbekannte Kampagne: {campaign_id}")
+    now = now or _utcnow_naive()
+    user.active_campaign = _campaign_state_to_json(CampaignState(campaign_id, 0, now, ()))
+    session.commit()
+
+
+def abandon_campaign(session, user: UserRow) -> None:
+    """Kampagne abbrechen — Fortschritt verfällt, kein Chronik-Eintrag."""
+    user.active_campaign = None
+    session.commit()
+
+
+def _form_stufe(user: UserRow, rides: Sequence[RideRow], today: date):
+    """Aktuelle Form-Stufe (oder None vor der Einstufung, §7)."""
+    ftp = ftp_for_classification(rides)
+    if ftp is None:
+        return None
+    return classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), today.year - user.birth_year)
+
+
+def campaigns_overview(session, user: UserRow, today: date | None = None) -> dict:
+    """Katalog + Vorschlag + aktiver Stand + Chronik (für die Kampagnen-Seite)."""
+    today = today or date.today()
+    rides = list(user.rides)
+    calibration = user_calibration(rides)
+    stufe = _form_stufe(user, rides, today)
+    active = sync_campaign(session, user, stufe, rides, calibration)
+    focus = SkillTree(user.focus) if user.focus else None
+    terrain = _terrain_profile(rides).terrain
+    catalog = [
+        {
+            "id": c.id,
+            "title": c.title,
+            "subtitle": c.subtitle,
+            "focus": c.focus.value,
+            "narrative": c.narrative,
+            "title_reward": c.title_reward,
+            "chapter_count": len(c.chapters),
+        }
+        for c in CAMPAIGNS.values()
+    ]
+    chronik = [
+        {"campaign_id": r.campaign_id, "title": r.title, "completed_at": r.completed_at.isoformat()}
+        for r in sorted(user.campaign_records, key=lambda r: r.completed_at, reverse=True)
+    ]
+    return {
+        "active": active if active and not active.get("just_completed") else None,
+        "suggested_id": suggest_campaign(focus, terrain).id,
+        "catalog": catalog,
+        "chronik": chronik,
+    }
+
+
 def user_quests(
     user: UserRow,
     today: date | None = None,
     *,
     location: tuple[float, float] | None = None,
     cache_dir: Path | None = None,
+    session=None,
 ) -> dict:
     """Tages- und Wochen-Quest für den Quest-Endpoint (§9/§10).
 
@@ -671,7 +925,8 @@ def user_quests(
     Ohne `cache_dir` (Tests, Offline) bleibt alles fahrtenbasiert wie zuvor."""
     today = today or date.today()
     rides = list(user.rides)
-    daily_load = _daily_load(rides, user_calibration(rides))
+    calibration = user_calibration(rides)
+    daily_load = _daily_load(rides, calibration)
     focus = SkillTree(user.focus) if user.focus else None
 
     stufe = None
@@ -679,6 +934,17 @@ def user_quests(
     if ftp is not None:
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
+
+    # Kampagne (§10 Typ 3): schaltet anhand echter Fahrten fort (nur mit Session,
+    # sonst nur-lesend) und setzt für ihre Dauer den Fokus. Das aktuelle Kapitel
+    # liefert später die Wochenziele. Die Gates bleiben unangetastet.
+    campaign_view = None
+    if session is not None:
+        campaign_view = sync_campaign(session, user, stufe, rides, calibration)
+    else:
+        campaign_view = _campaign_view_readonly(user, stufe, rides, calibration)
+    if campaign_view and not campaign_view.get("just_completed"):
+        focus = SkillTree(campaign_view["focus"])
 
     # Ort bestimmen: expliziter Standort (GPS) schlägt den letzten Fahrort.
     if location is not None:
@@ -721,6 +987,7 @@ def user_quests(
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
+    campaign = campaign_view if (campaign_view and not campaign_view.get("just_completed")) else None
     result: dict = {
         "daily": quest,
         "weekly": None,
@@ -731,18 +998,31 @@ def user_quests(
             "location_source": location_source,
             "windy": windy,
         },
+        "campaign": campaign,
     }
     if stufe is not None:
-        weekly = weekly_quest(stufe)
         progress = weekly_progress(daily_load, today)
-        result["weekly"] = {
-            "title": weekly.title,
-            "narrative": weekly.narrative,
-            "rides_target": weekly.rides_target,
-            "hard_rides_target": weekly.hard_rides_target,
-            "rides_done": progress.rides_done,
-            "hard_rides_done": progress.hard_rides_done,
-        }
+        # Läuft eine Kampagne, liefert das aktuelle Kapitel die Wochenziele —
+        # EIN stimmiger Zielsatz statt zwei konkurrierender.
+        if campaign is not None:
+            result["weekly"] = {
+                "title": f"{campaign['title']} — {campaign['chapter_title']}",
+                "narrative": campaign["chapter_narrative"],
+                "rides_target": campaign["rides_target"],
+                "hard_rides_target": campaign["hard_rides_target"],
+                "rides_done": progress.rides_done,
+                "hard_rides_done": progress.hard_rides_done,
+            }
+        else:
+            weekly = weekly_quest(stufe)
+            result["weekly"] = {
+                "title": weekly.title,
+                "narrative": weekly.narrative,
+                "rides_target": weekly.rides_target,
+                "hard_rides_target": weekly.hard_rides_target,
+                "rides_done": progress.rides_done,
+                "hard_rides_done": progress.hard_rides_done,
+            }
     return result
 
 
