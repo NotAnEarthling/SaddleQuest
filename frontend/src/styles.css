@@ -1778,3 +1778,38 @@ th {
   border-radius: 50%;
   border: 1.5px solid;
 }
+
+/* --- Radwetter-Leiste (§9/§11) ---------------------------------------------- */
+
+.sq-radwetter {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.3rem;
+}
+
+.sq-radwetter-day {
+  flex: 0 0 auto;
+  min-width: 64px;
+  text-align: center;
+  padding: 0.6rem 0.4rem;
+  border: 1px solid var(--card-edge);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.sq-radwetter-wd {
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.sq-radwetter-temp {
+  font-size: 0.85rem;
+}
+
+.sq-radwetter-sub {
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin-top: 0.15rem;
+  min-height: 1em;
+}

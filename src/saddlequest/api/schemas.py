@@ -440,6 +440,21 @@ class WeatherBackfillOut(BaseModel):
     skipped: int
 
 
+class ForecastDayOut(BaseModel):
+    """Radwetter eines Tages (§9/§11): Vorhersage + Fahrbarkeits-Ampel.
+
+    `rating`: "good" | "ok" | "bad" (🟢/🟡/🔴), `score` 0..100."""
+
+    date: str
+    weather_code: int
+    temp_max_c: float | None
+    temp_min_c: float | None
+    precip_mm: float | None
+    wind_max_ms: float | None
+    score: int
+    rating: str
+
+
 class DiscoveryResultOut(BaseModel):
     """Ergebnis eines Live-Check-ins (§10.1).
 

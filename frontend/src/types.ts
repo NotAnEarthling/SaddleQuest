@@ -266,6 +266,19 @@ export interface Areas {
   tiles: [number, number][];
 }
 
+// Radwetter eines Tages (ForecastDayOut, §9/§11): Vorhersage + Fahrbarkeit.
+// rating: "good" | "ok" | "bad"; score 0..100.
+export interface ForecastDay {
+  date: string;
+  weather_code: number;
+  temp_max_c: number | null;
+  temp_min_c: number | null;
+  precip_mm: number | null;
+  wind_max_ms: number | null;
+  score: number;
+  rating: string;
+}
+
 // Ein Abzeichen (AchievementOut, §11): Wert, erreichte Stufe, Fortschritt.
 // tier: null = noch nicht Bronze; "bronze"…"diamant". next_threshold: null bei
 // Diamant (Wert laeuft weiter ohne Aufstieg). thresholds: alle 5 Stufengrenzen.

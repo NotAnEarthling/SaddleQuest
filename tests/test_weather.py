@@ -128,3 +128,48 @@ def test_open_meteo_parsen():
 
 def test_open_meteo_leer():
     assert hourly_from_open_meteo_json({}) == {}
+
+
+# --- Radwetter-Vorhersage (§9/§11) ------------------------------------------
+
+from datetime import date as _date  # noqa: E402
+
+from saddlequest.adapters.weather import forecast_from_open_meteo_json  # noqa: E402
+from saddlequest.core.weather import DailyForecast, rideability  # noqa: E402
+
+
+def test_rideability_guter_tag():
+    r = rideability(DailyForecast(_date(2026, 7, 1), 1, 22.0, 12.0, 0.0, 3.0))
+    assert r.score >= 90
+    assert r.rating == "good"
+
+
+def test_rideability_regentag_ist_schlecht():
+    r = rideability(DailyForecast(_date(2026, 7, 1), 63, 15.0, 10.0, 12.0, 5.0))  # 12 mm
+    assert r.rating == "bad"
+
+
+def test_rideability_wind_senkt_score():
+    calm = rideability(DailyForecast(_date(2026, 7, 1), 1, 20.0, 10.0, 0.0, 3.0)).score
+    windy = rideability(DailyForecast(_date(2026, 7, 1), 1, 20.0, 10.0, 0.0, 13.0)).score
+    assert windy < calm
+
+
+_FORECAST_FIXTURE = {
+    "daily": {
+        "time": ["2026-07-01", "2026-07-02"],
+        "weathercode": [1, 63],
+        "temperature_2m_max": [22.0, 16.0],
+        "temperature_2m_min": [12.0, 10.0],
+        "precipitation_sum": [0.0, 8.0],
+        "windspeed_10m_max": [3.0, 7.0],
+    }
+}
+
+
+def test_forecast_parsen():
+    fcs = forecast_from_open_meteo_json(_FORECAST_FIXTURE)
+    assert len(fcs) == 2
+    assert fcs[0].day == _date(2026, 7, 1)
+    assert fcs[1].precipitation_mm == 8.0
+    assert fcs[1].weather_code == 63

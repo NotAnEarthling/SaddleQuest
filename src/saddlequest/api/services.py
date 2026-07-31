@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 
 from ..adapters.overpass import fetch_pois, fetch_ways
-from ..adapters.weather import fetch_weather
+from ..adapters.weather import fetch_forecast, fetch_weather
 from ..core.activity import is_ebike_sport, non_cycling_reason
 from ..core.classification import classify_form_stufe, classify_sub_stufe, graded_wkg
 from ..core.constants import (
@@ -66,7 +66,7 @@ from ..core.track import TrackSample, compress_track
 from ..core.surfaces import match_surfaces, surface_shares
 from ..core.achievements import AchievementStats, evaluate as evaluate_achievements
 from ..core.models import TrackPoint
-from ..core.weather import RideWeather, classify_weather
+from ..core.weather import RideWeather, classify_weather, rideability
 from ..db.models import Poi as PoiRow
 from ..db.models import PoiDiscovery as PoiDiscoveryRow
 from ..db.models import Ride as RideRow
@@ -1106,3 +1106,47 @@ def backfill_weather(session, user: UserRow, cache_dir: Path) -> dict:
     if updated:
         session.commit()
     return {"updated": updated, "skipped": skipped}
+
+
+def _last_ride_location(rides: Sequence[RideRow]) -> tuple[float, float] | None:
+    """Startpunkt der jüngsten Fahrt MIT Track — das „Fahrgebiet" fürs Radwetter."""
+    for ride in sorted(rides, key=lambda r: (r.start_time, r.id), reverse=True):
+        data = ride.track.data if ride.track is not None else None
+        lats = (data or {}).get("lat") or []
+        lons = (data or {}).get("lon") or []
+        if lats and lons:
+            return (lats[0], lons[0])
+    return None
+
+
+def weather_forecast(session, user: UserRow, cache_dir: Path, days: int = 7) -> list[dict]:
+    """Radwetter der nächsten Tage am Fahrgebiet (§9/§11) — gute/schlechte Tage.
+
+    Ort = Start der jüngsten Fahrt mit Track (kein Standort-Dialog nötig). Ohne
+    solche Fahrt gibt es (noch) kein Fahrgebiet → leere Liste. Best-effort: ein
+    Netzfehler liefert leer, statt die Seite zu sprengen.
+    """
+    location = _last_ride_location(list(user.rides))
+    if location is None:
+        return []
+    try:
+        forecasts = fetch_forecast(location[0], location[1], days, cache_dir)
+    except (OSError, ValueError) as exc:
+        logger.warning("Vorhersage übersprungen (%s): %s", type(exc).__name__, exc)
+        return []
+    result: list[dict] = []
+    for fc in forecasts:
+        r = rideability(fc)
+        result.append(
+            {
+                "date": fc.day.isoformat(),
+                "weather_code": fc.weather_code,
+                "temp_max_c": fc.temperature_max_c,
+                "temp_min_c": fc.temperature_min_c,
+                "precip_mm": fc.precipitation_mm,
+                "wind_max_ms": fc.windspeed_max_ms,
+                "score": r.score,
+                "rating": r.rating,
+            }
+        )
+    return result

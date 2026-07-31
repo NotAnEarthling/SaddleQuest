@@ -33,6 +33,7 @@ from .schemas import (
     DiscoveryResultOut,
     EmailChangeIn,
     FocusIn,
+    ForecastDayOut,
     HistoryOut,
     LoginIn,
     PasswordChangeIn,
@@ -694,6 +695,20 @@ def list_achievements(
 ) -> list[dict]:
     """Alle Abzeichen des Nutzers mit erreichter Stufe und Fortschritt (§11)."""
     return services.user_achievements(session, user)
+
+
+@router.get("/me/weather/forecast", response_model=list[ForecastDayOut])
+def get_weather_forecast(
+    request: Request,
+    days: int = 7,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    """Radwetter der nächsten Tage am Fahrgebiet (§9/§11) — leere Liste, solange
+    es keine Fahrt mit Track gibt (dann kennt der Server das Fahrgebiet nicht)."""
+    return services.weather_forecast(
+        session, user, request.app.state.osm_cache_dir, max(1, min(14, days))
+    )
 
 
 @router.post("/me/achievements/backfill-weather", response_model=WeatherBackfillOut)

@@ -14,6 +14,7 @@
 //    Bossfights), darauf bilde ich sie ehrlich ab
 
 import { Link } from "react-router-dom";
+import RadwetterLeiste from "../components/RadwetterLeiste";
 import { useDash } from "../hooks/useDash";
 import { QUEST_ICONS } from "../labels";
 import type { DailyQuest } from "../types";
@@ -33,6 +34,8 @@ export default function Quests() {
           Getarnter Trainingsplan — angepasst an Revier, Form und Mana.
         </div>
       </div>
+
+      <RadwetterLeiste />
 
       {ruhetag ? (
         <RuheGebot quest={quests.daily} mana={mana} />

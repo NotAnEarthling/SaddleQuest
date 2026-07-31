@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from .constants import WEATHER_HEADWIND_MIN_MS, WEATHER_RAIN_MIN_MM
 from .models import TrackPoint
@@ -149,3 +149,48 @@ def classify_weather(
         temperature_min_c=min(temps) if temps else None,
         temperature_max_c=max(temps) if temps else None,
     )
+
+
+# --- Radwetter-Vorhersage (§9/§11): wie gut ist ein Tag zum Fahren? ----------
+
+
+@dataclass(frozen=True, slots=True)
+class DailyForecast:
+    """Tages-Vorhersage am Fahr-Ort (vom Adapter aus Open-Meteo gebaut)."""
+
+    day: date
+    weather_code: int
+    temperature_max_c: float | None
+    temperature_min_c: float | None
+    precipitation_mm: float | None  # Tagessumme
+    windspeed_max_ms: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class Rideability:
+    """Fahrbarkeit eines Tages: Punktzahl 0..100 und grobe Ampel."""
+
+    score: int
+    rating: str  # "good" | "ok" | "bad"
+
+
+def rideability(fc: DailyForecast) -> Rideability:
+    """Wie gut eignet sich ein Tag zum Radfahren? 100 = ideal, 0 = mies.
+
+    Rein aus Regen, Wind und Temperatur — bewusst simpel und nachvollziehbar
+    (Startwerte, §21). Regen wiegt am schwersten, dann Wind, dann Kälte/Hitze.
+    """
+    score = 100.0
+    if fc.precipitation_mm is not None:
+        # Regen dominiert: schon moderater Tagesregen (~8 mm) drückt in „bad".
+        score -= min(75.0, fc.precipitation_mm * 9.0)
+    if fc.windspeed_max_ms is not None and fc.windspeed_max_ms > 6.0:
+        score -= min(35.0, (fc.windspeed_max_ms - 6.0) * 4.0)
+    if fc.temperature_max_c is not None:
+        if fc.temperature_max_c < 5.0:
+            score -= min(30.0, (5.0 - fc.temperature_max_c) * 3.0)
+        elif fc.temperature_max_c > 28.0:
+            score -= min(30.0, (fc.temperature_max_c - 28.0) * 3.0)
+    score = max(0.0, min(100.0, score))
+    rating = "good" if score >= 75.0 else "ok" if score >= 45.0 else "bad"
+    return Rideability(score=round(score), rating=rating)

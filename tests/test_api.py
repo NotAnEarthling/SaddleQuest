@@ -1585,3 +1585,40 @@ def test_wetter_backfill_fuellt_alte_fahrten(client, app, monkeypatch):
 
 def test_backfill_verlangt_anmeldung(client):
     assert client.post("/me/achievements/backfill-weather").status_code == 401
+
+
+# --- Radwetter-Vorhersage (§9/§11) ------------------------------------------
+
+
+def test_radwetter_forecast_bewertet_tage(client, monkeypatch):
+    from datetime import date as _d
+
+    from saddlequest.core.weather import DailyForecast
+
+    monkeypatch.setattr(
+        services,
+        "fetch_forecast",
+        lambda *a, **k: [
+            DailyForecast(_d(2026, 7, 1), 1, 22.0, 12.0, 0.0, 3.0),  # trocken, mild
+            DailyForecast(_d(2026, 7, 2), 63, 15.0, 10.0, 12.0, 5.0),  # 12 mm Regen
+        ],
+    )
+    user = _create_user(client)
+    # Upload erzeugt einen Track → der Server kennt das Fahrgebiet.
+    assert _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).status_code == 201
+    r = client.get("/me/weather/forecast", params={"days": 2})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert len(data) == 2
+    assert data[0]["rating"] == "good"
+    assert data[1]["rating"] == "bad"
+    assert data[1]["precip_mm"] == 12.0
+
+
+def test_radwetter_ohne_fahrt_ist_leer(client):
+    _register(client)  # keine Fahrt → kein Fahrgebiet
+    assert client.get("/me/weather/forecast").json() == []
+
+
+def test_radwetter_verlangt_anmeldung(client):
+    assert client.get("/me/weather/forecast").status_code == 401

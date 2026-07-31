@@ -18,16 +18,19 @@ import urllib.request
 from datetime import date, datetime
 from pathlib import Path
 
-from ..core.weather import HourWeather
+from ..core.weather import DailyForecast, HourWeather
 
 DEFAULT_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+DEFAULT_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
 _HOURLY_VARS = "weathercode,temperature_2m,windspeed_10m,winddirection_10m,precipitation"
+_DAILY_VARS = "weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max"
 
-#: Kurzmarke der abgefragten Variablen im Cache-Dateinamen. Ändert sich
-#: `_HOURLY_VARS` (z. B. Niederschlag ergänzt), ändert sich die Marke — alte
-#: Cache-Dateien werden dadurch NICHT mehr getroffen und frisch nachgeholt.
+#: Kurzmarke der abgefragten Variablen im Cache-Dateinamen. Ändert sich die
+#: Variablenliste, ändert sich die Marke — alte Cache-Dateien werden dadurch
+#: NICHT mehr getroffen und frisch nachgeholt.
 _VARS_TAG = hashlib.sha1(_HOURLY_VARS.encode("utf-8")).hexdigest()[:8]
+_FORECAST_TAG = hashlib.sha1(_DAILY_VARS.encode("utf-8")).hexdigest()[:8]
 
 _RETRY_STATUS = (429, 500, 502, 503, 504)
 _RETRY_WAIT_S = 3.0
@@ -125,3 +128,77 @@ def _fetch_with_retry(request: urllib.request.Request, timeout_s: float) -> str:
                 raise
             time.sleep(_RETRY_WAIT_S * attempt)
     raise AssertionError("unreachable")
+
+
+def forecast_from_open_meteo_json(data: dict) -> list[DailyForecast]:
+    """Reines Parsen: Open-Meteo-Forecast-JSON → Tages-Vorhersagen."""
+    daily = data.get("daily") or {}
+    days = daily.get("time") or []
+    codes = daily.get("weathercode") or []
+    tmax = daily.get("temperature_2m_max") or []
+    tmin = daily.get("temperature_2m_min") or []
+    psum = daily.get("precipitation_sum") or []
+    wmax = daily.get("windspeed_10m_max") or []
+
+    out: list[DailyForecast] = []
+    for i, stamp in enumerate(days):
+        code = codes[i] if i < len(codes) else None
+        if code is None:
+            continue
+        out.append(
+            DailyForecast(
+                day=date.fromisoformat(stamp),
+                weather_code=int(code),
+                temperature_max_c=(tmax[i] if i < len(tmax) else None),
+                temperature_min_c=(tmin[i] if i < len(tmin) else None),
+                precipitation_mm=(psum[i] if i < len(psum) else None),
+                windspeed_max_ms=(wmax[i] if i < len(wmax) else None),
+            )
+        )
+    return out
+
+
+def fetch_forecast(
+    latitude_deg: float,
+    longitude_deg: float,
+    days: int,
+    cache_dir: str | Path,
+    forecast_url: str = DEFAULT_FORECAST_URL,
+    timeout_s: float = 20.0,
+) -> list[DailyForecast]:
+    """Tages-Vorhersage am (gerundeten) Ort, mit Platten-Cache je Tag.
+
+    Der Cache-Dateiname trägt das heutige Datum → die Vorhersage wird einmal am
+    Tag frisch geholt (für eine „gute/schlechte Tage"-Leiste genau genug), ohne
+    Open-Meteo bei jedem Aufruf zu belästigen. Best-effort wie der Archiv-Abruf.
+    """
+    lat = round(latitude_deg, 1)
+    lon = round(longitude_deg, 1)
+    cache_dir = Path(cache_dir)
+    cache_file = (
+        cache_dir / f"forecast_{_FORECAST_TAG}_{lat:.1f}_{lon:.1f}_{date.today().isoformat()}_{days}.json"
+    )
+
+    if cache_file.exists():
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+    else:
+        query = urllib.parse.urlencode(
+            {
+                "latitude": lat,
+                "longitude": lon,
+                "daily": _DAILY_VARS,
+                "windspeed_unit": "ms",
+                "timezone": "UTC",
+                "forecast_days": max(1, min(16, days)),
+            }
+        )
+        request = urllib.request.Request(
+            f"{forecast_url}?{query}",
+            headers={"User-Agent": "saddlequest-dev/0.1 (Radwetter)"},
+        )
+        raw = _fetch_with_retry(request, timeout_s)
+        data = json.loads(raw)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(raw, encoding="utf-8")
+
+    return forecast_from_open_meteo_json(data)

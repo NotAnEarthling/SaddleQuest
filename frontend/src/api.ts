@@ -4,6 +4,7 @@ import type {
   Achievement,
   Areas,
   Bbox,
+  ForecastDay,
   DiscoveryResult,
   History,
   HistorySpan,
@@ -246,6 +247,11 @@ export function listAreas(bbox: Bbox): Promise<Areas> {
 
 export function listAchievements(): Promise<Achievement[]> {
   return request<Achievement[]>("/me/achievements");
+}
+
+// Radwetter der naechsten Tage im Fahrgebiet (§9/§11).
+export function getForecast(days = 7): Promise<ForecastDay[]> {
+  return request<ForecastDay[]>(`/me/weather/forecast?days=${days}`);
 }
 
 // Wetter fuer bestehende Fahrten mit Track nachladen (rueckwirkend, §11).
