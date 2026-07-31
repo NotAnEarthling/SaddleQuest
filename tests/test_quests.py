@@ -115,6 +115,22 @@ def test_wind_faerbt_den_gegenwind_boss():
     assert windig.intervals == still.intervals
 
 
+def test_aufbau_etappe_ersetzt_den_boss_durch_grundlage():
+    # Ausgeruht, kein harter Tag → normalerweise Boss. In der Aufbau-Etappe einer
+    # Kampagne (§10 Typ 3) stattdessen die Grundlagen-Patrouille.
+    boss = daily_quest({}, TODAY, FormStufe.WANDERER)
+    base = daily_quest({}, TODAY, FormStufe.WANDERER, base_phase=True)
+    assert boss.quest_type is QuestType.HILL_BOSS
+    assert base.quest_type is QuestType.ZONE2_PATROL
+
+
+def test_aufbau_etappe_hebt_die_gates_nicht_aus():
+    # Zwei harte Tage → Erholung; base_phase ändert daran nichts (Gate 1 zuerst).
+    loads = _loads((1, 100.0), (2, 100.0))
+    q = daily_quest(loads, TODAY, FormStufe.WANDERER, base_phase=True)
+    assert q.quest_type is QuestType.RECOVERY
+
+
 def test_wind_erzwingt_niemals_eine_harte_quest():
     # Der Moat: Wetter ändert das WAS/Wie-es-heißt, nie das OB. Zwei harte Tage
     # in Folge → Erholungs-Quest, egal wie es weht.

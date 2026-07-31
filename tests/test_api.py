@@ -1885,6 +1885,16 @@ def test_kampagne_liefert_die_wochenziele(client):
     assert quests["weekly"]["title"].startswith("Das Bergkönigreich")
 
 
+def test_kampagne_aufbau_etappe_gibt_keine_bosse(client):
+    # Die Fernstraße startet mit einer Aufbau-Etappe („Erste Meilen") → die
+    # Tages-Quest darf dort KEIN harter Boss sein, sondern Grundlage/Erholung.
+    user = _register(client)
+    _pass_onboarding(client, user["id"])
+    client.put("/me/campaigns/active", json={"campaign_id": "fernstrasse"})
+    daily = client.get("/me/quests/today").json()["daily"]
+    assert daily["quest_type"] not in ("hill_boss", "sprint_ambush")
+
+
 def test_kampagnen_verlangen_anmeldung(client):
     assert client.get("/me/campaigns").status_code == 401
     assert client.put("/me/campaigns/active", json={"campaign_id": "fernstrasse"}).status_code == 401

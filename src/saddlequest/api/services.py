@@ -945,8 +945,15 @@ def user_quests(
         campaign_view = sync_campaign(session, user, stufe, rides, calibration)
     else:
         campaign_view = _campaign_view_readonly(user, stufe, rides, calibration)
+    # Die Kampagne setzt Fokus UND Trainingsphase: eine Aufbau-Etappe gibt
+    # Grundlage statt Boss, eine Erholungs-Etappe die Rast — echte Periodisierung.
+    campaign_base_phase = False
+    campaign_rest = False
     if campaign_view and not campaign_view.get("just_completed"):
         focus = SkillTree(campaign_view["focus"])
+        kind = campaign_view.get("chapter_kind")
+        campaign_base_phase = kind == "build"
+        campaign_rest = kind == "recovery"
 
     # Ort bestimmen: expliziter Standort (GPS) schlägt den letzten Fahrort.
     if location is not None:
@@ -981,10 +988,12 @@ def user_quests(
         daily_load,
         today,
         stufe,
+        rest_week=campaign_rest,
         focus=focus,
         rides_done=len(qualifying_rides(rides)),
         terrain=terrain,
         windy_today=windy,
+        base_phase=campaign_base_phase,
     )
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern

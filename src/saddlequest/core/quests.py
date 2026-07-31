@@ -121,6 +121,7 @@ def daily_quest(
     rides_done: int = 0,
     terrain: Terrain | None = None,
     windy_today: bool = False,
+    base_phase: bool = False,
 ) -> Quest:
     """Die tägliche Entscheidung: „Was soll ich heute tun?" (§9, schnelle Schleife).
 
@@ -144,6 +145,13 @@ def daily_quest(
     der Gegenwind-Boss den Wind wörtlich („heute steht er wirklich"). Wie Revier
     und Fokus ändert das NUR die Narrative — nie das OB. Die Gates bleiben rein
     trainingsgesteuert; das Wetter darf keine harte Einheit erzwingen (§3).
+
+    `base_phase` (§10 Typ 3): In einer Aufbau-Etappe einer Kampagne zählt das
+    aerobe Fundament — dann bleibt der harte Slot bewusst leer (Grundlagen-
+    Patrouille statt Boss). Das ist echte Periodisierung, kein Aufweichen der
+    Gates: Bereitschaft und 80/20 (Gates 1–2) greifen davor weiter; base_phase
+    ersetzt nur den harten Slot (Gate 3) durch Grundlage. Erholungs-Etappen
+    laufen über `rest_week`.
     """
     if stufe is None:
         return _onboarding(rides_done)
@@ -181,6 +189,15 @@ def daily_quest(
     hard = [v for v in active if v >= HARD_DAY_SCORE]
     if active and len(hard) / len(active) >= HARD_SHARE_TARGET:
         return _zone2(stufe, reason="Genug Härte diese Woche — 80/20 hält dich gesund.")
+
+    # Aufbau-Etappe einer Kampagne (§10 Typ 3): erst das Fundament, keine Bosse.
+    # Steht NACH den Gates 1–2 (Bereitschaft/Verteilung) und ersetzt nur den
+    # harten Slot — die Periodisierung, sichtbar gemacht.
+    if base_phase:
+        return _zone2(
+            stufe,
+            reason="Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.",
+        )
 
     # Gate 3 — Mana voll, Härteanteil frei: der harte Slot, gelenkt vom Fokus (§12)
     # und verpackt nach dem Revier (§9 Gelände-Boss). Der Fokus wählt WAS (Sprint
