@@ -153,6 +153,15 @@ export async function updatePassword(
   }
 }
 
+// Wöchentliche Verfügbarkeit setzen (§9): 7 Flags Mo…So.
+export function setAvailability(days: boolean[]): Promise<{ days: boolean[] }> {
+  return request<{ days: boolean[] }>("/me/availability", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ days }),
+  });
+}
+
 export function setFocus(focus: string | null): Promise<User> {
   return request<User>("/me/focus", {
     method: "PATCH",

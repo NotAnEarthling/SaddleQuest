@@ -1622,3 +1622,30 @@ def test_radwetter_ohne_fahrt_ist_leer(client):
 
 def test_radwetter_verlangt_anmeldung(client):
     assert client.get("/me/weather/forecast").status_code == 401
+
+
+# --- Wöchentliche Verfügbarkeit (§9) ----------------------------------------
+
+
+def test_availability_default_alle_frei(client):
+    _register(client)
+    st = client.get("/me/status").json()
+    assert st["availability"] == [True] * 7
+
+
+def test_availability_setzen_und_lesen(client):
+    _register(client)
+    days = [True, True, False, True, True, False, False]  # Mo…So
+    r = client.put("/me/availability", json={"days": days})
+    assert r.status_code == 200, r.text
+    assert r.json()["days"] == days
+    assert client.get("/me/status").json()["availability"] == days
+
+
+def test_availability_falsche_laenge_422(client):
+    _register(client)
+    assert client.put("/me/availability", json={"days": [True, False]}).status_code == 422
+
+
+def test_availability_verlangt_anmeldung(client):
+    assert client.put("/me/availability", json={"days": [True] * 7}).status_code == 401

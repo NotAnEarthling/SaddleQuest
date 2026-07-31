@@ -374,6 +374,26 @@ class StatusOut(BaseModel):
     #: Anzahl Fahrten MIT Höhendaten, aus denen das Revier stammt (≤ 10).
     #: 0 = noch keine — dann ist terrain null.
     terrain_sample_size: int
+    #: Wöchentliche Verfügbarkeit (§9): 7 Flags Mo…So. Immer voll besetzt —
+    #: „nicht gesetzt" liefert der Server als „jeden Tag frei" ([true]*7).
+    availability: list[bool]
+
+
+class AvailabilityIn(BaseModel):
+    """Wöchentliche Verfügbarkeit setzen: genau 7 Flags Mo…So."""
+
+    days: list[bool]
+
+    @field_validator("days")
+    @classmethod
+    def _sieben(cls, value: list[bool]) -> list[bool]:
+        if len(value) != 7:
+            raise ValueError("Genau 7 Werte erwartet (Montag bis Sonntag).")
+        return value
+
+
+class AvailabilityOut(BaseModel):
+    days: list[bool]
 
 
 class PoiOut(BaseModel):

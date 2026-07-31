@@ -16,7 +16,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
-import RadwetterLeiste, { RATING, dayLabel } from "../components/RadwetterLeiste";
+import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/RadwetterLeiste";
 import { useDash } from "../hooks/useDash";
 import { QUEST_ICONS } from "../labels";
 import type { DailyQuest, ForecastDay } from "../types";
@@ -42,12 +42,19 @@ export default function Quests() {
 
   const ruhetag = quests.daily.quest_type === "recovery";
   const mana = status?.mana ?? null;
+  const availability = status?.availability;
   // Bester Fahrtag der Vorhersage (höchste Fahrbarkeit) = Vorschlag, wann man die
-  // Quest angeht. Alle heutigen Quests wollen dasselbe: einen gut fahrbaren Tag.
-  const bestDay = forecast.length
-    ? forecast.reduce((best, day) => (day.score > best.score ? day : best))
+  // Quest angeht. Alle heutigen Quests wollen dasselbe: einen gut fahrbaren Tag —
+  // aber nur an Tagen, an denen der Nutzer laut Verfügbarkeit auch fahren kann.
+  // Sind alle freien Tage schlecht (oder ist gar kein Tag frei), fällt der
+  // Vorschlag auf die volle Woche zurück, statt gar nichts anzuzeigen.
+  const freieTage = forecast.filter((day) => isAvailable(day.date, availability));
+  const kandidaten = freieTage.length ? freieTage : forecast;
+  const bestDay = kandidaten.length
+    ? kandidaten.reduce((best, day) => (day.score > best.score ? day : best))
     : null;
   const bestIndex = bestDay ? forecast.indexOf(bestDay) : -1;
+  const nurUnfreieBrauchbar = freieTage.length === 0 && forecast.length > 0;
 
   return (
     <>
@@ -60,15 +67,21 @@ export default function Quests() {
 
       {forecast.length > 0 && (
         <div>
-          <RadwetterLeiste days={forecast} highlightDate={bestDay?.date} />
+          <RadwetterLeiste
+            days={forecast}
+            highlightDate={bestDay?.date}
+            availability={availability}
+          />
           {bestDay && (
             <p className="reason" style={{ marginTop: 8 }}>
               {(RATING[bestDay.rating] ?? RATING.ok).emoji}{" "}
-              {bestDay.rating === "bad"
-                ? `Die nächsten Tage sind eher ungünstig — am ehesten ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`
-                : bestIndex === 0
-                  ? `Heute ist ein guter Tag für deine Quest (Fahrbarkeit ${bestDay.score}/100).`
-                  : `Bester Tag für deine Quest: ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`}
+              {nurUnfreieBrauchbar
+                ? `An deinen freien Tagen passt es diese Woche nicht — am ehesten ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100), falls du es einrichten kannst.`
+                : bestDay.rating === "bad"
+                  ? `Deine freien Tage sind eher ungünstig — am ehesten ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`
+                  : bestIndex === 0
+                    ? `Heute ist ein guter Tag für deine Quest (Fahrbarkeit ${bestDay.score}/100).`
+                    : `Bester Tag für deine Quest: ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`}
             </p>
           )}
         </div>

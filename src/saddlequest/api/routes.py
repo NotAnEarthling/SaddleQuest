@@ -30,6 +30,8 @@ from . import services
 from .schemas import (
     AchievementOut,
     AreasOut,
+    AvailabilityIn,
+    AvailabilityOut,
     DiscoveryResultOut,
     EmailChangeIn,
     FocusIn,
@@ -292,6 +294,19 @@ def set_focus(
     session.commit()
     session.refresh(user)
     return user
+
+
+@router.put("/me/availability", response_model=AvailabilityOut)
+def set_availability(
+    payload: AvailabilityIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Wöchentliche Verfügbarkeit setzen (§9) — 7 Flags Mo…So. Lenkt die
+    „bester Fahrtag"-Empfehlung, nicht die eigentliche Quest-Auswahl."""
+    user.availability = [bool(x) for x in payload.days]
+    session.commit()
+    return {"days": user.availability}
 
 
 @router.patch("/me/profile", response_model=UserOut)

@@ -519,6 +519,18 @@ def _terrain_profile(rides: Sequence[RideRow]) -> TerrainProfile:
     )
 
 
+def availability_of(user: UserRow) -> list[bool]:
+    """Wöchentliche Verfügbarkeit als 7 Flags Mo…So (§9).
+
+    Nicht gesetzt (leer/ungültig) → „jeden Tag frei" ([True]*7): Wer nichts
+    einträgt, wird nicht eingeschränkt.
+    """
+    av = user.availability
+    if isinstance(av, list) and len(av) == 7:
+        return [bool(x) for x in av]
+    return [True] * 7
+
+
 def user_status(user: UserRow, today: date | None = None) -> dict:
     """Beide Achsen (§5) plus Formkurve für den Status-Endpoint:
     Charakter-Level (permanent) und Form-Stufe/Schwelle (lebendig)."""
@@ -572,6 +584,7 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
             round(terrain.median_m_per_km, 1) if terrain.median_m_per_km is not None else None
         ),
         "terrain_sample_size": terrain.sample_size,
+        "availability": availability_of(user),
     }
 
     # Die gemessene Schwelle ist ab der ersten Fahrt ehrlich zeigbar — sie ist

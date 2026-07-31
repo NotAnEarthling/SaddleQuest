@@ -144,6 +144,9 @@ export interface Status {
   terrain: string | null;
   terrain_median_m_per_km: number | null;
   terrain_sample_size: number;
+  // Wöchentliche Verfügbarkeit (§9): 7 Flags Mo…So. Immer voll besetzt
+  // (nicht gesetzt = jeden Tag frei).
+  availability: boolean[];
   // Wohin die Arbeit bisher floss — als Vorschlag, damit statt eines leeren
   // Formulars etwas dasteht. Beobachtung, keine Vorschrift; null, solange es
   // nichts zu beobachten gibt.

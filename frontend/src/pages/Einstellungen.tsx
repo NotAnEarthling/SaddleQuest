@@ -8,7 +8,7 @@
 // Vier Abschnitte: Ausrüstung, Einstufung, Konto, Darstellung. Der Fokus fehlt
 // hier absichtlich — er ist eine Spielentscheidung und sitzt im Spiegel richtig.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import * as api from "../api";
 import ThemeToggle from "../components/ThemeToggle";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
@@ -36,11 +36,89 @@ export default function Einstellungen() {
       </div>
 
       <AusruestungKarte onSaved={refresh} onReload={reload} />
+      <VerfuegbarkeitKarte />
       <EinstufungKarte onReload={reload} />
       <KontoKarte email={user.email ?? null} username={user.username ?? null} onReload={reload} />
       <DarstellungKarte />
       <GefahrenzoneKarte onDelete={deleteAccount} />
     </>
+  );
+}
+
+// --- Verfügbarkeit: welche Wochentage kann ich fahren? (§9) ---------------------
+//
+// Sieben Umschalter Mo…So. Das Backend hält die Flags am Nutzer; der „bester
+// Fahrtag"-Vorschlag (Quests) klammert dann die nicht-freien Tage aus. Ohne
+// Angabe gilt jeder Tag als frei (availability = [true × 7]).
+
+const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
+function VerfuegbarkeitKarte() {
+  const { status, refresh } = useDash();
+  const [days, setDays] = useState<boolean[]>(
+    status?.availability?.length === 7
+      ? status.availability
+      : [true, true, true, true, true, true, true],
+  );
+  const [meldung, setMeldung] = useState<Meldung | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Wenn der Status (nach)lädt, die Umschalter mit den gespeicherten Flags
+  // synchronisieren — sonst stünde bis zum ersten Speichern „alles frei".
+  useEffect(() => {
+    if (status?.availability?.length === 7) setDays(status.availability);
+  }, [status?.availability]);
+
+  function toggle(i: number) {
+    setDays((d) => d.map((v, k) => (k === i ? !v : v)));
+    setMeldung(null);
+  }
+
+  async function save() {
+    setBusy(true);
+    setMeldung(null);
+    try {
+      await api.setAvailability(days);
+      await refresh();
+      setMeldung({ ton: "ok", text: "Gespeichert." });
+    } catch (err) {
+      setMeldung({ ton: "fehler", text: fehlerText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card sq-settings">
+      <h2>🗓️ Verfügbarkeit</h2>
+      <p className="reason">
+        An welchen Wochentagen kannst du fahren? Der „bester Fahrtag"-Vorschlag in den Quests
+        berücksichtigt dann nur deine freien Tage.
+      </p>
+      <div className="sq-weekdays">
+        {WOCHENTAGE.map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            className={`sq-weekday${days[i] ? " on" : ""}`}
+            aria-pressed={days[i]}
+            onClick={() => toggle(i)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
+      <button
+        type="button"
+        className="btn btn-primary"
+        style={{ alignSelf: "flex-start", marginTop: 12 }}
+        disabled={busy}
+        onClick={() => void save()}
+      >
+        {busy ? "Speichere…" : "Verfügbarkeit speichern"}
+      </button>
+    </section>
   );
 }
 

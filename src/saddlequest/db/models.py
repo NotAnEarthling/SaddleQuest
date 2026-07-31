@@ -57,6 +57,10 @@ class User(Base):
     #: einer Fahrt — darin lag. Getrennt von explored_cells: anderes Raster
     #: (grobe Felder statt 50-m-Gravel-Zellen), andere Bedeutung.
     explored_areas: Mapped[list] = mapped_column(JSON, default=list)
+    #: Wöchentliche Verfügbarkeit (§9): 7 Flags Mo…So, an welchen Wochentagen der
+    #: Nutzer fahren kann. Lenkt die „bester Fahrtag"-Empfehlung (nur freie Tage).
+    #: Leer = nicht gesetzt → gilt als „jeden Tag frei" (kein Eingriff).
+    availability: Mapped[list] = mapped_column(JSON, default=list)
 
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
