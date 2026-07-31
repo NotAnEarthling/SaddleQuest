@@ -17,23 +17,29 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
 import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/RadwetterLeiste";
+import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { useDash } from "../hooks/useDash";
 import { QUEST_ICONS } from "../labels";
 import type { DailyQuest, ForecastDay, Quests as QuestsData } from "../types";
 
 export default function Quests() {
   const { quests: dashQuests, status } = useDash();
+  // Aktueller Standort: automatisch beim Laden (gecacht + GPS), damit Vorhersage
+  // UND Quests immer am Ort hängen, an dem man gerade ist — nicht am Zuhause.
+  const { coords, locating, denied, refresh } = useCurrentLocation();
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
-  // GPS-Override: „ich fahre HIER" — überschreibt den automatisch abgeleiteten
-  // Fahrort (letzte Fahrt) durch den aktuellen Standort. Erst beim Klick.
+  // Quests für den aktuellen Standort; null = noch keiner geladen, dann gelten
+  // die des Dashboards (letzter Fahrort).
   const [ortQuests, setOrtQuests] = useState<QuestsData | null>(null);
-  const [ortBusy, setOrtBusy] = useState(false);
   const [ortFehler, setOrtFehler] = useState<string | null>(null);
 
+  // Vorhersage folgt dem Standort: mit coords am aktuellen Ort, ohne (GPS aus/
+  // verweigert) am letzten Fahrort (Server-Fallback). Läuft bei jedem coords-
+  // Wechsel neu.
   useEffect(() => {
     let active = true;
     api
-      .getForecast(7)
+      .getForecast(7, coords ?? undefined)
       .then((f) => active && setForecast(f))
       .catch(() => {
         /* Radwetter ist Beiwerk — ohne Fahrgebiet/Netz bleibt es einfach leer. */
@@ -41,40 +47,21 @@ export default function Quests() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [coords]);
 
-  function standortAktualisieren() {
-    setOrtBusy(true);
+  // Quests ebenso an den Standort binden, sobald einer bekannt ist.
+  useEffect(() => {
+    if (!coords) return;
+    let active = true;
     setOrtFehler(null);
-    if (!("geolocation" in navigator)) {
-      setOrtBusy(false);
-      setOrtFehler("Standort wird von diesem Gerät nicht unterstützt.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-        // Quests UND Radwetter an denselben Ort binden — beide folgen dem GPS.
-        Promise.all([api.getQuests(coords), api.getForecast(7, coords)])
-          .then(([q, f]) => {
-            setOrtQuests(q);
-            setForecast(f);
-          })
-          .catch((err) => setOrtFehler(err instanceof Error ? err.message : String(err)))
-          .finally(() => setOrtBusy(false));
-      },
-      (err) => {
-        setOrtBusy(false);
-        const code = (err as GeolocationPositionError | undefined)?.code;
-        setOrtFehler(
-          code === 1
-            ? "Standort ist blockiert — bitte in den Einstellungen freigeben."
-            : "Standort momentan nicht ermittelbar.",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
-    );
-  }
+    api
+      .getQuests(coords)
+      .then((q) => active && setOrtQuests(q))
+      .catch((err) => active && setOrtFehler(err instanceof Error ? err.message : String(err)));
+    return () => {
+      active = false;
+    };
+  }, [coords]);
 
   const quests = ortQuests ?? dashQuests;
   if (!quests) return <p>Lade Quests…</p>;
@@ -122,20 +109,15 @@ export default function Quests() {
             </span>
           )}
         </span>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={standortAktualisieren}
-          disabled={ortBusy}
-        >
-          {ortBusy ? "Suche…" : "📍 Standort aktualisieren"}
+        <button type="button" className="btn btn-ghost" onClick={refresh} disabled={locating}>
+          {locating ? "Suche…" : "📍 Standort aktualisieren"}
         </button>
       </div>
       {ortFehler && <p className="error">{ortFehler}</p>}
-      {ortQuests && (
+      {denied && (
         <p className="reason" style={{ marginTop: -4 }}>
-          Quests auf deinen aktuellen Standort abgestimmt — dein Trainingsstand (Form, Mana) bleibt
-          unverändert.
+          Standort ist blockiert — Vorhersage und Quests hängen darum am letzten Fahrort. Zum
+          Freigeben: iPhone → Einstellungen → Safari → Standort → „Fragen".
         </p>
       )}
 
