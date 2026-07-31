@@ -9,6 +9,7 @@ Datum wird nur einmal geholt und auf Platte gelegt — Wetter der Vergangenheit
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 import urllib.error
@@ -22,6 +23,11 @@ from ..core.weather import HourWeather
 DEFAULT_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 
 _HOURLY_VARS = "weathercode,temperature_2m,windspeed_10m,winddirection_10m,precipitation"
+
+#: Kurzmarke der abgefragten Variablen im Cache-Dateinamen. Ändert sich
+#: `_HOURLY_VARS` (z. B. Niederschlag ergänzt), ändert sich die Marke — alte
+#: Cache-Dateien werden dadurch NICHT mehr getroffen und frisch nachgeholt.
+_VARS_TAG = hashlib.sha1(_HOURLY_VARS.encode("utf-8")).hexdigest()[:8]
 
 _RETRY_STATUS = (429, 500, 502, 503, 504)
 _RETRY_WAIT_S = 3.0
@@ -78,7 +84,10 @@ def fetch_weather(
     lat = round(latitude_deg, 1)
     lon = round(longitude_deg, 1)
     cache_dir = Path(cache_dir)
-    cache_file = cache_dir / f"weather_{lat:.1f}_{lon:.1f}_{start.isoformat()}_{end.isoformat()}.json"
+    cache_file = (
+        cache_dir
+        / f"weather_{_VARS_TAG}_{lat:.1f}_{lon:.1f}_{start.isoformat()}_{end.isoformat()}.json"
+    )
 
     if cache_file.exists():
         data = json.loads(cache_file.read_text(encoding="utf-8"))
