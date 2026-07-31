@@ -481,6 +481,13 @@ WEATHER_RAIN_MIN_MM = 0.5
 #: Windherkunft); nur der Gegenwind-Anteil (positiv) zählt. Startwert (§21).
 WEATHER_HEADWIND_MIN_MS = 3.0
 
+#: Ab wie vielen Stunden belegter Termine ein Tag als „keine Zeit zum Fahren"
+#: gilt (§9, Kalender-Anbindung). Ein Ganztags-Termin (der als „beschäftigt"
+#: markiert ist) sperrt den Tag ohnehin; für zeitlich begrenzte Termine ist erst
+#: ab spürbarer Blockade Schluss — ein 30-Minuten-Zahnarzt lässt eine Tour noch
+#: zu, ein voller Arbeitstag nicht. 3 h ist ein Startwert (§21), tunebar.
+CALENDAR_BUSY_MIN_HOURS = 3.0
+
 #: Kachel-Zoomstufe des Erkundungs-Feldrasters (§10.1, Squadrats-artig). Zoom 14
 #: ergibt bei mitteleuropäischer Breite ~1,5 km große Felder — groß genug, dass
 #: eine Tour eine befriedigende Spur aufdeckt, klein genug, dass es verdient

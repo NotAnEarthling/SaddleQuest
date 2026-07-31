@@ -37,6 +37,7 @@ export default function Einstellungen() {
 
       <AusruestungKarte onSaved={refresh} onReload={reload} />
       <VerfuegbarkeitKarte />
+      <KalenderKarte />
       <EinstufungKarte onReload={reload} />
       <KontoKarte email={user.email ?? null} username={user.username ?? null} onReload={reload} />
       <DarstellungKarte />
@@ -118,6 +119,102 @@ function VerfuegbarkeitKarte() {
       >
         {busy ? "Speichere…" : "Verfügbarkeit speichern"}
       </button>
+    </section>
+  );
+}
+
+// --- Kalender: ICS-Feed für die Termin-Verfügbarkeit (§9) -----------------------
+//
+// Ergänzt die Wochentags-Verfügbarkeit um echte Termine: Tage mit belegten
+// Kalendereinträgen fallen aus dem „bester Fahrtag"-Vorschlag. Verbunden wird
+// über die read-only ICS-Adresse (Google/Apple/Nextcloud geben sie pro Kalender
+// aus) — kein OAuth, kein Schreibzugriff. Die Adresse selbst zeigt der Server
+// nie wieder her; hier ist nur der Verbunden-Zustand sichtbar.
+
+function KalenderKarte() {
+  const { status, refresh } = useDash();
+  const connected = status?.calendar_connected ?? false;
+  const [url, setUrl] = useState("");
+  const [meldung, setMeldung] = useState<Meldung | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function connect() {
+    setBusy(true);
+    setMeldung(null);
+    try {
+      await api.connectCalendar(url.trim());
+      await refresh();
+      setUrl("");
+      setMeldung({ ton: "ok", text: "Kalender verbunden." });
+    } catch (err) {
+      setMeldung({ ton: "fehler", text: fehlerText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    setBusy(true);
+    setMeldung(null);
+    try {
+      await api.disconnectCalendar();
+      await refresh();
+      setMeldung({ ton: "ok", text: "Kalender getrennt." });
+    } catch (err) {
+      setMeldung({ ton: "fehler", text: fehlerText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card sq-settings">
+      <h2>📅 Kalender</h2>
+      <p className="reason">
+        Verbinde einen Kalender über seine private ICS-Adresse — Tage mit Terminen fallen dann aus
+        dem „bester Fahrtag"-Vorschlag. Nur-Lese-Zugriff, kein Schreiben. Die Adresse findest du in
+        deinem Kalender unter „Freigeben/Exportieren → geheime Adresse im iCal-Format" (Google) bzw.
+        „Öffentlicher Kalender → webcal-Link" (Apple/Nextcloud).
+      </p>
+      {connected ? (
+        <>
+          <p className="sq-ok">✓ Ein Kalender ist verbunden.</p>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ alignSelf: "flex-start" }}
+            disabled={busy}
+            onClick={() => void disconnect()}
+          >
+            {busy ? "Trenne…" : "Kalender trennen"}
+          </button>
+        </>
+      ) : (
+        <>
+          <label>
+            <span className="sq-label">ICS-Adresse (privat/geheim)</span>
+            <input
+              className="sq-input"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              placeholder="https://…/basic.ics  oder  webcal://…"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ alignSelf: "flex-start" }}
+            disabled={busy || url.trim().length === 0}
+            onClick={() => void connect()}
+          >
+            {busy ? "Prüfe…" : "Kalender verbinden"}
+          </button>
+        </>
+      )}
+      {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
     </section>
   );
 }

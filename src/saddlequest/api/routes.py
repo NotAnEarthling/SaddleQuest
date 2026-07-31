@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from ..adapters.calendar import CalendarError
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_in_bbox
 from ..core.constants import AREA_TILE_ZOOM
@@ -32,6 +33,8 @@ from .schemas import (
     AreasOut,
     AvailabilityIn,
     AvailabilityOut,
+    CalendarIn,
+    CalendarOut,
     DiscoveryResultOut,
     EmailChangeIn,
     FocusIn,
@@ -307,6 +310,35 @@ def set_availability(
     user.availability = [bool(x) for x in payload.days]
     session.commit()
     return {"days": user.availability}
+
+
+@router.put("/me/calendar", response_model=CalendarOut)
+def connect_calendar(
+    payload: CalendarIn,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Kalender per ICS-Adresse verbinden (§9). Die Adresse wird sofort geprüft
+    (abrufbar + lesbar), damit „verbunden" ehrlich ist; ein Fehler kommt als 400
+    mit Klartext zurück. Die geheime URL selbst gibt der Server nie wieder her."""
+    try:
+        services.connect_calendar(
+            session, user, payload.ics_url, request.app.state.osm_cache_dir
+        )
+    except CalendarError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    return {"connected": True}
+
+
+@router.delete("/me/calendar", response_model=CalendarOut)
+def disconnect_calendar(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Kalender trennen (§9) — die Empfehlung ignoriert Termine wieder."""
+    services.disconnect_calendar(session, user)
+    return {"connected": False}
 
 
 @router.patch("/me/profile", response_model=UserOut)

@@ -1649,3 +1649,100 @@ def test_availability_falsche_laenge_422(client):
 
 def test_availability_verlangt_anmeldung(client):
     assert client.put("/me/availability", json={"days": [True] * 7}).status_code == 401
+
+
+# --- Kalender-Anbindung (§9) ------------------------------------------------
+
+_ICS_BUSY_2 = (
+    "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//test//EN\n"
+    "BEGIN:VEVENT\nDTSTART;VALUE=DATE:20260702\nDTEND;VALUE=DATE:20260703\n"
+    "SUMMARY:Ganztags\nEND:VEVENT\nEND:VCALENDAR\n"
+)
+
+
+def test_calendar_default_nicht_verbunden(client):
+    _register(client)
+    assert client.get("/me/status").json()["calendar_connected"] is False
+
+
+def test_calendar_verbinden_und_trennen(client, monkeypatch):
+    monkeypatch.setattr(services, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
+    _register(client)
+    r = client.put("/me/calendar", json={"ics_url": "https://cal.example.com/x.ics"})
+    assert r.status_code == 200, r.text
+    assert r.json()["connected"] is True
+    assert client.get("/me/status").json()["calendar_connected"] is True
+    # Die geheime URL selbst taucht nirgends im Status auf.
+    assert "cal.example.com" not in client.get("/me/status").text
+
+    d = client.delete("/me/calendar")
+    assert d.status_code == 200 and d.json()["connected"] is False
+    assert client.get("/me/status").json()["calendar_connected"] is False
+
+
+def test_calendar_ungueltige_url_422(client):
+    _register(client)
+    assert client.put("/me/calendar", json={"ics_url": "ftp://example.com/x"}).status_code == 422
+
+
+def test_calendar_webcal_wird_akzeptiert(client, monkeypatch):
+    monkeypatch.setattr(services, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
+    _register(client)
+    r = client.put("/me/calendar", json={"ics_url": "webcal://cal.example.com/x.ics"})
+    assert r.status_code == 200, r.text
+
+
+def test_calendar_unerreichbar_ist_400(client, monkeypatch):
+    from saddlequest.adapters.calendar import CalendarError
+
+    def _boom(*a, **k):
+        raise CalendarError("Feed nicht erreichbar: nope")
+
+    monkeypatch.setattr(services, "fetch_ics", _boom)
+    _register(client)
+    r = client.put("/me/calendar", json={"ics_url": "https://cal.example.com/x.ics"})
+    assert r.status_code == 400
+    assert "erreichbar" in r.json()["detail"]
+
+
+def test_calendar_belegter_tag_faellt_in_der_vorhersage_auf(client, monkeypatch):
+    from datetime import date as _d
+
+    from saddlequest.core.weather import DailyForecast
+
+    monkeypatch.setattr(
+        services,
+        "fetch_forecast",
+        lambda *a, **k: [
+            DailyForecast(_d(2026, 7, 1), 1, 22.0, 12.0, 0.0, 3.0),
+            DailyForecast(_d(2026, 7, 2), 1, 22.0, 12.0, 0.0, 3.0),
+        ],
+    )
+    monkeypatch.setattr(services, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
+    user = _create_user(client)
+    assert _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).status_code == 201
+    client.put("/me/calendar", json={"ics_url": "https://cal.example.com/x.ics"})
+
+    data = client.get("/me/weather/forecast", params={"days": 2}).json()
+    assert data[0]["calendar_busy"] is False
+    assert data[1]["calendar_busy"] is True
+
+
+def test_calendar_ohne_verbindung_ist_nie_busy(client, monkeypatch):
+    from datetime import date as _d
+
+    from saddlequest.core.weather import DailyForecast
+
+    monkeypatch.setattr(
+        services,
+        "fetch_forecast",
+        lambda *a, **k: [DailyForecast(_d(2026, 7, 2), 1, 22.0, 12.0, 0.0, 3.0)],
+    )
+    user = _create_user(client)
+    assert _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).status_code == 201
+    assert client.get("/me/weather/forecast").json()[0]["calendar_busy"] is False
+
+
+def test_calendar_verlangt_anmeldung(client):
+    assert client.put("/me/calendar", json={"ics_url": "https://x/y.ics"}).status_code == 401
+    assert client.delete("/me/calendar").status_code == 401

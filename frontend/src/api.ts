@@ -162,6 +162,22 @@ export function setAvailability(days: boolean[]): Promise<{ days: boolean[] }> {
   });
 }
 
+// Kalender per ICS-Adresse verbinden (§9). Der Server prüft die Adresse sofort
+// (abrufbar + lesbar); bei Fehler wirft request() mit dem Klartext des Servers.
+// Die geheime URL selbst bekommt der Client danach nie wieder zu sehen.
+export function connectCalendar(ics_url: string): Promise<{ connected: boolean }> {
+  return request<{ connected: boolean }>("/me/calendar", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ics_url }),
+  });
+}
+
+// Kalender trennen (§9): die Empfehlung ignoriert Termine danach wieder.
+export function disconnectCalendar(): Promise<{ connected: boolean }> {
+  return request<{ connected: boolean }>("/me/calendar", { method: "DELETE" });
+}
+
 export function setFocus(focus: string | null): Promise<User> {
   return request<User>("/me/focus", {
     method: "PATCH",

@@ -377,6 +377,9 @@ class StatusOut(BaseModel):
     #: Wöchentliche Verfügbarkeit (§9): 7 Flags Mo…So. Immer voll besetzt —
     #: „nicht gesetzt" liefert der Server als „jeden Tag frei" ([true]*7).
     availability: list[bool]
+    #: Ob eine Kalender-ICS-Adresse hinterlegt ist (§9). Nur der Zustand — die
+    #: geheime URL selbst gibt der Server nie zurück.
+    calendar_connected: bool
 
 
 class AvailabilityIn(BaseModel):
@@ -394,6 +397,31 @@ class AvailabilityIn(BaseModel):
 
 class AvailabilityOut(BaseModel):
     days: list[bool]
+
+
+class CalendarIn(BaseModel):
+    """Kalender verbinden (§9): die read-only ICS-Adresse eines Kalenders."""
+
+    ics_url: str
+
+    @field_validator("ics_url")
+    @classmethod
+    def _http_url(cls, value: str) -> str:
+        v = value.strip()
+        # webcal:// ist verbreitet (Apple) — es ist http(s) im Tarnmantel.
+        if v.startswith("webcal://"):
+            v = "https://" + v[len("webcal://") :]
+        if not (v.startswith("http://") or v.startswith("https://")):
+            raise ValueError("Bitte eine http(s)- oder webcal-Adresse angeben.")
+        if len(v) > 2048:
+            raise ValueError("Adresse ist zu lang.")
+        return v
+
+
+class CalendarOut(BaseModel):
+    """Nur der Verbunden-Zustand — nie die (geheime) URL selbst."""
+
+    connected: bool
 
 
 class PoiOut(BaseModel):
@@ -473,6 +501,9 @@ class ForecastDayOut(BaseModel):
     wind_max_ms: float | None
     score: int
     rating: str
+    #: An diesem Tag sperren Kalender-Termine das Fahren (§9). False, wenn kein
+    #: Kalender verbunden ist oder der Tag frei ist.
+    calendar_busy: bool = False
 
 
 class DiscoveryResultOut(BaseModel):

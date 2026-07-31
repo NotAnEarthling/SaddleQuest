@@ -48,7 +48,9 @@ export default function Quests() {
   // aber nur an Tagen, an denen der Nutzer laut Verfügbarkeit auch fahren kann.
   // Sind alle freien Tage schlecht (oder ist gar kein Tag frei), fällt der
   // Vorschlag auf die volle Woche zurück, statt gar nichts anzuzeigen.
-  const freieTage = forecast.filter((day) => isAvailable(day.date, availability));
+  const freieTage = forecast.filter(
+    (day) => isAvailable(day.date, availability) && !day.calendar_busy,
+  );
   const kandidaten = freieTage.length ? freieTage : forecast;
   const bestDay = kandidaten.length
     ? kandidaten.reduce((best, day) => (day.score > best.score ? day : best))

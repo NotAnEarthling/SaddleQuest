@@ -15,6 +15,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
+from ..adapters.calendar import CalendarError, busy_days_from_ics, fetch_ics
 from ..adapters.overpass import fetch_pois, fetch_ways
 from ..adapters.weather import fetch_forecast, fetch_weather
 from ..core.activity import is_ebike_sport, non_cycling_reason
@@ -585,6 +586,7 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         ),
         "terrain_sample_size": terrain.sample_size,
         "availability": availability_of(user),
+        "calendar_connected": bool(user.calendar_ics_url),
     }
 
     # Die gemessene Schwelle ist ab der ersten Fahrt ehrlich zeigbar — sie ist
@@ -1132,12 +1134,53 @@ def _last_ride_location(rides: Sequence[RideRow]) -> tuple[float, float] | None:
     return None
 
 
+def calendar_busy_days(
+    user: UserRow, cache_dir: Path, start: date, end: date
+) -> set[date]:
+    """Belegte Tage aus dem verbundenen Kalender (§9), best-effort.
+
+    Kein Kalender hinterlegt oder Feed gerade nicht abrufbar → leere Menge: die
+    Empfehlung fällt dann still auf reines Wetter + Wochentags-Verfügbarkeit
+    zurück, statt zu scheitern.
+    """
+    url = user.calendar_ics_url
+    if not url:
+        return set()
+    try:
+        ics = fetch_ics(url, cache_dir)
+        return busy_days_from_ics(ics, start, end)
+    except (CalendarError, OSError, ValueError) as exc:
+        logger.warning("Kalender übersprungen (%s): %s", type(exc).__name__, exc)
+        return set()
+
+
+def connect_calendar(session, user: UserRow, url: str, cache_dir: Path) -> None:
+    """ICS-Adresse prüfen und verbinden (§9).
+
+    Wird die Adresse angenommen, muss sie *jetzt* abrufbar und lesbar sein — so
+    bekommt der Nutzer sofort „verbunden" oder einen klaren Fehler, statt später
+    still zu scheitern. Wirft CalendarError bei unsicherer/unerreichbarer URL.
+    """
+    ics = fetch_ics(url, cache_dir)  # wirft CalendarError; prüft auch die URL (SSRF)
+    today = date.today()
+    busy_days_from_ics(ics, today, today + timedelta(days=14))  # muss parsebar sein
+    user.calendar_ics_url = url
+    session.commit()
+
+
+def disconnect_calendar(session, user: UserRow) -> None:
+    """Kalender trennen (§9): Adresse löschen, Empfehlung ignoriert Termine wieder."""
+    user.calendar_ics_url = None
+    session.commit()
+
+
 def weather_forecast(session, user: UserRow, cache_dir: Path, days: int = 7) -> list[dict]:
     """Radwetter der nächsten Tage am Fahrgebiet (§9/§11) — gute/schlechte Tage.
 
     Ort = Start der jüngsten Fahrt mit Track (kein Standort-Dialog nötig). Ohne
     solche Fahrt gibt es (noch) kein Fahrgebiet → leere Liste. Best-effort: ein
-    Netzfehler liefert leer, statt die Seite zu sprengen.
+    Netzfehler liefert leer, statt die Seite zu sprengen. Ist ein Kalender
+    verbunden, markiert `calendar_busy` die durch Termine belegten Tage.
     """
     location = _last_ride_location(list(user.rides))
     if location is None:
@@ -1147,6 +1190,10 @@ def weather_forecast(session, user: UserRow, cache_dir: Path, days: int = 7) -> 
     except (OSError, ValueError) as exc:
         logger.warning("Vorhersage übersprungen (%s): %s", type(exc).__name__, exc)
         return []
+    if forecasts:
+        busy = calendar_busy_days(user, cache_dir, forecasts[0].day, forecasts[-1].day)
+    else:
+        busy = set()
     result: list[dict] = []
     for fc in forecasts:
         r = rideability(fc)
@@ -1160,6 +1207,7 @@ def weather_forecast(session, user: UserRow, cache_dir: Path, days: int = 7) -> 
                 "wind_max_ms": fc.windspeed_max_ms,
                 "score": r.score,
                 "rating": r.rating,
+                "calendar_busy": fc.day in busy,
             }
         )
     return result

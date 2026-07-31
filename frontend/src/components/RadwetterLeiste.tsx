@@ -82,7 +82,11 @@ export default function RadwetterLeiste({
         {fetched.map((day, index) => {
           const r = RATING[day.rating] ?? RATING.ok;
           const best = highlightDate === day.date;
-          const frei = isAvailable(day.date, availability);
+          const wochentagFrei = isAvailable(day.date, availability);
+          const frei = wochentagFrei && !day.calendar_busy;
+          const grund = day.calendar_busy
+            ? "an diesem Tag hast du Termine"
+            : "an diesem Tag kannst du nicht";
           return (
             <div
               key={day.date}
@@ -90,7 +94,7 @@ export default function RadwetterLeiste({
               title={
                 frei
                   ? `${r.label} · Fahrbarkeit ${day.score}/100`
-                  : `${r.label} · Fahrbarkeit ${day.score}/100 · an diesem Tag kannst du nicht`
+                  : `${r.label} · Fahrbarkeit ${day.score}/100 · ${grund}`
               }
             >
               <div className="sq-radwetter-wd">{dayLabel(day.date, index)}</div>
@@ -98,7 +102,9 @@ export default function RadwetterLeiste({
               <div className="sq-radwetter-temp">
                 {day.temp_max_c !== null ? `${Math.round(day.temp_max_c)}°` : "–"}
               </div>
-              <div className="sq-radwetter-sub">{subLine(day)}</div>
+              <div className="sq-radwetter-sub">
+                {day.calendar_busy ? "📅 Termin" : subLine(day)}
+              </div>
               {best && <div className="sq-radwetter-star">★</div>}
             </div>
           );

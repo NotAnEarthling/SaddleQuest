@@ -61,6 +61,11 @@ class User(Base):
     #: Nutzer fahren kann. Lenkt die „bester Fahrtag"-Empfehlung (nur freie Tage).
     #: Leer = nicht gesetzt → gilt als „jeden Tag frei" (kein Eingriff).
     availability: Mapped[list] = mapped_column(JSON, default=list)
+    #: „Geheime" ICS-Feed-URL eines Kalenders (§9, Kalender-Anbindung). Tage mit
+    #: belegten Terminen fallen aus der „bester Fahrtag"-Empfehlung. NULL = nicht
+    #: verbunden. Read-only-Adresse (kein OAuth); wird nie an den Client zurück-
+    #: gegeben, nur der Verbunden-Zustand.
+    calendar_ics_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
 
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
