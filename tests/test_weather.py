@@ -45,13 +45,13 @@ def test_bearing_nord_und_ost():
 # --- classify_weather ---------------------------------------------------------
 
 
-def _hourly(code=61, temp=8.0, windspeed=None, winddir=None):
-    return {H.replace(tzinfo=None): HourWeather(code, temp, windspeed, winddir)}
+def _hourly(code=61, temp=8.0, windspeed=None, winddir=None, precip=1.0):
+    return {H.replace(tzinfo=None): HourWeather(code, temp, windspeed, winddir, precip)}
 
 
 def test_regen_faehrt_in_die_regen_meter():
     points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]  # ~111 m nach Norden
-    res = classify_weather(points, _hourly(code=63))  # Regen
+    res = classify_weather(points, _hourly(code=63, precip=1.0))  # echter Regen
     assert res.rain_m == pytest.approx(111.0, abs=3.0)
     assert res.snow_m == 0.0
     assert res.clear_m == 0.0
@@ -61,8 +61,17 @@ def test_regen_faehrt_in_die_regen_meter():
 
 def test_schnee_und_klar():
     points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]
-    assert classify_weather(points, _hourly(code=75)).snow_m > 0
-    assert classify_weather(points, _hourly(code=0)).clear_m > 0
+    assert classify_weather(points, _hourly(code=75, precip=1.0)).snow_m > 0
+    assert classify_weather(points, _hourly(code=0, precip=0.0)).clear_m > 0
+
+
+def test_regencode_ohne_niederschlag_ist_bewoelkt():
+    # ERA5-Modellniesel: Regen-Code, aber (fast) kein Niederschlag → NICHT Regen,
+    # sondern bewölkt-trocken. Genau der Fall, der 64 „Regen"-km erzeugt hatte.
+    points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]
+    res = classify_weather(points, _hourly(code=61, precip=0.1))  # unter Schwelle 0,5
+    assert res.rain_m == 0.0
+    assert res.cloud_m > 0
 
 
 def test_gegenwind_zaehlt_nur_gegen_die_fahrtrichtung():
@@ -101,6 +110,7 @@ _OPEN_METEO_FIXTURE = {
         "temperature_2m": [17.2, 15.8, 16.0],
         "windspeed_10m": [4.1, 5.5, 6.0],
         "winddirection_10m": [270, 200, 210],
+        "precipitation": [0.0, 1.2, 0.3],
     }
 }
 
@@ -113,6 +123,7 @@ def test_open_meteo_parsen():
     assert h14.temperature_c == 15.8
     assert h14.windspeed_ms == 5.5
     assert h14.winddirection_deg == 200
+    assert h14.precipitation_mm == 1.2
 
 
 def test_open_meteo_leer():

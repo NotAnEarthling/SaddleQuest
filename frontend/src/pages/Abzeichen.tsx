@@ -105,8 +105,8 @@ export default function Abzeichen() {
       setItems(await api.listAchievements());
       setMsg(
         res.updated > 0
-          ? `Wetter für ${res.updated} Fahrt(en) ergänzt${res.skipped ? ` · ${res.skipped} ohne Track übersprungen` : ""}.`
-          : "Nichts nachzuladen — alle Fahrten haben schon Wetter oder keinen gespeicherten Track.",
+          ? `Wetter für ${res.updated} Fahrt(en) neu berechnet${res.skipped ? ` · ${res.skipped} ohne Track übersprungen` : ""}.`
+          : "Keine Fahrten mit gespeichertem Track gefunden.",
       );
     } catch (err) {
       setMsg(err instanceof Error ? err.message : String(err));
@@ -141,7 +141,7 @@ export default function Abzeichen() {
         </div>
         <div className="sq-discover-bar">
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void runBackfill()}>
-            {busy ? "Lade Wetter…" : "☁️ Wetter für alte Fahrten nachladen"}
+            {busy ? "Berechne Wetter…" : "☁️ Wetter für alle Fahrten neu berechnen"}
           </button>
           {msg && <span style={{ color: "var(--muted)", fontSize: 13 }}>{msg}</span>}
         </div>

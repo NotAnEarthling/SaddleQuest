@@ -1059,19 +1059,21 @@ def user_achievements(session, user: UserRow) -> list[dict]:
 
 
 def backfill_weather(session, user: UserRow, cache_dir: Path) -> dict:
-    """Wetter für bestehende Fahrten MIT gespeichertem Track nachladen (§11).
+    """Wetter für bestehende Fahrten MIT gespeichertem Track (neu) berechnen (§11).
 
-    Rückwirkend für die Wetter-Achievements: Fahrten ohne Wetter, aber mit Track,
-    bekommen aus dem Track (Zeit + Ort) ihr historisches Wetter. Bestandsfahrten
-    ohne Track lassen sich nicht nachbessern und werden übersprungen. Best-effort:
-    ein Netzfehler bei einer Fahrt überspringt nur diese.
+    Rückwirkend für die Wetter-Achievements: aus dem Track (Zeit + Ort) das
+    historische Wetter holen und einordnen — auch für Fahrten, die schon Wetter
+    tragen (damit Verbesserungen an der Einordnung greifen). Bestandsfahrten ohne
+    Track lassen sich nicht nachbessern und werden übersprungen. Best-effort: ein
+    Netzfehler bei einer Fahrt überspringt nur diese (ihr altes Wetter bleibt).
     """
     updated = 0
     skipped = 0
     for ride in user.rides:
-        if ride.weather:  # schon Wetter → nichts zu tun
-            skipped += 1
-            continue
+        # Bewusst KEIN „hat schon Wetter"-Überspringen: der Knopf berechnet neu,
+        # damit Verbesserungen an der Einordnung (z. B. Niederschlags-Schwelle)
+        # auch auf bereits verbuchte Fahrten wirken. Der Wetter-Abruf ist
+        # platten-gecacht, ein erneuter Lauf kostet also kaum etwas.
         data = ride.track.data if ride.track is not None else None
         lats = (data or {}).get("lat") or []
         lons = (data or {}).get("lon") or []

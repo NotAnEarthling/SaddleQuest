@@ -468,6 +468,13 @@ POI_DISCOVERY_RADIUS_M = 50.0
 #: Fix" statt einer erschlichenen Entdeckung. Startwert (§21).
 POI_MAX_ACCURACY_M = 50.0
 
+#: Mindest-Niederschlag [mm/h], ab dem eine Stunde als „Regen"/„Schnee" zählt
+#: (Achievements). Nötig, weil das ERA5-Archiv schon bei feinstem Modell-Niesel
+#: einen Regen-Code vergibt — real oft kein Tropfen. Erst ab spürbarem
+#: Niederschlag zählt es; darunter gilt die Stunde als (bewölkt) trocken.
+#: 0,5 mm/h ≈ leichter, aber echter Regen. Startwert (§21).
+WEATHER_RAIN_MIN_MM = 0.5
+
 #: Mindest-Gegenwindkomponente [m/s], ab der ein Streckenabschnitt als „gegen den
 #: Wind" zählt (Achievements). ~3 m/s (≈11 km/h) — spürbarer Widerstand, nicht
 #: schon jedes Lüftchen. Die Komponente ist windspeed·cos(Fahrtrichtung −

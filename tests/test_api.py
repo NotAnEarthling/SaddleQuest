@@ -1498,7 +1498,7 @@ def test_upload_holt_wetter_wenn_aktiviert(client, app, monkeypatch):
     monkeypatch.setattr(
         services,
         "fetch_weather",
-        lambda *a, **k: {_dt(2026, 7, 1, 10, 0): HourWeather(63, 9.0, 4.0, 200.0)},
+        lambda *a, **k: {_dt(2026, 7, 1, 10, 0): HourWeather(63, 9.0, 4.0, 200.0, 1.5)},
     )
     user = _create_user(client)
     resp = client.post(
@@ -1576,8 +1576,11 @@ def test_wetter_backfill_fuellt_alte_fahrten(client, app, monkeypatch):
     after = {a["id"]: a for a in client.get("/me/achievements").json()}
     assert after["sun"]["value"] > 0  # Sonnenanbeter zaehlt jetzt
 
-    # Zweiter Lauf: nichts mehr nachzuladen (idempotent).
-    assert client.post("/me/achievements/backfill-weather").json()["updated"] == 0
+    # Zweiter Lauf berechnet neu (kein Ueberspringen), Ergebnis bleibt stabil.
+    again = client.post("/me/achievements/backfill-weather")
+    assert again.status_code == 200
+    after2 = {a["id"]: a for a in client.get("/me/achievements").json()}
+    assert after2["sun"]["value"] == after["sun"]["value"]
 
 
 def test_backfill_verlangt_anmeldung(client):

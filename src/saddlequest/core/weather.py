@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from .constants import WEATHER_HEADWIND_MIN_MS
+from .constants import WEATHER_HEADWIND_MIN_MS, WEATHER_RAIN_MIN_MM
 from .models import TrackPoint
 from .physics import haversine_m
 
@@ -36,6 +36,7 @@ class HourWeather:
     temperature_c: float | None
     windspeed_ms: float | None
     winddirection_deg: float | None  # Richtung, aus der der Wind kommt (meteorologisch)
+    precipitation_mm: float | None = None  # Niederschlag der Stunde [mm]
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,12 +84,18 @@ def classify_weather(
     hourly: Mapping[datetime, HourWeather],
     *,
     headwind_min_ms: float = WEATHER_HEADWIND_MIN_MS,
+    rain_min_mm: float = WEATHER_RAIN_MIN_MM,
 ) -> RideWeather:
     """Track + Stundenwetter → Meter je Bedingung, Gegenwind-Meter, Temperaturspanne.
 
     `hourly` bildet die volle Stunde (naives UTC) auf das Wetter ab. Abschnitte,
     für die keine Wetterstunde vorliegt, zählen nur zur Strecke, nicht zu einer
     Bedingung — nichts wird erfunden (§3).
+
+    Regen/Schnee zählen nur bei SPÜRBAREM Niederschlag (≥ `rain_min_mm`), nicht
+    schon beim bloßen Regen-Code: Das ERA5-Archiv vergibt Regen-Codes bereits bei
+    feinstem Modell-Niesel, der real nicht fiel. Ohne echten Niederschlag gilt die
+    Stunde als klar (Code 0/1) oder sonst als bewölkt-trocken.
     """
     clear_m = rain_m = snow_m = cloud_m = headwind_m = 0.0
     temps: list[float] = []
@@ -103,14 +110,19 @@ def classify_weather(
         if seg_m <= 0.0:
             continue
 
-        category = category_of(hour.weather_code)
-        if category == "clear":
+        precip = hour.precipitation_mm or 0.0
+        code = hour.weather_code
+        if precip >= rain_min_mm:
+            # Spürbarer Niederschlag → Regen oder Schnee (Unterscheidung per Code).
+            if code in _SNOW_CODES:
+                snow_m += seg_m
+            else:
+                rain_m += seg_m
+        elif code in _CLEAR_CODES:
             clear_m += seg_m
-        elif category == "rain":
-            rain_m += seg_m
-        elif category == "snow":
-            snow_m += seg_m
         else:
+            # Auch ein Regen-/Niesel-Code OHNE echten Niederschlag zählt hier als
+            # bewölkt-trocken — sonst würde ERA5-Modellniesel als Regen erscheinen.
             cloud_m += seg_m
 
         if hour.temperature_c is not None:

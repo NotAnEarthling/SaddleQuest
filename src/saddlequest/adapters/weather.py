@@ -21,7 +21,7 @@ from ..core.weather import HourWeather
 
 DEFAULT_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 
-_HOURLY_VARS = "weathercode,temperature_2m,windspeed_10m,winddirection_10m"
+_HOURLY_VARS = "weathercode,temperature_2m,windspeed_10m,winddirection_10m,precipitation"
 
 _RETRY_STATUS = (429, 500, 502, 503, 504)
 _RETRY_WAIT_S = 3.0
@@ -40,6 +40,7 @@ def hourly_from_open_meteo_json(data: dict) -> dict[datetime, HourWeather]:
     temps = hourly.get("temperature_2m") or []
     winds = hourly.get("windspeed_10m") or []
     dirs = hourly.get("winddirection_10m") or []
+    precip = hourly.get("precipitation") or []
 
     result: dict[datetime, HourWeather] = {}
     for i, stamp in enumerate(times):
@@ -53,6 +54,7 @@ def hourly_from_open_meteo_json(data: dict) -> dict[datetime, HourWeather]:
             temperature_c=(temps[i] if i < len(temps) else None),
             windspeed_ms=(winds[i] if i < len(winds) else None),
             winddirection_deg=(dirs[i] if i < len(dirs) else None),
+            precipitation_mm=(precip[i] if i < len(precip) else None),
         )
     return result
 
