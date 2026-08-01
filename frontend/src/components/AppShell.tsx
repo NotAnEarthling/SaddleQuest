@@ -14,26 +14,27 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
+import { useT } from "../i18n";
 import ThemeToggle from "./ThemeToggle";
 
 interface NavItem {
   to: string;
-  label: string;
+  key: string; // i18n-Schlüssel unter nav.*
 }
 
 // Reihenfolge wie in der Sidebar der Entwuerfe. „Analyse" fuehrt auf die
 // Progression — das ist der Screen, der die Formkurve traegt.
 const NAV: NavItem[] = [
-  { to: "/dashboard", label: "Spiegel" },
-  { to: "/quests", label: "Quests" },
-  { to: "/kampagne", label: "Kampagne" },
-  { to: "/entdecken", label: "Entdecken" },
-  { to: "/abzeichen", label: "Abzeichen" },
-  { to: "/progression", label: "Analyse" },
-  { to: "/aufzeichnen", label: "Aufzeichnen" },
-  { to: "/rides", label: "Fahrten" },
-  { to: "/profil", label: "Profil" },
-  { to: "/einstellungen", label: "Einstellungen" },
+  { to: "/dashboard", key: "dashboard" },
+  { to: "/quests", key: "quests" },
+  { to: "/kampagne", key: "campaign" },
+  { to: "/entdecken", key: "explore" },
+  { to: "/abzeichen", key: "badges" },
+  { to: "/progression", key: "analysis" },
+  { to: "/aufzeichnen", key: "record" },
+  { to: "/rides", key: "rides" },
+  { to: "/profil", key: "profile" },
+  { to: "/einstellungen", key: "settings" },
 ];
 
 export default function AppShell() {
@@ -41,6 +42,7 @@ export default function AppShell() {
   const { logout } = useAuth();
   const { status } = useDash();
   const location = useLocation();
+  const t = useT();
   const [navOpen, setNavOpen] = useState(false);
 
   // Nach jedem Seitenwechsel das Overlay schliessen — sonst verdeckt es die
@@ -60,13 +62,13 @@ export default function AppShell() {
           to="/onboarding"
           className={({ isActive }) => `sq-nav-pill${isActive ? " active" : ""}`}
         >
-          Aufnahmeprüfung
+          {t("nav.onboarding")}
         </NavLink>
       )}
       {NAV.map((item) =>
         locked ? (
           <span key={item.to} className="sq-nav-pill locked" aria-disabled="true">
-            🔒 {item.label}
+            🔒 {t(`nav.${item.key}`)}
           </span>
         ) : (
           <NavLink
@@ -74,7 +76,7 @@ export default function AppShell() {
             to={item.to}
             className={({ isActive }) => `sq-nav-pill${isActive ? " active" : ""}`}
           >
-            {item.label}
+            {t(`nav.${item.key}`)}
           </NavLink>
         ),
       )}
@@ -90,13 +92,13 @@ export default function AppShell() {
           </span>
           <nav className="sq-nav">{links}</nav>
           <div className="sq-sidebar-foot">
-            {locked && <span>Nach der Prüfung schaltet sich dein ganzer Sattelhof frei.</span>}
+            {locked && <span>{t("nav.lockedHint")}</span>}
             <button type="button" className="btn btn-ghost" onClick={() => void logout()}>
-              Abmelden
+              {t("nav.logout")}
             </button>
             {/* Impressum muss von jeder Seite aus erreichbar sein. */}
             <NavLink to="/impressum" style={{ fontSize: 13 }}>
-              Impressum &amp; Datenschutz
+              {t("nav.imprint")}
             </NavLink>
           </div>
         </aside>
@@ -107,7 +109,7 @@ export default function AppShell() {
             <button
               type="button"
               className="sq-hamburger"
-              aria-label="Menü"
+              aria-label={t("nav.menu")}
               aria-expanded={navOpen}
               onClick={() => setNavOpen((open) => !open)}
             >
@@ -118,7 +120,7 @@ export default function AppShell() {
               <nav className="sq-navdrop" style={{ display: "flex" }}>
                 {links}
                 <button type="button" className="sq-nav-pill" onClick={() => void logout()}>
-                  Abmelden
+                  {t("nav.logout")}
                 </button>
               </nav>
             )}

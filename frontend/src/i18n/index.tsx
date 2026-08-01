@@ -1,0 +1,124 @@
+// Leichtgewichtiges i18n ohne Fremd-Bibliothek (§17: wenige Abhängigkeiten).
+//
+// Warum selbstgebaut statt react-i18next: Der Bedarf ist überschaubar (String-
+// Nachschlag + Interpolation), eine eigene ~50-Zeilen-Lösung spart eine
+// Abhängigkeit samt Bundle-Gewicht und läuft ohne Netz beim Build. Die
+// Architektur bleibt „Frontend übersetzt alles": das Backend liefert Schlüssel
+// und Zahlen, hier wird daraus Text — an EINER Stelle je Sprache.
+//
+// Neue Sprache hinzufügen = eine Datei unter locales/ anlegen und in DICTS +
+// LANGS eintragen. Fehlt ein Schlüssel, fällt t() auf Englisch, dann Deutsch
+// zurück — nie ein leerer Text.
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { de } from "./locales/de";
+import { en } from "./locales/en";
+
+export type Dict = Record<string, unknown>;
+
+//: Alle Sprachen mit gefüllter Übersetzungsdatei. Weitere folgen hier.
+const DICTS: Record<string, Dict> = { de, en };
+
+export interface LangMeta {
+  code: string;
+  label: string; // Eigenbezeichnung (in der jeweiligen Sprache)
+  flag: string;
+}
+
+//: Reihenfolge = Anzeige im Umschalter. Nur Sprachen mit vorhandener Datei.
+export const LANGS: LangMeta[] = [
+  { code: "de", label: "Deutsch", flag: "🇩🇪" },
+  { code: "en", label: "English", flag: "🇬🇧" },
+];
+
+const STORAGE_KEY = "sq_lang";
+const FALLBACK = "en";
+
+function detectLang(): string {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && DICTS[saved]) return saved;
+  } catch {
+    // localStorage gesperrt — dann eben Browsersprache.
+  }
+  const nav = (navigator.languages ?? [navigator.language]).map((l) => l.slice(0, 2).toLowerCase());
+  for (const code of nav) {
+    if (DICTS[code]) return code;
+  }
+  return FALLBACK;
+}
+
+/** Pfad-Nachschlag „a.b.c" in einem verschachtelten Wörterbuch. */
+function lookup(dict: Dict, key: string): string | undefined {
+  let cur: unknown = dict;
+  for (const part of key.split(".")) {
+    if (cur && typeof cur === "object" && part in (cur as Dict)) {
+      cur = (cur as Dict)[part];
+    } else {
+      return undefined;
+    }
+  }
+  return typeof cur === "string" ? cur : undefined;
+}
+
+function interpolate(text: string, params?: Record<string, string | number>): string {
+  if (!params) return text;
+  return text.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+    name in params ? String(params[name]) : `{{${name}}}`,
+  );
+}
+
+export type TFunc = (key: string, params?: Record<string, string | number>) => string;
+
+interface I18nValue {
+  lang: string;
+  setLang: (code: string) => void;
+  t: TFunc;
+}
+
+const I18nContext = createContext<I18nValue | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<string>(detectLang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const setLang = useCallback((code: string) => {
+    if (!DICTS[code]) return;
+    setLangState(code);
+    try {
+      localStorage.setItem(STORAGE_KEY, code);
+    } catch {
+      // nicht speicherbar — gilt dann nur für diese Sitzung.
+    }
+  }, []);
+
+  const t = useCallback<TFunc>(
+    (key, params) => {
+      const text =
+        lookup(DICTS[lang] ?? {}, key) ??
+        lookup(DICTS[FALLBACK], key) ??
+        lookup(de, key) ??
+        key; // letzter Ausweg: der Schlüssel selbst (fällt beim Testen auf)
+      return interpolate(text, params);
+    },
+    [lang],
+  );
+
+  const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n(): I18nValue {
+  const ctx = useContext(I18nContext);
+  if (!ctx) throw new Error("useI18n muss innerhalb von <I18nProvider> genutzt werden");
+  return ctx;
+}
+
+/** Kurzform, wenn nur die t-Funktion gebraucht wird. */
+export function useT(): TFunc {
+  return useI18n().t;
+}

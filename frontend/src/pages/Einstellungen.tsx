@@ -10,9 +10,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import * as api from "../api";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import ThemeToggle from "../components/ThemeToggle";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
+import { useT } from "../i18n";
 
 type Ton = "ok" | "fehler";
 interface Meldung {
@@ -24,17 +26,18 @@ export default function Einstellungen() {
   const user = useCurrentUser();
   const { reload, deleteAccount } = useAuth();
   const { refresh } = useDash();
+  const t = useT();
 
   return (
     <>
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Einstellungen</div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("settings.title")}</div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          Was du hier änderst, wirkt sich nur nach vorne aus — schon verbuchte Fahrten bleiben,
-          wie sie berechnet wurden.
+          {t("settings.subtitle")}
         </div>
       </div>
 
+      <SpracheKarte />
       <AusruestungKarte onSaved={refresh} onReload={reload} />
       <VerfuegbarkeitKarte />
       <KalenderKarte />
@@ -43,6 +46,19 @@ export default function Einstellungen() {
       <DarstellungKarte />
       <GefahrenzoneKarte onDelete={deleteAccount} />
     </>
+  );
+}
+
+// --- Sprache: App-Sprache wählen (i18n) -----------------------------------------
+
+function SpracheKarte() {
+  const t = useT();
+  return (
+    <section className="card sq-settings">
+      <h2>🌍 {t("language.title")}</h2>
+      <p className="reason">{t("language.hint")}</p>
+      <LanguageSwitcher />
+    </section>
   );
 }
 
@@ -488,12 +504,11 @@ function KontoKarte({
 // --- Darstellung: Hell/Dunkel ---------------------------------------------------
 
 function DarstellungKarte() {
+  const t = useT();
   return (
     <div className="card sq-settings">
-      <h2>🎨 Darstellung</h2>
-      <p className="reason">
-        Hell oder dunkel — die Wahl gilt für die ganze App und bleibt über den Neustart erhalten.
-      </p>
+      <h2>{t("settings.appearance.title")}</h2>
+      <p className="reason">{t("settings.appearance.reason")}</p>
       <div style={{ alignSelf: "flex-start" }}>
         <ThemeToggle />
       </div>

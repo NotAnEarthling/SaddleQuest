@@ -1544,6 +1544,31 @@ th {
   font-weight: 600;
 }
 
+/* — Sprach-Umschalter (i18n) — */
+.sq-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sq-lang {
+  padding: 8px 14px;
+  border: 1px solid var(--color-neutral-300);
+  border-radius: 999px;
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-700);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.sq-lang:hover {
+  border-color: var(--color-neutral-500);
+}
+.sq-lang.on {
+  background: var(--color-accent-2-700);
+  border-color: var(--color-accent-2-700);
+  color: #fff;
+}
+
 /* — Verfügbarkeit: sieben Wochentag-Umschalter (§9) — */
 .sq-weekdays {
   display: flex;

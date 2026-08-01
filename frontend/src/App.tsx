@@ -18,6 +18,7 @@ import AppShell from "./components/AppShell";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
+import { I18nProvider } from "./i18n";
 import Abzeichen from "./pages/Abzeichen";
 import Aufzeichnen from "./pages/Aufzeichnen";
 import Dashboard from "./pages/Dashboard";
@@ -35,8 +36,9 @@ import Rides from "./pages/Rides";
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
+    <I18nProvider>
+      <ThemeProvider>
+        <AuthProvider>
         <BrowserRouter>
           <Routes>
             <Route element={<PublicOnly />}>
@@ -71,8 +73,9 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
-      </AuthProvider>
-    </ThemeProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </I18nProvider>
   );
 }
 
