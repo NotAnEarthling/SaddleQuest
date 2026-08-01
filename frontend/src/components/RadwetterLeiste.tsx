@@ -3,25 +3,33 @@
 // Selbstladend, wenn keine `days` übergeben werden — so passt sie ohne Umbau in
 // jede Seite. Wer die Vorhersage schon hat (Quests-Seite, für den Quest-Tag-
 // Tipp), reicht sie als Prop herein und markiert per `highlightDate` den besten
-// Tag. Zeigt nichts, solange es kein Fahrgebiet gibt (keine Fahrt mit Track).
+// Tag. Alle sichtbaren Texte laufen über i18n (t()).
 
 import { useEffect, useState } from "react";
 import * as api from "../api";
+import { useT, type TFunc } from "../i18n";
 import type { ForecastDay } from "../types";
 
-export const RATING: Record<string, { emoji: string; label: string }> = {
-  good: { emoji: "🟢", label: "gut" },
-  ok: { emoji: "🟡", label: "okay" },
-  bad: { emoji: "🔴", label: "schlecht" },
+//: Emoji je Fahrbarkeits-Ampel; das Label kommt übersetzt aus t().
+export const RATING: Record<string, { emoji: string }> = {
+  good: { emoji: "🟢" },
+  ok: { emoji: "🟡" },
+  bad: { emoji: "🔴" },
 };
 
-const WEEKDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+/** Übersetztes Ampel-Label (gut/okay/schlecht). */
+export function ratingLabel(t: TFunc, rating: string): string {
+  return t(`weather.rating.${rating in RATING ? rating : "ok"}`);
+}
+
+//: getDay() 0=So … 6=Sa → i18n-Schlüssel unter common.weekdayShort.
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 /** „Heute"/„Morgen"/Wochentag zu einem ISO-Datum an Position `index` der Liste. */
-export function dayLabel(iso: string, index: number): string {
-  if (index === 0) return "Heute";
-  if (index === 1) return "Morgen";
-  return WEEKDAY[new Date(`${iso}T00:00:00`).getDay()];
+export function dayLabel(t: TFunc, iso: string, index: number): string {
+  if (index === 0) return t("weather.today");
+  if (index === 1) return t("weather.tomorrow");
+  return t(`common.weekdayShort.${WEEKDAY_KEYS[new Date(`${iso}T00:00:00`).getDay()]}`);
 }
 
 /** Index in die Verfügbarkeits-Flags (Mo…So) zu einem ISO-Datum. */
@@ -51,6 +59,7 @@ export default function RadwetterLeiste({
   // Wochentags-Flags Mo…So: an nicht-freien Tagen wird der Eintrag gedämpft.
   availability?: boolean[];
 } = {}) {
+  const t = useT();
   const [fetched, setFetched] = useState<ForecastDay[] | null>(daysProp ?? null);
 
   useEffect(() => {
@@ -73,9 +82,9 @@ export default function RadwetterLeiste({
   return (
     <div>
       <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-        Radwetter{" "}
+        {t("weather.title")}{" "}
         <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-          — die nächsten Tage in deinem Fahrgebiet
+          {t("weather.subtitle")}
         </span>
       </div>
       <div className="sq-radwetter">
@@ -84,26 +93,23 @@ export default function RadwetterLeiste({
           const best = highlightDate === day.date;
           const wochentagFrei = isAvailable(day.date, availability);
           const frei = wochentagFrei && !day.calendar_busy;
+          const base = t("weather.tooltip.base", { label: ratingLabel(t, day.rating), score: day.score });
           const grund = day.calendar_busy
-            ? "an diesem Tag hast du Termine"
-            : "an diesem Tag kannst du nicht";
+            ? t("weather.tooltip.busy")
+            : t("weather.tooltip.unavailable");
           return (
             <div
               key={day.date}
               className={`sq-radwetter-day${best ? " best" : ""}${frei ? "" : " off"}`}
-              title={
-                frei
-                  ? `${r.label} · Fahrbarkeit ${day.score}/100`
-                  : `${r.label} · Fahrbarkeit ${day.score}/100 · ${grund}`
-              }
+              title={frei ? base : `${base} · ${grund}`}
             >
-              <div className="sq-radwetter-wd">{dayLabel(day.date, index)}</div>
+              <div className="sq-radwetter-wd">{dayLabel(t, day.date, index)}</div>
               <div style={{ fontSize: 20, margin: "2px 0" }}>{r.emoji}</div>
               <div className="sq-radwetter-temp">
                 {day.temp_max_c !== null ? `${Math.round(day.temp_max_c)}°` : "–"}
               </div>
               <div className="sq-radwetter-sub">
-                {day.calendar_busy ? "📅 Termin" : subLine(day)}
+                {day.calendar_busy ? `📅 ${t("weather.appointment")}` : subLine(day)}
               </div>
               {best && <div className="sq-radwetter-star">★</div>}
             </div>

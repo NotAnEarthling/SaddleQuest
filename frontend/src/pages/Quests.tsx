@@ -20,11 +20,13 @@ import type { ActiveCampaign } from "../types";
 import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/RadwetterLeiste";
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { useDash } from "../hooks/useDash";
+import { useT, type TFunc } from "../i18n";
 import { QUEST_ICONS } from "../labels";
 import type { DailyQuest, ForecastDay, Quests as QuestsData } from "../types";
 
 export default function Quests() {
   const { quests: dashQuests, status } = useDash();
+  const t = useT();
   // Aktueller Standort: automatisch beim Laden (gecacht + GPS), damit Vorhersage
   // UND Quests immer am Ort hängen, an dem man gerade ist — nicht am Zuhause.
   const { coords, locating, denied, refresh } = useCurrentLocation();
@@ -65,7 +67,7 @@ export default function Quests() {
   }, [coords]);
 
   const quests = ortQuests ?? dashQuests;
-  if (!quests) return <p>Lade Quests…</p>;
+  if (!quests) return <p>{t("quests.loading")}</p>;
 
   const ctx = quests.context;
 
@@ -90,37 +92,34 @@ export default function Quests() {
   return (
     <>
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Deine Quests</div>
-        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          Getarnter Trainingsplan — angepasst an Revier, Form und Mana.
-        </div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("quests.title")}</div>
+        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>{t("quests.subtitle")}</div>
       </div>
 
       {quests.campaign && <KampagnenBand campaign={quests.campaign} />}
 
       <div className="sq-quest-context">
         <span className="sq-quest-context-info">
-          {geländeLabel(ctx.terrain)}
+          {geländeLabel(t, ctx.terrain)}
           {ctx.terrain && (
             <span className="sq-quest-context-src">
               {ctx.location_source === "gps"
-                ? " · aktueller Standort"
+                ? ` · ${t("quests.ctx.currentLocation")}`
                 : ctx.location_source === "last_ride"
-                  ? " · letzter Fahrort"
+                  ? ` · ${t("quests.ctx.lastRide")}`
                   : ""}
-              {ctx.windy ? " · windig 💨" : ""}
+              {ctx.windy ? ` · ${t("quests.ctx.windy")} 💨` : ""}
             </span>
           )}
         </span>
         <button type="button" className="btn btn-ghost" onClick={refresh} disabled={locating}>
-          {locating ? "Suche…" : "📍 Standort aktualisieren"}
+          {locating ? t("quests.ctx.locating") : `📍 ${t("quests.ctx.updateLocation")}`}
         </button>
       </div>
       {ortFehler && <p className="error">{ortFehler}</p>}
       {denied && (
         <p className="reason" style={{ marginTop: -4 }}>
-          Standort ist blockiert — Vorhersage und Quests hängen darum am letzten Fahrort. Zum
-          Freigeben: iPhone → Einstellungen → Safari → Standort → „Fragen".
+          {t("quests.ctx.deniedHint")}
         </p>
       )}
 
@@ -135,12 +134,12 @@ export default function Quests() {
             <p className="reason" style={{ marginTop: 8 }}>
               {(RATING[bestDay.rating] ?? RATING.ok).emoji}{" "}
               {nurUnfreieBrauchbar
-                ? `An deinen freien Tagen passt es diese Woche nicht — am ehesten ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100), falls du es einrichten kannst.`
+                ? t("quests.bestDay.noneFree", { day: dayLabel(t, bestDay.date, bestIndex), score: bestDay.score })
                 : bestDay.rating === "bad"
-                  ? `Deine freien Tage sind eher ungünstig — am ehesten ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`
+                  ? t("quests.bestDay.poor", { day: dayLabel(t, bestDay.date, bestIndex), score: bestDay.score })
                   : bestIndex === 0
-                    ? `Heute ist ein guter Tag für deine Quest (Fahrbarkeit ${bestDay.score}/100).`
-                    : `Bester Tag für deine Quest: ${dayLabel(bestDay.date, bestIndex)} (Fahrbarkeit ${bestDay.score}/100).`}
+                    ? t("quests.bestDay.today", { score: bestDay.score })
+                    : t("quests.bestDay.best", { day: dayLabel(t, bestDay.date, bestIndex), score: bestDay.score })}
             </p>
           )}
         </div>
@@ -155,7 +154,7 @@ export default function Quests() {
       {quests.weekly && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-            Diese Woche{" "}
+            {t("quests.week.title")}{" "}
             <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
               — {quests.weekly.title}
             </span>
@@ -165,15 +164,15 @@ export default function Quests() {
           </p>
           <div className="sq-quest-grid">
             <WochenKarte
-              titel="Ausfahrten"
-              text="Regelmäßig im Sattel — Konsistenz schlägt Einzelleistung."
+              titel={t("quests.week.rides")}
+              text={t("quests.week.ridesText")}
               done={quests.weekly.rides_done}
               target={quests.weekly.rides_target}
               farbe="var(--color-accent-2-500)"
             />
             <WochenKarte
-              titel="Bossfights"
-              text="Die harten Einheiten dieser Woche."
+              titel={t("quests.week.bosses")}
+              text={t("quests.week.bossesText")}
               done={quests.weekly.hard_rides_done}
               target={quests.weekly.hard_rides_target}
               farbe="var(--color-accent)"
@@ -185,9 +184,9 @@ export default function Quests() {
       {quests.exploration && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-            Erkundung{" "}
+            {t("quests.explore.title")}{" "}
             <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-              — läuft neben dem Training, nicht dagegen
+              {t("quests.explore.subtitle")}
             </span>
           </div>
           <div className="sq-questcard">
@@ -203,18 +202,21 @@ export default function Quests() {
                     : "var(--color-neutral-500)",
                 }}
               >
-                {quests.exploration.completed ? "✓ entdeckt" : "offen"}
+                {quests.exploration.completed ? `✓ ${t("quests.explore.found")}` : t("quests.explore.open")}
               </span>
             </div>
             <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 6 }}>
               {quests.exploration.quest.narrative}
             </div>
             <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 8 }}>
-              Bisher erkundet: <b>{quests.exploration.explored_cell_count}</b> Schotter-Felder
+              {t("quests.explore.discoveredSoFar")}{" "}
+              <b>{quests.exploration.explored_cell_count}</b> {t("quests.explore.gravelFields")}
               {quests.exploration.last_new_gravel_m !== null && (
                 <>
-                  {" · "}zuletzt{" "}
-                  <b>{Math.round(quests.exploration.last_new_gravel_m)} m</b> Neuland
+                  {" · "}
+                  {t("quests.explore.lastly")}{" "}
+                  <b>{Math.round(quests.exploration.last_new_gravel_m)} m</b>{" "}
+                  {t("quests.explore.newTerrain")}
                 </>
               )}
             </div>
@@ -224,7 +226,7 @@ export default function Quests() {
 
       <div className="sq-note">
         <div style={{ fontWeight: 700, fontSize: 15, color: "var(--color-accent-2-800)" }}>
-          ✦ Adaptiver Vorschlag
+          ✦ {t("quests.adaptiveHint")}
         </div>
         <div style={{ color: "var(--color-neutral-800)", fontSize: 14, marginTop: 6 }}>
           {quests.daily.reason}
@@ -232,8 +234,8 @@ export default function Quests() {
       </div>
 
       <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-600)" }}>
-        Eine Quest gilt als erledigt, sobald eine echte Fahrt sie erfüllt — lade sie unter{" "}
-        <Link to="/rides">Fahrten</Link> hoch. Abhaken kann man hier nichts.
+        {t("quests.footerBefore")} <Link to="/rides">{t("nav.rides")}</Link>{" "}
+        {t("quests.footerAfter")}
       </p>
     </>
   );
@@ -242,13 +244,18 @@ export default function Quests() {
 // Kurzband der aktiven Kampagne über den Tages-Quests: verweist mit einem
 // Fortschrittsbalken aufs aktuelle Kapitel (§10 Typ 3). Voll auf der Kampagnen-Seite.
 function KampagnenBand({ campaign }: { campaign: ActiveCampaign }) {
+  const t = useT();
   const pct = Math.round(campaign.fraction * 100);
   return (
     <Link to="/kampagne" className="sq-camp-band">
       <div className="sq-camp-band-head">
         <span>
-          🗺️ <b>{campaign.title}</b> · Kapitel {campaign.chapter_index + 1}/{campaign.chapter_count}:{" "}
-          {campaign.chapter_title}
+          🗺️ <b>{campaign.title}</b> ·{" "}
+          {t("quests.chapterLabel", {
+            index: campaign.chapter_index + 1,
+            count: campaign.chapter_count,
+          })}
+          : {campaign.chapter_title}
         </span>
         <span style={{ color: "var(--color-neutral-600)", fontSize: 13 }}>{pct} %</span>
       </div>
@@ -261,17 +268,18 @@ function KampagnenBand({ campaign }: { campaign: ActiveCampaign }) {
 
 // Gelände-Etikett für die Kontext-Leiste. null (unbekannt) → neutraler Hinweis,
 // statt etwas zu behaupten (§3).
-function geländeLabel(terrain: string | null): string {
-  if (terrain === "huegelig") return "🏔️ hügeliges Gelände";
-  if (terrain === "flach") return "🌾 flaches Gelände";
-  return "Gelände noch unbekannt";
+function geländeLabel(t: TFunc, terrain: string | null): string {
+  if (terrain === "huegelig") return `🏔️ ${t("quests.terrain.hilly")}`;
+  if (terrain === "flach") return `🌾 ${t("quests.terrain.flat")}`;
+  return t("quests.terrain.unknown");
 }
 
 function TagesQuest({ quest }: { quest: DailyQuest }) {
+  const t = useT();
   return (
     <div className="sq-quest-hero">
       <div style={{ maxWidth: 640 }}>
-        <span className="sq-quest-kicker">TAGES-QUEST</span>
+        <span className="sq-quest-kicker">{t("quests.dailyKicker")}</span>
         <div
           style={{
             fontFamily: "var(--font-heading)",
@@ -284,16 +292,16 @@ function TagesQuest({ quest }: { quest: DailyQuest }) {
         </div>
         <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>{quest.narrative}</div>
         <div className="sq-quest-meta">
-          {quest.duration_min !== null && <span>⏱️ ~{quest.duration_min} Min</span>}
+          {quest.duration_min !== null && (
+            <span>⏱️ {t("quests.minutes", { min: quest.duration_min })}</span>
+          )}
           {quest.intervals && (
-            <span>
-              🎯 {quest.intervals[0]}×{quest.intervals[1]} Min
-            </span>
+            <span>🎯 {t("quests.intervals", { count: quest.intervals[0], min: quest.intervals[1] })}</span>
           )}
         </div>
         <details style={{ marginTop: 10 }}>
           <summary style={{ cursor: "pointer", color: "var(--color-accent-700)", fontSize: 14 }}>
-            Was steckt dahinter?
+            {t("quests.whatBehind")}
           </summary>
           <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
             {quest.workout}
@@ -301,7 +309,7 @@ function TagesQuest({ quest }: { quest: DailyQuest }) {
         </details>
       </div>
       <Link className="btn btn-primary" to="/rides" style={{ whiteSpace: "nowrap" }}>
-        Fahrt hochladen
+        {t("quests.uploadRide")}
       </Link>
     </div>
   );
@@ -311,26 +319,28 @@ function TagesQuest({ quest }: { quest: DailyQuest }) {
 // Die Karte ist bewusst neutral gefaerbt und belohnt das Ausruhen, statt es als
 // Ausfall zu rahmen — Ruhetage sind Teil des Spiels, kein Streak-Bruch.
 function RuheGebot({ quest, mana }: { quest: DailyQuest; mana: number | null }) {
+  const t = useT();
   return (
     <div className="sq-quest-hero ruhe">
       <div style={{ maxWidth: 640 }}>
-        <span className="sq-quest-kicker ruhe">RUHE-GEBOT</span>
+        <span className="sq-quest-kicker ruhe">{t("quests.restKicker")}</span>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 24, marginTop: 10 }}>
           🛌️ {quest.title}
         </div>
         <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>
           {mana !== null && (
             <>
-              Dein Mana steht bei <b>{Math.round(mana * 100)} %</b> — zu wenig für harte
-              Intervalle.{" "}
+              {t("quests.manaLow", { pct: Math.round(mana * 100) })}{" "}
             </>
           )}
           {quest.narrative}
         </div>
         <div className="sq-quest-meta">
-          <span>🔒 Boss gesperrt</span>
-          {quest.duration_min !== null && <span>⏱️ ~{quest.duration_min} Min</span>}
-          <span>Nur leichte Fahrten</span>
+          <span>🔒 {t("quests.bossLocked")}</span>
+          {quest.duration_min !== null && (
+            <span>⏱️ {t("quests.minutes", { min: quest.duration_min })}</span>
+          )}
+          <span>{t("quests.lightOnly")}</span>
         </div>
         <div style={{ marginTop: 8, color: "var(--color-neutral-700)", fontSize: 14 }}>
           {quest.workout}
@@ -338,10 +348,10 @@ function RuheGebot({ quest, mana }: { quest: DailyQuest; mana: number | null }) 
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <Link className="btn btn-primary" to="/rides">
-          Ruhefahrt hochladen
+          {t("quests.uploadRest")}
         </Link>
         <span style={{ textAlign: "center", fontSize: 13, color: "var(--color-neutral-500)" }}>
-          oder heute ganz pausieren
+          {t("quests.orPause")}
         </span>
       </div>
     </div>
@@ -361,6 +371,7 @@ function WochenKarte({
   target: number;
   farbe: string;
 }) {
+  const t = useT();
   const fertig = target > 0 && done >= target;
   const prozent = target > 0 ? Math.min(100, (done / target) * 100) : 0;
   return (
@@ -373,7 +384,7 @@ function WochenKarte({
             color: fertig ? "var(--color-accent-2-700)" : "var(--color-neutral-500)",
           }}
         >
-          {fertig ? "✓ erledigt" : `${done} / ${target}`}
+          {fertig ? `✓ ${t("quests.week.done")}` : `${done} / ${target}`}
         </span>
       </div>
       <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 6 }}>{text}</div>
