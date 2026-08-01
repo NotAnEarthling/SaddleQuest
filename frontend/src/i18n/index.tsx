@@ -14,11 +14,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import { de } from "./locales/de";
 import { en } from "./locales/en";
+import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { ru } from "./locales/ru";
+import { tr } from "./locales/tr";
+import { uk } from "./locales/uk";
 
 export type Dict = Record<string, unknown>;
 
 //: Alle Sprachen mit gefüllter Übersetzungsdatei. Weitere folgen hier.
-const DICTS: Record<string, Dict> = { de, en };
+const DICTS: Record<string, Dict> = { de, en, es, fr, uk, ru, tr };
 
 export interface LangMeta {
   code: string;
@@ -30,6 +35,11 @@ export interface LangMeta {
 export const LANGS: LangMeta[] = [
   { code: "de", label: "Deutsch", flag: "🇩🇪" },
   { code: "en", label: "English", flag: "🇬🇧" },
+  { code: "es", label: "Español", flag: "🇪🇸" },
+  { code: "fr", label: "Français", flag: "🇫🇷" },
+  { code: "uk", label: "Українська", flag: "🇺🇦" },
+  { code: "ru", label: "Русский", flag: "🇷🇺" },
+  { code: "tr", label: "Türkçe", flag: "🇹🇷" },
 ];
 
 const STORAGE_KEY = "sq_lang";
