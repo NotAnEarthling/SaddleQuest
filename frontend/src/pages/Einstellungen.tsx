@@ -3,10 +3,7 @@
 // Bewusst in der bestehenden Bildsprache gebaut, nicht als eigener Design-
 // Entwurf: Die Seite ist Klempnerei (Formulare, ein Löschen-Knopf), und die
 // vorhandenen Bausteine (sq-input, sq-label, btn, Karten) tragen das ohne einen
-// weiteren Hin-und-Her-Schritt. Ein Redesign in Claude Design bleibt möglich.
-//
-// Vier Abschnitte: Ausrüstung, Einstufung, Konto, Darstellung. Der Fokus fehlt
-// hier absichtlich — er ist eine Spielentscheidung und sitzt im Spiegel richtig.
+// weiteren Hin-und-Her-Schritt. Alle sichtbaren Texte laufen über i18n (t()).
 
 import { useEffect, useState, type FormEvent } from "react";
 import * as api from "../api";
@@ -21,6 +18,8 @@ interface Meldung {
   ton: Ton;
   text: string;
 }
+
+const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 export default function Einstellungen() {
   const user = useCurrentUser();
@@ -63,15 +62,10 @@ function SpracheKarte() {
 }
 
 // --- Verfügbarkeit: welche Wochentage kann ich fahren? (§9) ---------------------
-//
-// Sieben Umschalter Mo…So. Das Backend hält die Flags am Nutzer; der „bester
-// Fahrtag"-Vorschlag (Quests) klammert dann die nicht-freien Tage aus. Ohne
-// Angabe gilt jeder Tag als frei (availability = [true × 7]).
-
-const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 function VerfuegbarkeitKarte() {
   const { status, refresh } = useDash();
+  const t = useT();
   const [days, setDays] = useState<boolean[]>(
     status?.availability?.length === 7
       ? status.availability
@@ -80,8 +74,6 @@ function VerfuegbarkeitKarte() {
   const [meldung, setMeldung] = useState<Meldung | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Wenn der Status (nach)lädt, die Umschalter mit den gespeicherten Flags
-  // synchronisieren — sonst stünde bis zum ersten Speichern „alles frei".
   useEffect(() => {
     if (status?.availability?.length === 7) setDays(status.availability);
   }, [status?.availability]);
@@ -97,7 +89,7 @@ function VerfuegbarkeitKarte() {
     try {
       await api.setAvailability(days);
       await refresh();
-      setMeldung({ ton: "ok", text: "Gespeichert." });
+      setMeldung({ ton: "ok", text: t("settings.saved") });
     } catch (err) {
       setMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {
@@ -107,21 +99,18 @@ function VerfuegbarkeitKarte() {
 
   return (
     <section className="card sq-settings">
-      <h2>🗓️ Verfügbarkeit</h2>
-      <p className="reason">
-        An welchen Wochentagen kannst du fahren? Der „bester Fahrtag"-Vorschlag in den Quests
-        berücksichtigt dann nur deine freien Tage.
-      </p>
+      <h2>🗓️ {t("settings.availability.title")}</h2>
+      <p className="reason">{t("settings.availability.reason")}</p>
       <div className="sq-weekdays">
-        {WOCHENTAGE.map((label, i) => (
+        {WEEKDAY_KEYS.map((key, i) => (
           <button
-            key={label}
+            key={key}
             type="button"
             className={`sq-weekday${days[i] ? " on" : ""}`}
             aria-pressed={days[i]}
             onClick={() => toggle(i)}
           >
-            {label}
+            {t(`common.weekdayShort.${key}`)}
           </button>
         ))}
       </div>
@@ -133,22 +122,17 @@ function VerfuegbarkeitKarte() {
         disabled={busy}
         onClick={() => void save()}
       >
-        {busy ? "Speichere…" : "Verfügbarkeit speichern"}
+        {busy ? t("common.saving") : t("settings.availability.submit")}
       </button>
     </section>
   );
 }
 
 // --- Kalender: ICS-Feed für die Termin-Verfügbarkeit (§9) -----------------------
-//
-// Ergänzt die Wochentags-Verfügbarkeit um echte Termine: Tage mit belegten
-// Kalendereinträgen fallen aus dem „bester Fahrtag"-Vorschlag. Verbunden wird
-// über die read-only ICS-Adresse (Google/Apple/Nextcloud geben sie pro Kalender
-// aus) — kein OAuth, kein Schreibzugriff. Die Adresse selbst zeigt der Server
-// nie wieder her; hier ist nur der Verbunden-Zustand sichtbar.
 
 function KalenderKarte() {
   const { status, refresh } = useDash();
+  const t = useT();
   const connected = status?.calendar_connected ?? false;
   const [url, setUrl] = useState("");
   const [meldung, setMeldung] = useState<Meldung | null>(null);
@@ -161,7 +145,7 @@ function KalenderKarte() {
       await api.connectCalendar(url.trim());
       await refresh();
       setUrl("");
-      setMeldung({ ton: "ok", text: "Kalender verbunden." });
+      setMeldung({ ton: "ok", text: t("settings.calendar.connectedMsg") });
     } catch (err) {
       setMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {
@@ -175,7 +159,7 @@ function KalenderKarte() {
     try {
       await api.disconnectCalendar();
       await refresh();
-      setMeldung({ ton: "ok", text: "Kalender getrennt." });
+      setMeldung({ ton: "ok", text: t("settings.calendar.disconnectedMsg") });
     } catch (err) {
       setMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {
@@ -185,16 +169,11 @@ function KalenderKarte() {
 
   return (
     <section className="card sq-settings">
-      <h2>📅 Kalender</h2>
-      <p className="reason">
-        Verbinde einen Kalender über seine private ICS-Adresse — Tage mit Terminen fallen dann aus
-        dem „bester Fahrtag"-Vorschlag. Nur-Lese-Zugriff, kein Schreiben. Die Adresse findest du in
-        deinem Kalender unter „Freigeben/Exportieren → geheime Adresse im iCal-Format" (Google) bzw.
-        „Öffentlicher Kalender → webcal-Link" (Apple/Nextcloud).
-      </p>
+      <h2>📅 {t("settings.calendar.title")}</h2>
+      <p className="reason">{t("settings.calendar.reason")}</p>
       {connected ? (
         <>
-          <p className="sq-ok">✓ Ein Kalender ist verbunden.</p>
+          <p className="sq-ok">✓ {t("settings.calendar.connected")}</p>
           <button
             type="button"
             className="btn btn-secondary"
@@ -202,19 +181,19 @@ function KalenderKarte() {
             disabled={busy}
             onClick={() => void disconnect()}
           >
-            {busy ? "Trenne…" : "Kalender trennen"}
+            {busy ? t("settings.calendar.disconnecting") : t("settings.calendar.disconnect")}
           </button>
         </>
       ) : (
         <>
           <label>
-            <span className="sq-label">ICS-Adresse (privat/geheim)</span>
+            <span className="sq-label">{t("settings.calendar.label")}</span>
             <input
               className="sq-input"
               type="url"
               inputMode="url"
               autoComplete="off"
-              placeholder="https://…/basic.ics  oder  webcal://…"
+              placeholder="https://…/basic.ics  ·  webcal://…"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />
@@ -226,7 +205,7 @@ function KalenderKarte() {
             disabled={busy || url.trim().length === 0}
             onClick={() => void connect()}
           >
-            {busy ? "Prüfe…" : "Kalender verbinden"}
+            {busy ? t("settings.calendar.checking") : t("settings.calendar.connect")}
           </button>
         </>
       )}
@@ -245,6 +224,7 @@ function AusruestungKarte({
   onReload: () => Promise<void>;
 }) {
   const user = useCurrentUser();
+  const t = useT();
   const [meldung, setMeldung] = useState<Meldung | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -258,14 +238,12 @@ function AusruestungKarte({
         rider_weight_kg: Number(data.get("rider_weight_kg")),
         bike_weight_kg: Number(data.get("bike_weight_kg")),
         bike_type: String(data.get("bike_type")),
-        // Geschlecht/Geburtsjahr aus dem eigenen Abschnitt unverändert mitsenden,
-        // weil das Backend das ganze Profil erwartet.
         sex: user.sex,
         birth_year: user.birth_year,
       });
       await onReload();
       await onSaved();
-      setMeldung({ ton: "ok", text: "Gespeichert. Gilt ab deiner nächsten Fahrt." });
+      setMeldung({ ton: "ok", text: t("settings.savedForNextRide") });
     } catch (err) {
       setMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {
@@ -275,13 +253,10 @@ function AusruestungKarte({
 
   return (
     <form className="card sq-settings" onSubmit={handleSubmit}>
-      <h2>🎒 Ausrüstung</h2>
-      <p className="reason">
-        Gewicht und Radtyp stecken im Watt-Modell. Sie sind der größte Hebel für die Genauigkeit —
-        und wirken erst ab der nächsten Fahrt, nie rückwirkend.
-      </p>
+      <h2>🎒 {t("settings.equipment.title")}</h2>
+      <p className="reason">{t("settings.equipment.reason")}</p>
       <label>
-        <span className="sq-label">Dein Gewicht (kg)</span>
+        <span className="sq-label">{t("settings.equipment.weight")}</span>
         <input
           className="sq-input"
           name="rider_weight_kg"
@@ -294,7 +269,7 @@ function AusruestungKarte({
         />
       </label>
       <label>
-        <span className="sq-label">Radgewicht (kg)</span>
+        <span className="sq-label">{t("settings.equipment.bikeWeight")}</span>
         <input
           className="sq-input"
           name="bike_weight_kg"
@@ -307,16 +282,16 @@ function AusruestungKarte({
         />
       </label>
       <label>
-        <span className="sq-label">Radtyp</span>
+        <span className="sq-label">{t("settings.equipment.bikeType")}</span>
         <select className="sq-input" name="bike_type" defaultValue={user.bike_type}>
-          <option value="road">Rennrad</option>
-          <option value="gravel">Gravel</option>
-          <option value="mtb">MTB</option>
+          <option value="road">{t("settings.equipment.road")}</option>
+          <option value="gravel">{t("settings.equipment.gravel")}</option>
+          <option value="mtb">{t("settings.equipment.mtb")}</option>
         </select>
       </label>
       {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
       <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy}>
-        {busy ? "Speichere…" : "Ausrüstung speichern"}
+        {busy ? t("common.saving") : t("settings.equipment.submit")}
       </button>
     </form>
   );
@@ -327,6 +302,7 @@ function AusruestungKarte({
 function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
   const user = useCurrentUser();
   const { refresh } = useDash();
+  const t = useT();
   const [meldung, setMeldung] = useState<Meldung | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -344,9 +320,8 @@ function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
         birth_year: Number(data.get("birth_year")),
       });
       await onReload();
-      // Die Einstufung kann sich sofort verschieben -> Spiegel neu laden.
       await refresh();
-      setMeldung({ ton: "ok", text: "Gespeichert. Deine Einstufung ist neu berechnet." });
+      setMeldung({ ton: "ok", text: t("settings.grading.saved") });
     } catch (err) {
       setMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {
@@ -356,20 +331,17 @@ function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
 
   return (
     <form className="card sq-settings" onSubmit={handleSubmit}>
-      <h2>⚖️ Einstufung</h2>
-      <p className="reason">
-        Geschlecht und Geburtsjahr zählen ausschließlich für die faire Einstufung (Age-Grading),
-        nie fürs Watt-Modell. Eine Änderung stuft dich sofort neu ein.
-      </p>
+      <h2>⚖️ {t("settings.grading.title")}</h2>
+      <p className="reason">{t("settings.grading.reason")}</p>
       <label>
-        <span className="sq-label">Geschlecht</span>
+        <span className="sq-label">{t("settings.grading.sex")}</span>
         <select className="sq-input" name="sex" defaultValue={user.sex}>
-          <option value="male">männlich</option>
-          <option value="female">weiblich</option>
+          <option value="male">{t("settings.grading.male")}</option>
+          <option value="female">{t("settings.grading.female")}</option>
         </select>
       </label>
       <label>
-        <span className="sq-label">Geburtsjahr</span>
+        <span className="sq-label">{t("settings.grading.birthYear")}</span>
         <input
           className="sq-input"
           name="birth_year"
@@ -382,7 +354,7 @@ function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
       </label>
       {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
       <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy}>
-        {busy ? "Speichere…" : "Einstufung speichern"}
+        {busy ? t("common.saving") : t("settings.grading.submit")}
       </button>
     </form>
   );
@@ -399,6 +371,7 @@ function KontoKarte({
   username: string | null;
   onReload: () => Promise<void>;
 }) {
+  const t = useT();
   const [mailMeldung, setMailMeldung] = useState<Meldung | null>(null);
   const [mailBusy, setMailBusy] = useState(false);
   const [pwMeldung, setPwMeldung] = useState<Meldung | null>(null);
@@ -412,7 +385,7 @@ function KontoKarte({
     try {
       await api.updateEmail(String(data.get("email")));
       await onReload();
-      setMailMeldung({ ton: "ok", text: "E-Mail geändert." });
+      setMailMeldung({ ton: "ok", text: t("settings.account.emailChanged") });
     } catch (err) {
       setMailMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {
@@ -432,7 +405,7 @@ function KontoKarte({
         String(data.get("new_password")),
       );
       form.reset();
-      setPwMeldung({ ton: "ok", text: "Passwort geändert." });
+      setPwMeldung({ ton: "ok", text: t("settings.account.passwordChanged") });
     } catch (err) {
       setPwMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {
@@ -442,15 +415,15 @@ function KontoKarte({
 
   return (
     <div className="card sq-settings">
-      <h2>🔐 Konto</h2>
+      <h2>🔐 {t("settings.account.title")}</h2>
       <dl className="profil">
-        <dt>Benutzername</dt>
+        <dt>{t("settings.account.username")}</dt>
         <dd>{username ?? "—"}</dd>
       </dl>
 
       <form onSubmit={handleEmail} className="sq-settings">
         <label>
-          <span className="sq-label">E-Mail</span>
+          <span className="sq-label">{t("settings.account.email")}</span>
           <input
             className="sq-input"
             name="email"
@@ -464,7 +437,7 @@ function KontoKarte({
           <p className={mailMeldung.ton === "ok" ? "sq-ok" : "error"}>{mailMeldung.text}</p>
         )}
         <button type="submit" className="btn btn-secondary" style={{ alignSelf: "flex-start" }} disabled={mailBusy}>
-          {mailBusy ? "Speichere…" : "E-Mail ändern"}
+          {mailBusy ? t("common.saving") : t("settings.account.changeEmail")}
         </button>
       </form>
 
@@ -472,7 +445,7 @@ function KontoKarte({
 
       <form onSubmit={handlePassword} className="sq-settings">
         <label>
-          <span className="sq-label">Aktuelles Passwort</span>
+          <span className="sq-label">{t("settings.account.currentPassword")}</span>
           <input
             className="sq-input"
             name="current_password"
@@ -482,7 +455,7 @@ function KontoKarte({
           />
         </label>
         <label>
-          <span className="sq-label">Neues Passwort (mind. 8 Zeichen)</span>
+          <span className="sq-label">{t("settings.account.newPassword")}</span>
           <input
             className="sq-input"
             name="new_password"
@@ -494,7 +467,7 @@ function KontoKarte({
         </label>
         {pwMeldung && <p className={pwMeldung.ton === "ok" ? "sq-ok" : "error"}>{pwMeldung.text}</p>}
         <button type="submit" className="btn btn-secondary" style={{ alignSelf: "flex-start" }} disabled={pwBusy}>
-          {pwBusy ? "Ändere…" : "Passwort ändern"}
+          {pwBusy ? t("settings.account.changing") : t("settings.account.changePassword")}
         </button>
       </form>
     </div>
@@ -519,31 +492,21 @@ function DarstellungKarte() {
 // --- Gefahrenzone: Konto löschen ------------------------------------------------
 
 function GefahrenzoneKarte({ onDelete }: { onDelete: () => Promise<void> }) {
+  const t = useT();
   return (
     <div className="card sq-settings" style={{ borderColor: "var(--fatigue)" }}>
-      <h2>Konto löschen</h2>
-      <p className="reason">
-        Löscht Konto, alle Fahrten und Tracks unwiderruflich. Das lässt sich nicht rückgängig
-        machen.
-      </p>
+      <h2>{t("settings.danger.title")}</h2>
+      <p className="reason">{t("settings.danger.reason")}</p>
       <button
         className="btn"
-        style={{
-          alignSelf: "flex-start",
-          background: "var(--fatigue)",
-          color: "#fff",
-        }}
+        style={{ alignSelf: "flex-start", background: "var(--fatigue)", color: "#fff" }}
         onClick={() => {
-          if (
-            window.confirm(
-              "Konto und ALLE Fahrten unwiderruflich löschen? Das lässt sich nicht rückgängig machen.",
-            )
-          ) {
+          if (window.confirm(t("settings.danger.confirm"))) {
             void onDelete();
           }
         }}
       >
-        Konto endgültig löschen
+        {t("settings.danger.submit")}
       </button>
     </div>
   );
