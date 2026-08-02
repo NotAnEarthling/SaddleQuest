@@ -798,6 +798,72 @@ export const en = {
       },
     },
   },
+  questContent: {
+    onboarding: {
+      title: "The Assessment",
+      narrative:
+        "Ride {{total}} laps of at least 20 minutes each — however YOU like: easy, sporty or all-out. Your best moments count, not your average. ({{rides_done}} of {{total}} done.) Shorter rides are booked and earn XP, but don't count for the assessment: under 20 minutes your threshold can't be read.",
+      workout:
+        "{{total}}× free ride ≥ 20 min; ranking from the best 5-/20-min power of all three (§7). One ride shows the day's pace, three show the capacity.",
+      reasonMany: "{{offen}} of {{total}} rides to go — only laps of 20 minutes or more count.",
+      reasonLast: "One more lap of 20 minutes or more — then you'll be ranked.",
+    },
+    recovery: {
+      title: "Rest by the Campfire",
+      narrative:
+        "Today is for recovery: rest day — or at most 30 minutes of easy spinning. The rest fills your mana; it IS the progress.",
+      workout: "Rest day or ≤ 30 min very easy (well below Zone 2).",
+    },
+    zone2: {
+      title: "Base Patrol",
+      narrative:
+        "Patrol {{minutes}} minutes at a calm pace through your terrain — easy enough to still hold a conversation. Unspectacular? That's exactly what makes heroes strong.",
+      workout: "{{minutes}} min Zone 2 (steady effort well below threshold).",
+    },
+    sprint: {
+      title: "Sprint Ambush",
+      narrative:
+        "Ambush {{sprints}} opponents along the way: {{sprints}}×15 seconds of full sprint from the ambush, with at least 4 minutes of very easy rolling in between. Give everything — short, but complete.",
+      workout:
+        "{{sprints}}×15 s maximal sprint, rests ≥ 4 min easy (anaerobic capacity; total load deliberately small).",
+    },
+    hillBoss: {
+      titleHill: "The Hill Boss",
+      titleHeadwind: "The Headwind Boss",
+      narrativeHill:
+        "Face the boss: {{count}}×{{minutes}} minutes hard on the climb, with {{minutes}} minutes to recover between each. It's exactly as strong as you can be today.",
+      narrativeHeadwindWindy:
+        "Face the boss: {{count}}×{{minutes}} minutes hard on a long straight or into the wind, with {{minutes}} minutes to recover between each. And today the wind really is up — use it as your climb.",
+      narrativeHeadwindCalm:
+        "Face the boss: {{count}}×{{minutes}} minutes hard on a long straight or into the wind, with {{minutes}} minutes to recover between each. No climb needed — the threshold is equally hard everywhere.",
+      workout:
+        "{{count}}×{{minutes}} min near threshold, rests {{minutes}} min easy (classic threshold intervals).",
+    },
+    exploration: {
+      title: "Terra Incognita",
+      narrative:
+        "Leave the known paths: ride a gravel road you've never been on. No pace, no intervals — just discovery. At least {{meters}} metres of unexplored terrain count as a find.",
+      workout:
+        "≥ {{meters}} m of unridden gravel, verified via OSM surface + history (performance-independent, §10).",
+      reason: "The gravel soul calls — adventure counts as much as performance here (§10).",
+    },
+    weekly: {
+      title: "Weekly Campaign",
+      narrative: "Take on {{rides}} rides this week — one of them as a boss fight.",
+    },
+    reason: {
+      restSeason: "Rest season: this week recovery counts as progress (§9 gate 4).",
+      manaLow: "Mana too low — recover first, then fight.",
+      twoHardDays: "Two hard days in a row — the hero needs a camp.",
+      yesterdayHard: "Yesterday was hard — today the base counts.",
+      enoughHard: "Enough hardness this week — 80/20 keeps you healthy.",
+      basePhase:
+        "Build chapter of your campaign: the aerobic foundation first — the bosses come later.",
+      manaFullSprinter: "Mana full — your sprinter focus calls.",
+      manaFullClimber: "Mana full — your climber focus calls.",
+      manaFullBoss: "Mana full — a boss awaits.",
+    },
+  },
   dashboard: {
     loading: "Loading mirror…",
     welcome: "Welcome back to the saddle.",

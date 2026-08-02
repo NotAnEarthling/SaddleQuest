@@ -194,3 +194,19 @@ export function campaignGoalLabel(t: TFunc, label: string): string {
   const key = CAMPAIGN_GOAL_KEY[label];
   return key ? t(`campaignGoals.${key}`) : label;
 }
+
+// --- Quest-Inhalte (§9/§10, Block B) --------------------------------------------
+// Das Backend liefert je Quest-Feld einen i18n-Schlüssel + Zahlen (params) plus
+// den deutschen Klartext als Fallback. Fehlt der Schlüssel (oder eine
+// Übersetzung), bleibt der Backend-Text stehen — nichts bricht.
+
+export function questText(
+  t: TFunc,
+  key: string | undefined,
+  params: Record<string, number | string | boolean> | undefined,
+  fallback: string,
+): string {
+  if (!key) return fallback;
+  const text = t(key, params as Record<string, string | number> | undefined);
+  return text === key ? fallback : text;
+}

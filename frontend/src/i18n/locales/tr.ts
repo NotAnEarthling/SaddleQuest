@@ -800,6 +800,72 @@ export const tr = {
       },
     },
   },
+  questContent: {
+    onboarding: {
+      title: "Giriş sınavı",
+      narrative:
+        "Her biri en az 20 dakikalık {{total}} tur sür — nasıl istersen: rahat, sportif ya da tüm gücünle. En iyi anların sayılır, ortalaman değil. ({{total}} turdan {{rides_done}} tanesi tamam.) Daha kısa sürüşler işlenir ve XP kazandırır ama sınava saymaz: 20 dakikanın altında eşiğin okunamaz.",
+      workout:
+        "{{total}}× serbest sürüş ≥ 20 dk; sıralama üçünün en iyi 5/20 dk gücüne göre (§7). Tek sürüş günün temposunu gösterir, üçü kapasiteyi.",
+      reasonMany: "{{total}} sürüşten {{offen}} tanesi kaldı — yalnızca 20 dakika ve üzeri turlar sayılır.",
+      reasonLast: "20 dakika ve üzeri bir tur daha — ardından sınıflandırılırsın.",
+    },
+    recovery: {
+      title: "Ateş başında dinlenme",
+      narrative:
+        "Bugün toparlanma günü: dinlenme günü — ya da en fazla 30 dakika hafif tur. Dinlenme manani doldurur; İLERLEMENİN TA KENDİSİDİR.",
+      workout: "Dinlenme günü ya da ≤ 30 dk çok hafif (Bölge 2'nin belirgin altında).",
+    },
+    zone2: {
+      title: "Temel devriyesi",
+      narrative:
+        "Arazinde {{minutes}} dakika sakin tempoda devriye gez — hâlâ sohbet edebilecek kadar rahat. Sıradan mı? Kahramanları güçlü kılan tam da budur.",
+      workout: "{{minutes}} dk Bölge 2 (eşiğin belirgin altında istikrarlı efor).",
+    },
+    sprint: {
+      title: "Sprint pususu",
+      narrative:
+        "Yol boyunca {{sprints}} rakibe pusu kur: pusudan {{sprints}}×15 saniye tam sprint, aralarında en az 4 dakika çok hafif tur. Her şeyini ver — kısa ama eksiksiz.",
+      workout:
+        "{{sprints}}×15 sn maksimal sprint, molalar ≥ 4 dk hafif (anaerobik kapasite; toplam yük bilinçli olarak düşük).",
+    },
+    hillBoss: {
+      titleHill: "Tepe patronu",
+      titleHeadwind: "Karşı rüzgâr patronu",
+      narrativeHill:
+        "Patrona karşı dur: yokuşta {{count}}×{{minutes}} dakika sert, her birinin arasında {{minutes}} dakika soluklanma. Tam da bugün olabileceğin kadar güçlü.",
+      narrativeHeadwindWindy:
+        "Patrona karşı dur: uzun düzlükte ya da rüzgâra karşı {{count}}×{{minutes}} dakika sert, her birinin arasında {{minutes}} dakika soluklanma. Ve bugün rüzgâr gerçekten esiyor — onu yokuşun gibi kullan.",
+      narrativeHeadwindCalm:
+        "Patrona karşı dur: uzun düzlükte ya da rüzgâra karşı {{count}}×{{minutes}} dakika sert, her birinin arasında {{minutes}} dakika soluklanma. Yokuş gerekmez — eşik her yerde aynı sertliktedir.",
+      workout:
+        "Eşiğe yakın {{count}}×{{minutes}} dk, molalar {{minutes}} dk hafif (klasik eşik aralıkları).",
+    },
+    exploration: {
+      title: "Terra incognita",
+      narrative:
+        "Bilinen yolları terk et: hiç gitmediğin bir çakıl yolda sür. Tempo yok, aralık yok — yalnızca keşif. En az {{meters}} metre keşfedilmemiş arazi bir buluş sayılır.",
+      workout:
+        "≥ {{meters}} m sürülmemiş çakıl, OSM zemini + geçmişle doğrulanır (performanstan bağımsız, §10).",
+      reason: "Çakıl ruhu çağırıyor — burada macera, performans kadar değerlidir (§10).",
+    },
+    weekly: {
+      title: "Haftalık sefer",
+      narrative: "Bu hafta {{rides}} sürüş yap — biri patron dövüşü olsun.",
+    },
+    reason: {
+      restSeason: "Dinlenme sezonu: bu hafta toparlanma ilerleme sayılır (§9 kapı 4).",
+      manaLow: "Mana çok düşük — önce toparlan, sonra savaş.",
+      twoHardDays: "Üst üste iki zor gün — kahramanın bir kampa ihtiyacı var.",
+      yesterdayHard: "Dün zordu — bugün temel sayılır.",
+      enoughHard: "Bu hafta yeterince sert oldu — 80/20 seni sağlıklı tutar.",
+      basePhase:
+        "Kampanyanın inşa bölümü: önce aerobik temel — patronlar sonra gelir.",
+      manaFullSprinter: "Mana dolu — sprinter odağın çağırıyor.",
+      manaFullClimber: "Mana dolu — tırmanıcı odağın çağırıyor.",
+      manaFullBoss: "Mana dolu — bir patron bekliyor.",
+    },
+  },
   dashboard: {
     loading: "Ayna yükleniyor…",
     welcome: "Sele geri hoş geldin.",

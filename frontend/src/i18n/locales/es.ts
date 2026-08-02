@@ -800,6 +800,72 @@ export const es = {
       },
     },
   },
+  questContent: {
+    onboarding: {
+      title: "La prueba de acceso",
+      narrative:
+        "Haz {{total}} vueltas de al menos 20 minutos cada una — como TÚ quieras: tranquilo, deportivo o a tope. Cuentan tus mejores momentos, no tu media. ({{rides_done}} de {{total}} hechas.) Las salidas más cortas se registran y dan XP, pero no cuentan para la prueba: por debajo de 20 minutos no se puede leer tu umbral.",
+      workout:
+        "{{total}}× salida libre ≥ 20 min; clasificación por la mejor potencia de 5/20 min de las tres (§7). Una salida muestra el ritmo del día, tres muestran la capacidad.",
+      reasonMany: "Faltan {{offen}} de {{total}} salidas — solo cuentan vueltas de 20 minutos o más.",
+      reasonLast: "Una vuelta más de 20 minutos o más — luego te clasificamos.",
+    },
+    recovery: {
+      title: "Descanso junto a la hoguera",
+      narrative:
+        "Hoy toca recuperar: día de descanso — o como mucho 30 minutos de rodaje suave. El descanso llena tu maná; ES el progreso.",
+      workout: "Día de descanso o ≤ 30 min muy suave (bien por debajo de la Zona 2).",
+    },
+    zone2: {
+      title: "Patrulla de base",
+      narrative:
+        "Patrulla {{minutes}} minutos a ritmo tranquilo por tu terreno — lo bastante suave para poder conversar. ¿Poco espectacular? Justo de eso se hacen fuertes los héroes.",
+      workout: "{{minutes}} min Zona 2 (esfuerzo constante bien por debajo del umbral).",
+    },
+    sprint: {
+      title: "Emboscada de sprint",
+      narrative:
+        "Embosca a {{sprints}} rivales por el camino: {{sprints}}×15 segundos de sprint pleno desde la emboscada, con al menos 4 minutos de rodaje muy suave entre medias. Darlo todo — corto, pero completo.",
+      workout:
+        "{{sprints}}×15 s de sprint máximo, descansos ≥ 4 min suaves (capacidad anaeróbica; carga total deliberadamente baja).",
+    },
+    hillBoss: {
+      titleHill: "El jefe de la colina",
+      titleHeadwind: "El jefe del viento en contra",
+      narrativeHill:
+        "Enfréntate al jefe: {{count}}×{{minutes}} minutos duros en la subida, con {{minutes}} minutos para recuperar entre cada uno. Es exactamente tan fuerte como puedas serlo hoy.",
+      narrativeHeadwindWindy:
+        "Enfréntate al jefe: {{count}}×{{minutes}} minutos duros en recta larga o contra el viento, con {{minutes}} minutos para recuperar entre cada uno. Y hoy el viento sopla de verdad — úsalo como tu subida.",
+      narrativeHeadwindCalm:
+        "Enfréntate al jefe: {{count}}×{{minutes}} minutos duros en recta larga o contra el viento, con {{minutes}} minutos para recuperar entre cada uno. No hace falta subida — el umbral es igual de duro en todas partes.",
+      workout:
+        "{{count}}×{{minutes}} min cerca del umbral, descansos {{minutes}} min suaves (intervalos de umbral clásicos).",
+    },
+    exploration: {
+      title: "Terra incognita",
+      narrative:
+        "Abandona los caminos conocidos: rueda por un camino de gravel en el que nunca has estado. Sin ritmo, sin intervalos — solo descubrimiento. Al menos {{meters}} metros de terreno inexplorado cuentan como hallazgo.",
+      workout:
+        "≥ {{meters}} m de gravel no rodado, verificado por firme OSM + historial (independiente del rendimiento, §10).",
+      reason: "El alma del gravel llama — aquí la aventura cuenta tanto como el rendimiento (§10).",
+    },
+    weekly: {
+      title: "Campaña semanal",
+      narrative: "Afronta {{rides}} salidas esta semana — una de ellas como combate de jefe.",
+    },
+    reason: {
+      restSeason: "Temporada de descanso: esta semana la recuperación cuenta como progreso (§9 puerta 4).",
+      manaLow: "Maná demasiado bajo — recupera primero, luego lucha.",
+      twoHardDays: "Dos días duros seguidos — el héroe necesita un campamento.",
+      yesterdayHard: "Ayer fue duro — hoy cuenta la base.",
+      enoughHard: "Suficiente dureza esta semana — el 80/20 te mantiene sano.",
+      basePhase:
+        "Capítulo de construcción de tu campaña: primero la base aeróbica — los jefes vienen después.",
+      manaFullSprinter: "Maná lleno — tu enfoque de sprinter llama.",
+      manaFullClimber: "Maná lleno — tu enfoque de escalador llama.",
+      manaFullBoss: "Maná lleno — te espera un jefe.",
+    },
+  },
   dashboard: {
     loading: "Cargando espejo…",
     welcome: "Bienvenido de nuevo al sillín.",

@@ -802,6 +802,72 @@ export const fr = {
       },
     },
   },
+  questContent: {
+    onboarding: {
+      title: "L'épreuve d'admission",
+      narrative:
+        "Fais {{total}} tours d'au moins 20 minutes chacun — comme TU veux : tranquille, sportif ou à fond. Ce sont tes meilleurs moments qui comptent, pas ta moyenne. ({{rides_done}} sur {{total}} faits.) Les sorties plus courtes sont enregistrées et rapportent de l'XP, mais ne comptent pas pour l'épreuve : en dessous de 20 minutes, ton seuil ne peut pas être lu.",
+      workout:
+        "{{total}}× sortie libre ≥ 20 min ; classement d'après la meilleure puissance de 5/20 min des trois (§7). Une sortie montre le rythme du jour, trois montrent la capacité.",
+      reasonMany: "Encore {{offen}} sur {{total}} sorties — seuls les tours de 20 minutes ou plus comptent.",
+      reasonLast: "Encore un tour de 20 minutes ou plus — ensuite tu seras classé.",
+    },
+    recovery: {
+      title: "Repos au coin du feu",
+      narrative:
+        "Aujourd'hui, on récupère : jour de repos — ou au plus 30 minutes de décrassage tranquille. Le repos remplit ton mana ; il EST le progrès.",
+      workout: "Jour de repos ou ≤ 30 min très tranquille (bien en dessous de la Zone 2).",
+    },
+    zone2: {
+      title: "Patrouille de base",
+      narrative:
+        "Patrouille {{minutes}} minutes à un rythme calme dans ton terrain — assez tranquille pour pouvoir encore discuter. Peu spectaculaire ? C'est exactement ce qui rend les héros forts.",
+      workout: "{{minutes}} min Zone 2 (effort continu bien en dessous du seuil).",
+    },
+    sprint: {
+      title: "Embuscade de sprint",
+      narrative:
+        "Tends une embuscade à {{sprints}} adversaires en chemin : {{sprints}}×15 secondes de sprint plein depuis l'embuscade, avec au moins 4 minutes de roulage très tranquille entre chaque. Tout donner — court, mais complet.",
+      workout:
+        "{{sprints}}×15 s de sprint maximal, récups ≥ 4 min tranquilles (capacité anaérobie ; charge totale volontairement faible).",
+    },
+    hillBoss: {
+      titleHill: "Le boss de la côte",
+      titleHeadwind: "Le boss du vent de face",
+      narrativeHill:
+        "Affronte le boss : {{count}}×{{minutes}} minutes dur en montée, avec {{minutes}} minutes pour récupérer entre chaque. Il est exactement aussi fort que tu peux l'être aujourd'hui.",
+      narrativeHeadwindWindy:
+        "Affronte le boss : {{count}}×{{minutes}} minutes dur sur une longue ligne droite ou face au vent, avec {{minutes}} minutes pour récupérer entre chaque. Et aujourd'hui le vent souffle vraiment — sers-t'en comme de ta côte.",
+      narrativeHeadwindCalm:
+        "Affronte le boss : {{count}}×{{minutes}} minutes dur sur une longue ligne droite ou face au vent, avec {{minutes}} minutes pour récupérer entre chaque. Pas besoin de côte — le seuil est aussi dur partout.",
+      workout:
+        "{{count}}×{{minutes}} min près du seuil, récups {{minutes}} min tranquilles (intervalles au seuil classiques).",
+    },
+    exploration: {
+      title: "Terra incognita",
+      narrative:
+        "Quitte les chemins connus : roule sur une route de gravel où tu n'as jamais été. Pas de rythme, pas d'intervalles — seulement la découverte. Au moins {{meters}} mètres de terrain inexploré comptent comme une trouvaille.",
+      workout:
+        "≥ {{meters}} m de gravel non roulé, vérifié via le revêtement OSM + l'historique (indépendant de la performance, §10).",
+      reason: "L'âme du gravel appelle — ici l'aventure compte autant que la performance (§10).",
+    },
+    weekly: {
+      title: "Campagne de la semaine",
+      narrative: "Relève {{rides}} sorties cette semaine — dont une en combat de boss.",
+    },
+    reason: {
+      restSeason: "Saison de repos : cette semaine la récupération compte comme progrès (§9 porte 4).",
+      manaLow: "Mana trop bas — récupère d'abord, puis combats.",
+      twoHardDays: "Deux jours durs d'affilée — le héros a besoin d'un camp.",
+      yesterdayHard: "Hier était dur — aujourd'hui c'est la base qui compte.",
+      enoughHard: "Assez de dur cette semaine — le 80/20 te garde en bonne santé.",
+      basePhase:
+        "Chapitre de construction de ta campagne : d'abord la base aérobie — les boss viennent plus tard.",
+      manaFullSprinter: "Mana plein — ton focus sprinteur appelle.",
+      manaFullClimber: "Mana plein — ton focus grimpeur appelle.",
+      manaFullBoss: "Mana plein — un boss t'attend.",
+    },
+  },
   dashboard: {
     loading: "Chargement du miroir…",
     welcome: "Bon retour en selle.",

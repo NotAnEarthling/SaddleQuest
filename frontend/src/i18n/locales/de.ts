@@ -804,6 +804,72 @@ export const de = {
       },
     },
   },
+  questContent: {
+    onboarding: {
+      title: "Die Aufnahmeprüfung",
+      narrative:
+        "Fahre {{total}} Runden von je mindestens 20 Minuten — wie DU willst: gemütlich, sportlich oder mit allem, was du hast. Deine besten Momente zählen, nicht dein Durchschnitt. ({{rides_done}} von {{total}} geschafft.) Kürzere Fahrten werden verbucht und bringen XP, zählen für die Prüfung aber nicht: Unter 20 Minuten lässt sich deine Schwelle nicht ablesen.",
+      workout:
+        "{{total}}× freie Fahrt ≥ 20 min; Einstufung über die beste 5-/20-Min-Leistung aller drei (§7). Eine einzelne Fahrt zeigt das Tagestempo, drei zeigen die Kapazität.",
+      reasonMany: "Noch {{offen}} von {{total}} Fahrten — es zählen nur Runden ab 20 Minuten.",
+      reasonLast: "Noch eine Runde ab 20 Minuten — danach wirst du eingestuft.",
+    },
+    recovery: {
+      title: "Rast am Lagerfeuer",
+      narrative:
+        "Heute wird regeneriert: Ruhetag — oder höchstens 30 Minuten lockeres Ausrollen. Die Rast füllt dein Mana; sie IST der Fortschritt.",
+      workout: "Ruhetag oder ≤ 30 min ganz locker (deutlich unter Zone 2).",
+    },
+    zone2: {
+      title: "Grundlagen-Patrouille",
+      narrative:
+        "Patrouilliere {{minutes}} Minuten in ruhigem Tempo durch dein Revier — so, dass du dich noch unterhalten könntest. Unspektakulär? Genau davon werden Helden stark.",
+      workout: "{{minutes}} min Zone 2 (Dauerleistung deutlich unter der Schwelle).",
+    },
+    sprint: {
+      title: "Sprint-Hinterhalt",
+      narrative:
+        "Lauere unterwegs {{sprints}} Gegnern auf: {{sprints}}×15 Sekunden Vollsprint aus dem Hinterhalt, dazwischen mindestens 4 Minuten ganz locker rollen. Alles geben — kurz, dafür komplett.",
+      workout:
+        "{{sprints}}×15 s maximaler Sprint, Pausen ≥ 4 min locker (anaerobe Kapazität; Gesamtbelastung bewusst klein).",
+    },
+    hillBoss: {
+      titleHill: "Der Hügel-Boss",
+      titleHeadwind: "Der Gegenwind-Boss",
+      narrativeHill:
+        "Stelle dich dem Boss: {{count}}×{{minutes}} Minuten hart am Anstieg, dazwischen je {{minutes}} Minuten verschnaufen. Er ist genau so stark, wie du heute sein kannst.",
+      narrativeHeadwindWindy:
+        "Stelle dich dem Boss: {{count}}×{{minutes}} Minuten hart auf langer Gerade oder gegen den Wind, dazwischen je {{minutes}} Minuten verschnaufen. Und heute steht der Wind wirklich — nutz ihn als deinen Anstieg.",
+      narrativeHeadwindCalm:
+        "Stelle dich dem Boss: {{count}}×{{minutes}} Minuten hart auf langer Gerade oder gegen den Wind, dazwischen je {{minutes}} Minuten verschnaufen. Kein Anstieg nötig — die Schwelle ist überall gleich hart.",
+      workout:
+        "{{count}}×{{minutes}} min nahe der Schwelle, Pausen {{minutes}} min locker (klassische Schwellen-Intervalle).",
+    },
+    exploration: {
+      title: "Terra incognita",
+      narrative:
+        "Verlasse die bekannten Pfade: Befahre eine Schotterstraße, auf der du noch nie warst. Kein Tempo, keine Intervalle — nur Entdeckung. Mindestens {{meters}} Meter unerforschtes Terrain zählen als Fund.",
+      workout:
+        "≥ {{meters}} m unbefahrener Schotter, per OSM-Untergrund + Historie verifiziert (leistungsunabhängig, §10).",
+      reason: "Die Gravel-Seele ruft — Abenteuer zählt hier so viel wie Leistung (§10).",
+    },
+    weekly: {
+      title: "Wochen-Feldzug",
+      narrative: "Bestreite {{rides}} Ausfahrten diese Woche — eine davon als Bossfight.",
+    },
+    reason: {
+      restSeason: "Rast-Saison: Diese Woche zählt Erholung als Fortschritt (§9 Gate 4).",
+      manaLow: "Mana zu niedrig — erst regenerieren, dann kämpfen.",
+      twoHardDays: "Zwei harte Tage in Folge — der Held braucht ein Lager.",
+      yesterdayHard: "Gestern war hart — heute zählt die Grundlage.",
+      enoughHard: "Genug Härte diese Woche — 80/20 hält dich gesund.",
+      basePhase:
+        "Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.",
+      manaFullSprinter: "Mana voll — dein Sprinter-Fokus ruft.",
+      manaFullClimber: "Mana voll — dein Climber-Fokus ruft.",
+      manaFullBoss: "Mana voll — ein Boss wartet.",
+    },
+  },
   dashboard: {
     loading: "Lade Spiegel…",
     welcome: "Willkommen zurück im Sattel.",

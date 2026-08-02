@@ -198,6 +198,10 @@ export interface History {
   points: HistoryPoint[];
 }
 
+// i18n-Vertrag (Block B): Das Backend liefert Schlüssel + Zahlen; das Frontend
+// rendert den Text daraus und nutzt die deutschen Felder nur als Fallback.
+export type QuestParams = Record<string, number | string | boolean>;
+
 export interface DailyQuest {
   quest_type: string;
   title: string;
@@ -206,6 +210,11 @@ export interface DailyQuest {
   duration_min: number | null;
   intervals: [number, number] | null;
   reason: string;
+  title_key?: string;
+  narrative_key?: string;
+  workout_key?: string;
+  reason_key?: string;
+  params?: QuestParams;
 }
 
 export interface WeeklyQuest {
@@ -215,6 +224,9 @@ export interface WeeklyQuest {
   hard_rides_target: number;
   rides_done: number;
   hard_rides_done: number;
+  title_key?: string;
+  narrative_key?: string;
+  params?: QuestParams;
 }
 
 // Erkundungs-Quest (§10 Typ 4): immer offen, leistungsunabhängig (additiv).

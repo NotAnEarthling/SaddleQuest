@@ -21,9 +21,12 @@ Hügel-Boss und Sprint-Hinterhalt.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import Enum
+
+#: Typ der übersetzbaren Interpolationswerte, die zu einem i18n-Schlüssel gehören.
+QuestParams = dict[str, int | str | bool]
 
 from .classification import FormStufe
 from .constants import (
@@ -50,7 +53,15 @@ class QuestType(Enum):
 
 @dataclass(frozen=True, slots=True)
 class Quest:
-    """Eine Tages-Quest: Spielsprache außen, echtes Trainingsziel innen."""
+    """Eine Tages-Quest: Spielsprache außen, echtes Trainingsziel innen.
+
+    Der deutsche Klartext (``title``/``narrative``/``workout``/``reason``) bleibt
+    als Fallback und für die Kern-Tests erhalten; die ``*_key``-Felder plus
+    ``params`` sind der i18n-Vertrag (Block B): Das Frontend rendert den Text aus
+    Schlüssel + Zahlen, statt die deutsche Prosa anzuzeigen. Die Schlüssel sind
+    semantische Bezeichner, keine UI-Prosa — der Kern bleibt damit übersetzungs-
+    neutral (§3).
+    """
 
     quest_type: QuestType
     title: str
@@ -59,6 +70,11 @@ class Quest:
     duration_min: int | None
     intervals: tuple[int, int] | None  # (Anzahl, Minuten je Intervall)
     reason: str  # warum die Engine so entschieden hat (Mana-Sprache)
+    title_key: str = ""
+    narrative_key: str = ""
+    workout_key: str = ""
+    reason_key: str = ""
+    params: QuestParams = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +86,9 @@ class WeeklyQuest:
     narrative: str
     rides_target: int
     hard_rides_target: int
+    title_key: str = ""
+    narrative_key: str = ""
+    params: QuestParams = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,7 +180,8 @@ def daily_quest(
 
     if rest_week:
         return _recovery(
-            reason="Rast-Saison: Diese Woche zählt Erholung als Fortschritt (§9 Gate 4)."
+            reason="Rast-Saison: Diese Woche zählt Erholung als Fortschritt (§9 Gate 4).",
+            reason_key="questContent.reason.restSeason",
         )
 
     # Gate 1 — Bereitschaft (Übertrainings-Bremse). Der Frische-Gate greift
@@ -173,22 +193,36 @@ def daily_quest(
         padded.setdefault(yesterday, 0.0)
         snapshot = fitness_history(padded)[-1]
         if snapshot.freshness < FRESHNESS_BLOCK_THRESHOLD:
-            return _recovery(reason="Mana zu niedrig — erst regenerieren, dann kämpfen.")
+            return _recovery(
+                reason="Mana zu niedrig — erst regenerieren, dann kämpfen.",
+                reason_key="questContent.reason.manaLow",
+            )
 
     load_yesterday = past.get(yesterday, 0.0)
     load_day_before = past.get(yesterday - timedelta(days=1), 0.0)
     if load_yesterday >= HARD_DAY_SCORE and load_day_before >= HARD_DAY_SCORE:
-        return _recovery(reason="Zwei harte Tage in Folge — der Held braucht ein Lager.")
+        return _recovery(
+            reason="Zwei harte Tage in Folge — der Held braucht ein Lager.",
+            reason_key="questContent.reason.twoHardDays",
+        )
 
     # Gate 2 — Verteilung (~80/20).
     if load_yesterday >= HARD_DAY_SCORE:
-        return _zone2(stufe, reason="Gestern war hart — heute zählt die Grundlage.")
+        return _zone2(
+            stufe,
+            reason="Gestern war hart — heute zählt die Grundlage.",
+            reason_key="questContent.reason.yesterdayHard",
+        )
 
     last_week = [past.get(today - timedelta(days=i), 0.0) for i in range(1, 8)]
     active = [v for v in last_week if v > 0]
     hard = [v for v in active if v >= HARD_DAY_SCORE]
     if active and len(hard) / len(active) >= HARD_SHARE_TARGET:
-        return _zone2(stufe, reason="Genug Härte diese Woche — 80/20 hält dich gesund.")
+        return _zone2(
+            stufe,
+            reason="Genug Härte diese Woche — 80/20 hält dich gesund.",
+            reason_key="questContent.reason.enoughHard",
+        )
 
     # Aufbau-Etappe einer Kampagne (§10 Typ 3): erst das Fundament, keine Bosse.
     # Steht NACH den Gates 1–2 (Bereitschaft/Verteilung) und ersetzt nur den
@@ -197,17 +231,23 @@ def daily_quest(
         return _zone2(
             stufe,
             reason="Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.",
+            reason_key="questContent.reason.basePhase",
         )
 
     # Gate 3 — Mana voll, Härteanteil frei: der harte Slot, gelenkt vom Fokus (§12)
     # und verpackt nach dem Revier (§9 Gelände-Boss). Der Fokus wählt WAS (Sprint
     # vs. Schwelle), das Revier nur, wie die Schwellen-Quest heißt.
     if focus is SkillTree.SPRINTER:
-        return _sprint_ambush(stufe, reason="Mana voll — dein Sprinter-Fokus ruft.")
+        return _sprint_ambush(
+            stufe,
+            reason="Mana voll — dein Sprinter-Fokus ruft.",
+            reason_key="questContent.reason.manaFullSprinter",
+        )
     if focus is SkillTree.CLIMBER:
         return _hill_boss(
             stufe,
             reason="Mana voll — dein Climber-Fokus ruft.",
+            reason_key="questContent.reason.manaFullClimber",
             focus=focus,
             terrain=terrain,
             windy_today=windy_today,
@@ -215,6 +255,7 @@ def daily_quest(
     return _hill_boss(
         stufe,
         reason="Mana voll — ein Boss wartet.",
+        reason_key="questContent.reason.manaFullBoss",
         focus=focus,
         terrain=terrain,
         windy_today=windy_today,
@@ -229,6 +270,9 @@ def weekly_quest(stufe: FormStufe) -> WeeklyQuest:
         narrative=f"Bestreite {rides} Ausfahrten diese Woche — eine davon als Bossfight.",
         rides_target=rides,
         hard_rides_target=1,
+        title_key="questContent.weekly.title",
+        narrative_key="questContent.weekly.narrative",
+        params={"rides": rides},
     )
 
 
@@ -274,6 +318,11 @@ def exploration_quest() -> Quest:
         duration_min=None,
         intervals=None,
         reason="Die Gravel-Seele ruft — Abenteuer zählt hier so viel wie Leistung (§10).",
+        title_key="questContent.exploration.title",
+        narrative_key="questContent.exploration.narrative",
+        workout_key="questContent.exploration.workout",
+        reason_key="questContent.exploration.reason",
+        params={"meters": meters},
     )
 
 
@@ -312,10 +361,19 @@ def _onboarding(rides_done: int = 0) -> Quest:
         duration_min=20,
         intervals=None,
         reason=fortschritt,
+        title_key="questContent.onboarding.title",
+        narrative_key="questContent.onboarding.narrative",
+        workout_key="questContent.onboarding.workout",
+        reason_key=(
+            "questContent.onboarding.reasonMany"
+            if offen > 1
+            else "questContent.onboarding.reasonLast"
+        ),
+        params={"rides_done": rides_done, "total": ONBOARDING_RIDES, "offen": offen},
     )
 
 
-def _recovery(reason: str) -> Quest:
+def _recovery(reason: str, reason_key: str = "") -> Quest:
     return Quest(
         quest_type=QuestType.RECOVERY,
         title="Rast am Lagerfeuer",
@@ -327,10 +385,14 @@ def _recovery(reason: str) -> Quest:
         duration_min=30,
         intervals=None,
         reason=reason,
+        title_key="questContent.recovery.title",
+        narrative_key="questContent.recovery.narrative",
+        workout_key="questContent.recovery.workout",
+        reason_key=reason_key,
     )
 
 
-def _zone2(stufe: FormStufe, reason: str) -> Quest:
+def _zone2(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
     minutes = ZONE2_DURATION_MIN[stufe]
     return Quest(
         quest_type=QuestType.ZONE2_PATROL,
@@ -344,10 +406,15 @@ def _zone2(stufe: FormStufe, reason: str) -> Quest:
         duration_min=minutes,
         intervals=None,
         reason=reason,
+        title_key="questContent.zone2.title",
+        narrative_key="questContent.zone2.narrative",
+        workout_key="questContent.zone2.workout",
+        reason_key=reason_key,
+        params={"minutes": minutes},
     )
 
 
-def _sprint_ambush(stufe: FormStufe, reason: str) -> Quest:
+def _sprint_ambush(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
     sprints = SPRINT_DOSAGE[stufe]
     return Quest(
         quest_type=QuestType.SPRINT_AMBUSH,
@@ -364,6 +431,11 @@ def _sprint_ambush(stufe: FormStufe, reason: str) -> Quest:
         duration_min=None,
         intervals=None,
         reason=reason,
+        title_key="questContent.sprint.title",
+        narrative_key="questContent.sprint.narrative",
+        workout_key="questContent.sprint.workout",
+        reason_key=reason_key,
+        params={"sprints": sprints},
     )
 
 
@@ -371,6 +443,7 @@ def _hill_boss(
     stufe: FormStufe,
     reason: str,
     *,
+    reason_key: str = "",
     focus: SkillTree | None = None,
     terrain: Terrain | None = None,
     windy_today: bool = False,
@@ -396,6 +469,8 @@ def _hill_boss(
     am_anstieg = focus is SkillTree.CLIMBER or terrain is Terrain.HUEGELIG
     if am_anstieg:
         title = "Der Hügel-Boss"
+        title_key = "questContent.hillBoss.titleHill"
+        narrative_key = "questContent.hillBoss.narrativeHill"
         narrative = (
             f"Stelle dich dem Boss: {count}×{minutes} Minuten hart am Anstieg, "
             f"dazwischen je {minutes} Minuten verschnaufen. "
@@ -403,6 +478,12 @@ def _hill_boss(
         )
     else:
         title = "Der Gegenwind-Boss"
+        title_key = "questContent.hillBoss.titleHeadwind"
+        narrative_key = (
+            "questContent.hillBoss.narrativeHeadwindWindy"
+            if windy_today
+            else "questContent.hillBoss.narrativeHeadwindCalm"
+        )
         wind_satz = (
             " Und heute steht der Wind wirklich — nutz ihn als deinen Anstieg."
             if windy_today
@@ -421,4 +502,9 @@ def _hill_boss(
         duration_min=None,
         intervals=(count, minutes),
         reason=reason,
+        title_key=title_key,
+        narrative_key=narrative_key,
+        workout_key="questContent.hillBoss.workout",
+        reason_key=reason_key,
+        params={"count": count, "minutes": minutes},
     )

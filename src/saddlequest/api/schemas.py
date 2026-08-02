@@ -295,6 +295,13 @@ class QuestOut(BaseModel):
     duration_min: int | None
     intervals: tuple[int, int] | None
     reason: str
+    #: i18n-Vertrag (Block B): Schlüssel + Zahlen; das Frontend rendert daraus den
+    #: Text und nutzt die deutschen Felder oben nur als Fallback.
+    title_key: str = ""
+    narrative_key: str = ""
+    workout_key: str = ""
+    reason_key: str = ""
+    params: dict[str, int | str | bool] = Field(default_factory=dict)
 
 
 class WeeklyQuestOut(BaseModel):
@@ -304,6 +311,9 @@ class WeeklyQuestOut(BaseModel):
     hard_rides_target: int
     rides_done: int
     hard_rides_done: int
+    title_key: str = ""
+    narrative_key: str = ""
+    params: dict[str, int | str | bool] = Field(default_factory=dict)
 
 
 class ExplorationOut(BaseModel):

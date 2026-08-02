@@ -21,7 +21,7 @@ import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/Ra
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { useDash } from "../hooks/useDash";
 import { useT, type TFunc } from "../i18n";
-import { QUEST_ICONS } from "../labels";
+import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
 import type { DailyQuest, ForecastDay, Quests as QuestsData } from "../types";
 
 export default function Quests() {
@@ -156,11 +156,27 @@ export default function Quests() {
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
             {t("quests.week.title")}{" "}
             <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-              — {quests.weekly.title}
+              —{" "}
+              {quests.campaign
+                ? `${campaignField(t, quests.campaign.campaign_id, "title", quests.campaign.title)} — ${chapterField(t, quests.campaign.campaign_id, quests.campaign.chapter_index, "title", quests.campaign.chapter_title)}`
+                : questText(t, quests.weekly.title_key, quests.weekly.params, quests.weekly.title)}
             </span>
           </div>
           <p style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: -6 }}>
-            {quests.weekly.narrative}
+            {quests.campaign
+              ? chapterField(
+                  t,
+                  quests.campaign.campaign_id,
+                  quests.campaign.chapter_index,
+                  "narrative",
+                  quests.campaign.chapter_narrative,
+                )
+              : questText(
+                  t,
+                  quests.weekly.narrative_key,
+                  quests.weekly.params,
+                  quests.weekly.narrative,
+                )}
           </p>
           <div className="sq-quest-grid">
             <WochenKarte
@@ -192,7 +208,13 @@ export default function Quests() {
           <div className="sq-questcard">
             <div className="sq-questcard-head">
               <span className="sq-questcard-title">
-                {QUEST_ICONS.exploration} {quests.exploration.quest.title}
+                {QUEST_ICONS.exploration}{" "}
+                {questText(
+                  t,
+                  quests.exploration.quest.title_key,
+                  quests.exploration.quest.params,
+                  quests.exploration.quest.title,
+                )}
               </span>
               <span
                 className="sq-questcard-status"
@@ -206,7 +228,12 @@ export default function Quests() {
               </span>
             </div>
             <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 6 }}>
-              {quests.exploration.quest.narrative}
+              {questText(
+                t,
+                quests.exploration.quest.narrative_key,
+                quests.exploration.quest.params,
+                quests.exploration.quest.narrative,
+              )}
             </div>
             <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 8 }}>
               {t("quests.explore.discoveredSoFar")}{" "}
@@ -229,7 +256,7 @@ export default function Quests() {
           ✦ {t("quests.adaptiveHint")}
         </div>
         <div style={{ color: "var(--color-neutral-800)", fontSize: 14, marginTop: 6 }}>
-          {quests.daily.reason}
+          {questText(t, quests.daily.reason_key, quests.daily.params, quests.daily.reason)}
         </div>
       </div>
 
@@ -250,12 +277,12 @@ function KampagnenBand({ campaign }: { campaign: ActiveCampaign }) {
     <Link to="/kampagne" className="sq-camp-band">
       <div className="sq-camp-band-head">
         <span>
-          🗺️ <b>{campaign.title}</b> ·{" "}
+          🗺️ <b>{campaignField(t, campaign.campaign_id, "title", campaign.title)}</b> ·{" "}
           {t("quests.chapterLabel", {
             index: campaign.chapter_index + 1,
             count: campaign.chapter_count,
           })}
-          : {campaign.chapter_title}
+          : {chapterField(t, campaign.campaign_id, campaign.chapter_index, "title", campaign.chapter_title)}
         </span>
         <span style={{ color: "var(--color-neutral-600)", fontSize: 13 }}>{pct} %</span>
       </div>
@@ -288,9 +315,12 @@ function TagesQuest({ quest }: { quest: DailyQuest }) {
             marginTop: 10,
           }}
         >
-          {QUEST_ICONS[quest.quest_type] ?? "📜"} {quest.title}
+          {QUEST_ICONS[quest.quest_type] ?? "📜"}{" "}
+          {questText(t, quest.title_key, quest.params, quest.title)}
         </div>
-        <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>{quest.narrative}</div>
+        <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>
+          {questText(t, quest.narrative_key, quest.params, quest.narrative)}
+        </div>
         <div className="sq-quest-meta">
           {quest.duration_min !== null && (
             <span>⏱️ {t("quests.minutes", { min: quest.duration_min })}</span>
@@ -304,7 +334,7 @@ function TagesQuest({ quest }: { quest: DailyQuest }) {
             {t("quests.whatBehind")}
           </summary>
           <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
-            {quest.workout}
+            {questText(t, quest.workout_key, quest.params, quest.workout)}
           </div>
         </details>
       </div>
@@ -325,7 +355,7 @@ function RuheGebot({ quest, mana }: { quest: DailyQuest; mana: number | null }) 
       <div style={{ maxWidth: 640 }}>
         <span className="sq-quest-kicker ruhe">{t("quests.restKicker")}</span>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 24, marginTop: 10 }}>
-          🛌️ {quest.title}
+          🛌️ {questText(t, quest.title_key, quest.params, quest.title)}
         </div>
         <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>
           {mana !== null && (
@@ -333,7 +363,7 @@ function RuheGebot({ quest, mana }: { quest: DailyQuest; mana: number | null }) 
               {t("quests.manaLow", { pct: Math.round(mana * 100) })}{" "}
             </>
           )}
-          {quest.narrative}
+          {questText(t, quest.narrative_key, quest.params, quest.narrative)}
         </div>
         <div className="sq-quest-meta">
           <span>🔒 {t("quests.bossLocked")}</span>
@@ -343,7 +373,7 @@ function RuheGebot({ quest, mana }: { quest: DailyQuest; mana: number | null }) 
           <span>{t("quests.lightOnly")}</span>
         </div>
         <div style={{ marginTop: 8, color: "var(--color-neutral-700)", fontSize: 14 }}>
-          {quest.workout}
+          {questText(t, quest.workout_key, quest.params, quest.workout)}
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

@@ -1016,6 +1016,10 @@ def user_quests(
         # Läuft eine Kampagne, liefert das aktuelle Kapitel die Wochenziele —
         # EIN stimmiger Zielsatz statt zwei konkurrierender.
         if campaign is not None:
+            # Kampagnen-Woche: Titel/Erzählung sind Kampagnen-Inhalt. Das Frontend
+            # setzt sie aus dem ohnehin mitgelieferten `campaign`-Objekt zusammen
+            # (campaign_id + Kapitel-Index) — darum hier keine eigenen i18n-Keys,
+            # nur der deutsche Fallback-Text.
             result["weekly"] = {
                 "title": f"{campaign['title']} — {campaign['chapter_title']}",
                 "narrative": campaign["chapter_narrative"],
@@ -1033,6 +1037,9 @@ def user_quests(
                 "hard_rides_target": weekly.hard_rides_target,
                 "rides_done": progress.rides_done,
                 "hard_rides_done": progress.hard_rides_done,
+                "title_key": weekly.title_key,
+                "narrative_key": weekly.narrative_key,
+                "params": dict(weekly.params),
             }
     return result
 
