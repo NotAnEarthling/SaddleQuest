@@ -21,6 +21,7 @@ export const es = {
   common: {
     save: "Guardar",
     saving: "Guardando…",
+    rides: { one: "salida", other: "salidas" },
     weekdayShort: {
       mon: "Lun",
       tue: "Mar",
@@ -235,5 +236,81 @@ export const es = {
       timeout: "La búsqueda de ubicación tarda demasiado. Inténtalo de nuevo a cielo abierto.",
       unavailable: "Ubicación no disponible ahora. ¿Están activados los servicios de localización?",
     },
+  },
+  terms: {
+    stufe: {
+      NEULING: "Novato",
+      WANDERER: "Errante",
+      PFADFINDER: "Explorador",
+      VETERAN: "Veterano",
+      GRENZGAENGER: "Fronterizo",
+      LEGENDE: "Leyenda",
+    },
+    tree: {
+      climber: { label: "Escalada", short: "Escalador", goal: "Ser más fuerte en las subidas" },
+      sprinter: { label: "Sprint", short: "Sprint", goal: "Aceleración y chispa" },
+      rouleur: { label: "Resistencia", short: "Rouleur", goal: "Resistencia y base" },
+    },
+    poi: {
+      viewpoint: "Mirador",
+      peak: "Cima",
+      tower: "Torre mirador",
+      castle: "Castillo",
+      ruins: "Ruinas",
+      monument: "Monumento",
+      waterfall: "Cascada",
+      artwork: "Obra de arte",
+      attraction: "Punto de interés",
+      custom: "Punto propio",
+    },
+    tier: { bronze: "Bronce", silber: "Plata", gold: "Oro", platin: "Platino", diamant: "Diamante" },
+  },
+  skills: { title: "De dónde viene tu fuerza", subtitle: "— medido, no elegido" },
+  focus: {
+    title: "Tu enfoque esta temporada",
+    sub: "Orienta qué misiones se te sugieren primero. Cambiable en cualquier momento.",
+    hint: {
+      climber: "Enfoque escalador — subidas cortas y empinadas e intervalos repetidos.",
+      sprinter: "Enfoque sprint — sprints explosivos y picos de segundos.",
+      rouleur: "Enfoque rouleur — bloques largos y constantes cerca del umbral.",
+    },
+    notedYet:
+      "Anotado. Se activa cuando termine la evaluación: las primeras tres salidas son iguales para todos, si no la clasificación no sería comparable.",
+    suggested:
+      "Tu forma de rodar se inclina sobre todo hacia {{tree}} — decide si potenciar eso o convertirte en otra cosa.",
+    none: "Opcional: di qué quieres llegar a ser — orienta qué jefes te encuentran. También funciona sin enfoque.",
+  },
+  badges: {
+    notYet: "aún pendiente",
+    nextTier: "Siguiente nivel: {{tier}} a {{value}} {{unit}}",
+    topReached: "✦ Nivel máximo alcanzado — sigue contando",
+  },
+  dashboard: {
+    loading: "Cargando espejo…",
+    welcome: "Bienvenido de nuevo al sillín.",
+    notRanked: "Sin clasificar aún",
+    figureCaption:
+      "Tu espejo se fortalece con cada salida real. El maillot muestra tu nivel de forma, el tamaño tu nivel, el aura tu maná.",
+    level: "Nivel de personaje",
+    levelMeta: "· permanece para siempre",
+    form: "Nivel de forma",
+    formMeta: "· vive con tu estado físico",
+    threshold: "Umbral",
+    ageGraded: "(age-graded)",
+    noThreshold:
+      "Aún sin umbral — para eso hace falta una salida de al menos 20 minutos seguidos.",
+    terrainHilly:
+      "Tu terreno: montañoso — de media {{mpk}} metros de desnivel por km en {{count}} {{rides}}. El jefe te llama a la subida.",
+    terrainFlat:
+      "Tu terreno: llano — de media {{mpk}} metros de desnivel por km en {{count}} {{rides}}. El jefe te manda a la recta larga, no a una montaña que aquí no existe.",
+    terrainUnknown:
+      "Tu terreno aún es desconocido — en cuanto llegue una salida con datos de altitud, Saddlequest distingue llano de montañoso y adapta el jefe duro.",
+    toQuests: "A las misiones",
+    todaysQuest: "Misión de hoy",
+    loadingQuest: "Cargando la misión de hoy…",
+    footerA: "Registras tus salidas en",
+    footerB: "; cómo evolucionan forma y umbral a lo largo de los meses está en",
+    footerC: ".",
+    peakSuffix: "— cima alcanzada",
   },
 } as const;

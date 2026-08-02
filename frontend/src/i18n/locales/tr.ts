@@ -21,6 +21,7 @@ export const tr = {
   common: {
     save: "Kaydet",
     saving: "Kaydediliyor…",
+    rides: { one: "sürüş", other: "sürüş" },
     weekdayShort: {
       mon: "Pzt",
       tue: "Sal",
@@ -235,5 +236,80 @@ export const tr = {
       timeout: "Konum araması çok uzun sürüyor. Açık gökyüzü altında yeniden dene.",
       unavailable: "Konum şu anda kullanılamıyor. Konum servisleri açık mı?",
     },
+  },
+  terms: {
+    stufe: {
+      NEULING: "Acemi",
+      WANDERER: "Gezgin",
+      PFADFINDER: "İzci",
+      VETERAN: "Veteran",
+      GRENZGAENGER: "Sınır Aşıcı",
+      LEGENDE: "Efsane",
+    },
+    tree: {
+      climber: { label: "Tırmanış", short: "Tırmanıcı", goal: "Tırmanışlarda güçlen" },
+      sprinter: { label: "Sprint", short: "Sprint", goal: "Patlayıcılık ve hız" },
+      rouleur: { label: "Dayanıklılık", short: "Rouleur", goal: "Dayanıklılık ve temel" },
+    },
+    poi: {
+      viewpoint: "Manzara noktası",
+      peak: "Zirve",
+      tower: "Gözetleme kulesi",
+      castle: "Kale",
+      ruins: "Harabe",
+      monument: "Anıt",
+      waterfall: "Şelale",
+      artwork: "Sanat eseri",
+      attraction: "Görülecek yer",
+      custom: "Kendi noktan",
+    },
+    tier: { bronze: "Bronz", silber: "Gümüş", gold: "Altın", platin: "Platin", diamant: "Elmas" },
+  },
+  skills: { title: "Gücün nereden geliyor", subtitle: "— ölçüldü, seçilmedi" },
+  focus: {
+    title: "Bu sezonki odağın",
+    sub: "Sana önce hangi görevlerin önerileceğini yönlendirir. İstediğin zaman değişir.",
+    hint: {
+      climber: "Tırmanış odağı — kısa, dik yokuşlar ve tekrarlı intervaller.",
+      sprinter: "Sprint odağı — patlayıcı sprintler ve saniyelik zirveler.",
+      rouleur: "Rouleur odağı — eşiğe yakın uzun, istikrarlı bloklar.",
+    },
+    notedYet:
+      "Not edildi. Değerlendirme bitince devreye girer: ilk üç sürüş herkes için aynıdır, yoksa sınıflandırma karşılaştırılabilir olmazdı.",
+    suggested:
+      "Sürüşün şimdilik en çok {{tree}} yönünde — bunu geliştirmeyi mi yoksa başka biri olmayı mı seç.",
+    none: "İsteğe bağlı: ne olmak istediğini söyle — hangi boss'ların seni bulacağını yönlendirir. Odaksız da çalışır.",
+  },
+  badges: {
+    notYet: "henüz yok",
+    nextTier: "Sonraki kademe: {{value}} {{unit}} değerinde {{tier}}",
+    topReached: "✦ En üst kademeye ulaşıldı — saymaya devam",
+  },
+  dashboard: {
+    loading: "Ayna yükleniyor…",
+    welcome: "Sele geri hoş geldin.",
+    notRanked: "Henüz sıralanmadı",
+    figureCaption:
+      "Aynan her gerçek sürüşle güçlenir. Forma form kademeni, boyut seviyeni, aura manani gösterir.",
+    level: "Karakter seviyesi",
+    levelMeta: "· sonsuza dek kalır",
+    form: "Form kademesi",
+    formMeta: "· formunla birlikte yaşar",
+    threshold: "Eşik",
+    ageGraded: "(age-graded)",
+    noThreshold: "Henüz eşik yok — bunun için art arda en az 20 dakikalık bir sürüş gerekir.",
+    terrainHilly:
+      "Arazin: engebeli — {{count}} {{rides}} boyunca km başına ortalama {{mpk}} metre tırmanış. Boss seni yokuşa çağırıyor.",
+    terrainFlat:
+      "Arazin: düz — {{count}} {{rides}} boyunca km başına ortalama {{mpk}} metre tırmanış. Boss seni burada olmayan bir dağa değil, uzun düzlüğe yollar.",
+    terrainUnknown:
+      "Arazin henüz bilinmiyor — yükseklik verisi olan bir sürüş gelir gelmez, Saddlequest düzü engebeliden ayırır ve sert boss'u buna göre ayarlar.",
+    toQuests: "Görevlere",
+    todaysQuest: "Bugünün görevi",
+    loadingQuest: "Bugünün görevi yükleniyor…",
+    footerA: "Sürüşlerini şuraya eklersin:",
+    footerB: "; form ve eşiğin aylar içinde nasıl geliştiği şurada:",
+    footerC: ".",
+    peakSuffix: "— zirveye ulaşıldı",
   },
 } as const;

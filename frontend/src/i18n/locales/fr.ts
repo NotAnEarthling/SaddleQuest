@@ -21,6 +21,7 @@ export const fr = {
   common: {
     save: "Enregistrer",
     saving: "Enregistrement…",
+    rides: { one: "sortie", other: "sorties" },
     weekdayShort: {
       mon: "Lun",
       tue: "Mar",
@@ -236,5 +237,81 @@ export const fr = {
       timeout: "La recherche de position prend trop de temps. Réessaie à ciel ouvert.",
       unavailable: "Position indisponible pour le moment. Les services de localisation sont-ils activés ?",
     },
+  },
+  terms: {
+    stufe: {
+      NEULING: "Novice",
+      WANDERER: "Vagabond",
+      PFADFINDER: "Éclaireur",
+      VETERAN: "Vétéran",
+      GRENZGAENGER: "Frontalier",
+      LEGENDE: "Légende",
+    },
+    tree: {
+      climber: { label: "Grimpe", short: "Grimpeur", goal: "Devenir plus fort en montée" },
+      sprinter: { label: "Sprint", short: "Sprint", goal: "Punch & accélération" },
+      rouleur: { label: "Endurance", short: "Rouleur", goal: "Endurance & fond" },
+    },
+    poi: {
+      viewpoint: "Point de vue",
+      peak: "Sommet",
+      tower: "Tour d'observation",
+      castle: "Château",
+      ruins: "Ruines",
+      monument: "Monument",
+      waterfall: "Cascade",
+      artwork: "Œuvre d'art",
+      attraction: "Curiosité",
+      custom: "Point personnel",
+    },
+    tier: { bronze: "Bronze", silber: "Argent", gold: "Or", platin: "Platine", diamant: "Diamant" },
+  },
+  skills: { title: "D'où vient ta force", subtitle: "— mesuré, pas choisi" },
+  focus: {
+    title: "Ton focus cette saison",
+    sub: "Oriente quelles quêtes te sont proposées en priorité. Modifiable à tout moment.",
+    hint: {
+      climber: "Focus grimpeur — montées courtes et raides et intervalles répétés.",
+      sprinter: "Focus sprint — sprints explosifs et pics de quelques secondes.",
+      rouleur: "Focus rouleur — longs blocs réguliers proches du seuil.",
+    },
+    notedYet:
+      "Noté. Il s'active une fois l'évaluation passée : les trois premières sorties sont les mêmes pour tous, sinon le classement ne serait pas comparable.",
+    suggested:
+      "Ta façon de rouler penche surtout vers {{tree}} — choisis de développer ça ou de devenir autre chose.",
+    none: "Facultatif : dis ce que tu veux devenir — cela oriente quels boss te trouvent. Ça marche aussi sans focus.",
+  },
+  badges: {
+    notYet: "pas encore",
+    nextTier: "Palier suivant : {{tier}} à {{value}} {{unit}}",
+    topReached: "✦ Palier maximal atteint — continue de compter",
+  },
+  dashboard: {
+    loading: "Chargement du miroir…",
+    welcome: "Bon retour en selle.",
+    notRanked: "Pas encore classé",
+    figureCaption:
+      "Ton miroir se renforce à chaque vraie sortie. Le maillot montre ton palier de forme, la taille ton niveau, l'aura ton mana.",
+    level: "Niveau de personnage",
+    levelMeta: "· reste pour toujours",
+    form: "Palier de forme",
+    formMeta: "· vit avec ta condition",
+    threshold: "Seuil",
+    ageGraded: "(age-graded)",
+    noThreshold:
+      "Pas encore de seuil — il faut pour cela une sortie d'au moins 20 minutes d'affilée.",
+    terrainHilly:
+      "Ton terrain : vallonné — en moyenne {{mpk}} mètres de dénivelé par km sur {{count}} {{rides}}. Le boss t'appelle en montée.",
+    terrainFlat:
+      "Ton terrain : plat — en moyenne {{mpk}} mètres de dénivelé par km sur {{count}} {{rides}}. Le boss t'envoie sur la longue ligne droite, pas sur une montagne qui n'existe pas ici.",
+    terrainUnknown:
+      "Ton terrain est encore inconnu — dès qu'une sortie avec données d'altitude arrive, Saddlequest distingue plat et vallonné et adapte le boss difficile.",
+    toQuests: "Vers les quêtes",
+    todaysQuest: "Quête du jour",
+    loadingQuest: "Chargement de la quête du jour…",
+    footerA: "Tu alimentes tes sorties dans",
+    footerB: "; comment la forme et le seuil évoluent au fil des mois se trouve dans",
+    footerC: ".",
+    peakSuffix: "— sommet atteint",
   },
 } as const;
