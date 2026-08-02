@@ -583,6 +583,41 @@ export const es = {
     todo6: "Revisar el aspecto de salud: la frecuencia cardíaca puede ser dato de salud (art. 9)",
     todo7: "Que ambos los revise alguien autorizado a prestar asesoramiento legal",
   },
+  discover: {
+    title: "Descubrir",
+    subtitle:
+      "Los campos grises aún están sin explorar — los revelas rodando a través de ellos y subiendo la salida. Los puntos desconocidos (❓), en cambio, los descubres in situ: ve allí, foto, descubierto. Corre junto al entrenamiento y las misiones, por su cuenta.",
+    myLocation: "📍 Mi ubicación",
+    locating: "Buscando tu ubicación…",
+    loadingArea: "Cargando el entorno…",
+    zoomedOut: "Acércate más (o «Mi ubicación»), y aparecerán los puntos.",
+    count: "{{count}} puntos a la vista · {{discovered}} descubiertos",
+    hereTooltip: "Estás aquí",
+    initHint: "Toca «📍 Mi ubicación» para centrar el mapa en tu entorno.",
+    selectMarker: "Toca un marcador para seleccionar un lugar.",
+    geoDenied:
+      "La ubicación para esta página está bloqueada — por eso no aparece ningún aviso. iPhone: Ajustes → Safari → Ubicación → «Preguntar» (o Localización → Safari → «Al usar»). Luego recarga la página y toca «Mi ubicación» de nuevo.",
+    geoTimeout: "Buscar tu ubicación tardó demasiado. Inténtalo de nuevo un momento a cielo abierto.",
+    geoUnavailable:
+      "La ubicación no se puede determinar ahora mismo. Comprueba si la localización está activada (iPhone: Ajustes → Privacidad y seguridad → Localización).",
+    checkingLocation: "Comprobando tu ubicación…",
+    already: "Ya habías descubierto este lugar.",
+    discovered: "🎉 Descubierto: {{name}}!",
+    unknownPlace: "Lugar desconocido",
+    tooFar: "Aún a {{m}} m — acércate e inténtalo de nuevo.",
+    tooInaccurate: "Tu GPS es demasiado impreciso ahora mismo. Espera un momento a cielo abierto e inténtalo de nuevo.",
+    discoverDenied:
+      "Ubicación bloqueada — no es posible ningún aviso. iPhone: Ajustes → Safari → Ubicación → «Preguntar», luego recarga la página.",
+    discoverGeoFail: "No se pudo determinar la ubicación — espera un momento a cielo abierto e inténtalo de nuevo.",
+    discoverError: "Algo salió mal al descubrir. Por favor, inténtalo de nuevo.",
+    statusDiscovered: "✓ descubierto",
+    statusUndiscovered: "sin descubrir",
+    undiscoveredHint:
+      " · Colócate justo delante y contará. El nombre se revela solo con el descubrimiento.",
+    trophyAlt: "Tu trofeo",
+    checking: "Comprobando…",
+    discoverBtn: "📷 Estoy aquí — descubrir",
+  },
   dashboard: {
     loading: "Cargando espejo…",
     welcome: "Bienvenido de nuevo al sillín.",

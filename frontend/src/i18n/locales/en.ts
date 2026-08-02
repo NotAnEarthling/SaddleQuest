@@ -581,6 +581,41 @@ export const en = {
     todo6: "Check the health angle: heart rate can count as health data (Art. 9)",
     todo7: "Have both proofread by someone permitted to give legal advice",
   },
+  discover: {
+    title: "Discover",
+    subtitle:
+      "Grey fields are still unexplored — you reveal them by riding through and uploading the ride. The unknown points (❓), by contrast, you discover on the spot: go there, photo, discovered. Runs alongside training and quests, all on its own.",
+    myLocation: "📍 My location",
+    locating: "Finding your location…",
+    loadingArea: "Loading surroundings…",
+    zoomedOut: "Zoom in closer (or “My location”), then the points appear.",
+    count: "{{count}} points in view · {{discovered}} discovered",
+    hereTooltip: "You are here",
+    initHint: "Tap “📍 My location” to centre the map on your surroundings.",
+    selectMarker: "Tap a marker to select a place.",
+    geoDenied:
+      "Location for this page is blocked — that's why no popup appears. iPhone: Settings → Safari → Location → “Ask” (or Location Services → Safari → “While Using”). Then reload the page and tap “My location” again.",
+    geoTimeout: "Finding your location took too long. Try again briefly under open sky.",
+    geoUnavailable:
+      "Location can't be determined right now. Check whether Location Services are on (iPhone: Settings → Privacy & Security → Location Services).",
+    checkingLocation: "Checking your location…",
+    already: "You'd already discovered this place.",
+    discovered: "🎉 Discovered: {{name}}!",
+    unknownPlace: "Unknown place",
+    tooFar: "Still {{m}} m away — get closer and try again.",
+    tooInaccurate: "Your GPS is too inaccurate right now. Wait briefly under open sky and try again.",
+    discoverDenied:
+      "Location blocked — no popup possible. iPhone: Settings → Safari → Location → “Ask”, then reload the page.",
+    discoverGeoFail: "Location couldn't be determined — wait briefly under open sky and try again.",
+    discoverError: "Something went wrong while discovering. Please try again.",
+    statusDiscovered: "✓ discovered",
+    statusUndiscovered: "undiscovered",
+    undiscoveredHint:
+      " · Stand right in front of it, then it counts. The name is revealed only on discovery.",
+    trophyAlt: "Your trophy",
+    checking: "Checking…",
+    discoverBtn: "📷 I'm here — discover",
+  },
   dashboard: {
     loading: "Loading mirror…",
     welcome: "Welcome back to the saddle.",

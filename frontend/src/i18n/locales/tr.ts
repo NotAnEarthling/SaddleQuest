@@ -583,6 +583,41 @@ export const tr = {
     todo6: "Sağlık boyutunu kontrol et: kalp atışı sağlık verisi sayılabilir (md. 9)",
     todo7: "Her ikisini de hukuki danışmanlık vermeye yetkili biri gözden geçirsin",
   },
+  discover: {
+    title: "Keşfet",
+    subtitle:
+      "Gri alanlar hâlâ keşfedilmedi — içlerinden geçip sürüşü yükleyerek onları açığa çıkarırsın. Bilinmeyen noktaları (❓) ise yerinde keşfedersin: oraya git, fotoğraf, keşfedildi. Antrenman ve görevlerin yanında, kendi başına ilerler.",
+    myLocation: "📍 Konumum",
+    locating: "Konumun aranıyor…",
+    loadingArea: "Çevre yükleniyor…",
+    zoomedOut: "Daha fazla yakınlaş (ya da «Konumum»), sonra noktalar görünür.",
+    count: "Görünümde {{count}} nokta · {{discovered}} keşfedildi",
+    hereTooltip: "Buradasın",
+    initHint: "Haritayı çevrene ortalamak için «📍 Konumum»a dokun.",
+    selectMarker: "Bir yer seçmek için bir işaretçiye dokun.",
+    geoDenied:
+      "Bu sayfa için konum engelli — bu yüzden açılır pencere gelmiyor. iPhone: Ayarlar → Safari → Konum → «Sor» (veya Konum Servisleri → Safari → «Kullanırken»). Ardından sayfayı yeniden yükle ve tekrar «Konumum»a dokun.",
+    geoTimeout: "Konum araması çok uzun sürdü. Açık gökyüzü altında kısaca tekrar dene.",
+    geoUnavailable:
+      "Konum şu anda belirlenemiyor. Konum servislerinin açık olup olmadığını kontrol et (iPhone: Ayarlar → Gizlilik ve Güvenlik → Konum Servisleri).",
+    checkingLocation: "Konumun kontrol ediliyor…",
+    already: "Bu yeri zaten keşfetmiştin.",
+    discovered: "🎉 Keşfedildi: {{name}}!",
+    unknownPlace: "Bilinmeyen yer",
+    tooFar: "Hâlâ {{m}} m uzakta — yaklaş ve tekrar dene.",
+    tooInaccurate: "GPS'in şu anda çok isabetsiz. Açık gökyüzü altında kısaca bekle ve tekrar dene.",
+    discoverDenied:
+      "Konum engelli — açılır pencere mümkün değil. iPhone: Ayarlar → Safari → Konum → «Sor», sonra sayfayı yeniden yükle.",
+    discoverGeoFail: "Konum belirlenemedi — açık gökyüzü altında kısaca bekle ve tekrar dene.",
+    discoverError: "Keşif sırasında bir şeyler ters gitti. Lütfen tekrar dene.",
+    statusDiscovered: "✓ keşfedildi",
+    statusUndiscovered: "keşfedilmedi",
+    undiscoveredHint:
+      " · Tam önünde dur, o zaman sayılır. Ad ancak keşifle açığa çıkar.",
+    trophyAlt: "Kupan",
+    checking: "Kontrol ediliyor…",
+    discoverBtn: "📷 Buradayım — keşfet",
+  },
   dashboard: {
     loading: "Ayna yükleniyor…",
     welcome: "Sele geri hoş geldin.",

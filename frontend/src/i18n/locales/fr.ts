@@ -585,6 +585,41 @@ export const fr = {
     todo6: "Vérifier l'aspect santé : la fréquence cardiaque peut compter comme donnée de santé (art. 9)",
     todo7: "Faire relire les deux par quelqu'un autorisé à fournir un conseil juridique",
   },
+  discover: {
+    title: "Découvrir",
+    subtitle:
+      "Les champs gris sont encore inexplorés — tu les révèles en roulant à travers et en téléversant la sortie. Les points inconnus (❓), en revanche, tu les découvres sur place : vas-y, photo, découvert. Se déroule à côté de l'entraînement et des quêtes, pour lui-même.",
+    myLocation: "📍 Ma position",
+    locating: "Recherche de ta position…",
+    loadingArea: "Chargement des environs…",
+    zoomedOut: "Zoome davantage (ou « Ma position »), et les points apparaissent.",
+    count: "{{count}} points en vue · {{discovered}} découverts",
+    hereTooltip: "Tu es ici",
+    initHint: "Touche « 📍 Ma position » pour centrer la carte sur tes environs.",
+    selectMarker: "Touche un marqueur pour sélectionner un lieu.",
+    geoDenied:
+      "La localisation pour cette page est bloquée — c'est pourquoi aucune fenêtre n'apparaît. iPhone : Réglages → Safari → Position → « Demander » (ou Service de localisation → Safari → « Lors de l'utilisation »). Recharge ensuite la page et touche à nouveau « Ma position ».",
+    geoTimeout: "La recherche de position a pris trop de temps. Réessaie un instant à ciel ouvert.",
+    geoUnavailable:
+      "La position ne peut pas être déterminée pour le moment. Vérifie si le service de localisation est activé (iPhone : Réglages → Confidentialité et sécurité → Service de localisation).",
+    checkingLocation: "Vérification de ta position…",
+    already: "Tu avais déjà découvert ce lieu.",
+    discovered: "🎉 Découvert : {{name}} !",
+    unknownPlace: "Lieu inconnu",
+    tooFar: "Encore à {{m}} m — rapproche-toi et réessaie.",
+    tooInaccurate: "Ton GPS est trop imprécis pour l'instant. Attends un instant à ciel ouvert et réessaie.",
+    discoverDenied:
+      "Position bloquée — aucune fenêtre possible. iPhone : Réglages → Safari → Position → « Demander », puis recharge la page.",
+    discoverGeoFail: "La position n'a pas pu être déterminée — attends un instant à ciel ouvert et réessaie.",
+    discoverError: "Quelque chose a mal tourné lors de la découverte. Réessaie, s'il te plaît.",
+    statusDiscovered: "✓ découvert",
+    statusUndiscovered: "non découvert",
+    undiscoveredHint:
+      " · Place-toi juste devant, alors ça compte. Le nom ne se révèle qu'à la découverte.",
+    trophyAlt: "Ton trophée",
+    checking: "Vérification…",
+    discoverBtn: "📷 Je suis là — découvrir",
+  },
   dashboard: {
     loading: "Chargement du miroir…",
     welcome: "Bon retour en selle.",

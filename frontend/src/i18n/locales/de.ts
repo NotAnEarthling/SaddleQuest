@@ -587,6 +587,41 @@ export const de = {
     todo6: "Gesundheitsbezug prüfen: Herzfrequenz kann als Gesundheitsdatum gelten (Art. 9)",
     todo7: "Beides von jemandem gegenlesen lassen, der Rechtsberatung erbringen darf",
   },
+  discover: {
+    title: "Entdecken",
+    subtitle:
+      "Graue Felder sind noch unerkundet — du deckst sie auf, indem du hindurchfährst und die Fahrt hochlädst. Die unbekannten Punkte (❓) entdeckst du dagegen vor Ort: hinfahren, Foto, entdeckt. Läuft neben Training und Quests, ganz für sich.",
+    myLocation: "📍 Mein Standort",
+    locating: "Suche deinen Standort…",
+    loadingArea: "Lade Umgebung…",
+    zoomedOut: "Zoom näher heran (oder „Mein Standort“), dann erscheinen die Punkte.",
+    count: "{{count}} Punkte im Ausschnitt · {{discovered}} entdeckt",
+    hereTooltip: "Du bist hier",
+    initHint: "Tippe „📍 Mein Standort“, um die Karte auf deine Umgebung zu zentrieren.",
+    selectMarker: "Tippe einen Marker an, um einen Ort auszuwählen.",
+    geoDenied:
+      "Standort für diese Seite ist blockiert — darum kommt kein Popup. iPhone: Einstellungen → Safari → Standort → „Fragen“ (oder Ortungsdienste → Safari → „Beim Verwenden“). Danach die Seite neu laden und nochmal „Mein Standort“ tippen.",
+    geoTimeout: "Die Standort-Suche hat zu lange gedauert. Kurz unter freiem Himmel nochmal versuchen.",
+    geoUnavailable:
+      "Standort momentan nicht ermittelbar. Prüfe, ob die Ortungsdienste an sind (iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste).",
+    checkingLocation: "Prüfe deinen Standort…",
+    already: "Diesen Ort hattest du schon entdeckt.",
+    discovered: "🎉 Entdeckt: {{name}}!",
+    unknownPlace: "Unbekannter Ort",
+    tooFar: "Noch {{m}} m entfernt — geh näher ran und versuch es nochmal.",
+    tooInaccurate: "Dein GPS ist gerade zu ungenau. Kurz unter freiem Himmel warten und nochmal.",
+    discoverDenied:
+      "Standort blockiert — kein Popup möglich. iPhone: Einstellungen → Safari → Standort → „Fragen“, dann Seite neu laden.",
+    discoverGeoFail: "Standort ließ sich nicht ermitteln — kurz unter freiem Himmel warten und nochmal.",
+    discoverError: "Etwas ging beim Entdecken schief. Bitte nochmal versuchen.",
+    statusDiscovered: "✓ entdeckt",
+    statusUndiscovered: "unentdeckt",
+    undiscoveredHint:
+      " · Steh direkt davor, dann zählt es. Der Name verrät sich erst mit der Entdeckung.",
+    trophyAlt: "Deine Trophäe",
+    checking: "Prüfe…",
+    discoverBtn: "📷 Ich bin hier — entdecken",
+  },
   dashboard: {
     loading: "Lade Spiegel…",
     welcome: "Willkommen zurück im Sattel.",

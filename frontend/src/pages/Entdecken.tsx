@@ -130,6 +130,7 @@ function markerIcon(poi: Poi): L.DivIcon {
 type Flash = { kind: "ok" | "info" | "error"; text: string };
 
 export default function Entdecken() {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const poiLayerRef = useRef<L.MarkerClusterGroup | null>(null);
@@ -226,7 +227,7 @@ export default function Entdecken() {
           }),
           interactive: false,
         })
-          .bindTooltip("Du bist hier")
+          .bindTooltip(t("discover.hereTooltip"))
           .addTo(me);
       }
       setNotice(null);
@@ -238,23 +239,16 @@ export default function Entdecken() {
       // KEIN Popup, es muss in den Einstellungen umgestellt werden), 3 = Timeout.
       const code = (err as GeolocationPositionError | undefined)?.code;
       if (code === 1) {
-        setNotice(
-          'Standort für diese Seite ist blockiert — darum kommt kein Popup. iPhone: Einstellungen → ' +
-            'Safari → Standort → „Fragen" (oder Ortungsdienste → Safari → „Beim Verwenden"). Danach die ' +
-            'Seite neu laden und nochmal „Mein Standort" tippen.',
-        );
+        setNotice(t("discover.geoDenied"));
       } else if (code === 3) {
-        setNotice("Die Standort-Suche hat zu lange gedauert. Kurz unter freiem Himmel nochmal versuchen.");
+        setNotice(t("discover.geoTimeout"));
       } else {
-        setNotice(
-          "Standort momentan nicht ermittelbar. Prüfe, ob die Ortungsdienste an sind " +
-            "(iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste).",
-        );
+        setNotice(t("discover.geoUnavailable"));
       }
     } finally {
       setLocating(false);
     }
-  }, [loadPois, loadAreas]);
+  }, [loadPois, loadAreas, t]);
 
   // Karte einmalig aufbauen.
   useEffect(() => {
@@ -290,7 +284,7 @@ export default function Entdecken() {
     // als Reaktion auf eine echte Nutzer-Geste. Ein Auto-Aufruf beim Laden kann
     // die Freigabe still auf „verweigert" setzen — danach kommt gar kein Popup
     // mehr. Darum triggert erst der „Mein Standort"-Button die Ortung.
-    setNotice('Tippe „📍 Mein Standort", um die Karte auf deine Umgebung zu zentrieren.');
+    setNotice(t("discover.initHint"));
     return () => {
       map.remove();
       mapRef.current = null;
@@ -329,7 +323,7 @@ export default function Entdecken() {
     if (!file || !selected) return;
     const target = selected;
     setBusy(true);
-    setFlash({ kind: "info", text: "Prüfe deinen Standort…" });
+    setFlash({ kind: "info", text: t("discover.checkingLocation") });
     try {
       const pos = await currentPosition();
       const result = await api.discoverPoi(target.id, {
@@ -345,31 +339,28 @@ export default function Entdecken() {
           kind: "ok",
           text:
             result.reason === "already"
-              ? "Diesen Ort hattest du schon entdeckt."
-              : `🎉 Entdeckt: ${result.poi.name ?? "Unbekannter Ort"}!`,
+              ? t("discover.already")
+              : t("discover.discovered", { name: result.poi.name ?? t("discover.unknownPlace") }),
         });
       } else if (result.reason === "too_far") {
         setFlash({
           kind: "info",
-          text: `Noch ${Math.round(result.distance_m)} m entfernt — geh näher ran und versuch es nochmal.`,
+          text: t("discover.tooFar", { m: Math.round(result.distance_m) }),
         });
       } else {
         setFlash({
           kind: "info",
-          text: "Dein GPS ist gerade zu ungenau. Kurz unter freiem Himmel warten und nochmal.",
+          text: t("discover.tooInaccurate"),
         });
       }
     } catch (err) {
       const code = (err as GeolocationPositionError | undefined)?.code;
       if (code === 1) {
-        setFlash({
-          kind: "error",
-          text: 'Standort blockiert — kein Popup möglich. iPhone: Einstellungen → Safari → Standort → „Fragen", dann Seite neu laden.',
-        });
+        setFlash({ kind: "error", text: t("discover.discoverDenied") });
       } else if (code === 2 || code === 3) {
-        setFlash({ kind: "error", text: "Standort ließ sich nicht ermitteln — kurz unter freiem Himmel warten und nochmal." });
+        setFlash({ kind: "error", text: t("discover.discoverGeoFail") });
       } else {
-        setFlash({ kind: "error", text: "Etwas ging beim Entdecken schief. Bitte nochmal versuchen." });
+        setFlash({ kind: "error", text: t("discover.discoverError") });
       }
     } finally {
       setBusy(false);
@@ -381,26 +372,22 @@ export default function Entdecken() {
   return (
     <>
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Entdecken</div>
-        <div style={{ color: "var(--muted)", marginTop: 4 }}>
-          Graue Felder sind noch unerkundet — du deckst sie auf, indem du hindurchfährst und die
-          Fahrt hochlädst. Die unbekannten Punkte (❓) entdeckst du dagegen vor Ort: hinfahren,
-          Foto, entdeckt. Läuft neben Training und Quests, ganz für sich.
-        </div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("discover.title")}</div>
+        <div style={{ color: "var(--muted)", marginTop: 4 }}>{t("discover.subtitle")}</div>
       </div>
 
       <div className="sq-discover-bar">
         <button type="button" className="btn btn-ghost" onClick={() => void locate()}>
-          📍 Mein Standort
+          {t("discover.myLocation")}
         </button>
         <span style={{ color: "var(--muted)", fontSize: 13 }}>
           {locating
-            ? "Suche deinen Standort…"
+            ? t("discover.locating")
             : loading
-              ? "Lade Umgebung…"
+              ? t("discover.loadingArea")
               : zoomedOut
-                ? 'Zoom näher heran (oder „Mein Standort"), dann erscheinen die Punkte.'
-                : `${pois.length} Punkte im Ausschnitt · ${discoveredCount} entdeckt`}
+                ? t("discover.zoomedOut")
+                : t("discover.count", { count: pois.length, discovered: discoveredCount })}
         </span>
       </div>
 
@@ -417,7 +404,7 @@ export default function Entdecken() {
       {selected ? (
         <PoiPanel poi={selected} busy={busy} flash={flash} onDiscover={beginDiscover} />
       ) : (
-        <p className="reason">Tippe einen Marker an, um einen Ort auszuwählen.</p>
+        <p className="reason">{t("discover.selectMarker")}</p>
       )}
 
       {/* Öffnet auf dem Handy direkt die Kamera; auf dem Desktop den Dateidialog. */}
@@ -451,7 +438,7 @@ function PoiPanel({
       <div className="sq-questcard-head">
         <span className="sq-questcard-title">
           {revealed ? poiCategoryIcon(poi.category) : "❓"}{" "}
-          {revealed ? (poi.name ?? poiCategoryLabel(t, poi.category)) : "Unbekannter Ort"}
+          {revealed ? (poi.name ?? poiCategoryLabel(t, poi.category)) : t("discover.unknownPlace")}
         </span>
         <span
           className="sq-questcard-status"
@@ -459,20 +446,19 @@ function PoiPanel({
             color: poi.discovered ? "var(--color-accent-2-700)" : "var(--color-neutral-500)",
           }}
         >
-          {poi.discovered ? "✓ entdeckt" : "unentdeckt"}
+          {poi.discovered ? t("discover.statusDiscovered") : t("discover.statusUndiscovered")}
         </span>
       </div>
 
       <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>
         {poiCategoryLabel(t, poi.category)}
-        {!poi.discovered &&
-          " · Steh direkt davor, dann zählt es. Der Name verrät sich erst mit der Entdeckung."}
+        {!poi.discovered && t("discover.undiscoveredHint")}
       </div>
 
       {poi.discovered && poi.has_photo && (
         <img
           src={api.poiPhotoUrl(poi.id)}
-          alt="Deine Trophäe"
+          alt={t("discover.trophyAlt")}
           className="sq-poi-photo"
           loading="lazy"
         />
@@ -499,7 +485,7 @@ function PoiPanel({
           onClick={onDiscover}
           style={{ marginTop: 10 }}
         >
-          {busy ? "Prüfe…" : "📷 Ich bin hier — entdecken"}
+          {busy ? t("discover.checking") : t("discover.discoverBtn")}
         </button>
       )}
     </div>
