@@ -701,6 +701,105 @@ export const es = {
       night: { name: "Ave nocturna", desc: "Salidas de noche (22:00–5:00)." },
     },
   },
+  campaignGoals: {
+    rides: "Salidas",
+    bosses: "Combates de jefe",
+    baseHours: "Horas de base",
+    km: "Kilómetros",
+    ascent: "Desnivel",
+    longestKm: "Salida más larga (km)",
+    mostAscent: "Mayor desnivel (m)",
+    topSpeed: "Pico (km/h)",
+  },
+  campaigns: {
+    bergkoenigreich: {
+      title: "El Reino de la Montaña",
+      subtitle: "6 semanas hasta la cima",
+      narrative:
+        "Un reino en las alturas reclama a quien conquiste las subidas. Desde los cimientos en las estribaciones hasta el asalto a la cima — capítulo a capítulo asciendes.",
+      reward: "Rey de la Montaña",
+      chapters: {
+        0: {
+          title: "Las estribaciones",
+          narrative: "Aún sube suave. Pon la base aeróbica sobre la que se sostiene todo lo demás.",
+          workout: "Base aeróbica: mucho tiempo tranquilo de base (Zona 2), sin esfuerzos duros.",
+        },
+        1: {
+          title: "Comienza el ascenso",
+          narrative: "Las laderas se empinan. Ahora se suman los combates de jefe en la montaña.",
+          workout: "Intervalos de umbral en subida (jefes de la colina) más desnivel acumulado.",
+        },
+        2: {
+          title: "Campamento en el valle",
+          narrative: "Antes de la cima montas el campamento. El descanso ES el progreso.",
+          workout: "Semana de recuperación: rodar suave, sin esfuerzo duro (§9 puerta 4).",
+        },
+        3: {
+          title: "El asalto a la cima",
+          narrative: "El final: UNA gran subida que lo reúne todo. Conquista la corona.",
+          workout: "Una salida con el mayor desnivel de tu campaña — el esfuerzo de cima.",
+        },
+      },
+    },
+    fernstrasse: {
+      title: "La Carretera Larga",
+      subtitle: "6 semanas hasta la gran salida",
+      narrative:
+        "La carretera se extiende hasta el horizonte. Para dominarla construyes resistencia kilómetro a kilómetro — hasta la gran salida del final.",
+      reward: "Rutero",
+      chapters: {
+        0: {
+          title: "Primeras millas",
+          narrative: "La piedra angular de todo viaje largo: kilómetros pacientes a ritmo de base.",
+          workout: "Base aeróbica: construir tiempo tranquilo de resistencia (Zona 2).",
+        },
+        1: {
+          title: "Forjar resistencia",
+          narrative: "Ahora crecen las distancias. Acumula kilómetros y acostumbra el cuerpo a lo largo.",
+          workout: "Volumen: kilómetros acumulados a lo largo de varias salidas.",
+        },
+        2: {
+          title: "Descanso junto a la carretera",
+          narrative: "Una semana para respirar antes de que llame la gran salida. El descanso llena tu maná.",
+          workout: "Semana de recuperación: rodar suave, sin esfuerzo duro (§9 puerta 4).",
+        },
+        3: {
+          title: "La gran salida",
+          narrative: "El final: UNA salida larga, más lejos que nunca. La carretera es tuya.",
+          workout: "Una salida con la mayor distancia de tu campaña — la salida objetivo.",
+        },
+      },
+    },
+    hinterhalt: {
+      title: "La Emboscada",
+      subtitle: "6 semanas hasta el asalto",
+      narrative:
+        "Aquí no decide la resistencia, sino el único momento explosivo. Afila tus arrancadas hasta golpear de la nada.",
+      reward: "Salteador",
+      chapters: {
+        0: {
+          title: "Despertar las piernas",
+          narrative: "Incluso el ataque más rápido necesita una base. Primero la base, luego el fuego.",
+          workout: "Base aeróbica para que los picos sostengan después.",
+        },
+        1: {
+          title: "Practicar arrancadas",
+          narrative: "Ahora cuenta la explosividad: arrancadas cortas y plenas desde la emboscada.",
+          workout: "Sesiones de sprint / potencia máxima (capacidad anaeróbica).",
+        },
+        2: {
+          title: "Buscar refugio",
+          narrative: "Antes del gran asalto: calma. Las piernas frescas golpean más fuerte.",
+          workout: "Semana de recuperación: rodar suave, sin esfuerzo duro (§9 puerta 4).",
+        },
+        3: {
+          title: "El asalto",
+          narrative: "El final: un único valor máximo, más rápido que todo lo anterior. Golpea.",
+          workout: "Una salida con tu velocidad máxima más alta — la arrancada.",
+        },
+      },
+    },
+  },
   dashboard: {
     loading: "Cargando espejo…",
     welcome: "Bienvenido de nuevo al sillín.",

@@ -699,6 +699,105 @@ export const en = {
       night: { name: "Night Owl", desc: "Rides at night (22:00–5:00)." },
     },
   },
+  campaignGoals: {
+    rides: "Rides",
+    bosses: "Boss fights",
+    baseHours: "Base hours",
+    km: "Kilometres",
+    ascent: "Climbing",
+    longestKm: "Longest ride (km)",
+    mostAscent: "Most climbing (m)",
+    topSpeed: "Peak (km/h)",
+  },
+  campaigns: {
+    bergkoenigreich: {
+      title: "The Mountain Kingdom",
+      subtitle: "6 weeks to the summit",
+      narrative:
+        "A kingdom in the heights calls for one who conquers the climbs. From the foundation in the foothills to the summit push — chapter by chapter you work your way up.",
+      reward: "Mountain King",
+      chapters: {
+        0: {
+          title: "The Foothills",
+          narrative: "It's still a gentle rise. Lay the aerobic foundation everything else stands on.",
+          workout: "Aerobic base: plenty of calm base time (Zone 2), no hard efforts.",
+        },
+        1: {
+          title: "The Ascent Begins",
+          narrative: "The slopes steepen. Now the boss fights on the climb join in.",
+          workout: "Threshold intervals on the climb (hill bosses) plus accumulated climbing.",
+        },
+        2: {
+          title: "Camp in the Valley",
+          narrative: "Before the summit you pitch camp. The rest IS the progress.",
+          workout: "Recovery week: easy spinning, no hard effort (§9 gate 4).",
+        },
+        3: {
+          title: "The Summit Push",
+          narrative: "The finale: ONE big mountain ride that brings it all together. Claim the crown.",
+          workout: "One ride with the most climbing of your campaign — the summit effort.",
+        },
+      },
+    },
+    fernstrasse: {
+      title: "The Long Road",
+      subtitle: "6 weeks to the big ride",
+      narrative:
+        "The road stretches to the horizon. To master it you build endurance mile by mile — up to the one big ride at the end.",
+      reward: "Long-Hauler",
+      chapters: {
+        0: {
+          title: "First Miles",
+          narrative: "The cornerstone of every long journey: patient kilometres at base pace.",
+          workout: "Aerobic base: build calm endurance time (Zone 2).",
+        },
+        1: {
+          title: "Forging Endurance",
+          narrative: "Now the distances grow. Collect kilometres and get the body used to going long.",
+          workout: "Volume: accumulated kilometres across several rides.",
+        },
+        2: {
+          title: "Rest by the Road",
+          narrative: "A week to breathe before the big ride calls. The rest fills your mana.",
+          workout: "Recovery week: easy spinning, no hard effort (§9 gate 4).",
+        },
+        3: {
+          title: "The Big Ride",
+          narrative: "The finale: ONE long ride, farther than ever. The road is yours.",
+          workout: "One ride with the greatest distance of your campaign — the target ride.",
+        },
+      },
+    },
+    hinterhalt: {
+      title: "The Ambush",
+      subtitle: "6 weeks to the raid",
+      narrative:
+        "It's not endurance that decides here, but the one explosive moment. Sharpen your accelerations until you strike from nowhere.",
+      reward: "Highwayman",
+      chapters: {
+        0: {
+          title: "Wake the Legs",
+          narrative: "Even the fastest attack needs a foundation. Base first, then fire.",
+          workout: "Aerobic base so the peaks carry later.",
+        },
+        1: {
+          title: "Practise Accelerations",
+          narrative: "Now explosiveness counts: short, full accelerations from the ambush.",
+          workout: "Sprint / peak-power sessions (anaerobic capacity).",
+        },
+        2: {
+          title: "Take Cover",
+          narrative: "Before the great raid: quiet. Fresh legs strike harder.",
+          workout: "Recovery week: easy spinning, no hard effort (§9 gate 4).",
+        },
+        3: {
+          title: "The Raid",
+          narrative: "The finale: a single peak value, faster than anything before. Strike.",
+          workout: "One ride with your highest top speed — the acceleration.",
+        },
+      },
+    },
+  },
   dashboard: {
     loading: "Loading mirror…",
     welcome: "Welcome back to the saddle.",

@@ -701,6 +701,105 @@ export const tr = {
       night: { name: "Gece Kuşu", desc: "Gece sürüşleri (22:00–5:00)." },
     },
   },
+  campaignGoals: {
+    rides: "Sürüşler",
+    bosses: "Patron dövüşleri",
+    baseHours: "Temel saatleri",
+    km: "Kilometre",
+    ascent: "Tırmanış",
+    longestKm: "En uzun sürüş (km)",
+    mostAscent: "En çok tırmanış (m)",
+    topSpeed: "Zirve (km/s)",
+  },
+  campaigns: {
+    bergkoenigreich: {
+      title: "Dağ Krallığı",
+      subtitle: "Zirveye 6 hafta",
+      narrative:
+        "Yükseklerdeki bir krallık, tırmanışları fetheden birini çağırıyor. Eteklerdeki temelden zirve hücumuna — bölüm bölüm yukarı doğru ilerliyorsun.",
+      reward: "Dağ Kralı",
+      chapters: {
+        0: {
+          title: "Etekler",
+          narrative: "Henüz hafif çıkıyor. Geri kalan her şeyin üzerinde durduğu aerobik temeli at.",
+          workout: "Aerobik temel: bol sakin temel zamanı (Bölge 2), sert efor yok.",
+        },
+        1: {
+          title: "Tırmanış başlıyor",
+          narrative: "Yamaçlar dikleşiyor. Artık dağdaki patron dövüşleri de ekleniyor.",
+          workout: "Tırmanışta eşik aralıkları (tepe patronları) artı biriken tırmanış.",
+        },
+        2: {
+          title: "Vadideki kamp",
+          narrative: "Zirveden önce kampı kurarsın. Dinlenme İLERLEMENİN TA KENDİSİDİR.",
+          workout: "Toparlanma haftası: hafif tur, sert efor yok (§9 kapı 4).",
+        },
+        3: {
+          title: "Zirve hücumu",
+          narrative: "Final: her şeyi bir araya getiren TEK büyük dağ sürüşü. Tacı ele geçir.",
+          workout: "Kampanyanın en çok tırmanışlı sürüşü — zirve eforu.",
+        },
+      },
+    },
+    fernstrasse: {
+      title: "Uzun Yol",
+      subtitle: "Büyük sürüşe 6 hafta",
+      narrative:
+        "Yol ufka kadar uzanır. Ona hâkim olmak için mil mil dayanıklılık inşa edersin — sondaki tek büyük sürüşe kadar.",
+      reward: "Uzun Yolcu",
+      chapters: {
+        0: {
+          title: "İlk miller",
+          narrative: "Her uzun yolculuğun temel taşı: temel tempoda sabırlı kilometreler.",
+          workout: "Aerobik temel: sakin dayanıklılık zamanı inşa et (Bölge 2).",
+        },
+        1: {
+          title: "Dayanıklılık dövmek",
+          narrative: "Artık mesafeler büyüyor. Kilometre topla ve bedeni uzuna alıştır.",
+          workout: "Hacim: birkaç sürüşe yayılan biriken kilometreler.",
+        },
+        2: {
+          title: "Yol kenarında mola",
+          narrative: "Büyük sürüş çağırmadan önce nefeslenmek için bir hafta. Dinlenme manani doldurur.",
+          workout: "Toparlanma haftası: hafif tur, sert efor yok (§9 kapı 4).",
+        },
+        3: {
+          title: "Büyük sürüş",
+          narrative: "Final: her zamankinden daha uzak TEK uzun sürüş. Yol senin.",
+          workout: "Kampanyanın en büyük mesafeli sürüşü — hedef sürüş.",
+        },
+      },
+    },
+    hinterhalt: {
+      title: "Pusu",
+      subtitle: "Baskına 6 hafta",
+      narrative:
+        "Burada dayanıklılık değil, tek patlayıcı an karar verir. Yoktan vurana dek ataklarını bile.",
+      reward: "Yol Kesen",
+      chapters: {
+        0: {
+          title: "Bacakları uyandır",
+          narrative: "En hızlı saldırının bile bir temele ihtiyacı vardır. Önce temel, sonra ateş.",
+          workout: "Zirvelerin sonra taşıması için aerobik temel.",
+        },
+        1: {
+          title: "Atakları çalış",
+          narrative: "Artık patlayıcılık önemli: pusudan kısa, tam ataklar.",
+          workout: "Sprint / zirve güç seansları (anaerobik kapasite).",
+        },
+        2: {
+          title: "Siper al",
+          narrative: "Büyük baskından önce: sükûnet. Dinç bacaklar daha sert vurur.",
+          workout: "Toparlanma haftası: hafif tur, sert efor yok (§9 kapı 4).",
+        },
+        3: {
+          title: "Baskın",
+          narrative: "Final: her şeyden hızlı tek bir zirve değeri. Vur.",
+          workout: "En yüksek zirve hızınla tek bir sürüş — atak.",
+        },
+      },
+    },
+  },
   dashboard: {
     loading: "Ayna yükleniyor…",
     welcome: "Sele geri hoş geldin.",

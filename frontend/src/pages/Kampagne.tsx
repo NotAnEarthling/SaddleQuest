@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import * as api from "../api";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT, type TFunc } from "../i18n";
+import { campaignField, chapterField, campaignGoalLabel } from "../labels";
 import type { ActiveCampaign, CampaignsOverview } from "../types";
 
 function focusLabel(t: TFunc, focus: string): string {
@@ -51,7 +52,8 @@ export default function Kampagne() {
   function start(id: string) {
     const active = ov?.active;
     if (active && active.campaign_id !== id) {
-      if (!window.confirm(t("campaignPage.confirmSwitch", { title: active.title }))) return;
+      const title = campaignField(t, active.campaign_id, "title", active.title);
+      if (!window.confirm(t("campaignPage.confirmSwitch", { title }))) return;
     }
     void run(() => api.startCampaign(id));
   }
@@ -92,7 +94,9 @@ export default function Kampagne() {
             return (
               <div key={c.id} className={`sq-camp-card${aktiv ? " on" : ""}`}>
                 <div className="sq-camp-card-head">
-                  <span className="sq-camp-card-title">{c.title}</span>
+                  <span className="sq-camp-card-title">
+                    {campaignField(t, c.id, "title", c.title)}
+                  </span>
                   {empfohlen && !aktiv && (
                     <span className="sq-camp-badge">{t("campaignPage.suggested")}</span>
                   )}
@@ -101,11 +105,11 @@ export default function Kampagne() {
                   {t("campaignPage.catalogSub", {
                     focus: focusLabel(t, c.focus),
                     count: c.chapter_count,
-                    reward: c.title_reward,
+                    reward: campaignField(t, c.id, "reward", c.title_reward),
                   })}
                 </div>
                 <p style={{ color: "var(--color-neutral-700)", fontSize: 14, margin: "8px 0 12px" }}>
-                  {c.narrative}
+                  {campaignField(t, c.id, "narrative", c.narrative)}
                 </p>
                 <button
                   type="button"
@@ -136,7 +140,7 @@ export default function Kampagne() {
           <div className="sq-camp-chronik">
             {ov.chronik.map((r, i) => (
               <div key={`${r.campaign_id}-${i}`} className="sq-camp-chronik-row">
-                <span>👑 {r.title}</span>
+                <span>👑 {campaignField(t, r.campaign_id, "title", r.title)}</span>
                 <span style={{ color: "var(--color-neutral-600)", fontSize: 13 }}>
                   {new Date(r.completed_at).toLocaleDateString(localeTag(lang))}
                 </span>
@@ -159,6 +163,7 @@ function AktiveKampagne({
   onAbandon: () => void;
 }) {
   const t = useT();
+  const cid = active.campaign_id;
   return (
     <div className="sq-quest-hero">
       <div style={{ width: "100%" }}>
@@ -171,10 +176,13 @@ function AktiveKampagne({
             marginTop: 10,
           }}
         >
-          {active.title}
+          {campaignField(t, cid, "title", active.title)}
         </div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 2, fontSize: 14 }}>
-          {active.subtitle} · {t("campaignPage.goalReward", { reward: active.title_reward })}
+          {campaignField(t, cid, "subtitle", active.subtitle)} ·{" "}
+          {t("campaignPage.goalReward", {
+            reward: campaignField(t, cid, "reward", active.title_reward),
+          })}
         </div>
 
         {/* Kartenpfad mit Etappen */}
@@ -184,7 +192,9 @@ function AktiveKampagne({
             return (
               <div key={i} className={`sq-camp-etappe ${state}`}>
                 <div className="sq-camp-etappe-dot">{KIND_ICON[ch.kind] ?? "•"}</div>
-                <div className="sq-camp-etappe-label">{ch.title}</div>
+                <div className="sq-camp-etappe-label">
+                  {chapterField(t, cid, i, "title", ch.title)}
+                </div>
               </div>
             );
           })}
@@ -197,10 +207,10 @@ function AktiveKampagne({
               index: active.chapter_index + 1,
               count: active.chapter_count,
             })}
-            : {active.chapter_title}
+            : {chapterField(t, cid, active.chapter_index, "title", active.chapter_title)}
           </div>
           <p style={{ color: "var(--color-neutral-800)", fontSize: 14, margin: "6px 0" }}>
-            {active.chapter_narrative}
+            {chapterField(t, cid, active.chapter_index, "narrative", active.chapter_narrative)}
           </p>
 
           {active.goals.length > 0 ? (
@@ -210,7 +220,7 @@ function AktiveKampagne({
                 return (
                   <div key={g.label} className="sq-camp-goal">
                     <div className="sq-camp-goal-head">
-                      <span>{g.done ? "✓ " : ""}{g.label}</span>
+                      <span>{g.done ? "✓ " : ""}{campaignGoalLabel(t, g.label)}</span>
                       <span style={{ color: "var(--color-neutral-600)" }}>
                         {Math.round(g.current)} / {Math.round(g.target)}
                       </span>
@@ -237,7 +247,7 @@ function AktiveKampagne({
               {t("quests.whatBehind")}
             </summary>
             <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
-              {active.chapter_workout}
+              {chapterField(t, cid, active.chapter_index, "workout", active.chapter_workout)}
             </div>
           </details>
         </div>

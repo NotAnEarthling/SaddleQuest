@@ -705,6 +705,105 @@ export const de = {
       night: { name: "Nachtschwärmer", desc: "Fahrten in der Nacht (22–5 Uhr)." },
     },
   },
+  campaignGoals: {
+    rides: "Ausfahrten",
+    bosses: "Bossfights",
+    baseHours: "Grundlagen-Stunden",
+    km: "Kilometer",
+    ascent: "Höhenmeter",
+    longestKm: "Längste Fahrt (km)",
+    mostAscent: "Höchste Fahrt (hm)",
+    topSpeed: "Spitze (km/h)",
+  },
+  campaigns: {
+    bergkoenigreich: {
+      title: "Das Bergkönigreich",
+      subtitle: "6 Wochen bis zum Gipfel",
+      narrative:
+        "Ein Königreich in den Höhen ruft nach einem, der die Anstiege bezwingt. Vom Fundament in den Ausläufern bis zum Gipfelsturm — Kapitel für Kapitel arbeitest du dich nach oben.",
+      reward: "Bergkönig",
+      chapters: {
+        0: {
+          title: "Die Ausläufer",
+          narrative: "Noch geht es sanft bergan. Lege das aerobe Fundament, auf dem alles Weitere steht.",
+          workout: "Aerobe Basis: viel ruhige Grundlagen-Zeit (Zone 2), ohne harte Reize.",
+        },
+        1: {
+          title: "Der Aufstieg beginnt",
+          narrative: "Die Hänge werden steiler. Jetzt kommen die Bossfights am Berg dazu.",
+          workout: "Schwellen-Intervalle am Anstieg (Hügel-Bosse) plus gesammelte Höhenmeter.",
+        },
+        2: {
+          title: "Lager im Tal",
+          narrative: "Vor dem Gipfel schlägst du das Lager auf. Die Rast IST der Fortschritt.",
+          workout: "Erholungswoche: lockeres Ausrollen, kein harter Reiz (§9 Gate 4).",
+        },
+        3: {
+          title: "Der Gipfelsturm",
+          narrative: "Das Finale: EINE große Bergfahrt, die alles zusammenbringt. Erobere die Krone.",
+          workout: "Eine Fahrt mit den meisten Höhenmetern deiner Kampagne — der Gipfel-Effort.",
+        },
+      },
+    },
+    fernstrasse: {
+      title: "Die Fernstraße",
+      subtitle: "6 Wochen bis zur großen Fahrt",
+      narrative:
+        "Die Straße zieht sich bis zum Horizont. Wer sie meistern will, baut Ausdauer Meile um Meile — bis zur einen großen Fahrt am Ende.",
+      reward: "Fernfahrer",
+      chapters: {
+        0: {
+          title: "Erste Meilen",
+          narrative: "Der Grundstein jeder langen Reise: geduldige Kilometer im Grundlagentempo.",
+          workout: "Aerobe Basis: ruhige Ausdauer-Zeit (Zone 2) aufbauen.",
+        },
+        1: {
+          title: "Ausdauer schmieden",
+          narrative: "Jetzt wachsen die Distanzen. Sammle Kilometer und gewöhne den Körper ans Lange.",
+          workout: "Umfang: gesammelte Kilometer über mehrere Ausfahrten.",
+        },
+        2: {
+          title: "Rast an der Straße",
+          narrative: "Eine Woche durchatmen, bevor die große Fahrt ruft. Die Rast füllt dein Mana.",
+          workout: "Erholungswoche: lockeres Ausrollen, kein harter Reiz (§9 Gate 4).",
+        },
+        3: {
+          title: "Die große Fahrt",
+          narrative: "Das Finale: EINE lange Ausfahrt, weiter als je zuvor. Die Straße gehört dir.",
+          workout: "Eine Fahrt mit der größten Distanz deiner Kampagne — die Zielfahrt.",
+        },
+      },
+    },
+    hinterhalt: {
+      title: "Der Hinterhalt",
+      subtitle: "6 Wochen bis zum Überfall",
+      narrative:
+        "Nicht Ausdauer entscheidet hier, sondern der eine explosive Moment. Schärfe deine Antritte, bis du aus dem Nichts zuschlägst.",
+      reward: "Wegelagerer",
+      chapters: {
+        0: {
+          title: "Beine wecken",
+          narrative: "Auch der schnellste Angriff braucht ein Fundament. Erst Grundlage, dann Feuer.",
+          workout: "Aerobe Basis, damit die Spitzen später tragen.",
+        },
+        1: {
+          title: "Antritte üben",
+          narrative: "Jetzt zählt die Explosivität: kurze, volle Antritte aus dem Hinterhalt.",
+          workout: "Sprint-/Spitzenleistungs-Einheiten (anaerobe Kapazität).",
+        },
+        2: {
+          title: "Deckung suchen",
+          narrative: "Vor dem großen Überfall: Ruhe. Frische Beine schlagen härter zu.",
+          workout: "Erholungswoche: lockeres Ausrollen, kein harter Reiz (§9 Gate 4).",
+        },
+        3: {
+          title: "Der Überfall",
+          narrative: "Das Finale: ein einziger Spitzenwert, schneller als alles zuvor. Schlag zu.",
+          workout: "Eine Fahrt mit deiner höchsten Spitzengeschwindigkeit — der Antritt.",
+        },
+      },
+    },
+  },
   dashboard: {
     loading: "Lade Spiegel…",
     welcome: "Willkommen zurück im Sattel.",

@@ -703,6 +703,105 @@ export const fr = {
       night: { name: "Oiseau de nuit", desc: "Sorties de nuit (22h–5h)." },
     },
   },
+  campaignGoals: {
+    rides: "Sorties",
+    bosses: "Combats de boss",
+    baseHours: "Heures de base",
+    km: "Kilomètres",
+    ascent: "Dénivelé",
+    longestKm: "Sortie la plus longue (km)",
+    mostAscent: "Plus de dénivelé (m)",
+    topSpeed: "Pointe (km/h)",
+  },
+  campaigns: {
+    bergkoenigreich: {
+      title: "Le Royaume de la Montagne",
+      subtitle: "6 semaines jusqu'au sommet",
+      narrative:
+        "Un royaume dans les hauteurs réclame celui qui dompte les montées. Des fondations dans les contreforts jusqu'à l'assaut du sommet — chapitre après chapitre tu grimpes.",
+      reward: "Roi de la Montagne",
+      chapters: {
+        0: {
+          title: "Les contreforts",
+          narrative: "Ça monte encore doucement. Pose la base aérobie sur laquelle tout le reste s'appuie.",
+          workout: "Base aérobie : beaucoup de temps calme de base (Zone 2), sans efforts durs.",
+        },
+        1: {
+          title: "L'ascension commence",
+          narrative: "Les pentes se raidissent. Les combats de boss en montée s'ajoutent maintenant.",
+          workout: "Intervalles au seuil en montée (boss des côtes) plus dénivelé accumulé.",
+        },
+        2: {
+          title: "Camp dans la vallée",
+          narrative: "Avant le sommet, tu montes le camp. Le repos EST le progrès.",
+          workout: "Semaine de récupération : rouler tranquille, sans effort dur (§9 porte 4).",
+        },
+        3: {
+          title: "L'assaut du sommet",
+          narrative: "Le final : UNE grande sortie en montagne qui rassemble tout. Empare-toi de la couronne.",
+          workout: "Une sortie avec le plus de dénivelé de ta campagne — l'effort du sommet.",
+        },
+      },
+    },
+    fernstrasse: {
+      title: "La Longue Route",
+      subtitle: "6 semaines jusqu'à la grande sortie",
+      narrative:
+        "La route s'étire jusqu'à l'horizon. Pour la maîtriser, tu bâtis l'endurance kilomètre après kilomètre — jusqu'à l'unique grande sortie de la fin.",
+      reward: "Grand Rouleur",
+      chapters: {
+        0: {
+          title: "Premiers kilomètres",
+          narrative: "La pierre angulaire de tout long voyage : des kilomètres patients au rythme de base.",
+          workout: "Base aérobie : construire un temps d'endurance tranquille (Zone 2).",
+        },
+        1: {
+          title: "Forger l'endurance",
+          narrative: "Les distances grandissent. Accumule les kilomètres et habitue le corps au long.",
+          workout: "Volume : kilomètres accumulés sur plusieurs sorties.",
+        },
+        2: {
+          title: "Halte au bord de la route",
+          narrative: "Une semaine pour souffler avant que la grande sortie n'appelle. Le repos remplit ton mana.",
+          workout: "Semaine de récupération : rouler tranquille, sans effort dur (§9 porte 4).",
+        },
+        3: {
+          title: "La grande sortie",
+          narrative: "Le final : UNE longue sortie, plus loin que jamais. La route est à toi.",
+          workout: "Une sortie avec la plus grande distance de ta campagne — la sortie cible.",
+        },
+      },
+    },
+    hinterhalt: {
+      title: "L'Embuscade",
+      subtitle: "6 semaines jusqu'au raid",
+      narrative:
+        "Ici ce n'est pas l'endurance qui décide, mais l'unique moment explosif. Aiguise tes démarrages jusqu'à frapper de nulle part.",
+      reward: "Bandit de grand chemin",
+      chapters: {
+        0: {
+          title: "Réveiller les jambes",
+          narrative: "Même l'attaque la plus rapide a besoin d'une base. D'abord la base, puis le feu.",
+          workout: "Base aérobie pour que les pointes portent plus tard.",
+        },
+        1: {
+          title: "Travailler les démarrages",
+          narrative: "Maintenant l'explosivité compte : démarrages courts et pleins depuis l'embuscade.",
+          workout: "Séances de sprint / puissance maximale (capacité anaérobie).",
+        },
+        2: {
+          title: "Se mettre à couvert",
+          narrative: "Avant le grand raid : le calme. Des jambes fraîches frappent plus fort.",
+          workout: "Semaine de récupération : rouler tranquille, sans effort dur (§9 porte 4).",
+        },
+        3: {
+          title: "Le raid",
+          narrative: "Le final : une seule valeur de pointe, plus rapide que tout avant. Frappe.",
+          workout: "Une sortie avec ta vitesse de pointe la plus haute — le démarrage.",
+        },
+      },
+    },
+  },
   dashboard: {
     loading: "Chargement du miroir…",
     welcome: "Bon retour en selle.",

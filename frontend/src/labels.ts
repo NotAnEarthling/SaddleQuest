@@ -148,3 +148,49 @@ export function achievementUnit(t: TFunc, unit: string): string {
   const key = ACHIEVEMENT_UNIT_KEY[unit];
   return key ? t(`achievements.units.${key}`) : unit;
 }
+
+// --- Kampagnen (§10 Typ 3): Titel/Erzählung/Kapitel übersetzt -------------------
+// Statischer Story-Text, keine interpolierten Zahlen — daher frontend-seitig
+// über die stabile Kampagnen-id + Kapitel-Index übersetzbar (Fallback: der vom
+// Backend gelieferte deutsche Text, falls ein Schlüssel fehlt).
+
+function withFallback(t: TFunc, key: string, fallback: string): string {
+  const text = t(key);
+  return text === key ? fallback : text;
+}
+
+export function campaignField(
+  t: TFunc,
+  id: string,
+  field: "title" | "subtitle" | "narrative" | "reward",
+  fallback: string,
+): string {
+  return withFallback(t, `campaigns.${id}.${field}`, fallback);
+}
+
+export function chapterField(
+  t: TFunc,
+  campaignId: string,
+  index: number,
+  field: "title" | "narrative" | "workout",
+  fallback: string,
+): string {
+  return withFallback(t, `campaigns.${campaignId}.chapters.${index}.${field}`, fallback);
+}
+
+/** Backend-Ziel-Label (deutsch) → i18n-Schlüssel für die Kapitel-Teilziele. */
+const CAMPAIGN_GOAL_KEY: Record<string, string> = {
+  Ausfahrten: "rides",
+  Bossfights: "bosses",
+  "Grundlagen-Stunden": "baseHours",
+  Kilometer: "km",
+  Höhenmeter: "ascent",
+  "Längste Fahrt (km)": "longestKm",
+  "Höchste Fahrt (hm)": "mostAscent",
+  "Spitze (km/h)": "topSpeed",
+};
+
+export function campaignGoalLabel(t: TFunc, label: string): string {
+  const key = CAMPAIGN_GOAL_KEY[label];
+  return key ? t(`campaignGoals.${key}`) : label;
+}
