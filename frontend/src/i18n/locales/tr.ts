@@ -180,4 +180,28 @@ export const tr = {
       newTerrain: "yeni arazi",
     },
   },
+  campaignPage: {
+    title: "Kampanya",
+    subtitle:
+      "Görevlerine bir hedef veren çok haftalık bir yay — hikâye gibi anlatılan gerçek antrenman.",
+    loading: "Kampanya yükleniyor…",
+    kicker: "KAMPANYA",
+    none: "Etkin kampanya yok. Aşağıdan bir yay seç — öneri odağına ve arazine uyar.",
+    otherCampaigns: "Diğer kampanyalar",
+    chooseCampaign: "Kampanya seç",
+    suggested: "Öneri",
+    running: "Sürüyor",
+    switch: "Değiştir",
+    start: "Başla",
+    abandon: "Kampanyayı bırak",
+    catalogSub: "{{focus}} · {{count}} bölüm · unvan “{{reward}}”",
+    goalReward: "Hedef: unvan “{{reward}}”",
+    recoveryHint: "Bu etap zamanla ilerler — toparlanmak için kullan.",
+    chronikTitle: "Günce",
+    chronikSub: "— unvanların",
+    confirmSwitch:
+      "“{{title}}” kampanyasını henüz bitirmedin. Değiştirirsen bu kampanyadaki ilerlemen kaybolur. Yine de değiştirilsin mi?",
+    confirmAbandon: "Kampanya bırakılsın mı? İlerlemen kaybolur.",
+    focus: { climber: "Tırmanış", rouleur: "Dayanıklılık", sprinter: "Sprint" },
+  },
 } as const;

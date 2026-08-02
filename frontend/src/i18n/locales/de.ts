@@ -183,4 +183,28 @@ export const de = {
       newTerrain: "Neuland",
     },
   },
+  campaignPage: {
+    title: "Kampagne",
+    subtitle:
+      "Ein mehrwöchiger Bogen, der deinen Quests ein Ziel gibt — echtes Training als Geschichte.",
+    loading: "Lade Kampagne…",
+    kicker: "KAMPAGNE",
+    none: "Keine Kampagne aktiv. Wähle unten einen Bogen — der Vorschlag passt zu deinem Fokus und Revier.",
+    otherCampaigns: "Andere Kampagnen",
+    chooseCampaign: "Kampagne wählen",
+    suggested: "Vorschlag",
+    running: "Läuft",
+    switch: "Wechseln",
+    start: "Starten",
+    abandon: "Kampagne abbrechen",
+    catalogSub: "{{focus}} · {{count}} Kapitel · Titel „{{reward}}“",
+    goalReward: "Ziel: Titel „{{reward}}“",
+    recoveryHint: "Diese Etappe schaltet mit der Zeit weiter — nutze sie zum Erholen.",
+    chronikTitle: "Chronik",
+    chronikSub: "— deine Titel",
+    confirmSwitch:
+      "Du hast „{{title}}“ noch nicht abgeschlossen. Beim Wechsel geht dein Fortschritt in dieser Kampagne verloren. Trotzdem wechseln?",
+    confirmAbandon: "Kampagne abbrechen? Dein Fortschritt verfällt.",
+    focus: { climber: "Climbing", rouleur: "Ausdauer", sprinter: "Sprint" },
+  },
 } as const;

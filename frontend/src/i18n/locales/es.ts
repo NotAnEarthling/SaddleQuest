@@ -180,4 +180,28 @@ export const es = {
       newTerrain: "de terreno nuevo",
     },
   },
+  campaignPage: {
+    title: "Campaña",
+    subtitle:
+      "Un arco de varias semanas que da un objetivo a tus misiones — entrenamiento real como historia.",
+    loading: "Cargando campaña…",
+    kicker: "CAMPAÑA",
+    none: "Ninguna campaña activa. Elige un arco abajo — la sugerencia encaja con tu enfoque y terreno.",
+    otherCampaigns: "Otras campañas",
+    chooseCampaign: "Elegir campaña",
+    suggested: "Sugerida",
+    running: "En curso",
+    switch: "Cambiar",
+    start: "Empezar",
+    abandon: "Abandonar campaña",
+    catalogSub: "{{focus}} · {{count}} capítulos · título «{{reward}}»",
+    goalReward: "Objetivo: título «{{reward}}»",
+    recoveryHint: "Esta etapa avanza con el tiempo — úsala para recuperarte.",
+    chronikTitle: "Crónica",
+    chronikSub: "— tus títulos",
+    confirmSwitch:
+      "Aún no has terminado «{{title}}». Al cambiar perderás tu progreso en esta campaña. ¿Cambiar de todos modos?",
+    confirmAbandon: "¿Abandonar la campaña? Perderás tu progreso.",
+    focus: { climber: "Escalada", rouleur: "Resistencia", sprinter: "Sprint" },
+  },
 } as const;

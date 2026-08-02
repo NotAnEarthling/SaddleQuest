@@ -9,13 +9,12 @@
 import { useEffect, useState } from "react";
 import * as api from "../api";
 import { useDash } from "../hooks/useDash";
+import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import type { ActiveCampaign, CampaignsOverview } from "../types";
 
-const FOCUS_LABEL: Record<string, string> = {
-  climber: "Climbing",
-  rouleur: "Ausdauer",
-  sprinter: "Sprint",
-};
+function focusLabel(t: TFunc, focus: string): string {
+  return t(`campaignPage.focus.${focus}`);
+}
 
 const KIND_ICON: Record<string, string> = {
   build: "🌱",
@@ -26,6 +25,8 @@ const KIND_ICON: Record<string, string> = {
 
 export default function Kampagne() {
   const { refresh } = useDash();
+  const t = useT();
+  const { lang } = useI18n();
   const [ov, setOv] = useState<CampaignsOverview | null>(null);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -50,44 +51,39 @@ export default function Kampagne() {
   function start(id: string) {
     const active = ov?.active;
     if (active && active.campaign_id !== id) {
-      const ok = window.confirm(
-        `Du hast „${active.title}" noch nicht abgeschlossen. Beim Wechsel geht dein ` +
-          `Fortschritt in dieser Kampagne verloren. Trotzdem wechseln?`,
-      );
-      if (!ok) return;
+      if (!window.confirm(t("campaignPage.confirmSwitch", { title: active.title }))) return;
     }
     void run(() => api.startCampaign(id));
   }
 
   function abandon() {
-    if (!window.confirm("Kampagne abbrechen? Dein Fortschritt verfällt.")) return;
+    if (!window.confirm(t("campaignPage.confirmAbandon"))) return;
     void run(() => api.abandonCampaign());
   }
 
   if (fehler) return <p className="error">{fehler}</p>;
-  if (!ov) return <p>Lade Kampagne…</p>;
+  if (!ov) return <p>{t("campaignPage.loading")}</p>;
 
   return (
     <>
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Kampagne</div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>
+          {t("campaignPage.title")}
+        </div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          Ein mehrwöchiger Bogen, der deinen Quests ein Ziel gibt — echtes Training als Geschichte.
+          {t("campaignPage.subtitle")}
         </div>
       </div>
 
       {ov.active ? (
         <AktiveKampagne active={ov.active} busy={busy} onAbandon={abandon} />
       ) : (
-        <p className="reason">
-          Keine Kampagne aktiv. Wähle unten einen Bogen — der Vorschlag passt zu deinem Fokus und
-          Revier.
-        </p>
+        <p className="reason">{t("campaignPage.none")}</p>
       )}
 
       <div>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-          {ov.active ? "Andere Kampagnen" : "Kampagne wählen"}
+          {ov.active ? t("campaignPage.otherCampaigns") : t("campaignPage.chooseCampaign")}
         </div>
         <div className="sq-quest-grid">
           {ov.catalog.map((c) => {
@@ -97,10 +93,16 @@ export default function Kampagne() {
               <div key={c.id} className={`sq-camp-card${aktiv ? " on" : ""}`}>
                 <div className="sq-camp-card-head">
                   <span className="sq-camp-card-title">{c.title}</span>
-                  {empfohlen && !aktiv && <span className="sq-camp-badge">Vorschlag</span>}
+                  {empfohlen && !aktiv && (
+                    <span className="sq-camp-badge">{t("campaignPage.suggested")}</span>
+                  )}
                 </div>
                 <div className="sq-camp-card-sub">
-                  {FOCUS_LABEL[c.focus] ?? c.focus} · {c.chapter_count} Kapitel · Titel „{c.title_reward}"
+                  {t("campaignPage.catalogSub", {
+                    focus: focusLabel(t, c.focus),
+                    count: c.chapter_count,
+                    reward: c.title_reward,
+                  })}
                 </div>
                 <p style={{ color: "var(--color-neutral-700)", fontSize: 14, margin: "8px 0 12px" }}>
                   {c.narrative}
@@ -111,7 +113,11 @@ export default function Kampagne() {
                   disabled={busy || aktiv}
                   onClick={() => start(c.id)}
                 >
-                  {aktiv ? "Läuft" : ov.active ? "Wechseln" : "Starten"}
+                  {aktiv
+                    ? t("campaignPage.running")
+                    : ov.active
+                      ? t("campaignPage.switch")
+                      : t("campaignPage.start")}
                 </button>
               </div>
             );
@@ -122,14 +128,17 @@ export default function Kampagne() {
       {ov.chronik.length > 0 && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-            Chronik <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>— deine Titel</span>
+            {t("campaignPage.chronikTitle")}{" "}
+            <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
+              {t("campaignPage.chronikSub")}
+            </span>
           </div>
           <div className="sq-camp-chronik">
             {ov.chronik.map((r, i) => (
               <div key={`${r.campaign_id}-${i}`} className="sq-camp-chronik-row">
                 <span>👑 {r.title}</span>
                 <span style={{ color: "var(--color-neutral-600)", fontSize: 13 }}>
-                  {new Date(r.completed_at).toLocaleDateString("de-DE")}
+                  {new Date(r.completed_at).toLocaleDateString(localeTag(lang))}
                 </span>
               </div>
             ))}
@@ -149,10 +158,11 @@ function AktiveKampagne({
   busy: boolean;
   onAbandon: () => void;
 }) {
+  const t = useT();
   return (
     <div className="sq-quest-hero">
       <div style={{ width: "100%" }}>
-        <span className="sq-quest-kicker">KAMPAGNE</span>
+        <span className="sq-quest-kicker">{t("campaignPage.kicker")}</span>
         <div
           style={{
             fontFamily: "var(--font-heading)",
@@ -164,7 +174,7 @@ function AktiveKampagne({
           {active.title}
         </div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 2, fontSize: 14 }}>
-          {active.subtitle} · Ziel: Titel „{active.title_reward}"
+          {active.subtitle} · {t("campaignPage.goalReward", { reward: active.title_reward })}
         </div>
 
         {/* Kartenpfad mit Etappen */}
@@ -183,7 +193,11 @@ function AktiveKampagne({
         {/* Aktuelles Kapitel */}
         <div className="sq-camp-current">
           <div style={{ fontWeight: 700 }}>
-            Kapitel {active.chapter_index + 1}/{active.chapter_count}: {active.chapter_title}
+            {t("quests.chapterLabel", {
+              index: active.chapter_index + 1,
+              count: active.chapter_count,
+            })}
+            : {active.chapter_title}
           </div>
           <p style={{ color: "var(--color-neutral-800)", fontSize: 14, margin: "6px 0" }}>
             {active.chapter_narrative}
@@ -215,12 +229,12 @@ function AktiveKampagne({
               })}
             </div>
           ) : (
-            <p className="reason">Diese Etappe schaltet mit der Zeit weiter — nutze sie zum Erholen.</p>
+            <p className="reason">{t("campaignPage.recoveryHint")}</p>
           )}
 
           <details style={{ marginTop: 10 }}>
             <summary style={{ cursor: "pointer", color: "var(--color-accent-700)", fontSize: 14 }}>
-              Was steckt dahinter?
+              {t("quests.whatBehind")}
             </summary>
             <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
               {active.chapter_workout}
@@ -235,7 +249,7 @@ function AktiveKampagne({
           disabled={busy}
           onClick={onAbandon}
         >
-          Kampagne abbrechen
+          {t("campaignPage.abandon")}
         </button>
       </div>
     </div>

@@ -45,6 +45,22 @@ export const LANGS: LangMeta[] = [
 const STORAGE_KEY = "sq_lang";
 const FALLBACK = "en";
 
+//: BCP-47-Tag je Sprachcode — für Intl/Datum-Formatierung.
+const LOCALE_TAGS: Record<string, string> = {
+  de: "de-DE",
+  en: "en-GB",
+  es: "es-ES",
+  fr: "fr-FR",
+  uk: "uk-UA",
+  ru: "ru-RU",
+  tr: "tr-TR",
+};
+
+/** BCP-47-Tag zum Sprachcode (für toLocaleDateString & Co.). */
+export function localeTag(lang: string): string {
+  return LOCALE_TAGS[lang] ?? "en-GB";
+}
+
 function detectLang(): string {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);

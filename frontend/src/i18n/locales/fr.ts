@@ -181,4 +181,28 @@ export const fr = {
       newTerrain: "de terrain neuf",
     },
   },
+  campaignPage: {
+    title: "Campagne",
+    subtitle:
+      "Un arc de plusieurs semaines qui donne un but à tes quêtes — un vrai entraînement raconté comme une histoire.",
+    loading: "Chargement de la campagne…",
+    kicker: "CAMPAGNE",
+    none: "Aucune campagne active. Choisis un arc ci-dessous — la suggestion correspond à ton focus et ton terrain.",
+    otherCampaigns: "Autres campagnes",
+    chooseCampaign: "Choisir une campagne",
+    suggested: "Suggérée",
+    running: "En cours",
+    switch: "Changer",
+    start: "Commencer",
+    abandon: "Abandonner la campagne",
+    catalogSub: "{{focus}} · {{count}} chapitres · titre « {{reward}} »",
+    goalReward: "Objectif : titre « {{reward}} »",
+    recoveryHint: "Cette étape avance avec le temps — profites-en pour récupérer.",
+    chronikTitle: "Chronique",
+    chronikSub: "— tes titres",
+    confirmSwitch:
+      "Tu n'as pas encore terminé « {{title}} ». Changer fera perdre ta progression dans cette campagne. Changer quand même ?",
+    confirmAbandon: "Abandonner la campagne ? Ta progression sera perdue.",
+    focus: { climber: "Grimpe", rouleur: "Endurance", sprinter: "Sprint" },
+  },
 } as const;
