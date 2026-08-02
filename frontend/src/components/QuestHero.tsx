@@ -7,7 +7,7 @@
 // die §3 verbietet. Der Aufrufer gibt darum vor, wohin der Knopf fuehrt.
 
 import { Link } from "react-router-dom";
-import { QUEST_ICONS } from "../labels";
+import { QUEST_ICONS, questText } from "../labels";
 import { useT } from "../i18n";
 import type { DailyQuest } from "../types";
 
@@ -23,18 +23,21 @@ export default function QuestHero({
     <div className="sq-questhero">
       <div style={{ maxWidth: 640 }}>
         <div className="sq-questhero-title">
-          {QUEST_ICONS[quest.quest_type] ?? "📜"} {t("dashboard.todaysQuest")} · {quest.title}
+          {QUEST_ICONS[quest.quest_type] ?? "📜"} {t("dashboard.todaysQuest")} ·{" "}
+          {questText(t, quest.title_key, quest.params, quest.title)}
         </div>
-        <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>{quest.narrative}</div>
+        <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>
+          {questText(t, quest.narrative_key, quest.params, quest.narrative)}
+        </div>
         <div style={{ marginTop: 8, color: "var(--color-accent-700)", fontSize: 14 }}>
-          {quest.reason}
+          {questText(t, quest.reason_key, quest.params, quest.reason)}
         </div>
         <details style={{ marginTop: 8 }}>
           <summary style={{ cursor: "pointer", color: "var(--color-accent-700)", fontSize: 14 }}>
             {t("quests.whatBehind")}
           </summary>
           <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
-            {quest.workout}
+            {questText(t, quest.workout_key, quest.params, quest.workout)}
           </div>
         </details>
       </div>
