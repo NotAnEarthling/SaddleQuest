@@ -4,11 +4,13 @@
 // Schale und er schaltet global (hooks/useTheme.tsx).
 
 import { useTheme } from "../hooks/useTheme";
+import { useT } from "../i18n";
 
 export default function ThemeToggle({ compact = false }: { compact?: boolean }) {
+  const t = useT();
   const { theme, toggle } = useTheme();
   const dark = theme === "dark";
-  const label = dark ? "☀️ Helles Design" : "🌙 Dunkles Design";
+  const label = dark ? `☀️ ${t("theme.light")}` : `🌙 ${t("theme.dark")}`;
 
   return (
     <button

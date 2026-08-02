@@ -36,6 +36,10 @@ export const tr = {
     title: "Dil",
     hint: "Uygulamanın dilini seç. Seçimin yeniden başlatmada korunur.",
   },
+  theme: {
+    light: "Açık tema",
+    dark: "Koyu tema",
+  },
   settings: {
     title: "Ayarlar",
     subtitle:

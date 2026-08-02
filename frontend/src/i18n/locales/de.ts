@@ -37,6 +37,10 @@ export const de = {
     title: "Sprache",
     hint: "Wähle die Sprache der App. Deine Wahl bleibt über den Neustart erhalten.",
   },
+  theme: {
+    light: "Helles Design",
+    dark: "Dunkles Design",
+  },
   settings: {
     title: "Einstellungen",
     subtitle:

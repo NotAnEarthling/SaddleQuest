@@ -36,6 +36,10 @@ export const es = {
     title: "Idioma",
     hint: "Elige el idioma de la app. Tu elección se conserva tras reiniciar.",
   },
+  theme: {
+    light: "Tema claro",
+    dark: "Tema oscuro",
+  },
   settings: {
     title: "Ajustes",
     subtitle:
