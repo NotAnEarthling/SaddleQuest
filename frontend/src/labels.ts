@@ -1,21 +1,13 @@
-// Beschriftungen der Domaenen-Begriffe — eine Stelle fuer alle Seiten.
+// Domänen-Vokabular — eine Stelle für alle Seiten (i18n, „alles übersetzen").
 //
-// Die `key`-Werte sind der Vertrag zum Backend-Enum und duerfen nicht wandern;
-// nur die deutschen Labels daneben sind frei.
+// Die `key`-Werte sind der Vertrag zum Backend-Enum und dürfen nicht wandern;
+// die Beschriftungen kommen aus den Übersetzungsdateien (i18n/locales, unter
+// terms.*). Strukturelles (Reihenfolge, Farben, Emoji) bleibt hier als Konstante,
+// Text wird über t() aufgelöst.
 
-// Form-Stufen (§6). Die Leiter steht so in PROJECT.md §6 und im Backend-Enum —
-// die Entwuerfe zeigen an einzelnen Stellen andere Namen fuer Stufe 4 und 5;
-// massgeblich bleibt PROJECT.md (entschieden am 23.07.2026).
-export const STUFEN_NAMEN: Record<string, string> = {
-  NEULING: "Neuling",
-  WANDERER: "Wanderer",
-  PFADFINDER: "Pfadfinder",
-  VETERAN: "Veteran",
-  GRENZGAENGER: "Grenzgänger",
-  LEGENDE: "Legende",
-};
+import type { TFunc } from "./i18n";
 
-// Aufsteigende Reihenfolge der Leiter — fuer die Rang-Anzeige in Progression.
+// Form-Stufen (§6). Reihenfolge/Enum fest; Namen übersetzt (terms.stufe.*).
 export const STUFEN_REIHE = [
   "NEULING",
   "WANDERER",
@@ -25,8 +17,13 @@ export const STUFEN_REIHE = [
   "LEGENDE",
 ] as const;
 
-// Unterstufen (§6) zaehlen absteigend wie in League/Rocket League: III -> II -> I.
+// Unterstufen (§6) zählen absteigend wie in League/Rocket League: III → II → I.
 export const ROEMISCH: Record<number, string> = { 1: "I", 2: "II", 3: "III" };
+
+/** Übersetzte Rang-Namen als Record (wie zuvor STUFEN_NAMEN), aus t(). */
+export function stufenNamen(t: TFunc): Record<string, string> {
+  return Object.fromEntries(STUFEN_REIHE.map((k) => [k, t(`terms.stufe.${k}`)]));
+}
 
 export const QUEST_ICONS: Record<string, string> = {
   onboarding: "🗺️",
@@ -37,57 +34,74 @@ export const QUEST_ICONS: Record<string, string> = {
   exploration: "🧭",
 };
 
-// Die drei Skill-Trees (§12). Zwei Beschriftungen, weil dieselben drei Trees an
-// zwei Stellen zwei verschiedene Dinge bedeuten:
-//   `label` — im Spiegel: was du BIST. Gemessen, allein vom Auto-Skilling vergeben.
-//   `goal`  — beim Fokus: was du WERDEN willst. Deklariert, lenkt nur die Quests.
-export const SKILL_TREES = [
-  { key: "climber", label: "Berg", short: "🏔 Bergfloh", goal: "Am Berg stärker werden", icon: "🏔️" },
-  { key: "sprinter", label: "Antritt", short: "⚡ Antritt", goal: "Antritt & Spritzigkeit", icon: "⚡" },
-  { key: "rouleur", label: "Ausdauer", short: "🛡 Rouleur", goal: "Ausdauer & Grundlage", icon: "🛞" },
-] as const;
-
 // „Wanderer II" aus Stufe + Unterstufe; null, solange nicht eingestuft.
 export function formStufeLabel(
+  t: TFunc,
   stufe: string | null | undefined,
   division: number | null | undefined,
 ): string | null {
   if (!stufe) return null;
-  const name = STUFEN_NAMEN[stufe] ?? stufe;
+  const name = t(`terms.stufe.${stufe}`);
   return division ? `${name} ${ROEMISCH[division] ?? ""}`.trim() : name;
 }
 
-// POI-Kategorien der Entdecker-Karte (§10.1). Die `key`-Werte sind der Vertrag
-// zum Backend (core/pois.poi_category_from_tags); nur die Labels sind frei.
-export const POI_CATEGORY: Record<string, { label: string; icon: string }> = {
-  viewpoint: { label: "Aussichtspunkt", icon: "🔭" },
-  peak: { label: "Gipfel", icon: "⛰️" },
-  tower: { label: "Aussichtsturm", icon: "🗼" },
-  castle: { label: "Burg & Schloss", icon: "🏰" },
-  ruins: { label: "Ruine", icon: "🏚️" },
-  monument: { label: "Denkmal", icon: "🗿" },
-  waterfall: { label: "Wasserfall", icon: "💧" },
-  artwork: { label: "Kunstwerk", icon: "🎨" },
-  attraction: { label: "Sehenswürdigkeit", icon: "✨" },
-  custom: { label: "Eigener Punkt", icon: "📍" },
+// Die drei Skill-Trees (§12): key/Emoji fest, Text übersetzt (terms.tree.*).
+export const TREE_KEYS = ["climber", "sprinter", "rouleur"] as const;
+const TREE_ICON: Record<string, string> = { climber: "🏔️", sprinter: "⚡", rouleur: "🛞" };
+const TREE_SHORT_ICON: Record<string, string> = { climber: "🏔", sprinter: "⚡", rouleur: "🛡" };
+
+export interface SkillTreeMeta {
+  key: string;
+  label: string;
+  short: string;
+  goal: string;
+  icon: string;
+}
+
+/** Die drei Trees mit übersetzten Beschriftungen (wie zuvor SKILL_TREES). */
+export function skillTrees(t: TFunc): SkillTreeMeta[] {
+  return TREE_KEYS.map((key) => ({
+    key,
+    label: t(`terms.tree.${key}.label`),
+    short: `${TREE_SHORT_ICON[key]} ${t(`terms.tree.${key}.short`)}`,
+    goal: t(`terms.tree.${key}.goal`),
+    icon: TREE_ICON[key],
+  }));
+}
+
+// POI-Kategorien der Entdecker-Karte (§10.1): key/Emoji fest, Label übersetzt.
+export const POI_ICON: Record<string, string> = {
+  viewpoint: "🔭",
+  peak: "⛰️",
+  tower: "🗼",
+  castle: "🏰",
+  ruins: "🏚️",
+  monument: "🗿",
+  waterfall: "💧",
+  artwork: "🎨",
+  attraction: "✨",
+  custom: "📍",
 };
 
-export function poiCategoryLabel(category: string): string {
-  return POI_CATEGORY[category]?.label ?? category;
+export function poiCategoryLabel(t: TFunc, category: string): string {
+  return category in POI_ICON ? t(`terms.poi.${category}`) : category;
 }
 
 export function poiCategoryIcon(category: string): string {
-  return POI_CATEGORY[category]?.icon ?? "📍";
+  return POI_ICON[category] ?? "📍";
 }
 
-// Achievement-Stufen (§11). Reihenfolge Bronze → Diamant; Farben fuer die
-// Abzeichen-Seite (funktionieren in hell wie dunkel).
+// Achievement-Stufen (§11). Reihenfolge/Farben fest; Namen übersetzt.
 export const TIER_SEQUENCE = ["bronze", "silber", "gold", "platin", "diamant"] as const;
 
-export const TIER_META: Record<string, { label: string; color: string }> = {
-  bronze: { label: "Bronze", color: "#c47b3f" },
-  silber: { label: "Silber", color: "#9aa4ac" },
-  gold: { label: "Gold", color: "#d9a800" },
-  platin: { label: "Platin", color: "#7fa7b8" },
-  diamant: { label: "Diamant", color: "#4ec3d8" },
+export const TIER_COLOR: Record<string, string> = {
+  bronze: "#c47b3f",
+  silber: "#9aa4ac",
+  gold: "#d9a800",
+  platin: "#7fa7b8",
+  diamant: "#4ec3d8",
 };
+
+export function tierLabel(t: TFunc, tier: string): string {
+  return t(`terms.tier.${tier}`);
+}

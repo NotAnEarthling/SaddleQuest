@@ -22,6 +22,7 @@ export const de = {
   common: {
     save: "Speichern",
     saving: "Speichere…",
+    rides: { one: "Fahrt", other: "Fahrten" },
     weekdayShort: {
       mon: "Mo",
       tue: "Di",
@@ -238,5 +239,81 @@ export const de = {
       timeout: "Standort-Suche dauert zu lange. Kurz unter freiem Himmel probieren.",
       unavailable: "Standort momentan nicht ermittelbar. Sind die Ortungsdienste an?",
     },
+  },
+  terms: {
+    stufe: {
+      NEULING: "Neuling",
+      WANDERER: "Wanderer",
+      PFADFINDER: "Pfadfinder",
+      VETERAN: "Veteran",
+      GRENZGAENGER: "Grenzgänger",
+      LEGENDE: "Legende",
+    },
+    tree: {
+      climber: { label: "Berg", short: "Bergfloh", goal: "Am Berg stärker werden" },
+      sprinter: { label: "Antritt", short: "Antritt", goal: "Antritt & Spritzigkeit" },
+      rouleur: { label: "Ausdauer", short: "Rouleur", goal: "Ausdauer & Grundlage" },
+    },
+    poi: {
+      viewpoint: "Aussichtspunkt",
+      peak: "Gipfel",
+      tower: "Aussichtsturm",
+      castle: "Burg & Schloss",
+      ruins: "Ruine",
+      monument: "Denkmal",
+      waterfall: "Wasserfall",
+      artwork: "Kunstwerk",
+      attraction: "Sehenswürdigkeit",
+      custom: "Eigener Punkt",
+    },
+    tier: { bronze: "Bronze", silber: "Silber", gold: "Gold", platin: "Platin", diamant: "Diamant" },
+  },
+  skills: { title: "Woher deine Stärke kommt", subtitle: "— gemessen, nicht gewählt" },
+  focus: {
+    title: "Dein Fokus diese Saison",
+    sub: "Lenkt, welche Quests dir bevorzugt vorgeschlagen werden. Jederzeit wechselbar.",
+    hint: {
+      climber: "Fokus Bergfloh — kurze, steile Anstiege und Wiederholungsintervalle.",
+      sprinter: "Fokus Antritt — explosive Sprints und Sekunden-Spitzen.",
+      rouleur: "Fokus Rouleur — lange, gleichmäßige Blocks nah an der Schwelle.",
+    },
+    notedYet:
+      "Gemerkt. Er greift, sobald die Aufnahmeprüfung durch ist: Die ersten drei Fahrten sind für alle gleich, sonst wäre die Einstufung nicht vergleichbar.",
+    suggested:
+      "Dein Fahren zeigt bisher vor allem {{tree}} — such dir aus, ob du das ausbauen oder etwas anderes werden willst.",
+    none: "Optional: Sag, was du werden willst — es lenkt, welche Bosse dich finden. Ohne Fokus geht es auch.",
+  },
+  badges: {
+    notYet: "noch offen",
+    nextTier: "Nächste Stufe: {{tier}} bei {{value}} {{unit}}",
+    topReached: "✦ Höchste Stufe erreicht — läuft weiter",
+  },
+  dashboard: {
+    loading: "Lade Spiegel…",
+    welcome: "Willkommen zurück im Sattel.",
+    notRanked: "Noch nicht eingestuft",
+    figureCaption:
+      "Dein Spiegel wird mit jeder echten Fahrt kräftiger. Trikot zeigt die Form-Stufe, Größe das Level, die Aura dein Mana.",
+    level: "Charakter-Level",
+    levelMeta: "· bleibt für immer",
+    form: "Form-Stufe",
+    formMeta: "· lebt mit deiner Fitness",
+    threshold: "Schwelle",
+    ageGraded: "(age-graded)",
+    noThreshold:
+      "Noch keine Schwelle — dafür braucht es eine Fahrt mit mindestens 20 Minuten am Stück.",
+    terrainHilly:
+      "Dein Revier: hügelig — im Schnitt {{mpk}} Höhenmeter je km über {{count}} {{rides}}. Der Boss ruft dich an den Anstieg.",
+    terrainFlat:
+      "Dein Revier: flach — im Schnitt {{mpk}} Höhenmeter je km über {{count}} {{rides}}. Der Boss schickt dich auf die lange Gerade, nicht an einen Berg, den es hier nicht gibt.",
+    terrainUnknown:
+      "Dein Revier ist noch unbekannt — sobald eine Fahrt mit Höhendaten da ist, erkennt Saddlequest flaches von hügeligem Gelände und passt den harten Boss daran an.",
+    toQuests: "Zu den Quests",
+    todaysQuest: "Heutige Quest",
+    loadingQuest: "Lade deine heutige Quest…",
+    footerA: "Deine Fahrten fütterst du unter",
+    footerB: "ein; wie sich Form und Schwelle über die Monate entwickeln, steht in der",
+    footerC: ".",
+    peakSuffix: "— Spitze erreicht",
   },
 } as const;

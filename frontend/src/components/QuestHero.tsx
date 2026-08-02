@@ -8,6 +8,7 @@
 
 import { Link } from "react-router-dom";
 import { QUEST_ICONS } from "../labels";
+import { useT } from "../i18n";
 import type { DailyQuest } from "../types";
 
 export default function QuestHero({
@@ -17,11 +18,12 @@ export default function QuestHero({
   quest: DailyQuest;
   action?: { label: string; to: string };
 }) {
+  const t = useT();
   return (
     <div className="sq-questhero">
       <div style={{ maxWidth: 640 }}>
         <div className="sq-questhero-title">
-          {QUEST_ICONS[quest.quest_type] ?? "📜"} Heutige Quest · {quest.title}
+          {QUEST_ICONS[quest.quest_type] ?? "📜"} {t("dashboard.todaysQuest")} · {quest.title}
         </div>
         <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>{quest.narrative}</div>
         <div style={{ marginTop: 8, color: "var(--color-accent-700)", fontSize: 14 }}>
@@ -29,7 +31,7 @@ export default function QuestHero({
         </div>
         <details style={{ marginTop: 8 }}>
           <summary style={{ cursor: "pointer", color: "var(--color-accent-700)", fontSize: 14 }}>
-            Was steckt dahinter?
+            {t("quests.whatBehind")}
           </summary>
           <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
             {quest.workout}

@@ -4,7 +4,8 @@
 // Obergrenze: Es gibt keine „volle" Ausdauer, und ein Balken, der bei jedem
 // irgendwann rechts anschlaegt, hoerte auf, etwas zu erzaehlen.
 
-import { SKILL_TREES } from "../labels";
+import { skillTrees } from "../labels";
+import { useT } from "../i18n";
 
 export default function SkillTree({
   skills,
@@ -13,15 +14,17 @@ export default function SkillTree({
   skills: Record<string, number>;
   title?: boolean;
 }) {
+  const t = useT();
+  const SKILL_TREES = skillTrees(t);
   const max = Math.max(1, ...SKILL_TREES.map((tree) => skills[tree.key] ?? 0));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {title && (
         <span style={{ fontWeight: 700, fontSize: 15 }}>
-          Woher deine Stärke kommt{" "}
+          {t("skills.title")}{" "}
           <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-            — gemessen, nicht gewählt
+            {t("skills.subtitle")}
           </span>
         </span>
       )}

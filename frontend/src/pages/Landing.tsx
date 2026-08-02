@@ -20,13 +20,16 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
 import { useAuth } from "../hooks/useAuth";
-import { SKILL_TREES } from "../labels";
+import { skillTrees } from "../labels";
+import { useT } from "../i18n";
 
 type Mode = "login" | "register";
 type Step = "credentials" | "profile";
 
 export default function Landing() {
   const { login, register } = useAuth();
+  const tf = useT();
+  const SKILL_TREES = skillTrees(tf);
   const [mode, setMode] = useState<Mode>("login");
   const [step, setStep] = useState<Step>("credentials");
   const [error, setError] = useState<string | null>(null);

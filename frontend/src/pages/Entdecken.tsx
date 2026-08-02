@@ -29,6 +29,7 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import * as api from "../api";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
+import { useT } from "../i18n";
 import type { Poi } from "../types";
 
 // Unterhalb dieser Zoomstufe wird nicht nachgeladen: zu weit raus wären es zu
@@ -443,13 +444,14 @@ function PoiPanel({
   flash: Flash | null;
   onDiscover: () => void;
 }) {
+  const t = useT();
   const revealed = poi.discovered || poi.source === "custom";
   return (
     <div className="sq-questcard">
       <div className="sq-questcard-head">
         <span className="sq-questcard-title">
           {revealed ? poiCategoryIcon(poi.category) : "❓"}{" "}
-          {revealed ? (poi.name ?? poiCategoryLabel(poi.category)) : "Unbekannter Ort"}
+          {revealed ? (poi.name ?? poiCategoryLabel(t, poi.category)) : "Unbekannter Ort"}
         </span>
         <span
           className="sq-questcard-status"
@@ -462,7 +464,7 @@ function PoiPanel({
       </div>
 
       <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>
-        {poiCategoryLabel(poi.category)}
+        {poiCategoryLabel(t, poi.category)}
         {!poi.discovered &&
           " · Steh direkt davor, dann zählt es. Der Name verrät sich erst mit der Entdeckung."}
       </div>

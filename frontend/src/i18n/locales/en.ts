@@ -21,6 +21,7 @@ export const en = {
   common: {
     save: "Save",
     saving: "Saving…",
+    rides: { one: "ride", other: "rides" },
     weekdayShort: {
       mon: "Mon",
       tue: "Tue",
@@ -233,5 +234,80 @@ export const en = {
       timeout: "Location search is taking too long. Try again under open sky.",
       unavailable: "Location currently unavailable. Are location services on?",
     },
+  },
+  terms: {
+    stufe: {
+      NEULING: "Novice",
+      WANDERER: "Wanderer",
+      PFADFINDER: "Pathfinder",
+      VETERAN: "Veteran",
+      GRENZGAENGER: "Trailblazer",
+      LEGENDE: "Legend",
+    },
+    tree: {
+      climber: { label: "Climbing", short: "Climber", goal: "Get stronger on climbs" },
+      sprinter: { label: "Sprint", short: "Sprint", goal: "Punch & acceleration" },
+      rouleur: { label: "Endurance", short: "Rouleur", goal: "Endurance & base" },
+    },
+    poi: {
+      viewpoint: "Viewpoint",
+      peak: "Peak",
+      tower: "Lookout tower",
+      castle: "Castle",
+      ruins: "Ruins",
+      monument: "Monument",
+      waterfall: "Waterfall",
+      artwork: "Artwork",
+      attraction: "Landmark",
+      custom: "Own point",
+    },
+    tier: { bronze: "Bronze", silber: "Silver", gold: "Gold", platin: "Platinum", diamant: "Diamond" },
+  },
+  skills: { title: "Where your strength comes from", subtitle: "— measured, not chosen" },
+  focus: {
+    title: "Your focus this season",
+    sub: "Steers which quests get suggested to you first. Changeable anytime.",
+    hint: {
+      climber: "Climbing focus — short, steep ascents and repeat intervals.",
+      sprinter: "Sprint focus — explosive sprints and seconds-long peaks.",
+      rouleur: "Rouleur focus — long, steady blocks near threshold.",
+    },
+    notedYet:
+      "Noted. It kicks in once the assessment is done: the first three rides are the same for everyone, otherwise the classification wouldn't be comparable.",
+    suggested:
+      "Your riding so far leans mostly towards {{tree}} — decide whether to build on that or become something else.",
+    none: "Optional: say what you want to become — it steers which bosses find you. It works without a focus too.",
+  },
+  badges: {
+    notYet: "not yet",
+    nextTier: "Next tier: {{tier}} at {{value}} {{unit}}",
+    topReached: "✦ Top tier reached — keeps going",
+  },
+  dashboard: {
+    loading: "Loading mirror…",
+    welcome: "Welcome back to the saddle.",
+    notRanked: "Not yet ranked",
+    figureCaption:
+      "Your mirror grows stronger with every real ride. The jersey shows your form tier, size your level, the aura your mana.",
+    level: "Character level",
+    levelMeta: "· stays forever",
+    form: "Form tier",
+    formMeta: "· lives with your fitness",
+    threshold: "Threshold",
+    ageGraded: "(age-graded)",
+    noThreshold: "No threshold yet — that needs a ride of at least 20 minutes at a stretch.",
+    terrainHilly:
+      "Your terrain: hilly — on average {{mpk}} metres of climbing per km over {{count}} {{rides}}. The boss calls you to the climb.",
+    terrainFlat:
+      "Your terrain: flat — on average {{mpk}} metres of climbing per km over {{count}} {{rides}}. The boss sends you onto the long straight, not up a mountain that isn't here.",
+    terrainUnknown:
+      "Your terrain is still unknown — as soon as a ride with elevation data arrives, Saddlequest tells flat from hilly and tunes the hard boss to it.",
+    toQuests: "To the quests",
+    todaysQuest: "Today's quest",
+    loadingQuest: "Loading today's quest…",
+    footerA: "You feed in your rides under",
+    footerB: "; how form and threshold develop over the months is in",
+    footerC: ".",
+    peakSuffix: "— peak reached",
   },
 } as const;

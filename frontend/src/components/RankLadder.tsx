@@ -14,10 +14,13 @@
 //    sortieren — genau der Anti-KOM-Fehler, den die App vermeiden will.
 //    Darum steht hier kein Schwellenwert, sondern der eigene age-graded Wert.
 
-import { STUFEN_NAMEN, STUFEN_REIHE, ROEMISCH } from "../labels";
+import { stufenNamen, STUFEN_REIHE, ROEMISCH } from "../labels";
+import { useT } from "../i18n";
 import type { Status } from "../types";
 
 export default function RankLadder({ status }: { status: Status }) {
+  const t = useT();
+  const STUFEN_NAMEN = stufenNamen(t);
   const aktuellerIndex = status.form_stufe
     ? STUFEN_REIHE.indexOf(status.form_stufe as (typeof STUFEN_REIHE)[number])
     : -1;

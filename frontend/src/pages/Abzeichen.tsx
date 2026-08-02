@@ -6,7 +6,8 @@
 
 import { useEffect, useState } from "react";
 import * as api from "../api";
-import { TIER_META, TIER_SEQUENCE } from "../labels";
+import { TIER_COLOR, TIER_SEQUENCE, tierLabel } from "../labels";
+import { useT } from "../i18n";
 import type { Achievement } from "../types";
 
 function fmt(n: number): string {
@@ -14,29 +15,30 @@ function fmt(n: number): string {
 }
 
 function TierBadge({ tier }: { tier: string | null }) {
+  const t = useT();
   if (!tier) {
-    return <span className="sq-tier-badge none">noch offen</span>;
+    return <span className="sq-tier-badge none">{t("badges.notYet")}</span>;
   }
-  const meta = TIER_META[tier];
   return (
-    <span className="sq-tier-badge" style={{ background: meta.color }}>
-      {meta.label}
+    <span className="sq-tier-badge" style={{ background: TIER_COLOR[tier] }}>
+      {tierLabel(t, tier)}
     </span>
   );
 }
 
 function TierPips({ tier }: { tier: string | null }) {
+  const t = useT();
   const reached = tier ? TIER_SEQUENCE.indexOf(tier as (typeof TIER_SEQUENCE)[number]) : -1;
   return (
     <span className="sq-tier-pips" aria-hidden>
-      {TIER_SEQUENCE.map((t, i) => (
+      {TIER_SEQUENCE.map((k, i) => (
         <i
-          key={t}
+          key={k}
           className="sq-tier-pip"
-          title={TIER_META[t].label}
+          title={tierLabel(t, k)}
           style={{
-            background: i <= reached ? TIER_META[t].color : "transparent",
-            borderColor: TIER_META[t].color,
+            background: i <= reached ? TIER_COLOR[k] : "transparent",
+            borderColor: TIER_COLOR[k],
           }}
         />
       ))}
@@ -45,9 +47,10 @@ function TierPips({ tier }: { tier: string | null }) {
 }
 
 function AchievementCard({ a }: { a: Achievement }) {
+  const t = useT();
   const reached = a.tier ? TIER_SEQUENCE.indexOf(a.tier as (typeof TIER_SEQUENCE)[number]) : -1;
-  const nextTier = a.next_threshold !== null ? TIER_META[TIER_SEQUENCE[reached + 1]] : null;
-  const barColor = a.tier ? TIER_META[a.tier].color : "var(--color-neutral-500)";
+  const nextTierKey = a.next_threshold !== null ? TIER_SEQUENCE[reached + 1] : null;
+  const barColor = a.tier ? TIER_COLOR[a.tier] : "var(--color-neutral-500)";
 
   return (
     <div className="sq-questcard">
@@ -72,9 +75,13 @@ function AchievementCard({ a }: { a: Achievement }) {
         />
       </div>
       <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 6 }}>
-        {nextTier
-          ? `Nächste Stufe: ${nextTier.label} bei ${fmt(a.next_threshold as number)} ${a.unit}`
-          : "✦ Höchste Stufe erreicht — läuft weiter"}
+        {nextTierKey
+          ? t("badges.nextTier", {
+              tier: tierLabel(t, nextTierKey),
+              value: fmt(a.next_threshold as number),
+              unit: a.unit,
+            })
+          : t("badges.topReached")}
       </div>
     </div>
   );

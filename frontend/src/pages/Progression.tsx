@@ -15,10 +15,13 @@
 import ProgressCharts from "../components/ProgressCharts";
 import RankLadder from "../components/RankLadder";
 import { useDash } from "../hooks/useDash";
-import { SKILL_TREES } from "../labels";
+import { skillTrees } from "../labels";
+import { useT } from "../i18n";
 
 export default function Progression() {
   const { rides, status } = useDash();
+  const tf = useT();
+  const SKILL_TREES = skillTrees(tf);
 
   if (rides.length === 0) {
     return (

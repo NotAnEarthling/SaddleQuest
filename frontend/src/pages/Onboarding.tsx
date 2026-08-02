@@ -12,6 +12,7 @@ import { Navigate } from "react-router-dom";
 import UploadDropzone from "../components/UploadDropzone";
 import { ONBOARDING_RIDES, isOnboardingDone, isQualifyingRide, useDash } from "../hooks/useDash";
 import { formStufeLabel } from "../labels";
+import { useT } from "../i18n";
 
 // Was die drei Fahrten leisten sollen. Der Nutzer faehrt, wie er will (§7) —
 // das hier ist ein Vorschlag, keine Bedingung.
@@ -23,6 +24,7 @@ const PLAN = [
 
 export default function Onboarding() {
   const { status, rides, error, loading, refresh } = useDash();
+  const t = useT();
 
   if (loading) return <p>Lade deine Aufnahmeprüfung…</p>;
   // Fertig? Dann gehoert der Nutzer auf den Spiegel, nicht mehr hierher.
@@ -35,7 +37,7 @@ export default function Onboarding() {
   const zuKurz = rides.length - qualifiziert;
   const done = Math.min(qualifiziert, ONBOARDING_RIDES);
   const percent = Math.round((done / ONBOARDING_RIDES) * 100);
-  const stufe = formStufeLabel(status?.form_stufe, status?.form_division);
+  const stufe = formStufeLabel(t, status?.form_stufe, status?.form_division);
 
   return (
     <>

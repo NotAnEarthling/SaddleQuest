@@ -4,13 +4,8 @@
 // lenkt nur, welche Quests kommen. Skillpunkte fliessen weiter dorthin, wo echte
 // Arbeit erbracht wurde. Darum sitzt er hier und nicht bei den Skill-Zweigen.
 
-import { SKILL_TREES } from "../labels";
-
-const HINWEIS: Record<string, string> = {
-  climber: "Fokus Bergfloh — kurze, steile Anstiege und Wiederholungsintervalle.",
-  sprinter: "Fokus Antritt — explosive Sprints und Sekunden-Spitzen.",
-  rouleur: "Fokus Rouleur — lange, gleichmäßige Blocks nah an der Schwelle.",
-};
+import { skillTrees } from "../labels";
+import { useT } from "../i18n";
 
 export default function FocusPicker({
   focus,
@@ -25,13 +20,13 @@ export default function FocusPicker({
   eingestuft: boolean;
   onPick: (tree: string) => void;
 }) {
+  const t = useT();
+  const SKILL_TREES = skillTrees(t);
   return (
     <div className="sq-panel">
       <div>
-        <div className="sq-panel-title">Dein Fokus diese Saison</div>
-        <div className="sq-panel-sub">
-          Lenkt, welche Quests dir bevorzugt vorgeschlagen werden. Jederzeit wechselbar.
-        </div>
+        <div className="sq-panel-title">{t("focus.title")}</div>
+        <div className="sq-panel-sub">{t("focus.sub")}</div>
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
         {SKILL_TREES.map((tree) => (
@@ -50,13 +45,13 @@ export default function FocusPicker({
       <div style={{ color: "var(--color-accent-700)", fontSize: 14 }}>
         {focus
           ? eingestuft
-            ? HINWEIS[focus]
-            : "Gemerkt. Er greift, sobald die Aufnahmeprüfung durch ist: Die ersten drei Fahrten sind für alle gleich, sonst wäre die Einstufung nicht vergleichbar."
+            ? t(`focus.hint.${focus}`)
+            : t("focus.notedYet")
           : suggested
-            ? `Dein Fahren zeigt bisher vor allem ${
-                SKILL_TREES.find((t) => t.key === suggested)?.label ?? ""
-              } — such dir aus, ob du das ausbauen oder etwas anderes werden willst.`
-            : "Optional: Sag, was du werden willst — es lenkt, welche Bosse dich finden. Ohne Fokus geht es auch."}
+            ? t("focus.suggested", {
+                tree: SKILL_TREES.find((tr) => tr.key === suggested)?.label ?? "",
+              })
+            : t("focus.none")}
       </div>
     </div>
   );
