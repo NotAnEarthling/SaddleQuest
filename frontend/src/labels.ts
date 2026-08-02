@@ -105,3 +105,46 @@ export const TIER_COLOR: Record<string, string> = {
 export function tierLabel(t: TFunc, tier: string): string {
   return t(`terms.tier.${tier}`);
 }
+
+// --- Abzeichen (§11): Namen/Beschreibungen/Gruppen/Einheiten übersetzt ----------
+// Das Backend liefert je Abzeichen eine stabile `id` (rain, climb, …), die
+// deutsche Gruppe und die Einheit. Der Text wird frontend-seitig über diese
+// stabilen Schlüssel aufgelöst (Block B: Inhalte übersetzen).
+
+/** Backend-Gruppenname (deutsch) → i18n-Schlüssel. */
+const ACHIEVEMENT_GROUP_KEY: Record<string, string> = {
+  Wetter: "weather",
+  Wind: "wind",
+  "Distanz & Höhe": "distance",
+  "Erkundung & Zeit": "exploration",
+};
+
+/** Backend-Einheit (deutsch) → i18n-Schlüssel; "km" bleibt sprachneutral. */
+const ACHIEVEMENT_UNIT_KEY: Record<string, string> = {
+  Hm: "hm",
+  Fahrten: "rides",
+  Felder: "fields",
+  POIs: "pois",
+};
+
+export function achievementName(t: TFunc, id: string): string {
+  const key = `achievements.items.${id}.name`;
+  const text = t(key);
+  return text === key ? id : text;
+}
+
+export function achievementDesc(t: TFunc, id: string): string {
+  const key = `achievements.items.${id}.desc`;
+  const text = t(key);
+  return text === key ? "" : text;
+}
+
+export function achievementGroupLabel(t: TFunc, group: string): string {
+  const key = ACHIEVEMENT_GROUP_KEY[group];
+  return key ? t(`achievements.groups.${key}`) : group;
+}
+
+export function achievementUnit(t: TFunc, unit: string): string {
+  const key = ACHIEVEMENT_UNIT_KEY[unit];
+  return key ? t(`achievements.units.${key}`) : unit;
+}

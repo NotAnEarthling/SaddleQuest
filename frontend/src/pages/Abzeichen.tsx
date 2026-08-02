@@ -6,7 +6,15 @@
 
 import { useEffect, useState } from "react";
 import * as api from "../api";
-import { TIER_COLOR, TIER_SEQUENCE, tierLabel } from "../labels";
+import {
+  TIER_COLOR,
+  TIER_SEQUENCE,
+  tierLabel,
+  achievementName,
+  achievementDesc,
+  achievementGroupLabel,
+  achievementUnit,
+} from "../labels";
 import { useT } from "../i18n";
 import type { Achievement } from "../types";
 
@@ -55,14 +63,16 @@ function AchievementCard({ a }: { a: Achievement }) {
   return (
     <div className="sq-questcard">
       <div className="sq-questcard-head">
-        <span className="sq-questcard-title">{a.name}</span>
+        <span className="sq-questcard-title">{achievementName(t, a.id)}</span>
         <TierBadge tier={a.tier} />
       </div>
-      <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>{a.description}</div>
+      <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>
+        {achievementDesc(t, a.id)}
+      </div>
 
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 10 }}>
         <span style={{ fontFamily: "var(--font-heading)", fontSize: 22 }}>{fmt(a.value)}</span>
-        <span style={{ color: "var(--muted)", fontSize: 13 }}>{a.unit}</span>
+        <span style={{ color: "var(--muted)", fontSize: 13 }}>{achievementUnit(t, a.unit)}</span>
         <span style={{ marginLeft: "auto" }}>
           <TierPips tier={a.tier} />
         </span>
@@ -79,7 +89,7 @@ function AchievementCard({ a }: { a: Achievement }) {
           ? t("badges.nextTier", {
               tier: tierLabel(t, nextTierKey),
               value: fmt(a.next_threshold as number),
-              unit: a.unit,
+              unit: achievementUnit(t, a.unit),
             })
           : t("badges.topReached")}
       </div>
@@ -159,7 +169,9 @@ export default function Abzeichen() {
 
       {groups.map((group) => (
         <div key={group}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>{group}</div>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
+            {achievementGroupLabel(t, group)}
+          </div>
           <div className="sq-quest-grid">
             {byGroup[group].map((a) => (
               <AchievementCard key={a.id} a={a} />
