@@ -9,9 +9,11 @@ import * as api from "../api";
 import RideRow from "../components/RideRow";
 import UploadDropzone from "../components/UploadDropzone";
 import { useDash } from "../hooks/useDash";
+import { useT } from "../i18n";
 import type { Ride } from "../types";
 
 export default function Rides() {
+  const t = useT();
   const { rides, refresh } = useDash();
   const [error, setError] = useState<string | null>(null);
   const [rpeAsk, setRpeAsk] = useState<Ride | null>(null);
@@ -36,10 +38,11 @@ export default function Rides() {
       {error && <p className="error">{error}</p>}
 
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Fahrt hochladen</div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>
+          {t("rides.uploadTitle")}
+        </div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          Lade deine Aufzeichnung hoch — wir lesen Strecke, Höhenprofil und Leistung aus und
-          verwandeln sie in XP.
+          {t("rides.uploadSub")}
         </div>
       </div>
 
@@ -55,11 +58,13 @@ export default function Rides() {
       {rpeAsk && (
         <div className="sq-note">
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 20 }}>
-            🔥 Wie hart war das?
+            {t("rides.rpeTitle")}
           </div>
           <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
-            {rpeAsk.name ?? "Deine Fahrt"} · {Math.round(rpeAsk.duration_s / 60)} min — dein Gefühl
-            zählt: 1 = ganz locker, 10 = alles gegeben.
+            {t("rides.rpeAskLine", {
+              name: rpeAsk.name ?? t("rides.defaultRideName"),
+              min: Math.round(rpeAsk.duration_s / 60),
+            })}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -75,9 +80,9 @@ export default function Rides() {
             ))}
           </div>
           <div style={{ fontSize: 14, color: "var(--color-neutral-700)" }}>
-            Deine Antwort schärft die Belastungs-Schätzung — GPS allein sieht nicht alles.{" "}
+            {t("rides.rpeHint")}{" "}
             <button type="button" className="btn btn-ghost" onClick={() => setRpeAsk(null)}>
-              später beantworten
+              {t("rides.rpeLater")}
             </button>
           </div>
         </div>
@@ -85,24 +90,22 @@ export default function Rides() {
 
       <div>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-          Deine Fahrten{" "}
+          {t("rides.yourRides")}{" "}
           <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-            — zuletzt aufgezeichnet
+            {t("rides.yourRidesSub")}
           </span>
         </div>
 
         {neuesteZuerst.length === 0 ? (
-          <p style={{ color: "var(--color-neutral-700)" }}>
-            Noch nichts hochgeladen. Die erste Fahrt startet deine Heldenreise.
-          </p>
+          <p style={{ color: "var(--color-neutral-700)" }}>{t("rides.empty")}</p>
         ) : (
           <>
             <div className="sq-ride-head">
-              <span>FAHRT</span>
-              <span>DISTANZ</span>
-              <span>HÖHE</span>
-              <span>EFFORT</span>
-              <span>QUELLE</span>
+              <span>{t("rides.colRide")}</span>
+              <span>{t("rides.colDistance")}</span>
+              <span>{t("rides.colAscent")}</span>
+              <span>{t("rides.colEffort")}</span>
+              <span>{t("rides.colSource")}</span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {neuesteZuerst.map((ride) => (
@@ -115,15 +118,15 @@ export default function Rides() {
 
       {neuesteZuerst.some((ride) => ride.rpe === null) && (
         <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-600)" }}>
-          Für einige Fahrten fehlt noch dein Gefühl —{" "}
+          {t("rides.missingRpe")}{" "}
           <button
             type="button"
             className="btn btn-ghost"
             onClick={() => setRpeAsk(neuesteZuerst.find((ride) => ride.rpe === null) ?? null)}
           >
-            jetzt nachtragen
+            {t("rides.addNow")}
           </button>
-          . Je mehr davon da sind, desto genauer wird die Belastungsrechnung.
+          {t("rides.missingRpeAfter")}
         </p>
       )}
     </>

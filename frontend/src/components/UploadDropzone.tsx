@@ -11,6 +11,7 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import * as api from "../api";
+import { useT } from "../i18n";
 import type { Ride } from "../types";
 
 const ACCEPTED = [".gpx", ".fit", ".tcx"];
@@ -28,6 +29,7 @@ export default function UploadDropzone({
   onUploaded: (rides: Ride[]) => void | Promise<void>;
   hint?: string;
 }) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<File[]>([]);
   const [over, setOver] = useState(false);
@@ -43,7 +45,7 @@ export default function UploadDropzone({
     const rejected = files.length - picked.length;
     setResults(
       rejected > 0
-        ? [{ file: `${rejected} Datei(en)`, error: "Nur GPX, FIT oder TCX." }]
+        ? [{ file: t("upload.rejected", { count: rejected }), error: t("upload.onlyFormats") }]
         : [],
     );
     // Dubletten in der Warteschlange abfangen (zweimal dieselbe Datei gezogen).
@@ -101,10 +103,10 @@ export default function UploadDropzone({
           ⬆️
         </div>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 20, marginTop: 8 }}>
-          Dateien hierher ziehen
+          {t("upload.dragHere")}
         </div>
         <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 4 }}>
-          {hint ?? "oder klicken, um vom Gerät zu wählen"}
+          {hint ?? t("upload.clickToChoose")}
         </div>
         <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 16 }}>
           <span className="sq-fmt">.GPX</span>
@@ -126,7 +128,7 @@ export default function UploadDropzone({
 
       {queue.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Bereit zum Import</div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>{t("upload.readyToImport")}</div>
           {queue.map((file) => (
             <div key={`${file.name}:${file.size}`} className="sq-queue-row">
               <span style={{ fontSize: 18 }} aria-hidden>
@@ -152,7 +154,7 @@ export default function UploadDropzone({
                 className="btn btn-ghost"
                 disabled={busy}
                 onClick={() => setQueue((current) => current.filter((f) => f !== file))}
-                aria-label={`${file.name} aus der Warteschlange nehmen`}
+                aria-label={t("upload.removeFromQueue", { name: file.name })}
               >
                 ✕
               </button>
@@ -174,7 +176,7 @@ export default function UploadDropzone({
               onChange={(event) => setUseOsm(event.target.checked)}
               style={{ width: "auto" }}
             />
-            Untergrund über OpenStreetMap erkennen (braucht Internet)
+            {t("upload.osmLabel")}
           </label>
 
           <button
@@ -184,8 +186,11 @@ export default function UploadDropzone({
             disabled={busy}
           >
             {busy
-              ? "Importiere…"
-              : `${queue.length} ${queue.length === 1 ? "Fahrt" : "Fahrten"} importieren`}
+              ? t("upload.importing")
+              : t("upload.importBtn", {
+                  count: queue.length,
+                  rides: t(queue.length === 1 ? "common.rides.one" : "common.rides.other"),
+                })}
           </button>
         </div>
       )}
@@ -195,7 +200,7 @@ export default function UploadDropzone({
           {results.map((result) => (
             <li key={result.file} className={result.error ? "error" : undefined}>
               {result.file}
-              {result.error ? ` — ${result.error}` : " — verbucht"}
+              {result.error ? ` — ${result.error}` : ` — ${t("upload.booked")}`}
             </li>
           ))}
         </ul>

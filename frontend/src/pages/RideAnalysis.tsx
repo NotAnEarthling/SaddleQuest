@@ -19,9 +19,11 @@ import * as api from "../api";
 import RideTrackView from "../components/RideTrackView";
 import SkillTree from "../components/SkillTree";
 import { useDash } from "../hooks/useDash";
+import { localeTag, useI18n, type TFunc } from "../i18n";
 import type { Ride } from "../types";
 
 export default function RideAnalysis() {
+  const { t, lang } = useI18n();
   const { rides, refresh } = useDash();
   const navigate = useNavigate();
   const { id } = useParams();
@@ -42,9 +44,9 @@ export default function RideAnalysis() {
   if (!ride) {
     return (
       <div className="sq-panel">
-        <p>Diese Fahrt gibt es nicht (mehr).</p>
+        <p>{t("rideAnalysis.notFound")}</p>
         <Link className="btn btn-secondary" to="/rides" style={{ alignSelf: "flex-start" }}>
-          ← zurück zu den Fahrten
+          {t("rideAnalysis.backToRides")}
         </Link>
       </div>
     );
@@ -64,7 +66,7 @@ export default function RideAnalysis() {
       {error && <p className="error">{error}</p>}
 
       <Link className="btn btn-ghost" to="/rides" style={{ alignSelf: "flex-start" }}>
-        ← Fahrten
+        {t("rideAnalysis.backShort")}
       </Link>
 
       <div
@@ -79,20 +81,23 @@ export default function RideAnalysis() {
         <div>
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>
             {ride.is_ebike ? "🔋 " : ""}
-            {ride.name ?? "Fahrt"}
+            {ride.name ?? t("rideAnalysis.defaultName")}
           </div>
           <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-            {new Date(ride.start_time).toLocaleString("de-DE", {
+            {new Date(ride.start_time).toLocaleString(localeTag(lang), {
               dateStyle: "medium",
               timeStyle: "short",
             })}{" "}
             · {(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km ·{" "}
-            {dauer(ride.duration_s)}
+            {dauer(ride.duration_s, t)}
           </div>
         </div>
         {hmProKm !== null && (
           <span className="sq-terrain">
-            ⛰ Terrain: {hmProKm >= 10 ? "hügelig" : "flach"} · {Math.round(hmProKm)} hm/km
+            {t("rideAnalysis.terrain", {
+              terrain: hmProKm >= 10 ? t("rideAnalysis.terrainHilly") : t("rideAnalysis.terrainFlat"),
+              mpk: Math.round(hmProKm),
+            })}
           </span>
         )}
       </div>
@@ -112,40 +117,42 @@ export default function RideAnalysis() {
               <div style={{ fontFamily: "var(--font-heading)", fontSize: 40, lineHeight: 1 }}>
                 {ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}
               </div>
-              <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>Effort-Score</div>
+              <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>
+                {t("rideAnalysis.effortScore")}
+              </div>
             </div>
           </div>
           <div
             style={{ fontSize: 13, color: "var(--color-accent-2-800)", textAlign: "center" }}
           >
-            {effortWort(ride.effort_score)}
+            {effortWort(ride.effort_score, t)}
           </div>
         </div>
 
         <div className="sq-metrics">
-          <Kennzahl label="Distanz" wert={`${(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km`} />
-          <Kennzahl label="Höhenmeter" wert={ride.ascent_m !== null ? `${Math.round(ride.ascent_m)} m` : "—"} />
-          <Kennzahl label="Dauer (brutto)" wert={dauer(ride.duration_s)} />
+          <Kennzahl label={t("rideAnalysis.distance")} wert={`${(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km`} />
+          <Kennzahl label={t("rideAnalysis.ascent")} wert={ride.ascent_m !== null ? `${Math.round(ride.ascent_m)} m` : "—"} />
+          <Kennzahl label={t("rideAnalysis.durationGross")} wert={dauer(ride.duration_s, t)} />
           <Kennzahl
-            label="Netto-Schnitt"
+            label={t("rideAnalysis.netAvg")}
             wert={netto !== null ? `${netto.toFixed(1).replace(".", ",")} km/h` : "—"}
           />
           <Kennzahl
-            label="Beste 20 min"
+            label={t("rideAnalysis.best20")}
             wert={ride.best_20min_w !== null ? `${Math.round(ride.best_20min_w)} W` : "—"}
           />
           <Kennzahl
-            label="Normalisiert"
+            label={t("rideAnalysis.normalized")}
             wert={
               ride.normalized_power_w !== null ? `${Math.round(ride.normalized_power_w)} W` : "—"
             }
           />
           <Kennzahl
-            label="Beste 20 min HF"
+            label={t("rideAnalysis.best20hr")}
             wert={ride.best_20min_hr != null ? `${Math.round(ride.best_20min_hr)} bpm` : "—"}
           />
           <Kennzahl
-            label="Spitze (5 s)"
+            label={t("rideAnalysis.topSpeed")}
             wert={
               ride.top_speed_mps !== null
                 ? `${(ride.top_speed_mps * 3.6).toFixed(1).replace(".", ",")} km/h`
@@ -153,21 +160,21 @@ export default function RideAnalysis() {
             }
           />
           <Kennzahl
-            label="Neuland"
+            label={t("rideAnalysis.newland")}
             wert={ride.new_gravel_m ? `🧭 ${Math.round(ride.new_gravel_m)} m` : "—"}
             akzent={Boolean(ride.new_gravel_m)}
           />
         </div>
       </div>
 
-      <Kalibrierung ride={ride} />
+      <Kalibrierung ride={ride} t={t} />
 
       {/* Karte, Höhenprofil und Kurven aus der gespeicherten Zeitreihe. */}
       <RideTrackView ride={ride} />
 
       {Object.keys(ride.skill_points).length > 0 && (
         <div className="sq-panel">
-          <div className="sq-panel-title">Skillpunkte dieser Fahrt</div>
+          <div className="sq-panel-title">{t("rideAnalysis.skillPoints")}</div>
           <SkillTree skills={ride.skill_points} title={false} />
         </div>
       )}
@@ -184,11 +191,10 @@ export default function RideAnalysis() {
         <div
           style={{ fontFamily: "var(--font-heading)", fontSize: 18, color: "var(--color-accent-800)" }}
         >
-          Wie hart hat sich das angefühlt?
+          {t("rideAnalysis.rpeTitle")}
         </div>
         <div style={{ fontSize: 14, color: "var(--color-neutral-800)", marginTop: 4 }}>
-          1 = ganz locker, 10 = alles gegeben. Deine Antwort korrigiert die Schätzung über die
-          Zeit — GPS und Herzfrequenz sehen nicht alles.
+          {t("rideAnalysis.rpeSub")}
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -205,13 +211,13 @@ export default function RideAnalysis() {
         </div>
         {ride.rpe !== null && (
           <div style={{ marginTop: 10, fontSize: 14, color: "var(--color-accent-700)" }}>
-            Gespeichert: {ride.rpe}/10. Ändern geht jederzeit.
+            {t("rideAnalysis.rpeSaved", { rpe: ride.rpe })}
           </div>
         )}
       </div>
 
       <button className="btn btn-ghost" onClick={() => navigate("/rides")}>
-        ← zurück zu den Fahrten
+        {t("rideAnalysis.backToRides")}
       </button>
     </>
   );
@@ -232,22 +238,26 @@ function Kennzahl({ label, wert, akzent }: { label: string; wert: string; akzent
 // Der Kalibrierungs-Hinweis (§16): sagt, WIE sicher die Zahlen sind. Die
 // Spannen stehen so in PROJECT.md §8/§16 — Powermeter ~±2 %, GPS-only ±15–20 %;
 // mit Herzfrequenz dazwischen.
-function Kalibrierung({ ride }: { ride: Ride }) {
+function Kalibrierung({ ride, t }: { ride: Ride; t: TFunc }) {
   const gemessen = ride.score_source === "power";
   const hf = ride.score_source === "hr";
 
   const titel = gemessen
-    ? "Leistung gemessen"
+    ? t("rideAnalysis.kalib.titleMeasured")
     : hf
-      ? "Leistung geschätzt aus der Herzfrequenz"
-      : "Leistung geschätzt aus Physik";
+      ? t("rideAnalysis.kalib.titleHr")
+      : t("rideAnalysis.kalib.titlePhysics");
   const text = gemessen
-    ? "Deine Fahrt trug echte Wattwerte. Das ist der Goldstandard — die Zahlen hier sind gemessen, nicht modelliert."
+    ? t("rideAnalysis.kalib.textMeasured")
     : hf
-      ? "Ohne Powermeter modellieren wir deine Watt aus Herzfrequenz, Steigung und Tempo. Gut für Trends, mit rund ±8 % Unschärfe."
-      : "Ohne Powermeter und ohne Herzfrequenz kommen die Watt allein aus Tempo, Steigung und Gewicht. Für die Steuerung reicht das, die Unschärfe liegt aber bei ±15–20 %.";
+      ? t("rideAnalysis.kalib.textHr")
+      : t("rideAnalysis.kalib.textPhysics");
   const guete = gemessen ? 100 : hf ? 62 : 30;
-  const marke = gemessen ? "gemessen" : hf ? "HF-basiert" : "GPS-basiert";
+  const marke = gemessen
+    ? t("rideAnalysis.kalib.markMeasured")
+    : hf
+      ? t("rideAnalysis.kalib.markHr")
+      : t("rideAnalysis.kalib.markGps");
 
   return (
     <div className="sq-kalib">
@@ -261,7 +271,9 @@ function Kalibrierung({ ride }: { ride: Ride }) {
             {text}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
-            <span style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>Datengüte</span>
+            <span style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>
+              {t("rideAnalysis.kalib.quality")}
+            </span>
             <div className="sq-bar-track" style={{ width: 180, height: 10 }}>
               <div
                 className="sq-bar-fill"
@@ -276,8 +288,7 @@ function Kalibrierung({ ride }: { ride: Ride }) {
       </div>
       {!gemessen && (
         <div style={{ fontSize: 13, color: "var(--color-neutral-600)", maxWidth: 260 }}>
-          Saddlequest liest, was in der Datei steht — koppeln musst du nichts. Zeichnet dein Gerät
-          Herzfrequenz oder Watt auf, kommen sie beim nächsten Upload automatisch mit.
+          {t("rideAnalysis.kalib.footNote")}
         </div>
       )}
     </div>
@@ -291,16 +302,18 @@ function effortAnteil(ride: Ride): number {
   return Math.max(0, Math.min(100, ride.effort_score));
 }
 
-function effortWort(score: number | null): string {
-  if (score === null) return "Für diese Fahrt gibt es keinen Score.";
-  if (score >= 120) return "Sehr harte Einheit — plane Erholung ein.";
-  if (score >= 80) return "Harte, saubere Einheit — nah an deiner Schwelle.";
-  if (score >= 40) return "Solide Grundlage — genau das, was Form aufbaut.";
-  return "Lockere Einheit — Erholung zählt auch.";
+function effortWort(score: number | null, t: TFunc): string {
+  if (score === null) return t("rideAnalysis.effort.noScore");
+  if (score >= 120) return t("rideAnalysis.effort.veryHard");
+  if (score >= 80) return t("rideAnalysis.effort.hard");
+  if (score >= 40) return t("rideAnalysis.effort.solid");
+  return t("rideAnalysis.effort.easy");
 }
 
-function dauer(sekunden: number): string {
+function dauer(sekunden: number, t: TFunc): string {
   const stunden = Math.floor(sekunden / 3600);
   const minuten = Math.round((sekunden % 3600) / 60);
-  return stunden > 0 ? `${stunden}:${String(minuten).padStart(2, "0")} h` : `${minuten} min`;
+  return stunden > 0
+    ? t("rideAnalysis.durHours", { h: stunden, mm: String(minuten).padStart(2, "0") })
+    : t("rideAnalysis.durMin", { min: minuten });
 }
