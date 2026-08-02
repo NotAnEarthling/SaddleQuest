@@ -15,18 +15,14 @@ import { formStufeLabel } from "../labels";
 import { useT } from "../i18n";
 
 // Was die drei Fahrten leisten sollen. Der Nutzer faehrt, wie er will (§7) —
-// das hier ist ein Vorschlag, keine Bedingung.
-const PLAN = [
-  { titel: "Locker einrollen", hinweis: "45 Min nach Gefühl." },
-  { titel: "Dein Hausanstieg", hinweis: "Ein Berg, voll gefahren." },
-  { titel: "20-Minuten-Test", hinweis: "Gleichmäßig hart." },
-];
+// das hier ist ein Vorschlag, keine Bedingung. Texte in den Locales.
+const PLAN = ["r1", "r2", "r3"] as const;
 
 export default function Onboarding() {
   const { status, rides, error, loading, refresh } = useDash();
   const t = useT();
 
-  if (loading) return <p>Lade deine Aufnahmeprüfung…</p>;
+  if (loading) return <p>{t("onboarding.loading")}</p>;
   // Fertig? Dann gehoert der Nutzer auf den Spiegel, nicht mehr hierher.
   if (isOnboardingDone(status)) return <Navigate to="/dashboard" replace />;
 
@@ -58,7 +54,7 @@ export default function Onboarding() {
                 borderRadius: 999,
               }}
             >
-              DEINE AUFNAHMEPRÜFUNG
+              {t("onboarding.kicker")}
             </span>
             <div
               style={{
@@ -68,30 +64,33 @@ export default function Onboarding() {
                 lineHeight: 1.15,
               }}
             >
-              Fahr dreimal, wie du fährst.
+              {t("onboarding.claimLine1")}
               <br />
-              Wir eichen den Rest.
+              {t("onboarding.claimLine2")}
             </div>
             <div style={{ color: "var(--color-neutral-700)", marginTop: 10, maxWidth: 460 }}>
-              Keine Fragebögen, keine Selbsteinschätzung. Aus drei echten Fahrten lesen wir deine
-              Schwelle, dein Revier und deine Stärken — und setzen deinen Start-Charakter fair auf.
+              {t("onboarding.intro")}
             </div>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {PLAN.map((eintrag, index) => {
+            {PLAN.map((key, index) => {
               const erledigt = index < done;
               return (
-                <div key={eintrag.titel} style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                <div key={key} style={{ display: "flex", alignItems: "center", gap: 14 }}>
                   <span className={`sq-step ${erledigt ? "sq-step-done" : "sq-step-open"}`}>
                     {erledigt ? "✓" : index + 1}
                   </span>
                   <div>
                     <div style={{ fontWeight: 700 }}>
-                      Fahrt {index + 1} · {eintrag.titel}
+                      {t("onboarding.rideLabel", {
+                        n: index + 1,
+                        title: t(`onboarding.plan.${key}.title`),
+                      })}
                     </div>
                     <div style={{ fontSize: 14, color: "var(--color-neutral-600)" }}>
-                      {eintrag.hinweis} {erledigt ? "— abgeschlossen." : "— noch offen."}
+                      {t(`onboarding.plan.${key}.hint`)}{" "}
+                      {erledigt ? t("onboarding.stepDone") : t("onboarding.stepOpen")}
                     </div>
                   </div>
                 </div>
@@ -108,9 +107,9 @@ export default function Onboarding() {
                 marginBottom: 6,
               }}
             >
-              <span style={{ fontWeight: 700 }}>Fortschritt</span>
+              <span style={{ fontWeight: 700 }}>{t("onboarding.progress")}</span>
               <span style={{ color: "var(--color-neutral-600)" }}>
-                {done} von {ONBOARDING_RIDES}
+                {t("onboarding.progressCount", { done, total: ONBOARDING_RIDES })}
               </span>
             </div>
             <div className="sq-bar-track">
@@ -133,16 +132,14 @@ export default function Onboarding() {
               }}
             >
               {zuKurz === 1
-                ? "Eine deiner Fahrten war kürzer als 20 Minuten am Stück."
-                : `${zuKurz} deiner Fahrten waren kürzer als 20 Minuten am Stück.`}{" "}
-              Sie ist verbucht und bringt XP, zählt aber nicht für die Einstufung: Aus so kurzen
-              Fahrten lässt sich deine Schwelle nicht ablesen. Für die Prüfung brauchst du{" "}
-              {ONBOARDING_RIDES} Fahrten von jeweils mindestens 20 Minuten.
+                ? t("onboarding.tooShortOne")
+                : t("onboarding.tooShortMany", { count: zuKurz })}{" "}
+              {t("onboarding.tooShortRest", { total: ONBOARDING_RIDES })}
             </div>
           )}
 
           <UploadDropzone
-            hint={`Qualifizierende Fahrt ${done + 1} von ${ONBOARDING_RIDES} — mind. 20 Min, GPX, FIT oder TCX.`}
+            hint={t("onboarding.uploadHint", { n: done + 1, total: ONBOARDING_RIDES })}
             onUploaded={refresh}
           />
         </div>
@@ -161,7 +158,7 @@ export default function Onboarding() {
           }}
         >
           <div style={{ fontSize: 13, color: "var(--color-accent-2-800)", fontWeight: 700 }}>
-            VORLÄUFIGE EINSTUFUNG
+            {t("onboarding.provisional")}
           </div>
           <div style={{ position: "relative", width: 210, height: 210 }}>
             <div
@@ -200,7 +197,7 @@ export default function Onboarding() {
             </div>
           </div>
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 22 }}>
-            {stufe ?? "Noch nicht eingestuft"}
+            {stufe ?? t("onboarding.notRankedYet")}
           </div>
           <div
             style={{
@@ -219,12 +216,17 @@ export default function Onboarding() {
                 kein Rang. */}
             {status?.form_stufe != null && status.ftp_w != null && (
               <span style={{ background: "var(--color-bg)", borderRadius: 999, padding: "6px 14px" }}>
-                ~{Math.round(status.ftp_w)} W Schwelle
+                {t("onboarding.thresholdChip", { w: Math.round(status.ftp_w) })}
               </span>
             )}
             {status?.terrain && (
               <span style={{ background: "var(--color-bg)", borderRadius: 999, padding: "6px 14px" }}>
-                Revier: {status.terrain === "huegelig" ? "hügelig" : "flach"}
+                {t("onboarding.terrainChip", {
+                  terrain:
+                    status.terrain === "huegelig"
+                      ? t("onboarding.terrainHilly")
+                      : t("onboarding.terrainFlat"),
+                })}
               </span>
             )}
           </div>
@@ -237,12 +239,15 @@ export default function Onboarding() {
             }}
           >
             {done === 0
-              ? "Lade deine erste Fahrt hoch — danach steht hier eine erste Einschätzung."
+              ? t("onboarding.previewNone")
               : done < ONBOARDING_RIDES
-                ? `Noch ${ONBOARDING_RIDES - done} ${
-                    ONBOARDING_RIDES - done === 1 ? "Fahrt" : "Fahrten"
-                  } — dann steht dein Start-Charakter und die erste echte Quest wartet.`
-                : "Deine Prüfung ist durch."}
+                ? t("onboarding.previewMore", {
+                    n: ONBOARDING_RIDES - done,
+                    rides: t(
+                      ONBOARDING_RIDES - done === 1 ? "common.rides.one" : "common.rides.other",
+                    ),
+                  })
+                : t("onboarding.previewDone")}
           </div>
         </div>
       </div>

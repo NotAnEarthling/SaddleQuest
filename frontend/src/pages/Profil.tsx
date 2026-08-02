@@ -7,31 +7,31 @@
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
+import { useT } from "../i18n";
 
 export default function Profil() {
+  const t = useT();
   const user = useCurrentUser();
   const { status } = useDash();
 
   return (
     <section className="card">
-      <h2>🎽 Dein Stall</h2>
+      <h2>{t("profile.title")}</h2>
       <dl className="profil">
-        <dt>Benutzername</dt>
+        <dt>{t("profile.username")}</dt>
         <dd>{user.username ?? user.name}</dd>
-        <dt>E-Mail</dt>
+        <dt>{t("profile.email")}</dt>
         <dd>{user.email ?? "—"}</dd>
-        <dt>Gewicht</dt>
-        <dd>
-          {user.rider_weight_kg} kg (Fahrer) · {user.bike_weight_kg} kg (Rad)
-        </dd>
-        <dt>Radtyp</dt>
-        <dd>{user.bike_type}</dd>
-        <dt>Fahrten</dt>
+        <dt>{t("profile.weight")}</dt>
+        <dd>{t("profile.weightValue", { rider: user.rider_weight_kg, bike: user.bike_weight_kg })}</dd>
+        <dt>{t("profile.bikeType")}</dt>
+        <dd>{t(`settings.equipment.${user.bike_type}`)}</dd>
+        <dt>{t("profile.rides")}</dt>
         <dd>{status?.ride_count ?? 0}</dd>
       </dl>
       <p className="reason">
-        Fokus änderst du im Spiegel („Ich will …“). Gewicht, Rad, E-Mail und Passwort verwaltest du
-        in den <Link to="/einstellungen">Einstellungen</Link>.
+        {t("profile.reasonBefore")} <Link to="/einstellungen">{t("nav.settings")}</Link>
+        {t("profile.reasonAfter")}
       </p>
     </section>
   );

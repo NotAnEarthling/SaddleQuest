@@ -129,9 +129,9 @@ export default function Landing() {
           <span aria-hidden>🚴</span> Saddlequest
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 22, fontSize: 15 }}>
-          <a href="#features">Wie es funktioniert</a>
+          <a href="#features">{tf("landing.howItWorks")}</a>
           <a href="#auth" style={{ fontWeight: 600 }} onClick={() => switchMode("login")}>
-            Anmelden
+            {tf("landing.signIn")}
           </a>
         </div>
       </div>
@@ -151,9 +151,9 @@ export default function Landing() {
               borderRadius: 999,
             }}
           >
-            Dein Training als Abenteuer
+            {tf("landing.badge")}
           </span>
-          <h1 className="sq-landing-claim">Jede echte Fahrt macht deinen Helden stärker.</h1>
+          <h1 className="sq-landing-claim">{tf("landing.claim")}</h1>
           <p
             style={{
               fontSize: 18,
@@ -164,9 +164,7 @@ export default function Landing() {
               textWrap: "pretty",
             }}
           >
-            Saddlequest verwandelt deine Rides in eine RPG-Reise: Lade GPX, FIT oder TCX hoch, sieh
-            deinen Spiegel-Helden wachsen, sammle XP und meistere Quests, die in Wahrheit ein
-            cleverer Trainingsplan sind — angepasst an deine Form, dein Revier und deine Erholung.
+            {tf("landing.lead")}
           </p>
 
           <div
@@ -175,18 +173,18 @@ export default function Landing() {
           >
             <Feature
               icon="🪞"
-              title="Ein Spiegel, der mitwächst"
-              text="Charakter-Level bleibt, deine Form lebt mit deiner Fitness."
+              title={tf("landing.f1title")}
+              text={tf("landing.f1text")}
             />
             <Feature
               icon="⚔️"
-              title="Quests statt Trainingsplan"
-              text="Tages- & Wochen-Quests, die sich an dich anpassen."
+              title={tf("landing.f2title")}
+              text={tf("landing.f2text")}
             />
             <Feature
               icon="📈"
-              title="Fortschritt, den du siehst"
-              text="Skill-Trees, Ränge und deine Formkurve über Monate."
+              title={tf("landing.f3title")}
+              text={tf("landing.f3text")}
             />
           </div>
         </div>
@@ -204,14 +202,12 @@ export default function Landing() {
           >
             <AuthCrest />
             <div style={{ fontFamily: "var(--font-heading)", fontSize: 22 }}>
-              {isLogin ? "Willkommen zurück" : "Erschaffe deinen Helden"}
+              {isLogin ? tf("landing.welcomeBack") : tf("landing.createHero")}
             </div>
             <div
               style={{ fontSize: 14, color: "var(--color-neutral-600)", textAlign: "center" }}
             >
-              {isLogin
-                ? "Melde dich an und steig wieder in den Sattel."
-                : "In zwei Minuten startklar für deine erste Quest."}
+              {isLogin ? tf("landing.loginSub") : tf("landing.registerSub")}
             </div>
           </div>
 
@@ -221,14 +217,14 @@ export default function Landing() {
               className={`sq-seg-opt${isLogin ? " active" : ""}`}
               onClick={() => switchMode("login")}
             >
-              Anmelden
+              {tf("landing.signIn")}
             </button>
             <button
               type="button"
               className={`sq-seg-opt${isLogin ? "" : " active"}`}
               onClick={() => switchMode("register")}
             >
-              Registrieren
+              {tf("landing.register")}
             </button>
           </div>
 
@@ -240,17 +236,17 @@ export default function Landing() {
                 onSubmit={handleLogin}
                 style={{ display: "flex", flexDirection: "column", gap: 14 }}
               >
-                <Field label="E-Mail oder Nutzername">
+                <Field label={tf("landing.emailOrUser")}>
                   <input
                     className="sq-input"
                     name="identifier"
                     type="text"
                     required
                     autoComplete="username"
-                    placeholder="du@beispiel.de"
+                    placeholder={tf("landing.emailPlaceholder")}
                   />
                 </Field>
-                <Field label="Passwort">
+                <Field label={tf("landing.password")}>
                   <input
                     className="sq-input"
                     name="password"
@@ -290,7 +286,7 @@ export default function Landing() {
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                     </span>
-                    <span>Eingeloggt bleiben</span>
+                    <span>{tf("landing.stayLoggedIn")}</span>
                   </label>
                   <button
                     type="button"
@@ -298,7 +294,7 @@ export default function Landing() {
                     style={{ fontSize: 13, padding: 0 }}
                     onClick={() => setForgot(true)}
                   >
-                    Passwort vergessen?
+                    {tf("landing.forgotPassword")}
                   </button>
                 </div>
                 {error && <p className="error">{error}</p>}
@@ -308,11 +304,11 @@ export default function Landing() {
                   style={{ marginTop: 4 }}
                   disabled={busy}
                 >
-                  {busy ? "Melde an…" : "Anmelden"}
+                  {busy ? tf("landing.loggingIn") : tf("landing.signIn")}
                 </button>
                 <SwitchHint
-                  hint="Noch kein Konto?"
-                  action="Jetzt registrieren"
+                  hint={tf("landing.noAccount")}
+                  action={tf("landing.registerNow")}
                   onClick={() => switchMode("register")}
                 />
               </form>
@@ -322,7 +318,7 @@ export default function Landing() {
               onSubmit={handleCredentials}
               style={{ display: "flex", flexDirection: "column", gap: 14 }}
             >
-              <Field label="Benutzername">
+              <Field label={tf("landing.username")}>
                 <input
                   className="sq-input"
                   name="username"
@@ -333,15 +329,15 @@ export default function Landing() {
                   pattern="[A-Za-z0-9_\-]+"
                   autoComplete="username"
                   defaultValue={draft.username}
-                  placeholder="z. B. Nils"
-                  title="Buchstaben, Zahlen, Bindestrich und Unterstrich"
+                  placeholder={tf("landing.usernamePlaceholder")}
+                  title={tf("landing.usernameTitle")}
                 />
                 <span className="field-hint">
-                  Damit meldest du dich an — und so steht dein Name in der App. Buchstaben,
-                  Zahlen, <code>-</code> und <code>_</code>.
+                  {tf("landing.usernameHintA")} <code>-</code> {tf("landing.usernameHintAnd")}{" "}
+                  <code>_</code>.
                 </span>
               </Field>
-              <Field label="E-Mail">
+              <Field label={tf("landing.email")}>
                 <input
                   className="sq-input"
                   name="email"
@@ -349,10 +345,10 @@ export default function Landing() {
                   required
                   autoComplete="email"
                   defaultValue={draft.email}
-                  placeholder="du@beispiel.de"
+                  placeholder={tf("landing.emailPlaceholder")}
                 />
               </Field>
-              <Field label="Passwort">
+              <Field label={tf("landing.password")}>
                 <input
                   className="sq-input"
                   name="password"
@@ -365,11 +361,11 @@ export default function Landing() {
               </Field>
               {error && <p className="error">{error}</p>}
               <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: 4 }}>
-                Weiter
+                {tf("landing.next")}
               </button>
               <SwitchHint
-                hint="Schon dabei?"
-                action="Anmelden"
+                hint={tf("landing.alreadyIn")}
+                action={tf("landing.signIn")}
                 onClick={() => switchMode("login")}
               />
             </form>
@@ -379,11 +375,9 @@ export default function Landing() {
               style={{ display: "flex", flexDirection: "column", gap: 14 }}
             >
               <div style={{ fontSize: 14, color: "var(--color-neutral-700)" }}>
-                Noch dein Steckbrief — daraus rechnet Saddlequest deine Watt. Das Gewicht ist der
-                größte Hebel; Alter und Geschlecht zählen ausschließlich für die faire Einstufung,
-                nie fürs Leistungsmodell.
+                {tf("landing.profileIntro")}
               </div>
-              <Field label="Dein Gewicht (kg)">
+              <Field label={tf("settings.equipment.weight")}>
                 <input
                   className="sq-input"
                   name="rider_weight_kg"
@@ -394,7 +388,7 @@ export default function Landing() {
                   required
                 />
               </Field>
-              <Field label="Radgewicht (kg)">
+              <Field label={tf("settings.equipment.bikeWeight")}>
                 <input
                   className="sq-input"
                   name="bike_weight_kg"
@@ -405,20 +399,20 @@ export default function Landing() {
                   defaultValue="10"
                 />
               </Field>
-              <Field label="Radtyp">
+              <Field label={tf("settings.equipment.bikeType")}>
                 <select className="sq-input" name="bike_type" defaultValue="gravel">
-                  <option value="road">Rennrad</option>
-                  <option value="gravel">Gravel</option>
-                  <option value="mtb">MTB</option>
+                  <option value="road">{tf("settings.equipment.road")}</option>
+                  <option value="gravel">{tf("settings.equipment.gravel")}</option>
+                  <option value="mtb">{tf("settings.equipment.mtb")}</option>
                 </select>
               </Field>
-              <Field label="Geschlecht">
+              <Field label={tf("settings.grading.sex")}>
                 <select className="sq-input" name="sex" defaultValue="male">
-                  <option value="male">männlich</option>
-                  <option value="female">weiblich</option>
+                  <option value="male">{tf("settings.grading.male")}</option>
+                  <option value="female">{tf("settings.grading.female")}</option>
                 </select>
               </Field>
-              <Field label="Geburtsjahr">
+              <Field label={tf("settings.grading.birthYear")}>
                 <input
                   className="sq-input"
                   name="birth_year"
@@ -428,9 +422,9 @@ export default function Landing() {
                   required
                 />
               </Field>
-              <Field label="Worauf willst du dich konzentrieren? (optional)">
+              <Field label={tf("landing.focusLabel")}>
                 <select className="sq-input" name="focus" defaultValue="">
-                  <option value="">Entscheide ich später</option>
+                  <option value="">{tf("landing.focusDefault")}</option>
                   {SKILL_TREES.map((tree) => (
                     <option key={tree.key} value={tree.key}>
                       {tree.icon} {tree.goal}
@@ -445,7 +439,7 @@ export default function Landing() {
                 style={{ marginTop: 4 }}
                 disabled={busy}
               >
-                {busy ? "Erstelle…" : "Konto erstellen"}
+                {busy ? tf("landing.creating") : tf("landing.createAccount")}
               </button>
               <button
                 type="button"
@@ -455,7 +449,7 @@ export default function Landing() {
                   setError(null);
                 }}
               >
-                ← zurück
+                {tf("landing.back")}
               </button>
             </form>
           )}
@@ -469,9 +463,9 @@ export default function Landing() {
         >
           <span>© 2026 Saddlequest</span>
           <div style={{ display: "flex", gap: 20 }}>
-            <Link to="/impressum#datenschutz">Datenschutz</Link>
-            <Link to="/impressum">Impressum</Link>
-            <Link to="/impressum#kontakt">Kontakt</Link>
+            <Link to="/impressum#datenschutz">{tf("landing.footerPrivacy")}</Link>
+            <Link to="/impressum">{tf("landing.footerImprint")}</Link>
+            <Link to="/impressum#kontakt">{tf("landing.footerContact")}</Link>
           </div>
         </div>
       </div>
@@ -573,6 +567,7 @@ function AuthCrest() {
 // „Passwort vergessen" (§17). Der Server bestaetigt immer, egal ob die Adresse
 // existiert — sonst waere das Formular ein Verzeichnis aller Konten.
 function PasswordForgotten({ onBack }: { onBack: () => void }) {
+  const tf = useT();
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -596,11 +591,10 @@ function PasswordForgotten({ onBack }: { onBack: () => void }) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <p style={{ fontSize: 14, color: "var(--color-neutral-700)", margin: 0 }}>
-          Wenn es zu dieser Adresse ein Konto gibt, ist eine Nachricht unterwegs. Der Versand ist
-          allerdings noch nicht scharfgeschaltet — bis dahin hilft nur ein neues Konto.
+          {tf("landing.forgot.sentText")}
         </p>
         <button type="button" className="btn btn-secondary btn-block" onClick={onBack}>
-          ← zurück zur Anmeldung
+          {tf("landing.forgot.backToLogin")}
         </button>
       </div>
     );
@@ -609,18 +603,17 @@ function PasswordForgotten({ onBack }: { onBack: () => void }) {
   return (
     <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <p style={{ fontSize: 14, color: "var(--color-neutral-700)", margin: 0 }}>
-        Trag deine E-Mail ein — wir schicken dir einen Link, mit dem du ein neues Passwort setzen
-        kannst.
+        {tf("landing.forgot.intro")}
       </p>
-      <Field label="E-Mail">
+      <Field label={tf("landing.email")}>
         <input className="sq-input" name="email" type="email" required autoComplete="email" />
       </Field>
       {error && <p className="error">{error}</p>}
       <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-        {busy ? "Sende…" : "Link anfordern"}
+        {busy ? tf("landing.forgot.sending") : tf("landing.forgot.requestLink")}
       </button>
       <button type="button" className="btn btn-ghost" onClick={onBack}>
-        ← zurück zur Anmeldung
+        {tf("landing.forgot.backToLogin")}
       </button>
     </form>
   );
