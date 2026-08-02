@@ -864,6 +864,23 @@ export const en = {
       manaFullBoss: "Mana full — a boss awaits.",
     },
   },
+  errors: {
+    not_authenticated: "Not signed in.",
+    session_expired: "Session expired or invalid.",
+    file_too_large:
+      "The file is larger than {{mb}} MB. That's enough for any real ride — if the file looks right, please export it as a single ride rather than a collected history.",
+    email_taken: "This email address is already taken.",
+    username_taken: "This username is already taken.",
+    invalid_credentials: "Email/username or password is wrong.",
+    wrong_password: "The current password is incorrect.",
+    ride_not_found: "Ride {{id}} not found.",
+    invalid_tile_coords: "Invalid tile coordinates.",
+    tile_unavailable: "Tile unavailable.",
+    invalid_bbox: "Invalid map bounds (north<south or east<west).",
+    poi_not_found: "POI {{id}} not found.",
+    no_photo: "No photo for this discovery.",
+    photo_missing: "Photo file missing.",
+  },
   dashboard: {
     loading: "Loading mirror…",
     welcome: "Welcome back to the saddle.",

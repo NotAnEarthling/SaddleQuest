@@ -69,14 +69,14 @@ def test_doppelte_email_wird_abgelehnt(client):
     client.post("/auth/register", json=REG)
     zweit = client.post("/auth/register", json={**REG, "username": "andere"})
     assert zweit.status_code == 409
-    assert "E-Mail" in zweit.json()["detail"]
+    assert "E-Mail" in zweit.json()["detail"]["message"]
 
 
 def test_doppelter_nutzername_wird_abgelehnt(client):
     client.post("/auth/register", json=REG)
     zweit = client.post("/auth/register", json={**REG, "email": "andere@example.com"})
     assert zweit.status_code == 409
-    assert "Nutzername" in zweit.json()["detail"]
+    assert "Nutzername" in zweit.json()["detail"]["message"]
 
 
 def test_zu_kurzes_passwort_abgelehnt(client):

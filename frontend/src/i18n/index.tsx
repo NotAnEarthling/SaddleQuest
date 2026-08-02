@@ -95,6 +95,24 @@ function interpolate(text: string, params?: Record<string, string | number>): st
   );
 }
 
+/**
+ * Übersetzung AUSSERHALB von React (z. B. in api.ts, wo kein Hook läuft): liest
+ * die aktive Sprache aus dem Speicher (von setLang synchron gehalten) und macht
+ * denselben Nachschlag wie `t` — Sprache → EN → DE. Gibt es den Schlüssel
+ * nirgends, kommt `fallback` (falls gesetzt) oder der Schlüssel selbst zurück.
+ */
+export function translateStandalone(
+  key: string,
+  params?: Record<string, string | number>,
+  fallback?: string,
+): string {
+  const lang = detectLang();
+  const text =
+    lookup(DICTS[lang] ?? {}, key) ?? lookup(DICTS[FALLBACK], key) ?? lookup(de, key);
+  if (text === undefined) return fallback ?? key;
+  return interpolate(text, params);
+}
+
 export type TFunc = (key: string, params?: Record<string, string | number>) => string;
 
 interface I18nValue {

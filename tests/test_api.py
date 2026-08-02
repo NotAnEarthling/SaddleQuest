@@ -728,7 +728,7 @@ def test_gleiche_datei_zweimal_wird_abgelehnt(client):
 
     zweiter = _upload(client, user["id"], "tour.gpx", data)
     assert zweiter.status_code == 409  # nicht 422: die Datei ist nicht kaputt
-    assert "bereits hochgeladen" in zweiter.json()["detail"]
+    assert "bereits hochgeladen" in zweiter.json()["detail"]["message"]
     assert len(client.get(f"/me/rides").json()) == 1
 
 
@@ -753,7 +753,7 @@ def test_gleiche_fahrt_aus_anderer_quelle_wird_abgelehnt(client):
     anders = _long_gpx_bytes(duration_s=1800, step_s=5, start=start)
     zweiter = _upload(client, user["id"], "bsc300t.gpx", anders)
     assert zweiter.status_code == 409
-    assert "gleiche Startzeit" in zweiter.json()["detail"]
+    assert "gleiche Startzeit" in zweiter.json()["detail"]["message"]
     assert len(client.get(f"/me/rides").json()) == 1
 
 
@@ -955,7 +955,7 @@ def test_deklarierte_wanderung_wird_abgelehnt(client):
     response = _upload(client, user["id"], "wanderung.gpx", _langsam_gpx_bytes(trk_type="hike"))
     # 422, nicht 409: die Datei ist neu und wohlgeformt, nur inhaltlich falsch.
     assert response.status_code == 422
-    assert "hike" in response.json()["detail"]
+    assert "hike" in response.json()["detail"]["message"]
 
 
 def test_wanderung_ohne_sportart_wird_am_tempo_erkannt(client):
@@ -963,7 +963,7 @@ def test_wanderung_ohne_sportart_wird_am_tempo_erkannt(client):
     user = _create_user(client)
     response = _upload(client, user["id"], "wanderung.gpx", _langsam_gpx_bytes())
     assert response.status_code == 422
-    assert "km/h" in response.json()["detail"]
+    assert "km/h" in response.json()["detail"]["message"]
 
 
 def test_abgelehnte_wanderung_wird_gar_nicht_verbucht(client):
@@ -1720,7 +1720,7 @@ def test_calendar_unerreichbar_ist_400(client, monkeypatch):
     _register(client)
     r = client.put("/me/calendar", json={"ics_url": "https://cal.example.com/x.ics"})
     assert r.status_code == 400
-    assert "erreichbar" in r.json()["detail"]
+    assert "erreichbar" in r.json()["detail"]["message"]
 
 
 def test_calendar_belegter_tag_faellt_in_der_vorhersage_auf(client, monkeypatch):

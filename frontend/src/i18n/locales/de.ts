@@ -870,6 +870,23 @@ export const de = {
       manaFullBoss: "Mana voll — ein Boss wartet.",
     },
   },
+  errors: {
+    not_authenticated: "Nicht angemeldet.",
+    session_expired: "Sitzung abgelaufen oder ungültig.",
+    file_too_large:
+      "Die Datei ist größer als {{mb}} MB. Das reicht für jede reale Ausfahrt — sieht die Datei richtig aus, exportiere sie bitte als einzelne Fahrt statt als gesammelte Historie.",
+    email_taken: "Diese E-Mail-Adresse ist bereits vergeben.",
+    username_taken: "Dieser Nutzername ist bereits vergeben.",
+    invalid_credentials: "E-Mail/Nutzername oder Passwort ist falsch.",
+    wrong_password: "Das aktuelle Passwort stimmt nicht.",
+    ride_not_found: "Fahrt {{id}} nicht gefunden.",
+    invalid_tile_coords: "Ungültige Kachel-Koordinaten.",
+    tile_unavailable: "Kachel nicht verfügbar.",
+    invalid_bbox: "Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West).",
+    poi_not_found: "POI {{id}} nicht gefunden.",
+    no_photo: "Kein Foto zu dieser Entdeckung.",
+    photo_missing: "Foto-Datei fehlt.",
+  },
   dashboard: {
     loading: "Lade Spiegel…",
     welcome: "Willkommen zurück im Sattel.",

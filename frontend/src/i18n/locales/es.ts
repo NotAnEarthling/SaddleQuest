@@ -866,6 +866,23 @@ export const es = {
       manaFullBoss: "Maná lleno — te espera un jefe.",
     },
   },
+  errors: {
+    not_authenticated: "No has iniciado sesión.",
+    session_expired: "Sesión caducada o no válida.",
+    file_too_large:
+      "El archivo supera los {{mb}} MB. Eso basta para cualquier salida real — si el archivo parece correcto, expórtalo como una única salida en vez de un historial completo.",
+    email_taken: "Este correo ya está en uso.",
+    username_taken: "Este usuario ya está en uso.",
+    invalid_credentials: "El correo/usuario o la contraseña son incorrectos.",
+    wrong_password: "La contraseña actual no es correcta.",
+    ride_not_found: "Salida {{id}} no encontrada.",
+    invalid_tile_coords: "Coordenadas de tesela no válidas.",
+    tile_unavailable: "Tesela no disponible.",
+    invalid_bbox: "Límites de mapa no válidos (norte<sur u este<oeste).",
+    poi_not_found: "PDI {{id}} no encontrado.",
+    no_photo: "No hay foto para este descubrimiento.",
+    photo_missing: "Falta el archivo de foto.",
+  },
   dashboard: {
     loading: "Cargando espejo…",
     welcome: "Bienvenido de nuevo al sillín.",

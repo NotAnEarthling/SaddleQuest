@@ -866,6 +866,23 @@ export const tr = {
       manaFullBoss: "Mana dolu — bir patron bekliyor.",
     },
   },
+  errors: {
+    not_authenticated: "Giriş yapılmadı.",
+    session_expired: "Oturum süresi doldu ya da geçersiz.",
+    file_too_large:
+      "Dosya {{mb}} MB'den büyük. Bu her gerçek sürüş için yeterli — dosya doğru görünüyorsa lütfen toplu geçmiş yerine tek bir sürüş olarak dışa aktar.",
+    email_taken: "Bu e-posta adresi zaten kullanımda.",
+    username_taken: "Bu kullanıcı adı zaten kullanımda.",
+    invalid_credentials: "E-posta/kullanıcı adı ya da parola yanlış.",
+    wrong_password: "Mevcut parola doğru değil.",
+    ride_not_found: "{{id}} numaralı sürüş bulunamadı.",
+    invalid_tile_coords: "Geçersiz döşeme koordinatları.",
+    tile_unavailable: "Döşeme kullanılamıyor.",
+    invalid_bbox: "Geçersiz harita sınırları (kuzey<güney veya doğu<batı).",
+    poi_not_found: "{{id}} numaralı POI bulunamadı.",
+    no_photo: "Bu keşif için fotoğraf yok.",
+    photo_missing: "Fotoğraf dosyası eksik.",
+  },
   dashboard: {
     loading: "Ayna yükleniyor…",
     welcome: "Sele geri hoş geldin.",

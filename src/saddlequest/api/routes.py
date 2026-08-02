@@ -95,16 +95,30 @@ def _issue_session(session: Session, response: Response, user: User, *, remember
     )
 
 
+def _api_error(status_code: int, code: str, message: str, **params: object) -> HTTPException:
+    """HTTPException mit strukturiertem ``detail`` (Block B / i18n).
+
+    ``detail`` ist ein Objekt ``{code, message[, params]}``: Das Frontend
+    übersetzt über ``errors.<code>`` und nutzt den deutschen ``message`` als
+    Fallback. Dynamische Domänen-Fehler nutzen den Code ``"detail"`` — dafür
+    gibt es bewusst keine Übersetzung, sie zeigen ihren Klartext.
+    """
+    detail: dict[str, object] = {"code": code, "message": message}
+    if params:
+        detail["params"] = params
+    return HTTPException(status_code=status_code, detail=detail)
+
+
 def get_current_user(
     sq_session: str | None = Cookie(default=None),
     session: Session = Depends(get_session),
 ) -> User:
     """Aktueller Nutzer aus dem Session-Cookie; 401, wenn nicht/ungültig angemeldet."""
     if not sq_session:
-        raise HTTPException(status_code=401, detail="Nicht angemeldet.")
+        raise _api_error(401, "not_authenticated", "Nicht angemeldet.")
     row = session.get(AuthSession, sq_session)
     if row is None or row.expires_at < _now_utc():
-        raise HTTPException(status_code=401, detail="Sitzung abgelaufen oder ungültig.")
+        raise _api_error(401, "session_expired", "Sitzung abgelaufen oder ungültig.")
     return row.user
 
 
@@ -138,14 +152,16 @@ async def _read_limited(file: UploadFile) -> bytes:
     while chunk := await file.read(_UPLOAD_CHUNK_BYTES):
         total += len(chunk)
         if total > MAX_UPLOAD_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail=(
+            raise _api_error(
+                413,
+                "file_too_large",
+                (
                     f"Die Datei ist größer als {MAX_UPLOAD_BYTES // 1024 // 1024} MB. "
                     "Das reicht für jede reale Ausfahrt — sieht die Datei richtig "
                     "aus, exportiere sie bitte als einzelne Fahrt statt als "
                     "gesammelte Historie."
                 ),
+                mb=MAX_UPLOAD_BYTES // 1024 // 1024,
             )
         chunks.append(chunk)
     return b"".join(chunks)
@@ -171,8 +187,9 @@ def register(
         .first()
     )
     if taken is not None:
-        feld = "E-Mail-Adresse" if taken.email == payload.email else "Nutzername"
-        raise HTTPException(status_code=409, detail=f"Diese {feld} ist bereits vergeben.")
+        if taken.email == payload.email:
+            raise _api_error(409, "email_taken", "Diese E-Mail-Adresse ist bereits vergeben.")
+        raise _api_error(409, "username_taken", "Dieser Nutzername ist bereits vergeben.")
 
     user = User(
         email=payload.email,
@@ -216,7 +233,7 @@ def login(
     ):
         # Bewusst dieselbe Antwort fuer „kein Konto" und „falsches Passwort":
         # sonst verraet die API, welche E-Mails/Namen existieren.
-        raise HTTPException(status_code=401, detail="E-Mail/Nutzername oder Passwort ist falsch.")
+        raise _api_error(401, "invalid_credentials", "E-Mail/Nutzername oder Passwort ist falsch.")
     _issue_session(session, response, user, remember=payload.remember_me)
     return user
 
@@ -329,7 +346,7 @@ def connect_calendar(
             session, user, payload.ics_url, request.app.state.osm_cache_dir
         )
     except CalendarError as err:
-        raise HTTPException(status_code=400, detail=str(err)) from err
+        raise _api_error(400, "detail", str(err)) from err
     return {"connected": True}
 
 
@@ -380,7 +397,7 @@ def update_email(
         .first()
     )
     if taken is not None:
-        raise HTTPException(status_code=409, detail="Diese E-Mail-Adresse ist bereits vergeben.")
+        raise _api_error(409, "email_taken", "Diese E-Mail-Adresse ist bereits vergeben.")
     user.email = payload.email
     session.commit()
     session.refresh(user)
@@ -403,7 +420,7 @@ def update_password(
     ):
         # 403, nicht 401: die Sitzung IST authentifiziert — es fehlt die
         # Bestätigung fürs Passwort-Ändern, nicht die Anmeldung.
-        raise HTTPException(status_code=403, detail="Das aktuelle Passwort stimmt nicht.")
+        raise _api_error(403, "wrong_password", "Das aktuelle Passwort stimmt nicht.")
     user.password_hash = hash_password(payload.new_password)
     session.commit()
 
@@ -429,13 +446,13 @@ async def upload_ride(
         )
     except services.DuplicateRideError as err:
         # 409, nicht 422: die Datei ist nicht kaputt, sie ist nur nicht neu (§15.1).
-        raise HTTPException(status_code=409, detail=str(err)) from err
+        raise _api_error(409, "detail", str(err)) from err
     except services.NonCyclingActivityError as err:
         # 422, nicht 409: die Datei ist neu und wohlgeformt — sie ist bloß keine
         # Radfahrt (§3). Kein Zustandskonflikt, sondern falscher Inhalt.
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        raise _api_error(422, "detail", str(err)) from err
     except ValueError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        raise _api_error(422, "detail", str(err)) from err
     session.add(ride)
     session.commit()
     session.refresh(ride)
@@ -452,7 +469,7 @@ def set_ride_rpe(
     """„Wie hart war das?" (§8) — nachträglich änderbar, falls man sich vertippt."""
     ride = session.get(Ride, ride_id)
     if ride is None or ride.user_id != user.id:
-        raise HTTPException(status_code=404, detail=f"Fahrt {ride_id} nicht gefunden")
+        raise _api_error(404, "ride_not_found", f"Fahrt {ride_id} nicht gefunden", id=ride_id)
     ride.rpe = payload.rpe
     session.commit()
     session.refresh(ride)
@@ -480,7 +497,7 @@ def get_ride_track(
     Punkte nicht mehr."""
     ride = session.get(Ride, ride_id)
     if ride is None or ride.user_id != user.id:
-        raise HTTPException(status_code=404, detail=f"Fahrt {ride_id} nicht gefunden")
+        raise _api_error(404, "ride_not_found", f"Fahrt {ride_id} nicht gefunden", id=ride_id)
     if ride.track is None or not ride.track.data:
         return {"available": False, "point_count": 0}
     data = ride.track.data
@@ -513,13 +530,13 @@ def get_tile(
     <img> derselben Origin — das Session-Cookie geht automatisch mit.
     """
     if not valid_tile(z, x, y):
-        raise HTTPException(status_code=400, detail="Ungültige Kachel-Koordinaten.")
+        raise _api_error(400, "invalid_tile_coords", "Ungültige Kachel-Koordinaten.")
     try:
         data = fetch_tile(z, x, y, request.app.state.tile_cache_dir)
     except TileError as err:
         # 502: OSM war nicht erreichbar. Leaflet zeigt an der Stelle eine leere
         # Kachel, statt die ganze Karte abbrechen zu lassen.
-        raise HTTPException(status_code=502, detail="Kachel nicht verfügbar.") from err
+        raise _api_error(502, "tile_unavailable", "Kachel nicht verfügbar.") from err
     return Response(
         content=data,
         media_type="image/png",
@@ -594,7 +611,7 @@ def start_campaign(
     try:
         services.start_campaign(session, user, payload.campaign_id)
     except ValueError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        raise _api_error(422, "detail", str(err)) from err
     return services.campaigns_overview(session, user)
 
 
@@ -658,8 +675,8 @@ def list_pois(
     der Name wird erst mit der Entdeckung enthüllt.
     """
     if north < south or east < west:
-        raise HTTPException(
-            status_code=422, detail="Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West)."
+        raise _api_error(
+            422, "invalid_bbox", "Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West)."
         )
     pois, discovered = services.pois_in_bbox(
         session, user, south, west, north, east, request.app.state.osm_cache_dir
@@ -720,7 +737,7 @@ async def discover_poi(
         request.app.state.photos_dir,
     )
     if outcome is None:
-        raise HTTPException(status_code=404, detail=f"POI {poi_id} nicht gefunden.")
+        raise _api_error(404, "poi_not_found", f"POI {poi_id} nicht gefunden.", id=poi_id)
     session.commit()
     within = outcome.reason in ("ok", "already")
     has_photo = bool(outcome.discovery is not None and outcome.discovery.photo_ref)
@@ -746,10 +763,10 @@ def get_poi_photo(
         )
     )
     if discovery is None or not discovery.photo_ref:
-        raise HTTPException(status_code=404, detail="Kein Foto zu dieser Entdeckung.")
+        raise _api_error(404, "no_photo", "Kein Foto zu dieser Entdeckung.")
     path = Path(request.app.state.photos_dir) / discovery.photo_ref
     if not path.exists():
-        raise HTTPException(status_code=404, detail="Foto-Datei fehlt.")
+        raise _api_error(404, "photo_missing", "Foto-Datei fehlt.")
     return FileResponse(path)
 
 
@@ -768,8 +785,8 @@ def list_areas(
     damit nicht die ganze Historie mitkommt. Das Frontend legt Grau über den
     Rest."""
     if north < south or east < west:
-        raise HTTPException(
-            status_code=422, detail="Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West)."
+        raise _api_error(
+            422, "invalid_bbox", "Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West)."
         )
     x_min, y_min, x_max, y_max = tiles_in_bbox(south, west, north, east)
     tiles = [

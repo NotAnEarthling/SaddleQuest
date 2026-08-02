@@ -1,5 +1,6 @@
 // Dünner fetch-Wrapper auf die Saddlequest-API (via Vite-Proxy unter /api).
 
+import { translateStandalone } from "./i18n";
 import type {
   Achievement,
   Areas,
@@ -22,19 +23,32 @@ import type {
 
 const BASE = "/api";
 
+// Fehler-Detail des Backends → angezeigter Text. Neues Format (Block B):
+// detail = { code, message, params } — der Code wird über errors.* übersetzt,
+// der deutsche `message` bleibt Fallback. Altes Format (schlichter String) und
+// Nicht-JSON-Body funktionieren unverändert weiter.
+function detailToMessage(detail: unknown, fallback: string): string {
+  if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && "code" in detail) {
+    const d = detail as { code: string; message?: string; params?: Record<string, string | number> };
+    return translateStandalone(`errors.${d.code}`, d.params, d.message ?? fallback);
+  }
+  if (detail) return JSON.stringify(detail);
+  return fallback;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE}${path}`, init);
   if (!response.ok) {
-    let detail = `${response.status} ${response.statusText}`;
+    const fallback = `${response.status} ${response.statusText}`;
+    let message = fallback;
     try {
       const body = await response.json();
-      if (body.detail) {
-        detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-      }
+      if (body.detail) message = detailToMessage(body.detail, fallback);
     } catch {
       // Body war kein JSON — Statuszeile reicht.
     }
-    throw new Error(detail);
+    throw new Error(message);
   }
   return response.json() as Promise<T>;
 }
@@ -147,14 +161,15 @@ export async function updatePassword(
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
   });
   if (!response.ok) {
-    let detail = `${response.status} ${response.statusText}`;
+    const fallback = `${response.status} ${response.statusText}`;
+    let message = fallback;
     try {
       const body = await response.json();
-      if (body.detail) detail = typeof body.detail === "string" ? body.detail : detail;
+      if (body.detail) message = detailToMessage(body.detail, fallback);
     } catch {
       // kein JSON
     }
-    throw new Error(detail);
+    throw new Error(message);
   }
 }
 
