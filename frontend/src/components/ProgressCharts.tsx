@@ -14,35 +14,31 @@
 
 import { useCallback, useEffect, useState } from "react";
 import * as api from "../api";
+import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import { skillColor } from "../theme";
 import type { History, HistoryPoint, HistorySpan } from "../types";
 
-const SPANS: { key: HistorySpan; label: string }[] = [
-  { key: "weeks", label: "Wochen" },
-  { key: "months", label: "Monate" },
-  { key: "years", label: "Jahre" },
+const SPANS: { key: HistorySpan; labelKey: string }[] = [
+  { key: "weeks", labelKey: "progressCharts.spanWeeks" },
+  { key: "months", labelKey: "progressCharts.spanMonths" },
+  { key: "years", labelKey: "progressCharts.spanYears" },
 ];
 
 // Skill-Farben aus den zentralen Design-Tokens (theme.ts).
 const SKILL_FARBEN = skillColor;
-
-const SKILL_LABEL: Record<string, string> = {
-  climber: "Berg",
-  sprinter: "Antritt",
-  rouleur: "Ausdauer",
-};
 
 const W = 320;
 const H = 90;
 const PAD_L = 4;
 const PAD_B = 12;
 
-function formatTag(iso: string, bucket: string): string {
+function formatTag(iso: string, bucket: string, lang: string): string {
   const d = new Date(iso);
+  const tag = localeTag(lang);
   if (bucket === "month") {
-    return d.toLocaleDateString("de-DE", { month: "short", year: "2-digit" });
+    return d.toLocaleDateString(tag, { month: "short", year: "2-digit" });
   }
-  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+  return d.toLocaleDateString(tag, { day: "2-digit", month: "2-digit" });
 }
 
 /** x-Position eines Punktes; bei nur einem Punkt mittig statt am Rand. */
@@ -73,15 +69,14 @@ function LineChart({
   max: number;
   leerHinweis?: string;
 }) {
+  const t = useT();
   const n = labels.length;
   // Hat ueberhaupt eine Serie einen echten Wert? Sonst waere der Graph eine
   // leere Flaeche mit "max 1" — das sieht nach einem Fehler aus, ist aber nur
   // "noch keine Daten". Ein klarer Satz ist ehrlicher als ein Geister-Chart.
   const hatDaten = serien.some((s) => s.values.some((v) => v !== null));
   if (!hatDaten) {
-    return (
-      <p className="chart-leer">{leerHinweis ?? "Noch keine Daten für diesen Zeitraum."}</p>
-    );
+    return <p className="chart-leer">{leerHinweis ?? t("progressCharts.noData")}</p>;
   }
   return (
     <>
@@ -195,6 +190,7 @@ function Karte({
 }
 
 export default function ProgressCharts() {
+  const { t, lang } = useI18n();
   const [span, setSpan] = useState<HistorySpan>("months");
   const [history, setHistory] = useState<History | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -214,20 +210,21 @@ export default function ProgressCharts() {
 
   const punkte: HistoryPoint[] = history?.points ?? [];
   const bucket = history?.bucket ?? "week";
-  const labels = punkte.map((p) => formatTag(p.day, bucket));
+  const labels = punkte.map((p) => formatTag(p.day, bucket, lang));
+  const skillLabel = (key: string): string => skillLabelFor(t, key);
 
   return (
     <section className="card">
-      <h2>Dein Weg</h2>
+      <h2>{t("progressCharts.title")}</h2>
       <div className="focus-row">
-        <span className="bar-label">Zeitraum</span>
+        <span className="bar-label">{t("progressCharts.period")}</span>
         {SPANS.map((s) => (
           <button
             key={s.key}
             className={`focus-btn ${span === s.key ? "focus-active" : ""}`}
             onClick={() => setSpan(s.key)}
           >
-            {s.label}
+            {t(s.labelKey)}
           </button>
         ))}
       </div>
@@ -235,14 +232,12 @@ export default function ProgressCharts() {
       {error && <p className="error">{error}</p>}
 
       {punkte.length === 0 ? (
-        <p className="reason">
-          Noch nichts zu zeigen — lade deine erste Fahrt hoch, dann wächst hier deine Kurve.
-        </p>
+        <p className="reason">{t("progressCharts.empty")}</p>
       ) : (
         <div className="charts">
           <Karte
-            titel="Form & Ermüdung"
-            erklaerung="Form ist dein träger 42-Tage-Schnitt, Ermüdung der schnelle 7-Tage-Schnitt. Liegt die Ermüdung über der Form, hast du gerade mehr investiert als verkraftet — beides fällt von allein, wenn du pausierst."
+            titel={t("progressCharts.formTitle")}
+            erklaerung={t("progressCharts.formExpl")}
           >
             <LineChart
               labels={labels}
@@ -251,13 +246,13 @@ export default function ProgressCharts() {
               serien={[
                 {
                   key: "fitness",
-                  label: "Form",
+                  label: t("progressCharts.form"),
                   color: "#8ce99a",
                   values: punkte.map((p) => p.fitness),
                 },
                 {
                   key: "fatigue",
-                  label: "Ermüdung",
+                  label: t("progressCharts.fatigue"),
                   color: "#ff8787",
                   values: punkte.map((p) => p.fatigue),
                 },
@@ -266,8 +261,8 @@ export default function ProgressCharts() {
           </Karte>
 
           <Karte
-            titel="Wie viel du gefahren bist"
-            erklaerung="Kilometer je Zeitraum. Lücken sind echte Lücken — hier wird nichts geglättet."
+            titel={t("progressCharts.distTitle")}
+            erklaerung={t("progressCharts.distExpl")}
           >
             <BarChart
               labels={labels}
@@ -278,8 +273,8 @@ export default function ProgressCharts() {
           </Karte>
 
           <Karte
-            titel="Watt"
-            erklaerung="Zwei verschiedene Fragen. „Beste 20 Min“ ist deine Kapazität — wie stark du bist; sie darf fallen, und genau daran siehst du, ob es aufwärts geht. „Schnitt“ ist die Intensität — wie hart du gefahren bist. Beides ist aus GPS geschätzt, nicht gemessen; ein Powermeter wäre genauer."
+            titel={t("progressCharts.wattTitle")}
+            erklaerung={t("progressCharts.wattExpl")}
           >
             <LineChart
               labels={labels}
@@ -291,13 +286,13 @@ export default function ProgressCharts() {
               serien={[
                 {
                   key: "best20",
-                  label: "beste 20 Min",
+                  label: t("progressCharts.best20"),
                   color: "#ffd166",
                   values: punkte.map((p) => p.best_20min_w),
                 },
                 {
                   key: "np",
-                  label: "Schnitt",
+                  label: t("progressCharts.avg"),
                   color: "#b197fc",
                   values: punkte.map((p) => p.normalized_power_w),
                 },
@@ -306,18 +301,18 @@ export default function ProgressCharts() {
           </Karte>
 
           <Karte
-            titel="Tempo"
-            erklaerung="Der Schnitt zählt nur die Zeit, in der du wirklich gefahren bist — Ampeln und Bäckerei drücken ihn nicht. Die Spitze ist dein bestes 5-Sekunden-Mittel statt eines Einzelwerts: Ein GPS-Aussetzer würde sonst 90 km/h behaupten. Fahrten von vor dieser Änderung bleiben leer — ihre Datei ist gelöscht, das lässt sich nicht nachrechnen."
+            titel={t("progressCharts.speedTitle")}
+            erklaerung={t("progressCharts.speedExpl")}
           >
             <LineChart
               labels={labels}
               einheit="km/h"
-              leerHinweis="Deine bisherigen Fahrten haben noch kein Tempo — sie wurden vor dieser Auswertung hochgeladen. Ab deiner nächsten Fahrt wächst die Kurve hier."
+              leerHinweis={t("progressCharts.speedEmpty")}
               max={Math.max(...punkte.map((p) => (p.top_speed_mps ?? 0) * 3.6), 1)}
               serien={[
                 {
                   key: "top",
-                  label: "Spitze",
+                  label: t("progressCharts.peak"),
                   color: "#ff8787",
                   values: punkte.map((p) =>
                     p.top_speed_mps === null ? null : p.top_speed_mps * 3.6,
@@ -325,7 +320,7 @@ export default function ProgressCharts() {
                 },
                 {
                   key: "avg",
-                  label: "Schnitt",
+                  label: t("progressCharts.avg"),
                   color: "#7cc4ff",
                   values: punkte.map((p) =>
                     p.avg_speed_mps === null ? null : p.avg_speed_mps * 3.6,
@@ -336,16 +331,16 @@ export default function ProgressCharts() {
           </Karte>
 
           <Karte
-            titel="Was du aufgebaut hast"
-            erklaerung="Deine gesammelten Skillpunkte. Sie steigen nur — was du gefahren bist, bleibt deins, auch nach einem Winter auf der Couch."
+            titel={t("progressCharts.skillTitle")}
+            erklaerung={t("progressCharts.skillExpl")}
           >
             <LineChart
               labels={labels}
-              einheit="Punkte"
+              einheit={t("progressCharts.points")}
               max={Math.max(...punkte.flatMap((p) => Object.values(p.skills)), 1)}
               serien={Object.keys(SKILL_FARBEN).map((key) => ({
                 key,
-                label: SKILL_LABEL[key] ?? key,
+                label: skillLabel(key),
                 color: SKILL_FARBEN[key],
                 values: punkte.map((p) => p.skills[key] ?? 0),
               }))}
@@ -355,4 +350,11 @@ export default function ProgressCharts() {
       )}
     </section>
   );
+}
+
+// Skill-Namen aus dem zentralen Vokabular (terms.tree.*.label); unbekannte
+// Schluessel fallen auf sich selbst zurueck.
+function skillLabelFor(t: TFunc, key: string): string {
+  const label = t(`terms.tree.${key}.label`);
+  return label === `terms.tree.${key}.label` ? key : label;
 }

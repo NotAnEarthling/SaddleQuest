@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import * as api from "../api";
+import { useT, type TFunc } from "../i18n";
 import { metricColor, routeScaleStops } from "../theme";
 import type { Ride, Track } from "../types";
 
@@ -24,7 +25,7 @@ type MetricKey = "speed" | "ele" | "power" | "hr";
 
 interface MetricDef {
   key: MetricKey;
-  label: string;
+  labelKey: string;
   unit: string;
   // Rohwert (SI) -> Anzeigewert (z. B. m/s -> km/h).
   toDisplay: (v: number) => number;
@@ -32,10 +33,10 @@ interface MetricDef {
 }
 
 const METRICS: MetricDef[] = [
-  { key: "speed", label: "Tempo", unit: "km/h", toDisplay: (v) => v * 3.6, color: metricColor.speed },
-  { key: "ele", label: "Höhe", unit: "m", toDisplay: (v) => v, color: metricColor.ele },
-  { key: "power", label: "Watt", unit: "W", toDisplay: (v) => v, color: metricColor.power },
-  { key: "hr", label: "Puls", unit: "bpm", toDisplay: (v) => v, color: metricColor.hr },
+  { key: "speed", labelKey: "rideTrack.metricSpeed", unit: "km/h", toDisplay: (v) => v * 3.6, color: metricColor.speed },
+  { key: "ele", labelKey: "rideTrack.metricEle", unit: "m", toDisplay: (v) => v, color: metricColor.ele },
+  { key: "power", labelKey: "rideTrack.metricPower", unit: "W", toDisplay: (v) => v, color: metricColor.power },
+  { key: "hr", labelKey: "rideTrack.metricHr", unit: "bpm", toDisplay: (v) => v, color: metricColor.hr },
 ];
 
 /** Rohkanal aus dem Track holen (speed ist immer da, Rest kann null sein). */
@@ -106,6 +107,7 @@ const CH = 80;
 const CPAD_B = 10;
 
 function TrackChart({ values, m }: { values: (number | null)[]; m: MetricDef }) {
+  const t = useT();
   const ext = extent(values);
   if (!ext) return null;
   const [min, max] = ext;
@@ -132,13 +134,13 @@ function TrackChart({ values, m }: { values: (number | null)[]; m: MetricDef }) 
     <div className="track-chart">
       <div className="track-chart-head">
         <span>
-          <i style={{ background: m.color }} /> {m.label}
+          <i style={{ background: m.color }} /> {t(m.labelKey)}
         </span>
         <span className="chart-max">
           {Math.round(min)}–{Math.round(max)} {m.unit}
         </span>
       </div>
-      <svg viewBox={`0 0 ${CW} ${CH}`} className="chart" role="img" aria-label={m.label}>
+      <svg viewBox={`0 0 ${CW} ${CH}`} className="chart" role="img" aria-label={t(m.labelKey)}>
         <line x1={0} y1={CH - CPAD_B} x2={CW} y2={CH - CPAD_B} className="chart-axis" />
         {stuecke.map((pfad, k) => (
           <path key={k} d={pfad} fill="none" stroke={m.color} strokeWidth={1.4} />
@@ -151,6 +153,7 @@ function TrackChart({ values, m }: { values: (number | null)[]; m: MetricDef }) 
 // --- Karte (Leaflet, eingefärbte Route) -----------------------------------------
 
 function RouteMap({ track, metric }: { track: Track; metric: MetricDef }) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const routeRef = useRef<L.LayerGroup | null>(null);
@@ -199,49 +202,45 @@ function RouteMap({ track, metric }: { track: Track; metric: MetricDef }) {
     }
     // Start (grün) und Ziel (rot) als kleine Kreise — kein Icon-Asset nötig.
     L.circleMarker(latlngs[0], { radius: 5, color: "#2f9e44", fillOpacity: 1 })
-      .bindTooltip("Start")
+      .bindTooltip(t("rideTrack.start"))
       .addTo(layer);
     L.circleMarker(latlngs[latlngs.length - 1], { radius: 5, color: "#e03131", fillOpacity: 1 })
-      .bindTooltip("Ziel")
+      .bindTooltip(t("rideTrack.finish"))
       .addTo(layer);
-  }, [track, metric, latlngs]);
+  }, [track, metric, latlngs, t]);
 
   return <div className="ride-map" ref={boxRef} />;
 }
 
 // --- Coaching-Text (aus den Kennzahlen abgeleitet, §3 ehrlich) ------------------
 
-function coachingText(track: Track, ride: Ride): string {
+function coachingText(track: Track, ride: Ride, t: TFunc): string {
   const teile: string[] = [];
   const avgSpeed = mean(track.speed);
   if (avgSpeed !== null) {
     const speedExt = extent(track.speed);
-    teile.push(
-      `Im Schnitt warst du ${(avgSpeed * 3.6).toFixed(1)} km/h unterwegs` +
-        (speedExt ? `, in der Spitze ${(speedExt[1] * 3.6).toFixed(0)} km/h` : "") +
-        ".",
-    );
+    const peak = speedExt
+      ? t("rideTrack.coachSpeedPeak", { peak: (speedExt[1] * 3.6).toFixed(0) })
+      : "";
+    teile.push(t("rideTrack.coachSpeed", { avg: (avgSpeed * 3.6).toFixed(1) }) + peak + ".");
   }
   const ascent = totalAscent(track.ele);
   if (ascent !== null) {
     teile.push(
       ascent > 0
-        ? `Es ging rund ${ascent} Höhenmeter bergauf — jeder davon zählt für dein Revier.`
-        : "Die Strecke war flach — keine nennenswerten Höhenmeter.",
+        ? t("rideTrack.coachAscent", { m: ascent })
+        : t("rideTrack.coachFlat"),
     );
   }
   const avgPower = track.power ? mean(track.power) : null;
   if (avgPower !== null && ride.score_source === "power") {
-    teile.push(`Dein Powermeter maß im Schnitt ${Math.round(avgPower)} W.`);
+    teile.push(t("rideTrack.coachPowerMeasured", { w: Math.round(avgPower) }));
   } else if (avgPower !== null) {
-    teile.push(
-      `Aus GPS und Physik geschätzt: im Schnitt ~${Math.round(avgPower)} W. ` +
-        "Das ist eine Schätzung (±15–20 %), keine Messung — ein Powermeter wäre genauer.",
-    );
+    teile.push(t("rideTrack.coachPowerEstimated", { w: Math.round(avgPower) }));
   }
   const avgHr = track.hr ? mean(track.hr) : null;
   if (avgHr !== null) {
-    teile.push(`Dein Puls lag im Schnitt bei ${Math.round(avgHr)} bpm.`);
+    teile.push(t("rideTrack.coachHr", { bpm: Math.round(avgHr) }));
   }
   return teile.join(" ");
 }
@@ -249,6 +248,7 @@ function coachingText(track: Track, ride: Ride): string {
 // --- Hauptkomponente ------------------------------------------------------------
 
 export default function RideTrackView({ ride }: { ride: Ride }) {
+  const t = useT();
   const [track, setTrack] = useState<Track | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [metric, setMetric] = useState<MetricKey>("speed");
@@ -269,7 +269,7 @@ export default function RideTrackView({ ride }: { ride: Ride }) {
   if (error) {
     return (
       <section className="card">
-        <h2>🗺️ Karte & Kurven</h2>
+        <h2>{t("rideTrack.title")}</h2>
         <p className="error">{error}</p>
       </section>
     );
@@ -277,8 +277,8 @@ export default function RideTrackView({ ride }: { ride: Ride }) {
   if (!track) {
     return (
       <section className="card muted">
-        <h2>🗺️ Karte & Kurven</h2>
-        <p className="reason">Lade die Route…</p>
+        <h2>{t("rideTrack.title")}</h2>
+        <p className="reason">{t("rideTrack.loading")}</p>
       </section>
     );
   }
@@ -287,13 +287,8 @@ export default function RideTrackView({ ride }: { ride: Ride }) {
   if (!track.available || track.point_count === 0) {
     return (
       <section className="card muted">
-        <h2>🗺️ Karte & Kurven</h2>
-        <p className="reason">
-          Für diese Fahrt gibt es keine gespeicherte Route: Sie wurde hochgeladen, bevor
-          Saddlequest die Zeitreihe jeder Fahrt behalten hat — ihre Trackpunkte wurden nach dem
-          Upload gelöscht und lassen sich nicht rekonstruieren. Ab deiner nächsten Fahrt erscheinen
-          hier Karte und Kurven.
-        </p>
+        <h2>{t("rideTrack.title")}</h2>
+        <p className="reason">{t("rideTrack.noRoute")}</p>
       </section>
     );
   }
@@ -307,29 +302,31 @@ export default function RideTrackView({ ride }: { ride: Ride }) {
 
   return (
     <section className="card">
-      <h2>🗺️ Karte & Kurven</h2>
+      <h2>{t("rideTrack.title")}</h2>
 
       <div className="focus-row">
-        <span className="bar-label">Route einfärben nach</span>
+        <span className="bar-label">{t("rideTrack.colorBy")}</span>
         {verfuegbar.map((m) => (
           <button
             key={m.key}
             className={`focus-btn ${aktiveMetrik.key === m.key ? "focus-active" : ""}`}
             onClick={() => setMetric(m.key)}
           >
-            {m.label}
+            {t(m.labelKey)}
           </button>
         ))}
       </div>
 
       <RouteMap track={track} metric={aktiveMetrik} />
       <div className="map-legend">
-        <span>weniger</span>
+        <span>{t("rideTrack.less")}</span>
         <i className="map-scale" />
-        <span>mehr {aktiveMetrik.unit}</span>
+        <span>
+          {t("rideTrack.more")} {aktiveMetrik.unit}
+        </span>
       </div>
 
-      <p className="reason">{coachingText(track, ride)}</p>
+      <p className="reason">{coachingText(track, ride, t)}</p>
 
       <div className="track-charts">
         {verfuegbar.map((m) => {

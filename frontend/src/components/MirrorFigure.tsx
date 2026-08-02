@@ -7,9 +7,11 @@
 // Farben kommen aus theme.ts (zentrale Design-Tokens), nicht mehr als Literale.
 
 import type { Status } from "../types";
+import { useT } from "../i18n";
 import { figureColor, stufeColor, stufeColorFallback, stufeColorUnranked } from "../theme";
 
 export default function MirrorFigure({ status }: { status: Status }) {
+  const t = useT();
   const eingestuft = status.form_stufe !== null;
   const farbe = eingestuft
     ? (stufeColor[status.form_stufe ?? ""] ?? stufeColorFallback)
@@ -28,8 +30,11 @@ export default function MirrorFigure({ status }: { status: Status }) {
   const aura = mana === null ? null : mana >= 0 ? figureColor.auraOk : figureColor.auraLow;
 
   const label = eingestuft
-    ? `Deine Spiegel-Figur: Level ${status.level}, Stufe ${status.form_stufe}`
-    : "Deine Spiegel-Figur wartet auf die Aufnahmeprüfung";
+    ? t("mirrorFigure.ranked", {
+        level: status.level,
+        stufe: t(`terms.stufe.${status.form_stufe}`),
+      })
+    : t("mirrorFigure.unranked");
 
   return (
     <svg viewBox="0 0 200 200" className="mirror-figure" role="img" aria-label={label}>
