@@ -285,6 +285,49 @@ export const fr = {
     notYet: "pas encore",
     nextTier: "Palier suivant : {{tier}} à {{value}} {{unit}}",
     topReached: "✦ Palier maximal atteint — continue de compter",
+    loading: "Chargement des badges…",
+    title: "Badges",
+    intro:
+      "Gagnés en roulant pour de vrai — {{earned}} sur {{total}} entamés. Cinq paliers par badge : Bronze, Argent, Or, Platine, Diamant.",
+    recalc: "☁️ Recalculer la météo de toutes les sorties",
+    recalcBusy: "Calcul de la météo…",
+    recalcDone: "Météo recalculée pour {{count}} sortie(s){{suffix}}.",
+    recalcSkipped: " · {{count}} ignorée(s) sans trace",
+    recalcNone: "Aucune sortie avec trace enregistrée trouvée.",
+  },
+  rankLadder: {
+    title: "Échelle de rang",
+    subtitle: "— ton chemin du novice à la légende",
+    rankOf: "· rang {{index}} sur {{count}}",
+    you: "toi",
+    youWkg: "toi · {{wkg}} W/kg",
+    done: "atteint",
+    todo: "à venir",
+    notRanked:
+      "Pas encore classé — il faut pour cela l'épreuve d'admission avec une sortie d'au moins 20 minutes d'affilée.",
+    progressTo: "Progression vers",
+    topReached: "Sommet de l'échelle atteint",
+    explain:
+      "Le classement se fait sur la puissance au kilo au seuil, ajustée selon le sexe et l'âge — pas sur les watts absolus. Sinon tout cycliste plus léger ou plus âgé se retrouverait structurellement trop bas.",
+  },
+  progression: {
+    empty: {
+      title: "📈 Analyse",
+      sub: "Aucune sortie pour l'instant — téléverse ta première sortie sous « Sorties », puis la courbe grandit ici.",
+    },
+    formCurve: "Ta courbe de forme",
+    formCurveSub:
+      "Deux axes, lus séparément : ce que tu sais faire, et à quel point tu es frais en ce moment.",
+    tiles: {
+      level: "Niveau de personnage",
+      threshold: "Seuil",
+      wkg: "W/kg (ajusté à l'âge)",
+      totalRides: "Sorties au total",
+    },
+    skillTrees: "Arbres de compétences",
+    skillTreesSub: "— gagnés en roulant pour de vrai, pas choisis",
+    points: "Points",
+    declaredFocus: "★ ton objectif déclaré",
   },
   dashboard: {
     loading: "Chargement du miroir…",

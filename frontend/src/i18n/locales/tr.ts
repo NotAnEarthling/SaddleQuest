@@ -284,6 +284,48 @@ export const tr = {
     notYet: "henüz yok",
     nextTier: "Sonraki kademe: {{value}} {{unit}} değerinde {{tier}}",
     topReached: "✦ En üst kademeye ulaşıldı — saymaya devam",
+    loading: "Rozetler yükleniyor…",
+    title: "Rozetler",
+    intro:
+      "Gerçek sürüşle kazanılır — {{total}} rozetten {{earned}} tanesi başlatıldı. Rozet başına beş kademe: Bronz, Gümüş, Altın, Platin, Elmas.",
+    recalc: "☁️ Tüm sürüşler için havayı yeniden hesapla",
+    recalcBusy: "Hava hesaplanıyor…",
+    recalcDone: "{{count}} sürüş için hava yeniden hesaplandı{{suffix}}.",
+    recalcSkipped: " · iz olmadan {{count}} tanesi atlandı",
+    recalcNone: "Kayıtlı izi olan sürüş bulunamadı.",
+  },
+  rankLadder: {
+    title: "Rütbe merdiveni",
+    subtitle: "— acemilikten efsaneye giden yolun",
+    rankOf: "· {{count}} rütbeden {{index}}.",
+    you: "sen",
+    youWkg: "sen · {{wkg}} W/kg",
+    done: "başarıldı",
+    todo: "gidilecek",
+    notRanked:
+      "Henüz sınıflandırılmadı — bunun için aralıksız en az 20 dakikalık bir sürüşle giriş sınavı gerekir.",
+    progressTo: "İlerleme:",
+    topReached: "Merdivenin zirvesine ulaşıldı",
+    explain:
+      "Sınıflandırma, eşikteki kilo başına güce göre yapılır; cinsiyete ve yaşa göre ayarlanır — mutlak vatlara göre değil. Aksi hâlde her daha hafif ya da daha yaşlı sürücü yapısal olarak fazla aşağıda kalırdı.",
+  },
+  progression: {
+    empty: {
+      title: "📈 Analiz",
+      sub: "Henüz sürüş yok — ilk turunu «Sürüşler» altında yükle, eğri burada büyümeye başlasın.",
+    },
+    formCurve: "Form eğrin",
+    formCurveSub: "Ayrı okunan iki eksen: neler yapabildiğin ve şu an ne kadar dinç olduğun.",
+    tiles: {
+      level: "Karakter seviyesi",
+      threshold: "Eşik",
+      wkg: "W/kg (yaşa göre ayarlı)",
+      totalRides: "Toplam sürüş",
+    },
+    skillTrees: "Yetenek ağaçları",
+    skillTreesSub: "— seçilmeden, gerçek sürüşlerle kazanılır",
+    points: "Puan",
+    declaredFocus: "★ beyan ettiğin odak",
   },
   dashboard: {
     loading: "Ayna yükleniyor…",

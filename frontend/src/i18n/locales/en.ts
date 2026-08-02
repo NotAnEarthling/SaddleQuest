@@ -282,6 +282,48 @@ export const en = {
     notYet: "not yet",
     nextTier: "Next tier: {{tier}} at {{value}} {{unit}}",
     topReached: "✦ Top tier reached — keeps going",
+    loading: "Loading badges…",
+    title: "Badges",
+    intro:
+      "Earned through real riding — {{earned}} of {{total}} started. Five tiers per badge: Bronze, Silver, Gold, Platinum, Diamond.",
+    recalc: "☁️ Recalculate weather for all rides",
+    recalcBusy: "Calculating weather…",
+    recalcDone: "Weather recalculated for {{count}} ride(s){{suffix}}.",
+    recalcSkipped: " · {{count}} skipped without a track",
+    recalcNone: "No rides with a saved track found.",
+  },
+  rankLadder: {
+    title: "Rank ladder",
+    subtitle: "— your path from novice to legend",
+    rankOf: "· rank {{index}} of {{count}}",
+    you: "you",
+    youWkg: "you · {{wkg}} W/kg",
+    done: "done",
+    todo: "to go",
+    notRanked:
+      "Not yet ranked — that needs the assessment with a ride of at least 20 minutes at a stretch.",
+    progressTo: "Progress to",
+    topReached: "Top of the ladder reached",
+    explain:
+      "Ranking is by power per kilo at threshold, sex- and age-adjusted — not by absolute watts. Otherwise every lighter or older rider would sit structurally too far down.",
+  },
+  progression: {
+    empty: {
+      title: "📈 Analysis",
+      sub: "No rides yet — upload your first tour under “Rides”, then the curve grows here.",
+    },
+    formCurve: "Your form curve",
+    formCurveSub: "Two axes, read separately: what you can do, and how fresh you are right now.",
+    tiles: {
+      level: "Character level",
+      threshold: "Threshold",
+      wkg: "W/kg (age-graded)",
+      totalRides: "Total rides",
+    },
+    skillTrees: "Skill trees",
+    skillTreesSub: "— earned through real rides, not chosen",
+    points: "Points",
+    declaredFocus: "★ your declared focus",
   },
   dashboard: {
     loading: "Loading mirror…",

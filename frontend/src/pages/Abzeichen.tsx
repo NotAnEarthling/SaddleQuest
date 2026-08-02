@@ -88,6 +88,7 @@ function AchievementCard({ a }: { a: Achievement }) {
 }
 
 export default function Abzeichen() {
+  const t = useT();
   const [items, setItems] = useState<Achievement[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -112,8 +113,11 @@ export default function Abzeichen() {
       setItems(await api.listAchievements());
       setMsg(
         res.updated > 0
-          ? `Wetter für ${res.updated} Fahrt(en) neu berechnet${res.skipped ? ` · ${res.skipped} ohne Track übersprungen` : ""}.`
-          : "Keine Fahrten mit gespeichertem Track gefunden.",
+          ? t("badges.recalcDone", {
+              count: res.updated,
+              suffix: res.skipped ? t("badges.recalcSkipped", { count: res.skipped }) : "",
+            })
+          : t("badges.recalcNone"),
       );
     } catch (err) {
       setMsg(err instanceof Error ? err.message : String(err));
@@ -123,7 +127,7 @@ export default function Abzeichen() {
   }
 
   if (error) return <p className="error">{error}</p>;
-  if (!items) return <p>Lade Abzeichen…</p>;
+  if (!items) return <p>{t("badges.loading")}</p>;
 
   // In Gruppen zerlegen, Reihenfolge wie vom Server geliefert.
   const groups: string[] = [];
@@ -141,14 +145,13 @@ export default function Abzeichen() {
   return (
     <>
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Abzeichen</div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("badges.title")}</div>
         <div style={{ color: "var(--muted)", marginTop: 4 }}>
-          Verdient durch echtes Fahren — {earned} von {items.length} angefangen. Fünf Stufen je
-          Abzeichen: Bronze, Silber, Gold, Platin, Diamant.
+          {t("badges.intro", { earned, total: items.length })}
         </div>
         <div className="sq-discover-bar">
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void runBackfill()}>
-            {busy ? "Berechne Wetter…" : "☁️ Wetter für alle Fahrten neu berechnen"}
+            {busy ? t("badges.recalcBusy") : t("badges.recalc")}
           </button>
           {msg && <span style={{ color: "var(--muted)", fontSize: 13 }}>{msg}</span>}
         </div>

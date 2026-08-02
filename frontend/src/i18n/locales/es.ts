@@ -284,6 +284,48 @@ export const es = {
     notYet: "aún pendiente",
     nextTier: "Siguiente nivel: {{tier}} a {{value}} {{unit}}",
     topReached: "✦ Nivel máximo alcanzado — sigue contando",
+    loading: "Cargando insignias…",
+    title: "Insignias",
+    intro:
+      "Ganadas rodando de verdad — {{earned}} de {{total}} iniciadas. Cinco niveles por insignia: Bronce, Plata, Oro, Platino, Diamante.",
+    recalc: "☁️ Recalcular el tiempo de todas las salidas",
+    recalcBusy: "Calculando el tiempo…",
+    recalcDone: "Tiempo recalculado para {{count}} salida(s){{suffix}}.",
+    recalcSkipped: " · {{count}} omitida(s) sin traza",
+    recalcNone: "No se encontraron salidas con traza guardada.",
+  },
+  rankLadder: {
+    title: "Escala de rango",
+    subtitle: "— tu camino de novato a leyenda",
+    rankOf: "· rango {{index}} de {{count}}",
+    you: "tú",
+    youWkg: "tú · {{wkg}} W/kg",
+    done: "logrado",
+    todo: "por lograr",
+    notRanked:
+      "Aún sin clasificar — para ello hace falta la prueba de acceso con una salida de al menos 20 minutos seguidos.",
+    progressTo: "Progreso hacia",
+    topReached: "Cima de la escala alcanzada",
+    explain:
+      "La clasificación es por potencia por kilo en el umbral, ajustada por sexo y edad — no por vatios absolutos. De lo contrario, todo ciclista más ligero o mayor quedaría estructuralmente demasiado abajo.",
+  },
+  progression: {
+    empty: {
+      title: "📈 Análisis",
+      sub: "Aún sin salidas — sube tu primera ruta en «Salidas» y aquí crecerá la curva.",
+    },
+    formCurve: "Tu curva de forma",
+    formCurveSub: "Dos ejes, leídos por separado: lo que puedes hacer y lo fresco que estás ahora.",
+    tiles: {
+      level: "Nivel de personaje",
+      threshold: "Umbral",
+      wkg: "W/kg (ajustado por edad)",
+      totalRides: "Salidas totales",
+    },
+    skillTrees: "Árboles de habilidad",
+    skillTreesSub: "— ganados rodando de verdad, no elegidos",
+    points: "Puntos",
+    declaredFocus: "★ tu enfoque declarado",
   },
   dashboard: {
     loading: "Cargando espejo…",

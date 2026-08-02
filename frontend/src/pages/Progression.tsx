@@ -26,11 +26,8 @@ export default function Progression() {
   if (rides.length === 0) {
     return (
       <div className="sq-panel">
-        <div className="sq-panel-title">📈 Analyse</div>
-        <div className="sq-panel-sub">
-          Noch keine Fahrten — lade unter „Fahrten" deine erste Tour hoch, dann wächst hier die
-          Kurve.
-        </div>
+        <div className="sq-panel-title">{tf("progression.empty.title")}</div>
+        <div className="sq-panel-sub">{tf("progression.empty.sub")}</div>
       </div>
     );
   }
@@ -38,32 +35,38 @@ export default function Progression() {
   return (
     <>
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Deine Formkurve</div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>
+          {tf("progression.formCurve")}
+        </div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          Zwei Achsen, getrennt gelesen: Was du kannst, und wie frisch du gerade bist.
+          {tf("progression.formCurveSub")}
         </div>
       </div>
 
       {status && (
         <div className="sq-milestones">
           <Kachel
-            label="Charakter-Level"
+            label={tf("progression.tiles.level")}
             wert={String(status.level)}
             ton="akzent"
           />
           <Kachel
-            label="Schwelle"
+            label={tf("progression.tiles.threshold")}
             wert={status.ftp_w !== null ? `${Math.round(status.ftp_w)} W` : "—"}
           />
           <Kachel
-            label="W/kg (age-graded)"
+            label={tf("progression.tiles.wkg")}
             wert={
               status.wkg_age_graded !== null
                 ? status.wkg_age_graded.toFixed(2).replace(".", ",")
                 : "—"
             }
           />
-          <Kachel label="Fahrten gesamt" wert={String(status.ride_count)} ton="gruen" />
+          <Kachel
+            label={tf("progression.tiles.totalRides")}
+            wert={String(status.ride_count)}
+            ton="gruen"
+          />
         </div>
       )}
 
@@ -72,9 +75,9 @@ export default function Progression() {
       {status && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 14 }}>
-            Skill-Trees{" "}
+            {tf("progression.skillTrees")}{" "}
             <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-              — verdient durch echte Fahrten, nicht gewählt
+              {tf("progression.skillTreesSub")}
             </span>
           </div>
           <div className="sq-trees">
@@ -97,7 +100,9 @@ export default function Progression() {
                   >
                     {Math.round(wert)}
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>Punkte</div>
+                  <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>
+                    {tf("progression.points")}
+                  </div>
                   <div className="sq-bar-track" style={{ height: 9, marginTop: 12 }}>
                     <div
                       className="sq-bar-fill"
@@ -111,7 +116,7 @@ export default function Progression() {
                   </div>
                   {status.focus === tree.key && (
                     <div style={{ marginTop: 10, fontSize: 12, color: "var(--color-accent-700)" }}>
-                      ★ dein erklärter Fokus
+                      {tf("progression.declaredFocus")}
                     </div>
                   )}
                 </div>

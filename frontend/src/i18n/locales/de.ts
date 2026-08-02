@@ -287,6 +287,48 @@ export const de = {
     notYet: "noch offen",
     nextTier: "Nächste Stufe: {{tier}} bei {{value}} {{unit}}",
     topReached: "✦ Höchste Stufe erreicht — läuft weiter",
+    loading: "Lade Abzeichen…",
+    title: "Abzeichen",
+    intro:
+      "Verdient durch echtes Fahren — {{earned}} von {{total}} angefangen. Fünf Stufen je Abzeichen: Bronze, Silber, Gold, Platin, Diamant.",
+    recalc: "☁️ Wetter für alle Fahrten neu berechnen",
+    recalcBusy: "Berechne Wetter…",
+    recalcDone: "Wetter für {{count}} Fahrt(en) neu berechnet{{suffix}}.",
+    recalcSkipped: " · {{count}} ohne Track übersprungen",
+    recalcNone: "Keine Fahrten mit gespeichertem Track gefunden.",
+  },
+  rankLadder: {
+    title: "Rang-Leiter",
+    subtitle: "— dein Weg vom Neuling zur Legende",
+    rankOf: "· Rang {{index}} von {{count}}",
+    you: "du",
+    youWkg: "du · {{wkg}} W/kg",
+    done: "geschafft",
+    todo: "noch zu",
+    notRanked:
+      "Noch nicht eingestuft — dafür braucht es die Aufnahmeprüfung mit einer Fahrt von mindestens 20 Minuten am Stück.",
+    progressTo: "Fortschritt zu",
+    topReached: "Spitze der Leiter erreicht",
+    explain:
+      "Eingestuft wird nach Leistung pro Kilo an der Schwelle, geschlechts- und altersangepasst — nicht nach absoluten Watt. Sonst stünde jeder leichte oder ältere Fahrer strukturell zu weit unten.",
+  },
+  progression: {
+    empty: {
+      title: "📈 Analyse",
+      sub: "Noch keine Fahrten — lade unter „Fahrten“ deine erste Tour hoch, dann wächst hier die Kurve.",
+    },
+    formCurve: "Deine Formkurve",
+    formCurveSub: "Zwei Achsen, getrennt gelesen: Was du kannst, und wie frisch du gerade bist.",
+    tiles: {
+      level: "Charakter-Level",
+      threshold: "Schwelle",
+      wkg: "W/kg (age-graded)",
+      totalRides: "Fahrten gesamt",
+    },
+    skillTrees: "Skill-Trees",
+    skillTreesSub: "— verdient durch echte Fahrten, nicht gewählt",
+    points: "Punkte",
+    declaredFocus: "★ dein erklärter Fokus",
   },
   dashboard: {
     loading: "Lade Spiegel…",

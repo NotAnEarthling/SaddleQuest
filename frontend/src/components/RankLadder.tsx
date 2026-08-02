@@ -32,10 +32,14 @@ export default function RankLadder({ status }: { status: Status }) {
   return (
     <div>
       <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 14 }}>
-        Rang-Leiter{" "}
+        {t("rankLadder.title")}{" "}
         <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-          — dein Weg vom Neuling zur Legende
-          {aktuellerIndex >= 0 && ` · Rang ${aktuellerIndex + 1} von ${STUFEN_REIHE.length}`}
+          {t("rankLadder.subtitle")}
+          {aktuellerIndex >= 0 &&
+            ` ${t("rankLadder.rankOf", {
+              index: aktuellerIndex + 1,
+              count: STUFEN_REIHE.length,
+            })}`}
         </span>
       </div>
 
@@ -70,11 +74,13 @@ export default function RankLadder({ status }: { status: Status }) {
               >
                 {zustand === "now"
                   ? status.wkg_age_graded !== null
-                    ? `du · ${status.wkg_age_graded.toFixed(2).replace(".", ",")} W/kg`
-                    : "du"
+                    ? t("rankLadder.youWkg", {
+                        wkg: status.wkg_age_graded.toFixed(2).replace(".", ","),
+                      })
+                    : t("rankLadder.you")
                   : zustand === "done"
-                    ? "geschafft"
-                    : "noch zu"}
+                    ? t("rankLadder.done")
+                    : t("rankLadder.todo")}
               </span>
             </div>
           );
@@ -83,8 +89,7 @@ export default function RankLadder({ status }: { status: Status }) {
 
       {aktuellerIndex < 0 ? (
         <p style={{ marginTop: 12, fontSize: 13, color: "var(--color-neutral-700)" }}>
-          Noch nicht eingestuft — dafür braucht es die Aufnahmeprüfung mit einer Fahrt von
-          mindestens 20 Minuten am Stück.
+          {t("rankLadder.notRanked")}
         </p>
       ) : (
         status.form_progress !== null && (
@@ -101,7 +106,7 @@ export default function RankLadder({ status }: { status: Status }) {
               <span style={{ color: "var(--color-neutral-700)" }}>
                 {status.form_division !== null && status.form_division > 1 ? (
                   <>
-                    Fortschritt zu{" "}
+                    {t("rankLadder.progressTo")}{" "}
                     <b>
                       {STUFEN_NAMEN[status.form_stufe ?? ""]}{" "}
                       {ROEMISCH[status.form_division - 1]}
@@ -109,10 +114,10 @@ export default function RankLadder({ status }: { status: Status }) {
                   </>
                 ) : naechste ? (
                   <>
-                    Fortschritt zu <b>{naechste}</b>
+                    {t("rankLadder.progressTo")} <b>{naechste}</b>
                   </>
                 ) : (
-                  <b>Spitze der Leiter erreicht</b>
+                  <b>{t("rankLadder.topReached")}</b>
                 )}
               </span>
               <span style={{ color: "var(--color-neutral-600)" }}>
@@ -129,9 +134,7 @@ export default function RankLadder({ status }: { status: Status }) {
               />
             </div>
             <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-neutral-600)" }}>
-              Eingestuft wird nach Leistung pro Kilo an der Schwelle, geschlechts- und
-              altersangepasst — nicht nach absoluten Watt. Sonst stünde jeder leichte oder ältere
-              Fahrer strukturell zu weit unten.
+              {t("rankLadder.explain")}
             </p>
           </div>
         )
