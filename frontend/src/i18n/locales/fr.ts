@@ -205,4 +205,36 @@ export const fr = {
     confirmAbandon: "Abandonner la campagne ? Ta progression sera perdue.",
     focus: { climber: "Grimpe", rouleur: "Endurance", sprinter: "Sprint" },
   },
+  record: {
+    title: "Enregistrer une sortie",
+    subtitle:
+      "Directement dans le navigateur — sans compteur, Strava ni Komoot. À la fin, la sortie est enregistrée comme un import.",
+    recoveredTitle: "Enregistrement interrompu retrouvé.",
+    recoveredText: "Il a été sauvegardé — tu peux le reprendre, l'enregistrer ou le supprimer.",
+    idleHintA: "Appuie sur Démarrer, puis roule.",
+    idleHintImportant: "Important :",
+    idleHintB:
+      "Garde l'écran allumé (idéalement le téléphone sur le guidon) — en arrière-plan ou appareil verrouillé, un navigateur ne peut pas suivre ta position de façon fiable. L'écran reste actif automatiquement pendant l'enregistrement.",
+    start: "Démarrer l'enregistrement",
+    stat: { time: "Temps", distance: "Distance", avgSpeed: "Vit. moy.", points: "Points" },
+    recordingPoints: "Enregistrement · {{count}} points",
+    paused: "En pause",
+    pause: "Pause",
+    resume: "Reprendre",
+    stop: "Arrêter",
+    saveTitle: "Enregistrer la sortie",
+    tooFew:
+      "Trop peu de points ont été enregistrés pour créer une sortie. Supprime-la et réessaie à ciel ouvert.",
+    discard: "Supprimer",
+    nameLabel: "Nom (facultatif)",
+    namePlaceholder: "p. ex. Boucle du soir le long du canal",
+    osmLabel: "Détecter la surface via OpenStreetMap (nécessite internet)",
+    save: "Enregistrer la sortie",
+    gps: {
+      denied:
+        "La localisation est bloquée — c'est pourquoi aucune fenêtre n'apparaît. iPhone : Réglages → Safari → Position → « Demander ». Puis recharge.",
+      timeout: "La recherche de position prend trop de temps. Réessaie à ciel ouvert.",
+      unavailable: "Position indisponible pour le moment. Les services de localisation sont-ils activés ?",
+    },
+  },
 } as const;

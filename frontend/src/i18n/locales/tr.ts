@@ -204,4 +204,36 @@ export const tr = {
     confirmAbandon: "Kampanya bırakılsın mı? İlerlemen kaybolur.",
     focus: { climber: "Tırmanış", rouleur: "Dayanıklılık", sprinter: "Sprint" },
   },
+  record: {
+    title: "Sürüş kaydet",
+    subtitle:
+      "Doğrudan tarayıcıda — bisiklet bilgisayarı, Strava ya da Komoot olmadan. Sonunda sürüş, bir içe aktarma gibi kaydedilir.",
+    recoveredTitle: "Yarım kalmış kayıt bulundu.",
+    recoveredText: "Kaydedildi — devam edebilir, kaydedebilir ya da atabilirsin.",
+    idleHintA: "Başlat'a dokun ve yola çık.",
+    idleHintImportant: "Önemli:",
+    idleHintB:
+      "Ekranı açık tut (en iyisi telefon gidonda) — arka planda ya da cihaz kilitliyken bir tarayıcı konumu güvenilir biçimde izlemeyi sürdüremez. Kayıt sırasında ekran otomatik olarak açık tutulur.",
+    start: "Kaydı başlat",
+    stat: { time: "Süre", distance: "Mesafe", avgSpeed: "Ort. hız", points: "Nokta" },
+    recordingPoints: "Kaydediliyor · {{count}} nokta",
+    paused: "Duraklatıldı",
+    pause: "Duraklat",
+    resume: "Sürdür",
+    stop: "Durdur",
+    saveTitle: "Sürüşü kaydet",
+    tooFew:
+      "Bir sürüş oluşturmak için çok az nokta kaydedildi. At ve açık gökyüzü altında yeniden dene.",
+    discard: "At",
+    nameLabel: "Ad (isteğe bağlı)",
+    namePlaceholder: "ör. Kanal boyunca iş sonrası tur",
+    osmLabel: "Zemini OpenStreetMap ile algıla (internet gerekir)",
+    save: "Sürüşü kaydet",
+    gps: {
+      denied:
+        "Konum engelli — bu yüzden açılır pencere çıkmıyor. iPhone: Ayarlar → Safari → Konum → “Sor”. Ardından yeniden yükle.",
+      timeout: "Konum araması çok uzun sürüyor. Açık gökyüzü altında yeniden dene.",
+      unavailable: "Konum şu anda kullanılamıyor. Konum servisleri açık mı?",
+    },
+  },
 } as const;

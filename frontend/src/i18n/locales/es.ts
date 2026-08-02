@@ -204,4 +204,36 @@ export const es = {
     confirmAbandon: "¿Abandonar la campaña? Perderás tu progreso.",
     focus: { climber: "Escalada", rouleur: "Resistencia", sprinter: "Sprint" },
   },
+  record: {
+    title: "Grabar una salida",
+    subtitle:
+      "Directamente en el navegador — sin ciclocomputador, Strava ni Komoot. Al final la ruta se registra igual que una importación.",
+    recoveredTitle: "Se encontró una grabación interrumpida.",
+    recoveredText: "Se guardó — puedes reanudarla, guardarla o descartarla.",
+    idleHintA: "Toca Iniciar y ponte en marcha.",
+    idleHintImportant: "Importante:",
+    idleHintB:
+      "Mantén la pantalla encendida (mejor el móvil en el manillar) — en segundo plano o con el dispositivo bloqueado, un navegador no puede seguir registrando la posición de forma fiable. La pantalla se mantiene activa automáticamente durante la grabación.",
+    start: "Iniciar grabación",
+    stat: { time: "Tiempo", distance: "Distancia", avgSpeed: "Vel. media", points: "Puntos" },
+    recordingPoints: "Grabando · {{count}} puntos",
+    paused: "En pausa",
+    pause: "Pausa",
+    resume: "Reanudar",
+    stop: "Detener",
+    saveTitle: "Guardar salida",
+    tooFew:
+      "Se registraron muy pocos puntos para crear una salida. Descártala e inténtalo de nuevo a cielo abierto.",
+    discard: "Descartar",
+    nameLabel: "Nombre (opcional)",
+    namePlaceholder: "p. ej. Vuelta al canal tras el trabajo",
+    osmLabel: "Detectar superficie con OpenStreetMap (necesita internet)",
+    save: "Guardar salida",
+    gps: {
+      denied:
+        "La ubicación está bloqueada — por eso no aparece ningún aviso. iPhone: Ajustes → Safari → Ubicación → «Preguntar». Luego recarga.",
+      timeout: "La búsqueda de ubicación tarda demasiado. Inténtalo de nuevo a cielo abierto.",
+      unavailable: "Ubicación no disponible ahora. ¿Están activados los servicios de localización?",
+    },
+  },
 } as const;

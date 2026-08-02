@@ -202,4 +202,36 @@ export const en = {
     confirmAbandon: "Abandon the campaign? Your progress will be lost.",
     focus: { climber: "Climbing", rouleur: "Endurance", sprinter: "Sprint" },
   },
+  record: {
+    title: "Record a ride",
+    subtitle:
+      "Right in the browser — no bike computer, Strava or Komoot. In the end the ride is logged just like an import.",
+    recoveredTitle: "Interrupted recording found.",
+    recoveredText: "It was saved — you can resume, save or discard it.",
+    idleHintA: "Tap Start, then ride off.",
+    idleHintImportant: "Important:",
+    idleHintB:
+      "Keep the screen on (ideally the phone on your handlebars) — in the background or with the device locked, a browser can't reliably keep tracking your position. The screen is kept awake automatically during recording.",
+    start: "Start recording",
+    stat: { time: "Time", distance: "Distance", avgSpeed: "Avg speed", points: "Points" },
+    recordingPoints: "Recording · {{count}} points",
+    paused: "Paused",
+    pause: "Pause",
+    resume: "Resume",
+    stop: "Stop",
+    saveTitle: "Save ride",
+    tooFew:
+      "Too few points were recorded to make a ride. Discard it and try again under open sky.",
+    discard: "Discard",
+    nameLabel: "Name (optional)",
+    namePlaceholder: "e.g. After-work loop along the canal",
+    osmLabel: "Detect surface via OpenStreetMap (needs internet)",
+    save: "Save ride",
+    gps: {
+      denied:
+        "Location is blocked — that's why no popup appears. iPhone: Settings → Safari → Location → “Ask”. Then reload.",
+      timeout: "Location search is taking too long. Try again under open sky.",
+      unavailable: "Location currently unavailable. Are location services on?",
+    },
+  },
 } as const;

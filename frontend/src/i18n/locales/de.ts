@@ -207,4 +207,36 @@ export const de = {
     confirmAbandon: "Kampagne abbrechen? Dein Fortschritt verfällt.",
     focus: { climber: "Climbing", rouleur: "Ausdauer", sprinter: "Sprint" },
   },
+  record: {
+    title: "Fahrt aufzeichnen",
+    subtitle:
+      "Direkt im Browser — ohne Radcomputer, Strava oder Komoot. Am Ende wird die Tour wie ein Import verbucht.",
+    recoveredTitle: "Unterbrochene Aufnahme gefunden.",
+    recoveredText: "Sie wurde gesichert — du kannst sie fortsetzen, speichern oder verwerfen.",
+    idleHintA: "Tippe auf Start, dann fahr los.",
+    idleHintImportant: "Wichtig:",
+    idleHintB:
+      "Lass den Bildschirm an (am besten Handy an den Lenker) — im Hintergrund oder bei gesperrtem Gerät kann ein Browser die Position nicht zuverlässig weiter aufzeichnen. Der Bildschirm wird während der Aufnahme automatisch wachgehalten.",
+    start: "Aufnahme starten",
+    stat: { time: "Zeit", distance: "Distanz", avgSpeed: "Ø Tempo", points: "Punkte" },
+    recordingPoints: "Aufnahme läuft · {{count}} Punkte",
+    paused: "Pausiert",
+    pause: "Pause",
+    resume: "Fortsetzen",
+    stop: "Stopp",
+    saveTitle: "Fahrt speichern",
+    tooFew:
+      "Es wurden zu wenige Punkte aufgezeichnet, um daraus eine Fahrt zu machen. Verwirf sie und versuche es unter freiem Himmel erneut.",
+    discard: "Verwerfen",
+    nameLabel: "Name (optional)",
+    namePlaceholder: "z. B. Feierabendrunde am Kanal",
+    osmLabel: "Untergrund über OpenStreetMap erkennen (braucht Internet)",
+    save: "Fahrt speichern",
+    gps: {
+      denied:
+        "Standort ist blockiert — darum kommt kein Popup. iPhone: Einstellungen → Safari → Standort → „Fragen“. Danach neu laden.",
+      timeout: "Standort-Suche dauert zu lange. Kurz unter freiem Himmel probieren.",
+      unavailable: "Standort momentan nicht ermittelbar. Sind die Ortungsdienste an?",
+    },
+  },
 } as const;

@@ -15,6 +15,7 @@ import "leaflet/dist/leaflet.css";
 import * as api from "../api";
 import { useRideRecorder } from "../hooks/useRideRecorder";
 import { useDash } from "../hooks/useDash";
+import { useT } from "../i18n";
 import { gpxFile } from "../lib/recording";
 
 function fmtDuration(totalS: number): string {
@@ -29,6 +30,7 @@ export default function Aufzeichnen() {
   const rec = useRideRecorder();
   const { refresh } = useDash();
   const navigate = useNavigate();
+  const t = useT();
 
   const [name, setName] = useState("");
   const [useOsm, setUseOsm] = useState(true);
@@ -112,21 +114,17 @@ export default function Aufzeichnen() {
   return (
     <>
       <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>Fahrt aufzeichnen</div>
-        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          Direkt im Browser — ohne Radcomputer, Strava oder Komoot. Am Ende wird die Tour wie ein
-          Import verbucht.
-        </div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("record.title")}</div>
+        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>{t("record.subtitle")}</div>
       </div>
 
       {rec.recovered && rec.state === "paused" && (
         <div className="card" style={{ borderColor: "var(--color-accent-2-500)" }}>
-          <b>Unterbrochene Aufnahme gefunden.</b> Sie wurde gesichert — du kannst sie fortsetzen,
-          speichern oder verwerfen.
+          <b>{t("record.recoveredTitle")}</b> {t("record.recoveredText")}
         </div>
       )}
 
-      {rec.gpsError && <p className="error">{rec.gpsError}</p>}
+      {rec.gpsError && <p className="error">{t(`record.gps.${rec.gpsError}`)}</p>}
 
       {rec.state === "idle" && (
         <div className="card sq-rec-hero">
@@ -134,13 +132,10 @@ export default function Aufzeichnen() {
             🛰️
           </div>
           <p className="reason" style={{ maxWidth: 460 }}>
-            Tippe auf Start, dann fahr los. <b>Wichtig:</b> Lass den Bildschirm an (am besten Handy
-            an den Lenker) — im Hintergrund oder bei gesperrtem Gerät kann ein Browser die Position
-            nicht zuverlässig weiter aufzeichnen. Der Bildschirm wird während der Aufnahme
-            automatisch wachgehalten.
+            {t("record.idleHintA")} <b>{t("record.idleHintImportant")}</b> {t("record.idleHintB")}
           </p>
           <button type="button" className="btn btn-primary btn-block" onClick={rec.start}>
-            ● Aufnahme starten
+            ● {t("record.start")}
           </button>
         </div>
       )}
@@ -148,9 +143,9 @@ export default function Aufzeichnen() {
       {(rec.state === "recording" || rec.state === "paused") && (
         <>
           <div className="sq-rec-stats">
-            <Stat label="Zeit" value={fmtDuration(rec.durationS)} />
-            <Stat label="Distanz" value={`${km} km`} />
-            <Stat label="Ø Tempo" value={`${avgKmh} km/h`} />
+            <Stat label={t("record.stat.time")} value={fmtDuration(rec.durationS)} />
+            <Stat label={t("record.stat.distance")} value={`${km} km`} />
+            <Stat label={t("record.stat.avgSpeed")} value={`${avgKmh} km/h`} />
             <Stat
               label="GPS"
               value={rec.lastAccuracyM !== null ? `±${Math.round(rec.lastAccuracyM)} m` : "…"}
@@ -162,8 +157,8 @@ export default function Aufzeichnen() {
             aria-live="polite"
           >
             {rec.state === "recording"
-              ? `● Aufnahme läuft · ${rec.points.length} Punkte`
-              : "❚❚ Pausiert"}
+              ? `● ${t("record.recordingPoints", { count: rec.points.length })}`
+              : `❚❚ ${t("record.paused")}`}
           </div>
 
           {showMap && <div ref={mapNode} className="sq-rec-map" />}
@@ -171,11 +166,11 @@ export default function Aufzeichnen() {
           <div className="sq-rec-controls">
             {rec.state === "recording" ? (
               <button type="button" className="btn btn-secondary" onClick={rec.pause}>
-                ❚❚ Pause
+                ❚❚ {t("record.pause")}
               </button>
             ) : (
               <button type="button" className="btn btn-primary" onClick={rec.resume}>
-                ▶ Fortsetzen
+                ▶ {t("record.resume")}
               </button>
             )}
             <button
@@ -184,7 +179,7 @@ export default function Aufzeichnen() {
               style={{ background: "var(--fatigue)", color: "#fff" }}
               onClick={rec.stop}
             >
-              ■ Stopp
+              ■ {t("record.stop")}
             </button>
           </div>
         </>
@@ -192,32 +187,29 @@ export default function Aufzeichnen() {
 
       {rec.state === "review" && (
         <div className="card sq-settings">
-          <h2>Fahrt speichern</h2>
+          <h2>{t("record.saveTitle")}</h2>
           {rec.points.length < 2 ? (
             <>
-              <p className="reason">
-                Es wurden zu wenige Punkte aufgezeichnet, um daraus eine Fahrt zu machen. Verwirf
-                sie und versuche es unter freiem Himmel erneut.
-              </p>
+              <p className="reason">{t("record.tooFew")}</p>
               <button type="button" className="btn btn-secondary" onClick={rec.discard}>
-                Verwerfen
+                {t("record.discard")}
               </button>
             </>
           ) : (
             <>
               <div className="sq-rec-stats" style={{ marginBottom: 4 }}>
-                <Stat label="Zeit" value={fmtDuration(rec.durationS)} />
-                <Stat label="Distanz" value={`${km} km`} />
-                <Stat label="Ø Tempo" value={`${avgKmh} km/h`} />
-                <Stat label="Punkte" value={String(rec.points.length)} />
+                <Stat label={t("record.stat.time")} value={fmtDuration(rec.durationS)} />
+                <Stat label={t("record.stat.distance")} value={`${km} km`} />
+                <Stat label={t("record.stat.avgSpeed")} value={`${avgKmh} km/h`} />
+                <Stat label={t("record.stat.points")} value={String(rec.points.length)} />
               </div>
               <label>
-                <span className="sq-label">Name (optional)</span>
+                <span className="sq-label">{t("record.nameLabel")}</span>
                 <input
                   className="sq-input"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="z. B. Feierabendrunde am Kanal"
+                  placeholder={t("record.namePlaceholder")}
                 />
               </label>
               <label
@@ -235,7 +227,7 @@ export default function Aufzeichnen() {
                   onChange={(e) => setUseOsm(e.target.checked)}
                   style={{ width: "auto" }}
                 />
-                Untergrund über OpenStreetMap erkennen (braucht Internet)
+                {t("record.osmLabel")}
               </label>
               {saveError && <p className="error">{saveError}</p>}
               <div className="sq-rec-controls">
@@ -245,7 +237,7 @@ export default function Aufzeichnen() {
                   disabled={saving}
                   onClick={() => void save()}
                 >
-                  {saving ? "Speichere…" : "Fahrt speichern"}
+                  {saving ? t("common.saving") : t("record.save")}
                 </button>
                 <button
                   type="button"
@@ -253,7 +245,7 @@ export default function Aufzeichnen() {
                   disabled={saving}
                   onClick={rec.discard}
                 >
-                  Verwerfen
+                  {t("record.discard")}
                 </button>
               </div>
             </>

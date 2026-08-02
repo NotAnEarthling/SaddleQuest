@@ -122,17 +122,9 @@ export function useRideRecorder(): Recorder {
         });
       },
       (err) => {
+        // Fehler-CODE (nicht Text): die Seite übersetzt via t(record.gps.<code>).
         const code = (err as GeolocationPositionError).code;
-        if (code === 1) {
-          setGpsError(
-            'Standort ist blockiert — darum kommt kein Popup. iPhone: Einstellungen → Safari → ' +
-              'Standort → „Fragen". Danach neu laden.',
-          );
-        } else if (code === 3) {
-          setGpsError("Standort-Suche dauert zu lange. Kurz unter freiem Himmel probieren.");
-        } else {
-          setGpsError("Standort momentan nicht ermittelbar. Sind die Ortungsdienste an?");
-        }
+        setGpsError(code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable");
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 2000 },
     );
