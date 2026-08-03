@@ -894,6 +894,7 @@ export const fr = {
     poi_not_found: "POI {{id}} introuvable.",
     no_photo: "Aucune photo pour cette découverte.",
     photo_missing: "Fichier photo manquant.",
+    implausible_speed: "Ce fichier affiche une moyenne de {{avg}} km/h — plus que possible à vélo ({{max}} km/h). Il est probablement corrompu ou ne provient pas d'une sortie à vélo.",
   },
   dashboard: {
     loading: "Chargement du miroir…",

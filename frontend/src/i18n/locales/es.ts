@@ -892,6 +892,7 @@ export const es = {
     poi_not_found: "PDI {{id}} no encontrado.",
     no_photo: "No hay foto para este descubrimiento.",
     photo_missing: "Falta el archivo de foto.",
+    implausible_speed: "Este archivo promedia {{avg}} km/h — más de lo posible en bici ({{max}} km/h). Probablemente está dañado o no es de una salida en bici.",
   },
   dashboard: {
     loading: "Cargando espejo…",

@@ -451,6 +451,16 @@ async def upload_ride(
         # 422, nicht 409: die Datei ist neu und wohlgeformt — sie ist bloß keine
         # Radfahrt (§3). Kein Zustandskonflikt, sondern falscher Inhalt.
         raise _api_error(422, "detail", str(err)) from err
+    except services.ImplausibleRideError as err:
+        # 422: unmöglich schneller Brutto-Schnitt — kaputte/fehlskalierte Datei
+        # oder ein Fahrzeug-Track. Übersetzbar über den Code + km/h-Zahlen.
+        raise _api_error(
+            422,
+            "implausible_speed",
+            str(err),
+            avg=round(err.avg_kmh),
+            max=round(err.max_kmh),
+        ) from err
     except ValueError as err:
         raise _api_error(422, "detail", str(err)) from err
     session.add(ride)

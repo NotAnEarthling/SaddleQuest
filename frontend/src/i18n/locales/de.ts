@@ -896,6 +896,7 @@ export const de = {
     poi_not_found: "POI {{id}} nicht gefunden.",
     no_photo: "Kein Foto zu dieser Entdeckung.",
     photo_missing: "Foto-Datei fehlt.",
+    implausible_speed: "Diese Datei kommt auf einen Schnitt von {{avg}} km/h — mehr, als auf dem Rad möglich ist ({{max}} km/h). Sie ist vermutlich beschädigt oder stammt nicht von einer Radfahrt.",
   },
   dashboard: {
     loading: "Lade Spiegel…",

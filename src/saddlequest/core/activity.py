@@ -38,6 +38,7 @@ from .constants import (
     CYCLING_SPORT_KEYWORDS,
     EBIKE_SPORT_PREFIXES,
     EBIKE_SPORT_SUBSTRINGS,
+    MAX_PLAUSIBLE_AVG_SPEED_MPS,
     NON_CYCLING_SPORT_KEYWORDS,
 )
 from .models import Ride, TrackPoint
@@ -111,6 +112,21 @@ def best_minute_speed_mps(points: Sequence[TrackPoint]) -> float | None:
     (§7: im Zweifel für den Fahrer).
     """
     return best_window_speed_mps(points, CYCLING_SPEED_CHECK_WINDOW_S)
+
+
+def implausible_avg_speed_mps(distance_m: float, duration_s: float) -> float | None:
+    """Der zu hohe Brutto-Schnitt [m/s], falls die Fahrt unmöglich schnell ist —
+    sonst None.
+
+    Ein Unmöglichkeits-Check wie CYCLING_MIN_BEST_MINUTE_MPS, nur nach oben: Der
+    Brutto-Schnitt (Distanz ÷ Gesamtdauer) übersteigt, was ein Mensch auf dem Rad
+    je fährt → die Datei ist kaputt/fehlskaliert oder stammt von einem Fahrzeug.
+    Ohne Dauer gibt es kein Urteil (dann wird angenommen, nicht abgewiesen, §7).
+    """
+    if duration_s <= 0:
+        return None
+    avg = distance_m / duration_s
+    return avg if avg > MAX_PLAUSIBLE_AVG_SPEED_MPS else None
 
 
 def non_cycling_reason(ride: Ride) -> str | None:

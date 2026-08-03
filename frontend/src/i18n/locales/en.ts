@@ -890,6 +890,7 @@ export const en = {
     poi_not_found: "POI {{id}} not found.",
     no_photo: "No photo for this discovery.",
     photo_missing: "Photo file missing.",
+    implausible_speed: "This file averages {{avg}} km/h — faster than is possible on a bike ({{max}} km/h). It's probably corrupted or not from a bike ride.",
   },
   dashboard: {
     loading: "Loading mirror…",

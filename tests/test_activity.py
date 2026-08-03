@@ -7,11 +7,12 @@ import pytest
 from saddlequest.core.activity import (
     SportVerdict,
     best_minute_speed_mps,
+    implausible_avg_speed_mps,
     is_ebike_sport,
     non_cycling_reason,
     sport_verdict,
 )
-from saddlequest.core.constants import CYCLING_MIN_BEST_MINUTE_MPS
+from saddlequest.core.constants import CYCLING_MIN_BEST_MINUTE_MPS, MAX_PLAUSIBLE_AVG_SPEED_MPS
 from saddlequest.core.models import Ride, TrackPoint
 
 _START = datetime(2026, 1, 1, 10, 0, 0, tzinfo=timezone.utc)
@@ -242,3 +243,37 @@ def test_geraetetempo_schlaegt_positionsdeltas():
     )
     assert best_minute_speed_mps(points) == pytest.approx(8.0)
     assert non_cycling_reason(Ride(points=points, sport=None)) is None
+
+
+# --- Plausibilitäts-Riegel: unmöglich schneller Brutto-Schnitt (§3) ------------
+
+
+def test_implausibler_schnitt_wird_erkannt():
+    # 40 km in 20 Minuten = 120 km/h Ø — kaputt/fehlskaliert oder ein Fahrzeug.
+    assert implausible_avg_speed_mps(40_000, 20 * 60) is not None
+
+
+def test_normaler_schnitt_bleibt_plausibel():
+    # 40 km in 90 Minuten ≈ 26,7 km/h — eine ganz normale Ausfahrt.
+    assert implausible_avg_speed_mps(40_000, 90 * 60) is None
+
+
+def test_kein_urteil_ohne_dauer():
+    # Ohne Dauer lässt sich nichts mitteln -> annehmen, nicht abweisen (§7).
+    assert implausible_avg_speed_mps(10_000, 0) is None
+
+
+def test_schnitt_riegel_ist_scharf_an_der_schwelle():
+    # Exakt an der Schwelle gilt noch als plausibel (strikt >-Vergleich); ein
+    # Prozent darüber fällt.
+    dist_an_grenze = MAX_PLAUSIBLE_AVG_SPEED_MPS * 600  # 10 min bei genau MAX
+    assert implausible_avg_speed_mps(dist_an_grenze, 600) is None
+    assert implausible_avg_speed_mps(dist_an_grenze * 1.01, 600) is not None
+
+
+def test_schnitt_riegel_gegen_36x_fehlskalierung():
+    # Der klassische Fehler: km/h als m/s gelesen (Faktor 3,6). Eine reale
+    # 30-km/h-Fahrt (12,5 km in 25 min) würde so zu 108 km/h Ø -> muss hängen.
+    echte_distanz_m, dauer_s = 12_500, 25 * 60
+    assert implausible_avg_speed_mps(echte_distanz_m, dauer_s) is None
+    assert implausible_avg_speed_mps(echte_distanz_m * 3.6, dauer_s) is not None

@@ -381,6 +381,19 @@ CYCLING_SPEED_CHECK_WINDOW_S = 60
 #: liefert dann None) — und ohne Urteil wird angenommen, nicht abgewiesen.
 CYCLING_MIN_BEST_MINUTE_MPS = 2.8
 
+#: Obergrenze für den BRUTTO-Schnitt einer Radfahrt [m/s] (65 km/h ≈ 18 m/s).
+#: Gegenstück zu CYCLING_MIN_BEST_MINUTE_MPS: fängt kaputte/fehlskalierte
+#: Dateien und versehentlich hochgeladene Fahrzeug-Tracks (Auto/Motorrad) ab.
+#: Bewusst der BRUTTO-Schnitt (Distanz ÷ Gesamtdauer), nicht der Netto-Schnitt:
+#: Pausen können den Brutto-Schnitt nur SENKEN, nie heben — eine echte Fahrt mit
+#: vielen Ampeln löst also keinen Fehlalarm aus. Der Anker ist der menschliche
+#: Extremwert: Der Stunden-Weltrekord liegt bei ~56,8 km/h; 65 km/h lässt gut
+#: 8 km/h Luft darüber, sodass keine reale Radfahrt je abgewiesen wird, während
+#: eine 3,6×-Fehlskalierung (30 → 108 km/h) sicher hängen bleibt. Spitzen bei
+#: Abfahrten (90–100 km/h momentan) sind KEIN Kriterium — hier zählt nur der
+#: über die ganze Fahrt gemittelte Wert. Startwert, tunebar (§21).
+MAX_PLAUSIBLE_AVG_SPEED_MPS = 65.0 / 3.6
+
 
 # --- Tempo-Kennzahlen für den Nutzer (PROJECT.md §3) ---------------------------
 

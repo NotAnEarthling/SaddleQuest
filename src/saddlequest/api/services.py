@@ -19,7 +19,7 @@ from ..adapters.calendar import CalendarError, busy_days_from_ics, fetch_ics
 from ..adapters.elevation import fetch_relief
 from ..adapters.overpass import fetch_pois, fetch_ways
 from ..adapters.weather import fetch_forecast, fetch_weather
-from ..core.activity import is_ebike_sport, non_cycling_reason
+from ..core.activity import implausible_avg_speed_mps, is_ebike_sport, non_cycling_reason
 from ..core.campaigns import (
     CAMPAIGNS,
     RECOVERY_CHAPTER_DAYS,
@@ -39,6 +39,7 @@ from ..core.constants import (
     EXPLORATION_MIN_NEW_GRAVEL_M,
     FITNESS_TIME_CONSTANT_DAYS,
     HARD_DAY_SCORE,
+    MAX_PLAUSIBLE_AVG_SPEED_MPS,
     ONBOARDING_RIDES,
     POI_DISCOVERY_RADIUS_M,
     QUEST_WINDY_DAY_MIN_MS,
@@ -229,6 +230,21 @@ class NonCyclingActivityError(Exception):
     """
 
 
+class ImplausibleRideError(Exception):
+    """Der Brutto-Schnitt ist unmöglich hoch (core/activity.py) — kaputte oder
+    fehlskalierte Datei bzw. ein Fahrzeug-Track. Wie NonCyclingActivityError ein
+    422: wohlgeformt, aber inhaltlich keine echte Radfahrt. Trägt die Zahlen für
+    eine übersetzbare Fehlermeldung (avg/max in km/h)."""
+
+    def __init__(self, avg_kmh: float, max_kmh: float) -> None:
+        self.avg_kmh = avg_kmh
+        self.max_kmh = max_kmh
+        super().__init__(
+            f"Brutto-Schnitt {avg_kmh:.0f} km/h übersteigt {max_kmh:.0f} km/h — "
+            "keine plausible Radfahrt."
+        )
+
+
 def process_upload(
     user: UserRow,
     filename: str,
@@ -275,6 +291,15 @@ def process_upload(
     reason = non_cycling_reason(ride)
     if reason is not None:
         raise NonCyclingActivityError(reason)
+
+    # Unmöglich schneller Brutto-Schnitt? Kaputte/fehlskalierte Datei oder ein
+    # versehentlich hochgeladener Fahrzeug-Track. Wie die Nicht-Rad-Prüfung VOR
+    # dem teuren OSM-Abgleich und vor jeder Nebenwirkung (explored_cells!).
+    too_fast = implausible_avg_speed_mps(
+        track_distance_m(ride.points), ride.duration.total_seconds()
+    )
+    if too_fast is not None:
+        raise ImplausibleRideError(too_fast * 3.6, MAX_PLAUSIBLE_AVG_SPEED_MPS * 3.6)
 
     # Stufe 2: dieselbe Fahrt aus anderer Quelle (Komoot-GPX vs. BSC300T-FIT) —
     # andere Bytes, gleiche Startzeit. Vor dem OSM-Abgleich prüfen: der ist auf

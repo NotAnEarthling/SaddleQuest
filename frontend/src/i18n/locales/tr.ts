@@ -892,6 +892,7 @@ export const tr = {
     poi_not_found: "{{id}} numaralı POI bulunamadı.",
     no_photo: "Bu keşif için fotoğraf yok.",
     photo_missing: "Fotoğraf dosyası eksik.",
+    implausible_speed: "Bu dosya ortalama {{avg}} km/s gösteriyor — bisikletle mümkün olandan fazla ({{max}} km/s). Muhtemelen bozuk ya da bir bisiklet sürüşünden değil.",
   },
   dashboard: {
     loading: "Ayna yükleniyor…",
