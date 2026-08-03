@@ -40,6 +40,12 @@ export const en = {
     light: "Light theme",
     dark: "Dark theme",
   },
+  units: {
+    title: "Units",
+    hint: "Metric (km, m, °C) or imperial (mi, ft, °F). Applies immediately and persists across restarts.",
+    metric: "Metric · km, °C",
+    imperial: "Imperial · mi, °F",
+  },
   settings: {
     title: "Settings",
     subtitle:
@@ -388,7 +394,7 @@ export const en = {
     defaultName: "Ride",
     terrainHilly: "hilly",
     terrainFlat: "flat",
-    terrain: "⛰ Terrain: {{terrain}} · {{mpk}} m/km",
+    terrain: "⛰ Terrain: {{terrain}} · {{mpk}}",
     effortScore: "Effort score",
     distance: "Distance",
     ascent: "Climbing",
@@ -606,7 +612,7 @@ export const en = {
     already: "You'd already discovered this place.",
     discovered: "🎉 Discovered: {{name}}!",
     unknownPlace: "Unknown place",
-    tooFar: "Still {{m}} m away — get closer and try again.",
+    tooFar: "Still {{m}} away — get closer and try again.",
     tooInaccurate: "Your GPS is too inaccurate right now. Wait briefly under open sky and try again.",
     discoverDenied:
       "Location blocked — no popup possible. iPhone: Settings → Safari → Location → “Ask”, then reload the page.",
@@ -665,9 +671,9 @@ export const en = {
     metricEle: "Elevation",
     metricPower: "Watts",
     metricHr: "Heart rate",
-    coachSpeed: "On average you were going {{avg}} km/h",
-    coachSpeedPeak: ", peaking at {{peak}} km/h",
-    coachAscent: "You climbed around {{m}} metres — every one counts towards your terrain.",
+    coachSpeed: "On average you were going {{avg}}",
+    coachSpeedPeak: ", peaking at {{peak}}",
+    coachAscent: "You climbed around {{climb}} — every one counts towards your terrain.",
     coachFlat: "The route was flat — no significant climbing.",
     coachPowerMeasured: "Your power meter measured {{w}} W on average.",
     coachPowerEstimated:
@@ -899,9 +905,9 @@ export const en = {
     ageGraded: "(age-graded)",
     noThreshold: "No threshold yet — that needs a ride of at least 20 minutes at a stretch.",
     terrainHilly:
-      "Your terrain: hilly — on average {{mpk}} metres of climbing per km over {{count}} {{rides}}. The boss calls you to the climb.",
+      "Your terrain: hilly — on average {{mpk}} over {{count}} {{rides}}. The boss calls you to the climb.",
     terrainFlat:
-      "Your terrain: flat — on average {{mpk}} metres of climbing per km over {{count}} {{rides}}. The boss sends you onto the long straight, not up a mountain that isn't here.",
+      "Your terrain: flat — on average {{mpk}} over {{count}} {{rides}}. The boss sends you onto the long straight, not up a mountain that isn't here.",
     terrainUnknown:
       "Your terrain is still unknown — as soon as a ride with elevation data arrives, Saddlequest tells flat from hilly and tunes the hard boss to it.",
     toQuests: "To the quests",

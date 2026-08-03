@@ -40,6 +40,12 @@ export const fr = {
     light: "Thème clair",
     dark: "Thème sombre",
   },
+  units: {
+    title: "Unités",
+    hint: "Métrique (km, m, °C) ou impérial (mi, ft, °F). S'applique aussitôt et persiste après redémarrage.",
+    metric: "Métrique · km, °C",
+    imperial: "Impérial · mi, °F",
+  },
   settings: {
     title: "Paramètres",
     subtitle:
@@ -392,7 +398,7 @@ export const fr = {
     defaultName: "Sortie",
     terrainHilly: "vallonné",
     terrainFlat: "plat",
-    terrain: "⛰ Terrain : {{terrain}} · {{mpk}} m/km",
+    terrain: "⛰ Terrain : {{terrain}} · {{mpk}}",
     effortScore: "Score d'effort",
     distance: "Distance",
     ascent: "Dénivelé positif",
@@ -610,7 +616,7 @@ export const fr = {
     already: "Tu avais déjà découvert ce lieu.",
     discovered: "🎉 Découvert : {{name}} !",
     unknownPlace: "Lieu inconnu",
-    tooFar: "Encore à {{m}} m — rapproche-toi et réessaie.",
+    tooFar: "Encore à {{m}} — rapproche-toi et réessaie.",
     tooInaccurate: "Ton GPS est trop imprécis pour l'instant. Attends un instant à ciel ouvert et réessaie.",
     discoverDenied:
       "Position bloquée — aucune fenêtre possible. iPhone : Réglages → Safari → Position → « Demander », puis recharge la page.",
@@ -669,9 +675,9 @@ export const fr = {
     metricEle: "Altitude",
     metricPower: "Watts",
     metricHr: "Pouls",
-    coachSpeed: "En moyenne tu roulais à {{avg}} km/h",
-    coachSpeedPeak: ", avec une pointe à {{peak}} km/h",
-    coachAscent: "Tu as grimpé environ {{m}} mètres — chacun compte pour ton terrain.",
+    coachSpeed: "En moyenne tu roulais à {{avg}}",
+    coachSpeedPeak: ", avec une pointe à {{peak}}",
+    coachAscent: "Tu as grimpé environ {{climb}} — chacun compte pour ton terrain.",
     coachFlat: "L'itinéraire était plat — pas de dénivelé notable.",
     coachPowerMeasured: "Ton capteur de puissance a mesuré {{w}} W en moyenne.",
     coachPowerEstimated:
@@ -904,9 +910,9 @@ export const fr = {
     noThreshold:
       "Pas encore de seuil — il faut pour cela une sortie d'au moins 20 minutes d'affilée.",
     terrainHilly:
-      "Ton terrain : vallonné — en moyenne {{mpk}} mètres de dénivelé par km sur {{count}} {{rides}}. Le boss t'appelle en montée.",
+      "Ton terrain : vallonné — en moyenne {{mpk}} sur {{count}} {{rides}}. Le boss t'appelle en montée.",
     terrainFlat:
-      "Ton terrain : plat — en moyenne {{mpk}} mètres de dénivelé par km sur {{count}} {{rides}}. Le boss t'envoie sur la longue ligne droite, pas sur une montagne qui n'existe pas ici.",
+      "Ton terrain : plat — en moyenne {{mpk}} sur {{count}} {{rides}}. Le boss t'envoie sur la longue ligne droite, pas sur une montagne qui n'existe pas ici.",
     terrainUnknown:
       "Ton terrain est encore inconnu — dès qu'une sortie avec données d'altitude arrive, Saddlequest distingue plat et vallonné et adapte le boss difficile.",
     toQuests: "Vers les quêtes",

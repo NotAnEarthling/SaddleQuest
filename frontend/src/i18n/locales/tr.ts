@@ -40,6 +40,12 @@ export const tr = {
     light: "Açık tema",
     dark: "Koyu tema",
   },
+  units: {
+    title: "Birimler",
+    hint: "Metrik (km, m, °C) veya emperyal (mi, ft, °F). Hemen uygulanır ve yeniden başlatmada korunur.",
+    metric: "Metrik · km, °C",
+    imperial: "Emperyal · mi, °F",
+  },
   settings: {
     title: "Ayarlar",
     subtitle:
@@ -390,7 +396,7 @@ export const tr = {
     defaultName: "Sürüş",
     terrainHilly: "engebeli",
     terrainFlat: "düz",
-    terrain: "⛰ Arazi: {{terrain}} · {{mpk}} m/km",
+    terrain: "⛰ Arazi: {{terrain}} · {{mpk}}",
     effortScore: "Efor puanı",
     distance: "Mesafe",
     ascent: "Tırmanış",
@@ -608,7 +614,7 @@ export const tr = {
     already: "Bu yeri zaten keşfetmiştin.",
     discovered: "🎉 Keşfedildi: {{name}}!",
     unknownPlace: "Bilinmeyen yer",
-    tooFar: "Hâlâ {{m}} m uzakta — yaklaş ve tekrar dene.",
+    tooFar: "Hâlâ {{m}} uzakta — yaklaş ve tekrar dene.",
     tooInaccurate: "GPS'in şu anda çok isabetsiz. Açık gökyüzü altında kısaca bekle ve tekrar dene.",
     discoverDenied:
       "Konum engelli — açılır pencere mümkün değil. iPhone: Ayarlar → Safari → Konum → «Sor», sonra sayfayı yeniden yükle.",
@@ -667,9 +673,9 @@ export const tr = {
     metricEle: "Yükseklik",
     metricPower: "Vat",
     metricHr: "Nabız",
-    coachSpeed: "Ortalama {{avg}} km/s gidiyordun",
-    coachSpeedPeak: ", zirvede {{peak}} km/s",
-    coachAscent: "Yaklaşık {{m}} metre tırmandın — her biri arazin için sayılır.",
+    coachSpeed: "Ortalama {{avg}} gidiyordun",
+    coachSpeedPeak: ", zirvede {{peak}}",
+    coachAscent: "Yaklaşık {{climb}} tırmandın — her biri arazin için sayılır.",
     coachFlat: "Rota düzdü — kayda değer tırmanış yok.",
     coachPowerMeasured: "Güçölçerin ortalama {{w}} W ölçtü.",
     coachPowerEstimated:
@@ -901,9 +907,9 @@ export const tr = {
     ageGraded: "(age-graded)",
     noThreshold: "Henüz eşik yok — bunun için art arda en az 20 dakikalık bir sürüş gerekir.",
     terrainHilly:
-      "Arazin: engebeli — {{count}} {{rides}} boyunca km başına ortalama {{mpk}} metre tırmanış. Boss seni yokuşa çağırıyor.",
+      "Arazin: engebeli — {{count}} {{rides}} boyunca ortalama {{mpk}}. Boss seni yokuşa çağırıyor.",
     terrainFlat:
-      "Arazin: düz — {{count}} {{rides}} boyunca km başına ortalama {{mpk}} metre tırmanış. Boss seni burada olmayan bir dağa değil, uzun düzlüğe yollar.",
+      "Arazin: düz — {{count}} {{rides}} boyunca ortalama {{mpk}}. Boss seni burada olmayan bir dağa değil, uzun düzlüğe yollar.",
     terrainUnknown:
       "Arazin henüz bilinmiyor — yükseklik verisi olan bir sürüş gelir gelmez, Saddlequest düzü engebeliden ayırır ve sert boss'u buna göre ayarlar.",
     toQuests: "Görevlere",

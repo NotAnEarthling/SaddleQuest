@@ -9,10 +9,12 @@
 
 import { Link } from "react-router-dom";
 import { localeTag, useI18n, type TFunc } from "../i18n";
+import { useUnits } from "../units";
 import type { Ride } from "../types";
 
 export default function RideRow({ ride }: { ride: Ride }) {
   const { t, lang } = useI18n();
+  const u = useUnits();
   return (
     <Link className="sq-ride" to={`/rides/${ride.id}`}>
       <div>
@@ -24,8 +26,8 @@ export default function RideRow({ ride }: { ride: Ride }) {
           {wann(ride.start_time, t, lang)} · {ride.source_format.toUpperCase()}
         </div>
       </div>
-      <span className="zahl">{(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km</span>
-      <span className="zahl">{ride.ascent_m !== null ? `${Math.round(ride.ascent_m)} m` : "—"}</span>
+      <span className="zahl">{u.distance(ride.distance_m)}</span>
+      <span className="zahl">{ride.ascent_m !== null ? u.elevation(ride.ascent_m) : "—"}</span>
       <span className="zahl" style={{ color: "var(--color-accent)" }}>
         {ride.effort_score !== null ? Math.round(ride.effort_score) : "—"}
       </span>

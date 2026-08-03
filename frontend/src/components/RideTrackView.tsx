@@ -18,6 +18,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import * as api from "../api";
 import { useT, type TFunc } from "../i18n";
+import { useUnits, type UnitsValue } from "../units";
 import { metricColor, routeScaleStops } from "../theme";
 import type { Ride, Track } from "../types";
 
@@ -45,11 +46,24 @@ function channel(track: Track, key: MetricKey): (number | null)[] | null {
   return track[key];
 }
 
+// Tempo und Höhe folgen der gewählten Einheit; Watt/Puls bleiben, wie sie sind.
+function metricToDisplay(m: MetricDef, u: UnitsValue, v: number): number {
+  if (m.key === "speed") return u.speedValue(v);
+  if (m.key === "ele") return u.elevationValue(v);
+  return m.toDisplay(v);
+}
+
+function metricUnit(m: MetricDef, u: UnitsValue): string {
+  if (m.key === "speed") return u.speedUnit;
+  if (m.key === "ele") return u.elevationUnit;
+  return m.unit;
+}
+
 /** Anzeigewerte eines Kanals; fehlende Punkte bleiben null. */
-function displayValues(track: Track, m: MetricDef): (number | null)[] | null {
+function displayValues(track: Track, m: MetricDef, u: UnitsValue): (number | null)[] | null {
   const raw = channel(track, m.key);
   if (!raw) return null;
-  return raw.map((v) => (v === null ? null : m.toDisplay(v)));
+  return raw.map((v) => (v === null ? null : metricToDisplay(m, u, v)));
 }
 
 function extent(values: (number | null)[]): [number, number] | null {
@@ -106,7 +120,7 @@ const CW = 320;
 const CH = 80;
 const CPAD_B = 10;
 
-function TrackChart({ values, m }: { values: (number | null)[]; m: MetricDef }) {
+function TrackChart({ values, m, unit }: { values: (number | null)[]; m: MetricDef; unit: string }) {
   const t = useT();
   const ext = extent(values);
   if (!ext) return null;
@@ -137,7 +151,7 @@ function TrackChart({ values, m }: { values: (number | null)[]; m: MetricDef }) 
           <i style={{ background: m.color }} /> {t(m.labelKey)}
         </span>
         <span className="chart-max">
-          {Math.round(min)}–{Math.round(max)} {m.unit}
+          {Math.round(min)}–{Math.round(max)} {unit}
         </span>
       </div>
       <svg viewBox={`0 0 ${CW} ${CH}`} className="chart" role="img" aria-label={t(m.labelKey)}>
@@ -154,6 +168,7 @@ function TrackChart({ values, m }: { values: (number | null)[]; m: MetricDef }) 
 
 function RouteMap({ track, metric }: { track: Track; metric: MetricDef }) {
   const t = useT();
+  const u = useUnits();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const routeRef = useRef<L.LayerGroup | null>(null);
@@ -188,7 +203,7 @@ function RouteMap({ track, metric }: { track: Track; metric: MetricDef }) {
     if (!layer || latlngs.length < 2) return;
     layer.clearLayers();
 
-    const values = displayValues(track, metric);
+    const values = displayValues(track, metric, u);
     const ext = values ? extent(values) : null;
 
     for (let i = 1; i < latlngs.length; i++) {
@@ -207,28 +222,28 @@ function RouteMap({ track, metric }: { track: Track; metric: MetricDef }) {
     L.circleMarker(latlngs[latlngs.length - 1], { radius: 5, color: "#e03131", fillOpacity: 1 })
       .bindTooltip(t("rideTrack.finish"))
       .addTo(layer);
-  }, [track, metric, latlngs, t]);
+  }, [track, metric, latlngs, t, u]);
 
   return <div className="ride-map" ref={boxRef} />;
 }
 
 // --- Coaching-Text (aus den Kennzahlen abgeleitet, §3 ehrlich) ------------------
 
-function coachingText(track: Track, ride: Ride, t: TFunc): string {
+function coachingText(track: Track, ride: Ride, t: TFunc, u: UnitsValue): string {
   const teile: string[] = [];
   const avgSpeed = mean(track.speed);
   if (avgSpeed !== null) {
     const speedExt = extent(track.speed);
     const peak = speedExt
-      ? t("rideTrack.coachSpeedPeak", { peak: (speedExt[1] * 3.6).toFixed(0) })
+      ? t("rideTrack.coachSpeedPeak", { peak: u.speed(speedExt[1]) })
       : "";
-    teile.push(t("rideTrack.coachSpeed", { avg: (avgSpeed * 3.6).toFixed(1) }) + peak + ".");
+    teile.push(t("rideTrack.coachSpeed", { avg: u.speed(avgSpeed) }) + peak + ".");
   }
   const ascent = totalAscent(track.ele);
   if (ascent !== null) {
     teile.push(
       ascent > 0
-        ? t("rideTrack.coachAscent", { m: ascent })
+        ? t("rideTrack.coachAscent", { climb: u.elevation(ascent) })
         : t("rideTrack.coachFlat"),
     );
   }
@@ -249,6 +264,7 @@ function coachingText(track: Track, ride: Ride, t: TFunc): string {
 
 export default function RideTrackView({ ride }: { ride: Ride }) {
   const t = useT();
+  const u = useUnits();
   const [track, setTrack] = useState<Track | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [metric, setMetric] = useState<MetricKey>("speed");
@@ -322,16 +338,16 @@ export default function RideTrackView({ ride }: { ride: Ride }) {
         <span>{t("rideTrack.less")}</span>
         <i className="map-scale" />
         <span>
-          {t("rideTrack.more")} {aktiveMetrik.unit}
+          {t("rideTrack.more")} {metricUnit(aktiveMetrik, u)}
         </span>
       </div>
 
-      <p className="reason">{coachingText(track, ride, t)}</p>
+      <p className="reason">{coachingText(track, ride, t, u)}</p>
 
       <div className="track-charts">
         {verfuegbar.map((m) => {
-          const vals = displayValues(track, m);
-          return vals ? <TrackChart key={m.key} values={vals} m={m} /> : null;
+          const vals = displayValues(track, m, u);
+          return vals ? <TrackChart key={m.key} values={vals} m={m} unit={metricUnit(m, u)} /> : null;
         })}
       </div>
     </section>

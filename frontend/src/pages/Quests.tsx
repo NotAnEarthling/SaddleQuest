@@ -21,12 +21,14 @@ import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/Ra
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { useDash } from "../hooks/useDash";
 import { useT, type TFunc } from "../i18n";
+import { useUnits } from "../units";
 import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
 import type { DailyQuest, ForecastDay, Quests as QuestsData } from "../types";
 
 export default function Quests() {
   const { quests: dashQuests, status } = useDash();
   const t = useT();
+  const u = useUnits();
   // Aktueller Standort: automatisch beim Laden (gecacht + GPS), damit Vorhersage
   // UND Quests immer am Ort hängen, an dem man gerade ist — nicht am Zuhause.
   const { coords, locating, denied, refresh } = useCurrentLocation();
@@ -242,7 +244,7 @@ export default function Quests() {
                 <>
                   {" · "}
                   {t("quests.explore.lastly")}{" "}
-                  <b>{Math.round(quests.exploration.last_new_gravel_m)} m</b>{" "}
+                  <b>{u.elevation(quests.exploration.last_new_gravel_m)}</b>{" "}
                   {t("quests.explore.newTerrain")}
                 </>
               )}

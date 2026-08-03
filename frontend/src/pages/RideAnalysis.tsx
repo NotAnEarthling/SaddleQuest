@@ -20,10 +20,12 @@ import RideTrackView from "../components/RideTrackView";
 import SkillTree from "../components/SkillTree";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, type TFunc } from "../i18n";
+import { useUnits } from "../units";
 import type { Ride } from "../types";
 
 export default function RideAnalysis() {
   const { t, lang } = useI18n();
+  const u = useUnits();
   const { rides, refresh } = useDash();
   const navigate = useNavigate();
   const { id } = useParams();
@@ -52,9 +54,10 @@ export default function RideAnalysis() {
     );
   }
 
-  const netto =
+  // Netto-Schnitt als Rohwert in m/s — die Anzeige-Einheit macht u.speed().
+  const nettoMps =
     ride.moving_time_s && ride.moving_time_s > 0
-      ? (ride.distance_m / ride.moving_time_s) * 3.6
+      ? ride.distance_m / ride.moving_time_s
       : null;
   const hmProKm =
     ride.ascent_m !== null && ride.distance_m > 1000
@@ -88,15 +91,14 @@ export default function RideAnalysis() {
               dateStyle: "medium",
               timeStyle: "short",
             })}{" "}
-            · {(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km ·{" "}
-            {dauer(ride.duration_s, t)}
+            · {u.distance(ride.distance_m)} · {dauer(ride.duration_s, t)}
           </div>
         </div>
         {hmProKm !== null && (
           <span className="sq-terrain">
             {t("rideAnalysis.terrain", {
               terrain: hmProKm >= 10 ? t("rideAnalysis.terrainHilly") : t("rideAnalysis.terrainFlat"),
-              mpk: Math.round(hmProKm),
+              mpk: u.climbPerDistance(hmProKm),
             })}
           </span>
         )}
@@ -130,12 +132,12 @@ export default function RideAnalysis() {
         </div>
 
         <div className="sq-metrics">
-          <Kennzahl label={t("rideAnalysis.distance")} wert={`${(ride.distance_m / 1000).toFixed(1).replace(".", ",")} km`} />
-          <Kennzahl label={t("rideAnalysis.ascent")} wert={ride.ascent_m !== null ? `${Math.round(ride.ascent_m)} m` : "—"} />
+          <Kennzahl label={t("rideAnalysis.distance")} wert={u.distance(ride.distance_m)} />
+          <Kennzahl label={t("rideAnalysis.ascent")} wert={ride.ascent_m !== null ? u.elevation(ride.ascent_m) : "—"} />
           <Kennzahl label={t("rideAnalysis.durationGross")} wert={dauer(ride.duration_s, t)} />
           <Kennzahl
             label={t("rideAnalysis.netAvg")}
-            wert={netto !== null ? `${netto.toFixed(1).replace(".", ",")} km/h` : "—"}
+            wert={nettoMps !== null ? u.speed(nettoMps) : "—"}
           />
           <Kennzahl
             label={t("rideAnalysis.best20")}
@@ -153,15 +155,11 @@ export default function RideAnalysis() {
           />
           <Kennzahl
             label={t("rideAnalysis.topSpeed")}
-            wert={
-              ride.top_speed_mps !== null
-                ? `${(ride.top_speed_mps * 3.6).toFixed(1).replace(".", ",")} km/h`
-                : "—"
-            }
+            wert={ride.top_speed_mps !== null ? u.speed(ride.top_speed_mps) : "—"}
           />
           <Kennzahl
             label={t("rideAnalysis.newland")}
-            wert={ride.new_gravel_m ? `🧭 ${Math.round(ride.new_gravel_m)} m` : "—"}
+            wert={ride.new_gravel_m ? `🧭 ${u.elevation(ride.new_gravel_m)}` : "—"}
             akzent={Boolean(ride.new_gravel_m)}
           />
         </div>

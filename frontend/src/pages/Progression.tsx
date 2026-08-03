@@ -17,10 +17,12 @@ import RankLadder from "../components/RankLadder";
 import { useDash } from "../hooks/useDash";
 import { skillTrees } from "../labels";
 import { useT } from "../i18n";
+import { useUnits } from "../units";
 
 export default function Progression() {
   const { rides, status } = useDash();
   const tf = useT();
+  const u = useUnits();
   const SKILL_TREES = skillTrees(tf);
 
   if (rides.length === 0) {
@@ -56,11 +58,7 @@ export default function Progression() {
           />
           <Kachel
             label={tf("progression.tiles.wkg")}
-            wert={
-              status.wkg_age_graded !== null
-                ? status.wkg_age_graded.toFixed(2).replace(".", ",")
-                : "—"
-            }
+            wert={status.wkg_age_graded !== null ? u.num(status.wkg_age_graded, 2) : "—"}
           />
           <Kachel
             label={tf("progression.tiles.totalRides")}

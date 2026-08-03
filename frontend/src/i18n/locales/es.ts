@@ -40,6 +40,12 @@ export const es = {
     light: "Tema claro",
     dark: "Tema oscuro",
   },
+  units: {
+    title: "Unidades",
+    hint: "Métrico (km, m, °C) o imperial (mi, ft, °F). Se aplica al instante y se mantiene tras reiniciar.",
+    metric: "Métrico · km, °C",
+    imperial: "Imperial · mi, °F",
+  },
   settings: {
     title: "Ajustes",
     subtitle:
@@ -390,7 +396,7 @@ export const es = {
     defaultName: "Salida",
     terrainHilly: "montañoso",
     terrainFlat: "llano",
-    terrain: "⛰ Terreno: {{terrain}} · {{mpk}} m/km",
+    terrain: "⛰ Terreno: {{terrain}} · {{mpk}}",
     effortScore: "Puntuación de esfuerzo",
     distance: "Distancia",
     ascent: "Desnivel positivo",
@@ -608,7 +614,7 @@ export const es = {
     already: "Ya habías descubierto este lugar.",
     discovered: "🎉 Descubierto: {{name}}!",
     unknownPlace: "Lugar desconocido",
-    tooFar: "Aún a {{m}} m — acércate e inténtalo de nuevo.",
+    tooFar: "Aún a {{m}} — acércate e inténtalo de nuevo.",
     tooInaccurate: "Tu GPS es demasiado impreciso ahora mismo. Espera un momento a cielo abierto e inténtalo de nuevo.",
     discoverDenied:
       "Ubicación bloqueada — no es posible ningún aviso. iPhone: Ajustes → Safari → Ubicación → «Preguntar», luego recarga la página.",
@@ -667,9 +673,9 @@ export const es = {
     metricEle: "Altitud",
     metricPower: "Vatios",
     metricHr: "Pulso",
-    coachSpeed: "De media ibas a {{avg}} km/h",
-    coachSpeedPeak: ", con un pico de {{peak}} km/h",
-    coachAscent: "Subiste unos {{m}} metros — cada uno cuenta para tu terreno.",
+    coachSpeed: "De media ibas a {{avg}}",
+    coachSpeedPeak: ", con un pico de {{peak}}",
+    coachAscent: "Subiste unos {{climb}} — cada uno cuenta para tu terreno.",
     coachFlat: "La ruta fue llana — sin desnivel destacable.",
     coachPowerMeasured: "Tu potenciómetro midió {{w}} W de media.",
     coachPowerEstimated:
@@ -902,9 +908,9 @@ export const es = {
     noThreshold:
       "Aún sin umbral — para eso hace falta una salida de al menos 20 minutos seguidos.",
     terrainHilly:
-      "Tu terreno: montañoso — de media {{mpk}} metros de desnivel por km en {{count}} {{rides}}. El jefe te llama a la subida.",
+      "Tu terreno: montañoso — de media {{mpk}} en {{count}} {{rides}}. El jefe te llama a la subida.",
     terrainFlat:
-      "Tu terreno: llano — de media {{mpk}} metros de desnivel por km en {{count}} {{rides}}. El jefe te manda a la recta larga, no a una montaña que aquí no existe.",
+      "Tu terreno: llano — de media {{mpk}} en {{count}} {{rides}}. El jefe te manda a la recta larga, no a una montaña que aquí no existe.",
     terrainUnknown:
       "Tu terreno aún es desconocido — en cuanto llegue una salida con datos de altitud, Saddlequest distingue llano de montañoso y adapta el jefe duro.",
     toQuests: "A las misiones",

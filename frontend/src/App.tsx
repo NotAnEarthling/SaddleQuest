@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
 import { I18nProvider } from "./i18n";
+import { UnitsProvider } from "./units";
 import Abzeichen from "./pages/Abzeichen";
 import Aufzeichnen from "./pages/Aufzeichnen";
 import Dashboard from "./pages/Dashboard";
@@ -37,6 +38,7 @@ import Rides from "./pages/Rides";
 export default function App() {
   return (
     <I18nProvider>
+      <UnitsProvider>
       <ThemeProvider>
         <AuthProvider>
         <BrowserRouter>
@@ -75,6 +77,7 @@ export default function App() {
         </BrowserRouter>
         </AuthProvider>
       </ThemeProvider>
+      </UnitsProvider>
     </I18nProvider>
   );
 }

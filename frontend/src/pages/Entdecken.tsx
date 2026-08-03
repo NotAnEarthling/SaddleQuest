@@ -30,6 +30,7 @@ import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import * as api from "../api";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import { useT } from "../i18n";
+import { useUnits } from "../units";
 import type { Poi } from "../types";
 
 // Unterhalb dieser Zoomstufe wird nicht nachgeladen: zu weit raus wären es zu
@@ -131,6 +132,7 @@ type Flash = { kind: "ok" | "info" | "error"; text: string };
 
 export default function Entdecken() {
   const t = useT();
+  const u = useUnits();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const poiLayerRef = useRef<L.MarkerClusterGroup | null>(null);
@@ -345,7 +347,7 @@ export default function Entdecken() {
       } else if (result.reason === "too_far") {
         setFlash({
           kind: "info",
-          text: t("discover.tooFar", { m: Math.round(result.distance_m) }),
+          text: t("discover.tooFar", { m: u.elevation(result.distance_m) }),
         });
       } else {
         setFlash({

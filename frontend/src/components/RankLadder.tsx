@@ -16,10 +16,12 @@
 
 import { stufenNamen, STUFEN_REIHE, ROEMISCH } from "../labels";
 import { useT } from "../i18n";
+import { useUnits } from "../units";
 import type { Status } from "../types";
 
 export default function RankLadder({ status }: { status: Status }) {
   const t = useT();
+  const u = useUnits();
   const STUFEN_NAMEN = stufenNamen(t);
   const aktuellerIndex = status.form_stufe
     ? STUFEN_REIHE.indexOf(status.form_stufe as (typeof STUFEN_REIHE)[number])
@@ -75,7 +77,7 @@ export default function RankLadder({ status }: { status: Status }) {
                 {zustand === "now"
                   ? status.wkg_age_graded !== null
                     ? t("rankLadder.youWkg", {
-                        wkg: status.wkg_age_graded.toFixed(2).replace(".", ","),
+                        wkg: u.num(status.wkg_age_graded, 2),
                       })
                     : t("rankLadder.you")
                   : zustand === "done"

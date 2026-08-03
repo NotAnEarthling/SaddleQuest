@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "../api";
 import { localeTag, useI18n, useT, type TFunc } from "../i18n";
+import { useUnits } from "../units";
 import { skillColor } from "../theme";
 import type { History, HistoryPoint, HistorySpan } from "../types";
 
@@ -191,6 +192,7 @@ function Karte({
 
 export default function ProgressCharts() {
   const { t, lang } = useI18n();
+  const u = useUnits();
   const [span, setSpan] = useState<HistorySpan>("months");
   const [history, setHistory] = useState<History | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -266,9 +268,9 @@ export default function ProgressCharts() {
           >
             <BarChart
               labels={labels}
-              einheit="km"
+              einheit={u.distanceUnit}
               color="#7cc4ff"
-              values={punkte.map((p) => p.distance_m / 1000)}
+              values={punkte.map((p) => u.distanceValue(p.distance_m))}
             />
           </Karte>
 
@@ -306,16 +308,16 @@ export default function ProgressCharts() {
           >
             <LineChart
               labels={labels}
-              einheit="km/h"
+              einheit={u.speedUnit}
               leerHinweis={t("progressCharts.speedEmpty")}
-              max={Math.max(...punkte.map((p) => (p.top_speed_mps ?? 0) * 3.6), 1)}
+              max={Math.max(...punkte.map((p) => u.speedValue(p.top_speed_mps ?? 0)), 1)}
               serien={[
                 {
                   key: "top",
                   label: t("progressCharts.peak"),
                   color: "#ff8787",
                   values: punkte.map((p) =>
-                    p.top_speed_mps === null ? null : p.top_speed_mps * 3.6,
+                    p.top_speed_mps === null ? null : u.speedValue(p.top_speed_mps),
                   ),
                 },
                 {
@@ -323,7 +325,7 @@ export default function ProgressCharts() {
                   label: t("progressCharts.avg"),
                   color: "#7cc4ff",
                   values: punkte.map((p) =>
-                    p.avg_speed_mps === null ? null : p.avg_speed_mps * 3.6,
+                    p.avg_speed_mps === null ? null : u.speedValue(p.avg_speed_mps),
                   ),
                 },
               ]}

@@ -16,6 +16,7 @@ import * as api from "../api";
 import { useRideRecorder } from "../hooks/useRideRecorder";
 import { useDash } from "../hooks/useDash";
 import { useT } from "../i18n";
+import { useUnits } from "../units";
 import { gpxFile } from "../lib/recording";
 
 function fmtDuration(totalS: number): string {
@@ -31,6 +32,7 @@ export default function Aufzeichnen() {
   const { refresh } = useDash();
   const navigate = useNavigate();
   const t = useT();
+  const u = useUnits();
 
   const [name, setName] = useState("");
   const [useOsm, setUseOsm] = useState(true);
@@ -107,9 +109,10 @@ export default function Aufzeichnen() {
     }
   }
 
-  const km = (rec.distanceM / 1000).toFixed(2);
-  const avgKmh =
-    rec.durationS > 0 ? ((rec.distanceM / rec.durationS) * 3.6).toFixed(1) : "0.0";
+  // Live-Anzeige: Distanz mit 2 Nachkommastellen (feiner als die Listen), Tempo
+  // und GPS-Genauigkeit über die gewählte Einheit.
+  const distStr = `${u.num(u.distanceValue(rec.distanceM), 2)} ${u.distanceUnit}`;
+  const avgStr = u.speed(rec.durationS > 0 ? rec.distanceM / rec.durationS : 0);
 
   return (
     <>
@@ -144,11 +147,11 @@ export default function Aufzeichnen() {
         <>
           <div className="sq-rec-stats">
             <Stat label={t("record.stat.time")} value={fmtDuration(rec.durationS)} />
-            <Stat label={t("record.stat.distance")} value={`${km} km`} />
-            <Stat label={t("record.stat.avgSpeed")} value={`${avgKmh} km/h`} />
+            <Stat label={t("record.stat.distance")} value={distStr} />
+            <Stat label={t("record.stat.avgSpeed")} value={avgStr} />
             <Stat
               label="GPS"
-              value={rec.lastAccuracyM !== null ? `±${Math.round(rec.lastAccuracyM)} m` : "…"}
+              value={rec.lastAccuracyM !== null ? `±${u.elevation(rec.lastAccuracyM)}` : "…"}
             />
           </div>
 
@@ -199,8 +202,8 @@ export default function Aufzeichnen() {
             <>
               <div className="sq-rec-stats" style={{ marginBottom: 4 }}>
                 <Stat label={t("record.stat.time")} value={fmtDuration(rec.durationS)} />
-                <Stat label={t("record.stat.distance")} value={`${km} km`} />
-                <Stat label={t("record.stat.avgSpeed")} value={`${avgKmh} km/h`} />
+                <Stat label={t("record.stat.distance")} value={distStr} />
+                <Stat label={t("record.stat.avgSpeed")} value={avgStr} />
                 <Stat label={t("record.stat.points")} value={String(rec.points.length)} />
               </div>
               <label>

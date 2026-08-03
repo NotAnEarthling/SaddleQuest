@@ -8,6 +8,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import * as api from "../api";
 import LanguageSwitcher from "../components/LanguageSwitcher";
+import UnitsSwitcher from "../components/UnitsSwitcher";
 import ThemeToggle from "../components/ThemeToggle";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
@@ -37,6 +38,7 @@ export default function Einstellungen() {
       </div>
 
       <SpracheKarte />
+      <EinheitenKarte />
       <AusruestungKarte onSaved={refresh} onReload={reload} />
       <VerfuegbarkeitKarte />
       <KalenderKarte />
@@ -57,6 +59,19 @@ function SpracheKarte() {
       <h2>🌍 {t("language.title")}</h2>
       <p className="reason">{t("language.hint")}</p>
       <LanguageSwitcher />
+    </section>
+  );
+}
+
+// --- Einheiten: metrisch/imperial wählen ----------------------------------------
+
+function EinheitenKarte() {
+  const t = useT();
+  return (
+    <section className="card sq-settings">
+      <h2>📏 {t("units.title")}</h2>
+      <p className="reason">{t("units.hint")}</p>
+      <UnitsSwitcher />
     </section>
   );
 }

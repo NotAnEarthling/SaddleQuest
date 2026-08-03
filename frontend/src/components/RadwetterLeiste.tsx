@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import * as api from "../api";
 import { useT, type TFunc } from "../i18n";
+import { useUnits, type UnitsValue } from "../units";
 import type { ForecastDay } from "../types";
 
 //: Emoji je Fahrbarkeits-Ampel; das Label kommt übersetzt aus t().
@@ -43,9 +44,9 @@ export function isAvailable(iso: string, availability?: boolean[]): boolean {
   return availability[availabilityIndex(iso)];
 }
 
-function subLine(day: ForecastDay): string {
+function subLine(day: ForecastDay, u: UnitsValue): string {
   if (day.precip_mm !== null && day.precip_mm >= 0.5) return `${Math.round(day.precip_mm)} mm`;
-  if (day.wind_max_ms !== null) return `${Math.round(day.wind_max_ms * 3.6)} km/h`;
+  if (day.wind_max_ms !== null) return u.speed(day.wind_max_ms);
   return "";
 }
 
@@ -60,6 +61,7 @@ export default function RadwetterLeiste({
   availability?: boolean[];
 } = {}) {
   const t = useT();
+  const u = useUnits();
   const [fetched, setFetched] = useState<ForecastDay[] | null>(daysProp ?? null);
 
   useEffect(() => {
@@ -106,10 +108,10 @@ export default function RadwetterLeiste({
               <div className="sq-radwetter-wd">{dayLabel(t, day.date, index)}</div>
               <div style={{ fontSize: 20, margin: "2px 0" }}>{r.emoji}</div>
               <div className="sq-radwetter-temp">
-                {day.temp_max_c !== null ? `${Math.round(day.temp_max_c)}°` : "–"}
+                {day.temp_max_c !== null ? `${u.num(u.temperatureValue(day.temp_max_c), 0)}°` : "–"}
               </div>
               <div className="sq-radwetter-sub">
-                {day.calendar_busy ? `📅 ${t("weather.appointment")}` : subLine(day)}
+                {day.calendar_busy ? `📅 ${t("weather.appointment")}` : subLine(day, u)}
               </div>
               {best && <div className="sq-radwetter-star">★</div>}
             </div>

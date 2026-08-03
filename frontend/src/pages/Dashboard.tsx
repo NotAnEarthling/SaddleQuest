@@ -25,6 +25,7 @@ import StatBar from "../components/StatBar";
 import { useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import { useT, type TFunc } from "../i18n";
+import { useUnits } from "../units";
 import { ROEMISCH, STUFEN_REIHE, formStufeLabel, stufenNamen } from "../labels";
 import type { Status } from "../types";
 
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const user = useCurrentUser();
   const { status, quests, refresh } = useDash();
   const t = useT();
+  const u = useUnits();
   const [error, setError] = useState<string | null>(null);
   const ridesWord = (n: number) => t(n === 1 ? "common.rides.one" : "common.rides.other");
 
@@ -136,7 +138,7 @@ export default function Dashboard() {
                 </span>
                 <span className="sep">·</span>
                 <span>
-                  <b>{status.wkg_age_graded?.toFixed(2).replace(".", ",")} W/kg</b>{" "}
+                  <b>{status.wkg_age_graded !== null ? u.num(status.wkg_age_graded, 2) : "—"} W/kg</b>{" "}
                   <span style={{ color: "var(--color-neutral-600)" }}>{t("dashboard.ageGraded")}</span>
                 </span>
                 <span className="sep">·</span>
@@ -167,7 +169,7 @@ export default function Dashboard() {
           <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-700)" }}>
             {status.terrain
               ? t(status.terrain === "huegelig" ? "dashboard.terrainHilly" : "dashboard.terrainFlat", {
-                  mpk: status.terrain_median_m_per_km ?? 0,
+                  mpk: u.climbPerDistance(status.terrain_median_m_per_km ?? 0),
                   count: status.terrain_sample_size,
                   rides: ridesWord(status.terrain_sample_size),
                 })

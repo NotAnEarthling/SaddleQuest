@@ -41,6 +41,12 @@ export const de = {
     light: "Helles Design",
     dark: "Dunkles Design",
   },
+  units: {
+    title: "Einheiten",
+    hint: "Metrisch (km, m, °C) oder imperial (mi, ft, °F). Wirkt sofort und bleibt über den Neustart erhalten.",
+    metric: "Metrisch · km, °C",
+    imperial: "Imperial · mi, °F",
+  },
   settings: {
     title: "Einstellungen",
     subtitle:
@@ -393,7 +399,7 @@ export const de = {
     defaultName: "Fahrt",
     terrainHilly: "hügelig",
     terrainFlat: "flach",
-    terrain: "⛰ Terrain: {{terrain}} · {{mpk}} hm/km",
+    terrain: "⛰ Terrain: {{terrain}} · {{mpk}}",
     effortScore: "Effort-Score",
     distance: "Distanz",
     ascent: "Höhenmeter",
@@ -612,7 +618,7 @@ export const de = {
     already: "Diesen Ort hattest du schon entdeckt.",
     discovered: "🎉 Entdeckt: {{name}}!",
     unknownPlace: "Unbekannter Ort",
-    tooFar: "Noch {{m}} m entfernt — geh näher ran und versuch es nochmal.",
+    tooFar: "Noch {{m}} entfernt — geh näher ran und versuch es nochmal.",
     tooInaccurate: "Dein GPS ist gerade zu ungenau. Kurz unter freiem Himmel warten und nochmal.",
     discoverDenied:
       "Standort blockiert — kein Popup möglich. iPhone: Einstellungen → Safari → Standort → „Fragen“, dann Seite neu laden.",
@@ -671,9 +677,9 @@ export const de = {
     metricEle: "Höhe",
     metricPower: "Watt",
     metricHr: "Puls",
-    coachSpeed: "Im Schnitt warst du {{avg}} km/h unterwegs",
-    coachSpeedPeak: ", in der Spitze {{peak}} km/h",
-    coachAscent: "Es ging rund {{m}} Höhenmeter bergauf — jeder davon zählt für dein Revier.",
+    coachSpeed: "Im Schnitt warst du {{avg}} unterwegs",
+    coachSpeedPeak: ", in der Spitze {{peak}}",
+    coachAscent: "Es ging rund {{climb}} bergauf — jeder davon zählt für dein Revier.",
     coachFlat: "Die Strecke war flach — keine nennenswerten Höhenmeter.",
     coachPowerMeasured: "Dein Powermeter maß im Schnitt {{w}} W.",
     coachPowerEstimated:
@@ -906,9 +912,9 @@ export const de = {
     noThreshold:
       "Noch keine Schwelle — dafür braucht es eine Fahrt mit mindestens 20 Minuten am Stück.",
     terrainHilly:
-      "Dein Revier: hügelig — im Schnitt {{mpk}} Höhenmeter je km über {{count}} {{rides}}. Der Boss ruft dich an den Anstieg.",
+      "Dein Revier: hügelig — im Schnitt {{mpk}} über {{count}} {{rides}}. Der Boss ruft dich an den Anstieg.",
     terrainFlat:
-      "Dein Revier: flach — im Schnitt {{mpk}} Höhenmeter je km über {{count}} {{rides}}. Der Boss schickt dich auf die lange Gerade, nicht an einen Berg, den es hier nicht gibt.",
+      "Dein Revier: flach — im Schnitt {{mpk}} über {{count}} {{rides}}. Der Boss schickt dich auf die lange Gerade, nicht an einen Berg, den es hier nicht gibt.",
     terrainUnknown:
       "Dein Revier ist noch unbekannt — sobald eine Fahrt mit Höhendaten da ist, erkennt Saddlequest flaches von hügeligem Gelände und passt den harten Boss daran an.",
     toQuests: "Zu den Quests",

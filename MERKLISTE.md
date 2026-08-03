@@ -5,7 +5,7 @@ eisernen Prinzipien (PROJECT.md §3: nichts behaupten, alles aus echten Fahrten)
 Reihenfolge = grobe Priorität, nicht in Stein gemeißelt.
 
 ## 1. Global-Reach zu Ende denken (baut auf i18n auf)
-- [ ] **Einheiten metrisch/imperial** — Meilen/Fuß/°F für US/UK-Nutzer; `units`-Präferenz + Formatierungs-Helfer (analog `localeTag`). _(in Arbeit)_
+- [x] **Einheiten metrisch/imperial** — Meilen/Fuß/°F für US/UK-Nutzer; `units`-Kontext + Formatierer, Auto-Erkennung aus der Region, Umschalter in den Einstellungen. Zahlen jetzt zusätzlich locale-korrekt (Intl statt fixem Komma). _(erledigt; Gewichtseingabe in lb ist ein möglicher Nachzügler)_
 - [ ] **Mehr Sprachen** — Infrastruktur trägt jede weitere Sprache fast gratis (eine Datei + zwei Zeilen): z. B. Portugiesisch, Italienisch, Polnisch, Japanisch.
 
 ## 2. Bindung & Wiederkehr (Gamification)
