@@ -1,0 +1,30 @@
+# Merkliste — Ideen & offene Punkte
+
+Gesammelte Ideen für Saddlequest, thematisch sortiert. Alles hält sich an die
+eisernen Prinzipien (PROJECT.md §3: nichts behaupten, alles aus echten Fahrten).
+Reihenfolge = grobe Priorität, nicht in Stein gemeißelt.
+
+## 1. Global-Reach zu Ende denken (baut auf i18n auf)
+- [ ] **Einheiten metrisch/imperial** — Meilen/Fuß/°F für US/UK-Nutzer; `units`-Präferenz + Formatierungs-Helfer (analog `localeTag`). _(in Arbeit)_
+- [ ] **Mehr Sprachen** — Infrastruktur trägt jede weitere Sprache fast gratis (eine Datei + zwei Zeilen): z. B. Portugiesisch, Italienisch, Polnisch, Japanisch.
+
+## 2. Bindung & Wiederkehr (Gamification)
+- [ ] **Wöchentlicher Rückblick** — Sonntag-Zusammenfassung: XP, erledigte Quests, Stufen-/Level-Änderungen, neue POIs, „bester Moment der Woche"; teilbare Seite.
+- [ ] **Push-Benachrichtigungen** (Web Push) — „Dein bester Fahrtag ist morgen", Quest-Erinnerung, Wochenrückblick. Größter Retention-Hebel.
+- [ ] **Persönliche Rekorde / Segmente** — beste 5/20-Min-Watt, längste Fahrt, meiste Höhenmeter als „Bestenliste gegen dich selbst" (Anti-KOM-Philosophie, §6). Keine Fremdvergleiche.
+- [ ] **Trophäen-Schrank / Kosmetik** — verdiente Kampagnen-Titel, Trikot-Farben, Bike-Skins am Spiegel-Helden ausstellen.
+
+## 3. Reibung raus (Wachstum)
+- [ ] **Auto-Import** — Strava-/Apple-Health-/Google-Fit-Sync statt manuellem GPX-Upload. Höchste Hürde entfernen.
+- [ ] **PWA-Installation** — installierbar mit App-Icon, Splash, Offline-Schale; In-Browser-Aufzeichnung fühlt sich „nativ" an.
+- [ ] **HR-Integration** — Brustgurt/Apple-Health hebt das Watt-Modell von ±15–20 % Schätzung auf ~±8 %.
+
+## 4. Reif für die Öffentlichkeit (vor globalem Launch)
+- [ ] **E-Mail-Versand scharfschalten** — Passwort-Reset ist noch ein Stub, Willkommens-Mail fehlt.
+- [ ] **Impressum/Datenschutz vervollständigen** — `[offen]`-Felder raus (Pflicht in DE), plus Datenexport (DSGVO-Portabilität).
+- [ ] **Rate-Limiting** auf Auth-Endpoints (Brute-Force-Schutz).
+
+## 5. Betriebssicherheit
+- [ ] **`/api/version`-Endpunkt** — Git-Commit + Build-Zeit; genau das, was beim Deploy-Debugging fehlte. Klein, sofort nützlich.
+- [ ] **DB-Backups** — die SD-Karte im Pi ist sterblich; nächtlicher `pg_dump` auf zweiten Datenträger/Tailnet-Ziel.
+- [ ] **CI** — Tests bei jedem Push automatisch laufen lassen.
