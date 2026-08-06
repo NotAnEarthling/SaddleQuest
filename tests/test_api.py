@@ -1844,6 +1844,36 @@ def test_quests_ohne_gps_ohne_fahrt_hat_keinen_ort(client, monkeypatch):
 # --- Kampagnen / Story-Bögen (§10 Typ 3) ------------------------------------
 
 
+def test_grundlagen_stunden_deckeln_eine_einheit_pro_tag():
+    """§14 Übertrainings-Bremse: zwei lockere Fahrten am selben Tag zählen nur
+    mit der längeren zur Kampagne — eine zweite Einheit treibt sie nicht weiter.
+    An verschiedenen Tagen zählen beide."""
+    from saddlequest.db.models import Ride as RideRow
+
+    since = datetime(2026, 7, 1, tzinfo=timezone.utc)
+
+    def easy(start: datetime, minutes: int) -> RideRow:
+        return RideRow(
+            start_time=start,
+            effort_score=10.0,  # weit unter der „harter Tag"-Schwelle
+            moving_time_s=minutes * 60,
+            distance_m=minutes * 300.0,
+            ascent_m=None,
+            top_speed_mps=None,
+        )
+
+    morgens = datetime(2026, 8, 1, 9, 0, tzinfo=timezone.utc)
+    abends = datetime(2026, 8, 1, 17, 0, tzinfo=timezone.utc)
+    ein_tag = services._chapter_stats([easy(morgens, 60), easy(abends, 50)], since, 1.0)
+    assert ein_tag.base_hours == pytest.approx(1.0)  # nur die 60-Min-Fahrt zählt
+    assert ein_tag.ride_count == 2  # als Fahrten bleiben beide sichtbar
+
+    zwei_tage = services._chapter_stats(
+        [easy(morgens, 60), easy(morgens + timedelta(days=1), 50)], since, 1.0
+    )
+    assert zwei_tage.base_hours == pytest.approx(110 / 60)  # 60 + 50 Min
+
+
 def test_kampagnen_uebersicht_default(client):
     _register(client)
     ov = client.get("/me/campaigns").json()

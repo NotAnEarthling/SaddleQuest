@@ -737,10 +737,18 @@ def _ride_is_hard(ride: RideRow, calibration: float) -> bool:
 def _chapter_stats(
     rides: Sequence[RideRow], since: datetime, calibration: float
 ) -> ChapterStats:
-    """Verdichtete Kennzahlen der Fahrten seit `since` fürs aktuelle Kapitel."""
+    """Verdichtete Kennzahlen der Fahrten seit `since` fürs aktuelle Kapitel.
+
+    Grundlagen-Stunden zählen HÖCHSTENS EINE lockere Einheit je Kalendertag (die
+    längste): Eine zweite Runde am selben Tag treibt den Kampagnen-Fortschritt
+    nicht weiter — Übertrainings-Bremse (§14), bewusst enger als die reine
+    Fahrtenzeit. Fitness/Historie sehen die zweite Fahrt weiter ehrlich (der
+    Spiegel bleibt vollständig); nur die spielhafte Kampagnen-Gutschrift ist
+    auf einen Trainingstag je Tag gedeckelt."""
     ride_count = hard = 0
-    base_s = dist_m = ascent = 0.0
+    dist_m = ascent = 0.0
     best_dist_km = best_asc = best_speed_kmh = 0.0
+    base_s_by_day: dict[date, float] = {}
     for r in rides:
         if r.start_time < since:
             continue
@@ -748,7 +756,8 @@ def _chapter_stats(
         if _ride_is_hard(r, calibration):
             hard += 1
         else:
-            base_s += r.moving_time_s or 0.0
+            day = r.start_time.date()
+            base_s_by_day[day] = max(base_s_by_day.get(day, 0.0), r.moving_time_s or 0.0)
         dist_m += r.distance_m
         best_dist_km = max(best_dist_km, r.distance_m / 1000.0)
         if r.ascent_m is not None:
@@ -759,7 +768,7 @@ def _chapter_stats(
     return ChapterStats(
         ride_count=ride_count,
         hard_ride_count=hard,
-        base_hours=base_s / 3600.0,
+        base_hours=sum(base_s_by_day.values()) / 3600.0,
         total_distance_km=dist_m / 1000.0,
         total_ascent_m=ascent,
         best_single_distance_km=best_dist_km,
