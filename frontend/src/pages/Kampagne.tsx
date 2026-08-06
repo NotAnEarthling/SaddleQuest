@@ -31,6 +31,21 @@ function goalNum(value: number, lang: string, floor: boolean): string {
   }).format(v);
 }
 
+// Backend-Ziel-Label des zeitbasierten Ziels: nur die Grundlagen-Stunden sind
+// eine Dauer, die anderen Ziele (Ausfahrten, Bossfights, …) sind Zähler.
+const TIME_GOAL_LABEL = "Grundlagen-Stunden";
+
+// Dezimalstunden → „hh:mm" (z. B. 1,7 → „01:42", 2,4 → „02:24"). Auf die nächste
+// Minute gerundet: Das Backend liefert die Stunden schon auf 0,1 h quantisiert,
+// und ein Abschneiden würde an Fließkomma-Kanten (2,4·60 = 143,999…) eine Minute
+// verschlucken. Nie negativ (defensiv gegen Datenausreißer).
+function hoursToHM(hours: number): string {
+  const totalMinutes = Math.max(0, Math.round(hours * 60));
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
 const KIND_ICON: Record<string, string> = {
   build: "🌱",
   specific: "⚔️",
@@ -237,7 +252,9 @@ function AktiveKampagne({
                     <div className="sq-camp-goal-head">
                       <span>{g.done ? "✓ " : ""}{campaignGoalLabel(t, g.label)}</span>
                       <span style={{ color: "var(--color-neutral-600)" }}>
-                        {goalNum(g.current, lang, true)} / {goalNum(g.target, lang, false)}
+                        {g.label === TIME_GOAL_LABEL
+                          ? `${hoursToHM(g.current)} / ${hoursToHM(g.target)}`
+                          : `${goalNum(g.current, lang, true)} / ${goalNum(g.target, lang, false)}`}
                       </span>
                     </div>
                     <div className="sq-bar-track" style={{ height: 8 }}>
