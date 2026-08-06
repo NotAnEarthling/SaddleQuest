@@ -10,7 +10,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import * as api from "../api";
 import { localeTag, useI18n, useT } from "../i18n";
 import { useUnits } from "../units";
+import { shareOrDownload, svgToPng, xmlEscape } from "../share";
 import type { Recap } from "../types";
+
+const SHARE_W = 1080;
+const SHARE_H = 1920;
 
 // Dezimalstunden → „h:mm" (12,5 → „12:30"). Für die Monats-Bewegungszeit.
 function hm(hours: number): string {
@@ -27,6 +31,7 @@ export default function Rueckblick() {
   const [recap, setRecap] = useState<Recap | null>(null);
   const [fehler, setFehler] = useState(false);
   const [i, setI] = useState(0);
+  const [sharing, setSharing] = useState(false);
 
   const year = params.get("year");
   const month = params.get("month");
@@ -83,6 +88,20 @@ export default function Rueckblick() {
   const next = () => setI((n) => Math.min(n + 1, slides.length - 1));
   const prev = () => setI((n) => Math.max(n - 1, 0));
 
+  async function onShare() {
+    if (!recap) return;
+    setSharing(true);
+    try {
+      const svg = buildShareSvg(recap, t, u, monthName);
+      const png = await svgToPng(svg, SHARE_W, SHARE_H);
+      await shareOrDownload(png, `saddlequest-${recap.year}-${String(recap.month).padStart(2, "0")}.png`, monthName);
+    } catch {
+      /* Teilen fehlgeschlagen — still bleiben, der Rückblick funktioniert weiter. */
+    } finally {
+      setSharing(false);
+    }
+  }
+
   return (
     <div className="sq-story-shell">
       <div className={`sq-story-card grad-${i % 4}`}>
@@ -104,9 +123,14 @@ export default function Rueckblick() {
         <div className="sq-story-body">{slides[i]}</div>
 
         {last && (
-          <button className="btn btn-primary sq-story-done" onClick={() => nav("/dashboard")}>
-            {t("recap.done")}
-          </button>
+          <div className="sq-story-done">
+            <button className="btn sq-story-share" onClick={onShare} disabled={sharing}>
+              {sharing ? t("recap.sharing") : `📤 ${t("recap.share")}`}
+            </button>
+            <button className="btn btn-primary" onClick={() => nav("/dashboard")}>
+              {t("recap.done")}
+            </button>
+          </div>
         )}
       </div>
     </div>
@@ -241,6 +265,60 @@ function buildSlides(recap: Recap, t: TFunc, u: Units, monthName: string): Slide
   );
 
   return slides;
+}
+
+// Die teilbare Karte (1080×1920, Insta-Story-Format) als SVG. Bewusst ohne
+// Emoji und ohne externe Fonts — beides rendert nicht zuverlässig auf dem
+// Canvas; so kommt garantiert eine saubere PNG heraus. Jede Zahl aus dem Recap.
+function buildShareSvg(recap: Recap, t: TFunc, u: Units, monthName: string): string {
+  const m = recap.metrics;
+  const best = recap.best;
+  const HEAD = "Georgia, 'Times New Roman', serif";
+  const BODY = "Helvetica, Arial, sans-serif";
+  const cx = SHARE_W / 2;
+
+  const txt = (
+    y: number,
+    s: string,
+    size: number,
+    opts: { weight?: number; opacity?: number; family?: string; spacing?: number } = {},
+  ) =>
+    `<text x="${cx}" y="${y}" text-anchor="middle" font-family="${opts.family ?? BODY}" ` +
+    `font-size="${size}" font-weight="${opts.weight ?? 400}" fill="#ffffff" ` +
+    `fill-opacity="${opts.opacity ?? 1}"` +
+    (opts.spacing ? ` letter-spacing="${opts.spacing}"` : "") +
+    `>${xmlEscape(s)}</text>`;
+
+  const statRow = (y: number, value: string, label: string) =>
+    txt(y, value, 84, { weight: 700, family: HEAD }) +
+    txt(y + 52, label.toUpperCase(), 30, { opacity: 0.8, spacing: 3 });
+
+  const bestLine =
+    best.longest_ride_km != null
+      ? txt(1640, t("recap.bestLongest", { v: u.distance(best.longest_ride_km * 1000) }), 40, {
+          opacity: 0.92,
+        })
+      : "";
+
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_W}" height="${SHARE_H}" viewBox="0 0 ${SHARE_W} ${SHARE_H}">` +
+    `<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0" stop-color="#3b7a57"/><stop offset="1" stop-color="#16382a"/>` +
+    `</linearGradient></defs>` +
+    `<rect width="${SHARE_W}" height="${SHARE_H}" fill="url(#bg)"/>` +
+    txt(150, "SADDLEQUEST", 34, { opacity: 0.8, spacing: 10 }) +
+    txt(280, monthName, 66, { weight: 700, family: HEAD }) +
+    // Hero: Distanz
+    txt(560, u.distance(m.distance_km * 1000), 150, { weight: 700, family: HEAD }) +
+    txt(640, `${m.ride_count} ${t("nav.rides")}`, 36, { opacity: 0.85 }) +
+    // Drei Kennzahl-Reihen
+    statRow(880, u.elevation(m.ascent_m), t("recap.vsClimb")) +
+    statRow(1130, `${hm(m.moving_hours)} h`, t("recap.vsTime")) +
+    statRow(1380, `${u.num(Math.round(m.xp))} XP`, t("recap.vsXp")) +
+    bestLine +
+    txt(1840, t("recap.shareTagline"), 32, { opacity: 0.75, family: HEAD }) +
+    `</svg>`
+  );
 }
 
 // Eine Vergleichszeile mit Pfeil. Ehrlich auch nach unten (§3.2): weniger

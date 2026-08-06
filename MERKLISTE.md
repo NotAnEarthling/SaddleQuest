@@ -9,7 +9,7 @@ Reihenfolge = grobe Priorität, nicht in Stein gemeißelt.
 - [ ] **Mehr Sprachen** — Infrastruktur trägt jede weitere Sprache fast gratis (eine Datei + zwei Zeilen): z. B. Portugiesisch, Italienisch, Polnisch, Japanisch.
 
 ## 2. Bindung & Wiederkehr (Gamification)
-- [ ] **Wöchentlicher Rückblick** — Sonntag-Zusammenfassung: XP, erledigte Quests, Stufen-/Level-Änderungen, neue POIs, „bester Moment der Woche"; teilbare Seite.
+- [x] **Monats-Rückblick** (statt wöchentlich — passt zum 2–3-Fahrten-Rhythmus) — „Wrapped"-Story vom Dashboard aus wählbar: Kern-Kennzahlen, Stufen-Aufstieg, neue POIs, abgeschlossene Kampagnen, bester Moment, Vergleich zum Vormonat. Bild-Export (1080×1920) für Insta-Storys via Web-Share. Jede Zahl aus echten Fahrten (§3). _(erledigt)_
 - [ ] **Push-Benachrichtigungen** (Web Push) — „Dein bester Fahrtag ist morgen", Quest-Erinnerung, Wochenrückblick. Größter Retention-Hebel.
 - [ ] **Persönliche Rekorde / Segmente** — beste 5/20-Min-Watt, längste Fahrt, meiste Höhenmeter als „Bestenliste gegen dich selbst" (Anti-KOM-Philosophie, §6). Keine Fremdvergleiche.
 - [ ] **Trophäen-Schrank / Kosmetik** — verdiente Kampagnen-Titel, Trikot-Farben, Bike-Skins am Spiegel-Helden ausstellen.
