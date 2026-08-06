@@ -27,5 +27,5 @@ Reihenfolge = grobe Priorität, nicht in Stein gemeißelt.
 ## 5. Betriebssicherheit
 - [x] **`/api/version`-Endpunkt** — Git-Commit + Build-Zeit, ins Image gebrannt (Build-Args, autodeploy.sh). Öffentlich, ohne Anmeldung; zusätzlich sichtbar in den Einstellungen. Ohne Build-Metadaten ehrlich „unknown" (§3). _(erledigt)_
 - [x] **DB-Backups** — nächtliches Backup der Dev-Instanz (SQLite-DB + Trophäen-Fotos) rein über Docker, konsistent per SQLite-Online-Backup-API, mit Rotation. `deploy/backup.sh` + systemd-Timer; `BACKUP_DIR` zeigt später mit einer Zeile auf den USB-Stick/Tailnet. Restore + Stick-Einrichtung in `deploy/DB-BACKUP.md`. _(erledigt — systemd-Timer muss einmalig auf dem Pi installiert werden)_
-- [ ] **CI** — Tests bei jedem Push automatisch laufen lassen.
+- [x] **CI** — GitHub Actions (`.github/workflows/ci.yml`) bei jedem Push und PR: Backend `pytest` (SQLite, inkl. Migrations-Diff) + Frontend `tsc --noEmit && vite build`. Läuft auf GitHubs Runnern, rührt den Pi nicht an. _(erledigt)_
 - [x] **Import-Plausibilitäts-Riegel** — Upload wird abgewiesen, wenn der Brutto-Schnitt > 65 km/h ist (kaputte/fehlskalierte Datei oder Fahrzeug-Track). Konstante `MAX_PLAUSIBLE_AVG_SPEED_MPS`, übersetzte Fehlermeldung. _(erledigt)_

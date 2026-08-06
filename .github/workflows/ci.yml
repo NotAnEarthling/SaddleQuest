@@ -1,0 +1,58 @@
+# Continuous Integration: prüft jeden Push und jeden Pull Request, bevor etwas
+# nach main (und damit auf den Pi) geht. Läuft auf GitHubs Runnern, rührt den
+# Raspberry Pi nicht an.
+#
+# Zwei unabhängige Jobs, damit ein Frontend-Fehler die Backend-Tests nicht
+# verdeckt (und umgekehrt):
+#   * backend  — pytest (inkl. Migrations-Diff gegen Base.metadata) auf SQLite,
+#     Python 3.12 wie im Produktions-Image (Dockerfile python:3.12-slim).
+#   * frontend — tsc --noEmit + vite build (npm run build), Node 22 für Vite 7.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Ältere Läufe desselben Branches/PRs abbrechen, sobald ein neuer Push kommt —
+# spart Runner-Minuten in der „viel ändern"-Phase.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install (mit dev-Extras)
+        run: pip install -e ".[dev]"
+      - name: Tests
+        # Der Domänen-Kern ist der Moat (CLAUDE.md) — hier läuft die ganze Suite,
+        # SQLite als Default-DB (keine Postgres-/Netz-Abhängigkeit).
+        run: python -m pytest -q
+
+  frontend:
+    name: Frontend (tsc + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install (reproduzierbar aus dem Lockfile)
+        run: npm ci
+      - name: Typecheck + Build
+        # `npm run build` ist `tsc --noEmit && vite build` — fängt Typ- UND
+        # Build-Fehler, genau die zwei Wege, auf denen das Frontend brechen kann.
+        run: npm run build
