@@ -302,6 +302,46 @@ export interface CampaignsOverview {
   chronik: CampaignRecord[];
 }
 
+// --- Monats-Rückblick (§11, GET /api/me/recap) ---
+
+export interface RecapMetrics {
+  ride_count: number;
+  distance_km: number;
+  ascent_m: number;
+  moving_hours: number;
+  xp: number;
+}
+
+export interface RecapBest {
+  longest_ride_km: number | null;
+  most_ascent_m: number | null;
+  best_20min_w: number | null;
+  top_speed_kmh: number | null;
+}
+
+export interface RecapMilestones {
+  stufe_start: string | null;
+  stufe_end: string | null;
+  new_pois: number;
+  completed_campaigns: string[];
+}
+
+export interface MonthRef {
+  year: number;
+  month: number;
+}
+
+export interface Recap {
+  year: number;
+  month: number;
+  has_rides: boolean;
+  metrics: RecapMetrics;
+  previous: RecapMetrics;
+  best: RecapBest;
+  milestones: RecapMilestones;
+  available_months: MonthRef[];
+}
+
 // Build-Metadaten der laufenden Instanz (§21, GET /api/version).
 export interface VersionInfo {
   version: string;

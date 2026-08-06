@@ -34,6 +34,7 @@ import Quests from "./pages/Quests";
 import Rechtliches from "./pages/Rechtliches";
 import RideAnalysis from "./pages/RideAnalysis";
 import Rides from "./pages/Rides";
+import Rueckblick from "./pages/Rueckblick";
 
 export default function App() {
   return (
@@ -65,6 +66,7 @@ export default function App() {
                 <Route path="/rides/:id" element={<RideAnalysis />} />
                 <Route path="/aufzeichnen" element={<Aufzeichnen />} />
                 <Route path="/progression" element={<Progression />} />
+                <Route path="/rueckblick" element={<Rueckblick />} />
                 <Route path="/profil" element={<Profil />} />
                 <Route path="/einstellungen" element={<Einstellungen />} />
               </Route>

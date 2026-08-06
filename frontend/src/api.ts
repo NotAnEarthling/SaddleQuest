@@ -16,6 +16,8 @@ import type {
   Quests,
   RegisterPayload,
   Ride,
+  MonthRef,
+  Recap,
   Status,
   Track,
   User,
@@ -113,6 +115,12 @@ export function getStatus(): Promise<Status> {
 // Build-Metadaten der laufenden Instanz (§21) — welche Version läuft hier?
 export function getVersion(): Promise<VersionInfo> {
   return request<VersionInfo>("/version");
+}
+
+// Monats-Rückblick (§11). Ohne Argumente der jüngste Monat mit Fahrten.
+export function getRecap(month?: MonthRef): Promise<Recap> {
+  const q = month ? `?year=${month.year}&month=${month.month}` : "";
+  return request<Recap>(`/me/recap${q}`);
 }
 
 // Optionale lat/lon = aktueller Standort (GPS-Knopf „ich fahre HIER"): Gelände

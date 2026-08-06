@@ -12,8 +12,8 @@
 //  · Belohnungen, Kosmetik und Messstufe haengen an den Flags in features.ts
 //    und sind derzeit aus.
 
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import * as api from "../api";
 import FocusPicker from "../components/FocusPicker";
 import ManaBar from "../components/ManaBar";
@@ -24,10 +24,10 @@ import SkillTree from "../components/SkillTree";
 import StatBar from "../components/StatBar";
 import { useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
-import { useT, type TFunc } from "../i18n";
+import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
 import { ROEMISCH, STUFEN_REIHE, formStufeLabel, stufenNamen } from "../labels";
-import type { Status } from "../types";
+import type { MonthRef, Status } from "../types";
 
 export default function Dashboard() {
   const user = useCurrentUser();
@@ -197,12 +197,71 @@ export default function Dashboard() {
         <p>{t("dashboard.loadingQuest")}</p>
       )}
 
+      <RueckblickBanner />
+
       <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-600)" }}>
         {t("dashboard.footerA")} <Link to="/rides">{t("nav.rides")}</Link> {t("dashboard.footerB")}{" "}
         <Link to="/progression">{t("nav.analysis")}</Link>
         {t("dashboard.footerC")}
       </p>
     </>
+  );
+}
+
+// Einstieg in den Monats-Rückblick (§11): Monat wählen, ansehen. Erscheint nur,
+// wenn es überhaupt einen Monat mit Fahrten gibt — sonst nichts zu erzählen.
+function RueckblickBanner() {
+  const t = useT();
+  const { lang } = useI18n();
+  const nav = useNavigate();
+  const [months, setMonths] = useState<MonthRef[]>([]);
+  const [sel, setSel] = useState(0);
+
+  useEffect(() => {
+    api
+      .getRecap()
+      .then((r) => setMonths(r.available_months))
+      .catch(() => setMonths([]));
+  }, []);
+
+  if (months.length === 0) return null;
+
+  const label = (m: MonthRef) =>
+    new Date(m.year, m.month - 1, 1).toLocaleDateString(localeTag(lang), {
+      month: "long",
+      year: "numeric",
+    });
+
+  const chosen = months[sel];
+  return (
+    <div className="sq-recap-banner">
+      <div className="sq-recap-banner-text">
+        <div className="sq-recap-banner-title">✨ {t("recap.bannerTitle")}</div>
+        <div className="sq-recap-banner-sub">{t("recap.bannerSub")}</div>
+      </div>
+      <div className="sq-recap-banner-actions">
+        {months.length > 1 && (
+          <select
+            className="sq-input"
+            value={sel}
+            onChange={(e) => setSel(Number(e.target.value))}
+            aria-label={t("recap.pickMonth")}
+          >
+            {months.map((m, k) => (
+              <option key={`${m.year}-${m.month}`} value={k}>
+                {label(m)}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          className="btn btn-primary"
+          onClick={() => nav(`/rueckblick?year=${chosen.year}&month=${chosen.month}`)}
+        >
+          {t("recap.open")}
+        </button>
+      </div>
+    </div>
   );
 }
 

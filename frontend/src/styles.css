@@ -1228,6 +1228,139 @@ th {
 .sq-version dd { margin: 0; color: var(--color-neutral-800); }
 .sq-version code { font-size: 13px; }
 
+/* --- Monats-Rückblick: „Wrapped"-Story (§11) --------------------------------
+   Vollbild-Overlay über der App-Schale (deckt auch die Navigation). Bewusst ein
+   eigener, kräftiger Look — Story-Karten dürfen aus dem restlichen Design
+   ausbrechen; Text ist immer weiß, darum in beiden Themes lesbar. */
+.sq-story-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.85);
+  padding: 16px;
+}
+.sq-story-card {
+  position: relative;
+  width: min(440px, 100%);
+  height: min(860px, 92vh);
+  border-radius: 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(160deg, #3b7a57, #1e4d3a);
+}
+.sq-story-card.grad-0 { background: linear-gradient(160deg, #3b7a57, #1e4d3a); }
+.sq-story-card.grad-1 { background: linear-gradient(160deg, #b5651d, #6b3410); }
+.sq-story-card.grad-2 { background: linear-gradient(160deg, #4a5da8, #262f5c); }
+.sq-story-card.grad-3 { background: linear-gradient(160deg, #7a4a86, #3a2340); }
+
+.sq-story-bars {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 5px;
+  z-index: 3;
+}
+.sq-story-bar {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.sq-story-bar.on { background: #fff; }
+
+.sq-story-tap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 2;
+}
+.sq-story-tap.left { left: 0; }
+.sq-story-tap.right { right: 0; width: 60%; }
+
+.sq-story-close {
+  position: absolute;
+  top: 22px;
+  right: 16px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.sq-story-body {
+  position: relative;
+  z-index: 1;
+  margin: auto;
+  padding: 40px 32px;
+  text-align: center;
+  width: 100%;
+  pointer-events: none; /* Taps gehen an die Zonen, nicht an den Text */
+}
+.sq-story-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  margin-bottom: 18px;
+}
+.sq-story-title { font-family: var(--font-heading); font-size: 40px; line-height: 1.1; text-transform: capitalize; }
+.sq-story-big { font-family: var(--font-heading); font-size: 56px; line-height: 1.05; margin: 8px 0; }
+.sq-story-lead { font-size: 18px; opacity: 0.92; margin-top: 16px; }
+.sq-story-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 20px;
+  text-align: left;
+  max-width: 320px;
+  margin-inline: auto;
+}
+.sq-story-done {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: auto;
+}
+
+/* Einstiegs-Banner auf dem Dashboard */
+.sq-recap-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(120deg, var(--color-accent-2-100), var(--color-accent-100));
+  border: 1.5px solid var(--color-accent-2-200);
+  border-radius: 18px;
+  padding: 18px 22px;
+}
+.sq-recap-banner-title { font-weight: 700; font-size: 16px; color: var(--color-accent-2-800); }
+.sq-recap-banner-sub { color: var(--color-neutral-700); font-size: 14px; margin-top: 2px; }
+.sq-recap-banner-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
 @media (max-width: 899px) {
   .sq-dash-grid { grid-template-columns: 1fr; gap: 16px; }
   .sq-dash-figure { padding: 20px; border-radius: 20px; }
