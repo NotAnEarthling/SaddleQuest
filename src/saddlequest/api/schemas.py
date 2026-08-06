@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex, SkillTree
 
@@ -191,6 +191,17 @@ class RideOut(BaseModel):
     skill_points: dict[str, float]
     #: Neu befahrener Schotter dieser Fahrt [m] (§10 Typ 4); null ohne OSM-Abgleich.
     new_gravel_m: float | None
+
+    @field_serializer("start_time")
+    def _serialize_start_time(self, value: datetime) -> str:
+        """Startzeit ehrlich als UTC markieren (§3): Die DB-Spalte ist naives UTC
+        (services._naive_utc). Ohne Zonen-Kennung serialisiert Pydantic
+        „2026-08-06T09:34:00", und `new Date(...)` im Browser deutet das als
+        LOKALzeit — die Fahrt erschiene zwei Stunden zu früh (09:34 statt 11:34
+        MESZ). Das „+00:00" sagt dem Client die Wahrheit, der dann selbst nach
+        Europe/Berlin umrechnet."""
+        aware = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+        return aware.astimezone(timezone.utc).isoformat()
 
 
 class TrackOut(BaseModel):

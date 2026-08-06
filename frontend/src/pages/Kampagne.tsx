@@ -17,6 +17,20 @@ function focusLabel(t: TFunc, focus: string): string {
   return t(`campaignPage.focus.${focus}`);
 }
 
+// Ziel-Zahlen ehrlich anzeigen (§3): `current` wird NICHT aufgerundet — sonst
+// läse sich ein Zwischenstand von 1,7 Grundlagen-Stunden als „2 / 2", also
+// erfüllt, obwohl der Balken nicht voll ist und kein Haken steht. Darum
+// abschneiden statt runden und Nachkommastelle nur zeigen, wenn nötig
+// (Ausfahrten bleiben ganzzahlig „1 / 2", Stunden werden zu „1,7 / 2").
+function goalNum(value: number, lang: string, floor: boolean): string {
+  const v = floor ? Math.floor(value * 10) / 10 : value;
+  const digits = Number.isInteger(v) ? 0 : 1;
+  return new Intl.NumberFormat(localeTag(lang), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(v);
+}
+
 const KIND_ICON: Record<string, string> = {
   build: "🌱",
   specific: "⚔️",
@@ -163,6 +177,7 @@ function AktiveKampagne({
   onAbandon: () => void;
 }) {
   const t = useT();
+  const { lang } = useI18n();
   const cid = active.campaign_id;
   return (
     <div className="sq-quest-hero">
@@ -222,7 +237,7 @@ function AktiveKampagne({
                     <div className="sq-camp-goal-head">
                       <span>{g.done ? "✓ " : ""}{campaignGoalLabel(t, g.label)}</span>
                       <span style={{ color: "var(--color-neutral-600)" }}>
-                        {Math.round(g.current)} / {Math.round(g.target)}
+                        {goalNum(g.current, lang, true)} / {goalNum(g.target, lang, false)}
                       </span>
                     </div>
                     <div className="sq-bar-track" style={{ height: 8 }}>

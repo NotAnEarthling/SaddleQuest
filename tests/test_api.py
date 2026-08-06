@@ -285,6 +285,20 @@ def test_lange_fahrt_liefert_score_und_xp_ab_der_ersten(client):
     assert len(rides) == 1
 
 
+def test_startzeit_traegt_utc_offset(client):
+    """Die Startzeit muss als UTC markiert sein, sonst deutet der Browser das
+    naive Datum als Lokalzeit und zeigt die Fahrt Stunden zu früh an."""
+    user = _create_user(client)
+    start = datetime(2026, 8, 6, 9, 34, tzinfo=timezone.utc)
+    response = _upload(client, user["id"], "tour.gpx", _long_gpx_bytes(start=start))
+    assert response.status_code == 201
+    roh = response.json()["start_time"]
+    # Zonen-Kennung vorhanden (nicht das nackte „...T09:34:00")
+    assert roh.endswith("+00:00") or roh.endswith("Z")
+    # Und derselbe Moment wie hochgeladen (auf UTC normalisiert).
+    assert datetime.fromisoformat(roh).astimezone(timezone.utc) == start
+
+
 def test_einstufung_erst_nach_drei_fahrten(client):
     """§7 wörtlich: „Die Aufnahmeprüfung = die ersten 3 Fahrten."
 
