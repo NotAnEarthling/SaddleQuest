@@ -1208,6 +1208,13 @@ th {
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
 }
 .sq-questhero-title { font-family: var(--font-heading); font-size: 22px; color: var(--color-accent-800); }
+/* Erledigt-Zustand im Spiegel — grün getönt wie auf dem Quest-Board (§10). */
+.sq-questhero.erledigt {
+  background: var(--color-accent-2-100);
+  border-color: var(--color-accent-2-200);
+}
+.sq-questhero.erledigt .sq-questhero-title { color: var(--color-accent-2-800); }
+.sq-questhero.erledigt .sq-quest-kicker { background: var(--color-accent-2-500); }
 
 @media (max-width: 899px) {
   .sq-dash-grid { grid-template-columns: 1fr; gap: 16px; }

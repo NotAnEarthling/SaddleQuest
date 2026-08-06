@@ -188,7 +188,11 @@ export default function Dashboard() {
       </div>
 
       {quests ? (
-        <QuestHero quest={quests.daily} action={{ label: t("dashboard.toQuests"), to: "/quests" }} />
+        <QuestHero
+          quest={quests.daily}
+          done={quests.daily_done}
+          action={{ label: t("dashboard.toQuests"), to: "/quests" }}
+        />
       ) : (
         <p>{t("dashboard.loadingQuest")}</p>
       )}

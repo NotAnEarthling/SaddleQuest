@@ -14,24 +14,37 @@ import type { DailyQuest } from "../types";
 export default function QuestHero({
   quest,
   action,
+  done = false,
 }: {
   quest: DailyQuest;
   action?: { label: string; to: string };
+  // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt auch der
+  // Spiegel „erledigt ✓" + Ruhe-Hinweis (§3.4), wie das Quest-Board.
+  done?: boolean;
 }) {
   const t = useT();
   return (
-    <div className="sq-questhero">
+    <div className={`sq-questhero${done ? " erledigt" : ""}`}>
       <div style={{ maxWidth: 640 }}>
+        {done && (
+          <span className="sq-quest-kicker" style={{ marginBottom: 8 }}>
+            ✓ {t("quests.doneKicker")}
+          </span>
+        )}
         <div className="sq-questhero-title">
           {QUEST_ICONS[quest.quest_type] ?? "📜"} {t("dashboard.todaysQuest")} ·{" "}
           {questText(t, quest.title_key, quest.params, quest.title)}
         </div>
         <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>
-          {questText(t, quest.narrative_key, quest.params, quest.narrative)}
+          {done
+            ? t("quests.doneRestHint")
+            : questText(t, quest.narrative_key, quest.params, quest.narrative)}
         </div>
-        <div style={{ marginTop: 8, color: "var(--color-accent-700)", fontSize: 14 }}>
-          {questText(t, quest.reason_key, quest.params, quest.reason)}
-        </div>
+        {!done && (
+          <div style={{ marginTop: 8, color: "var(--color-accent-700)", fontSize: 14 }}>
+            {questText(t, quest.reason_key, quest.params, quest.reason)}
+          </div>
+        )}
         <details style={{ marginTop: 8 }}>
           <summary style={{ cursor: "pointer", color: "var(--color-accent-700)", fontSize: 14 }}>
             {t("quests.whatBehind")}
