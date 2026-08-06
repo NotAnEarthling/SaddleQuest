@@ -1,0 +1,13 @@
+[Unit]
+Description=Saddlequest DEV: Backup jede Nacht
+
+[Timer]
+# Nachts um 03:30 lokaler Zeit — außerhalb der Fahr-/Upload-Zeiten, und die
+# Online-Backup-API stört einen etwaigen Schreiber ohnehin nicht.
+OnCalendar=*-*-* 03:30:00
+# Verpasste Läufe (Pi war nachts aus) beim nächsten Hochfahren nachholen.
+Persistent=true
+Unit=saddlequest-dev-backup.service
+
+[Install]
+WantedBy=timers.target

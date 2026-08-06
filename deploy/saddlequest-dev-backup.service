@@ -1,0 +1,20 @@
+[Unit]
+Description=Saddlequest DEV: nächtliches Backup (SQLite-DB + Trophäen-Fotos)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Dieselbe Instanz wie das Dev-Deploy: eigener Compose-Projektname → die
+# Backup-Volumes heißen saddlequest-dev_dbdata / saddlequest-dev_photos.
+User=pi
+Environment=COMPOSE_PROJECT_NAME=saddlequest-dev
+# Ziel der Backups. Default (SD-Karte) funktioniert sofort; für ein zweites,
+# überlebendes Ziel hier auf den Stick-/Tailnet-Mount zeigen, z. B.:
+#   Environment=BACKUP_DIR=/mnt/stick/saddlequest
+Environment=BACKUP_DIR=/home/pi/saddlequest-backups
+# Wie viele Tage aufheben.
+Environment=BACKUP_KEEP_DAYS=14
+ExecStart=/home/pi/Saddlequest-dev/deploy/backup.sh
+TimeoutStartSec=600
