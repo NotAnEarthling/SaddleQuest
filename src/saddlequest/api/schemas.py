@@ -399,6 +399,10 @@ class ActiveCampaignOut(BaseModel):
 
 class QuestsOut(BaseModel):
     daily: QuestOut
+    #: Ist die Tages-Quest durch die heutigen Fahrten erfüllt (§10 „verifizierbar")?
+    #: Das Frontend zeigt dann „erledigt ✓" und den Ruhe-Hinweis (§3.4), statt weiter
+    #: zur selben Einheit zu drängen.
+    daily_done: bool = False
     weekly: WeeklyQuestOut | None
     exploration: ExplorationOut | None
     context: QuestContextOut

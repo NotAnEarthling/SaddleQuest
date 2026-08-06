@@ -65,7 +65,14 @@ from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
 from ..core.pois import check_presence
 from ..core.pmc import current_fitness, mana_share
 from ..core.progression import character_progress
-from ..core.quests import daily_quest, exploration_quest, weekly_progress, weekly_quest
+from ..core.quests import (
+    DailyRideFacts,
+    daily_quest,
+    daily_quest_done,
+    exploration_quest,
+    weekly_progress,
+    weekly_quest,
+)
 from ..core.rpe import calibration_factor, srpe_score
 from ..core.sensors import has_usable_power, recorded_power_w
 from ..core.history import (
@@ -1024,8 +1031,18 @@ def user_quests(
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
     campaign = campaign_view if (campaign_view and not campaign_view.get("just_completed")) else None
+    # Erledigt-Status der Tages-Quest gegen die HEUTIGEN Fahrten (§10 „verifizierbar",
+    # §3.4 gesundes Coaching): Ist sie erfüllt, zeigt der Spiegel „erledigt ✓, jetzt
+    # ist Ruhe Teil des Plans" statt weiter zur selben Einheit zu drängen. Eine zweite
+    # Einheit ändert daran nichts — der Tages-XP-Cap (§14) bremst das Farmen ohnehin.
+    rides_today = [
+        DailyRideFacts(moving_time_s=r.moving_time_s, is_hard=_ride_is_hard(r, calibration))
+        for r in rides
+        if r.start_time.date() == today
+    ]
     result: dict = {
         "daily": quest,
+        "daily_done": daily_quest_done(quest, rides_today),
         "weekly": None,
         "exploration": _exploration_status(user, rides) if stufe is not None else None,
         "context": {

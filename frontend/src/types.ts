@@ -304,6 +304,9 @@ export interface CampaignsOverview {
 
 export interface Quests {
   daily: DailyQuest;
+  // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI
+  // „erledigt ✓" + Ruhe-Hinweis, statt weiter zur selben Einheit zu drängen.
+  daily_done: boolean;
   weekly: WeeklyQuest | null;
   exploration: Exploration | null;
   context: QuestContext;

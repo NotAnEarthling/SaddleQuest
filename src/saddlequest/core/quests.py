@@ -20,7 +20,7 @@ Hügel-Boss und Sprint-Hinterhalt.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import Enum
@@ -95,6 +95,47 @@ class WeeklyQuest:
 class WeeklyProgress:
     rides_done: int
     hard_rides_done: int
+
+
+@dataclass(frozen=True, slots=True)
+class DailyRideFacts:
+    """Was der Erfüllungs-Check einer Tages-Quest über EINE heutige Fahrt braucht.
+
+    Bewusst nur zwei Felder statt der ganzen Fahrt: Der Kern bleibt so von
+    SQLAlchemy/RideRow entkoppelt (Architektur-Grundsatz). `is_hard` rechnet der
+    Aufrufer (er kennt die RPE-Kalibrierung), damit dieselbe „harter Tag"-Schwelle
+    wie überall gilt (HARD_DAY_SCORE)."""
+
+    moving_time_s: float | None
+    is_hard: bool
+
+
+def daily_quest_done(quest: Quest, rides_today: Sequence[DailyRideFacts]) -> bool:
+    """Ist die heutige Tages-Quest durch die heutigen Fahrten erfüllt? (§10 „verifizierbar")
+
+    Ehrlich gegen die echten Daten, konservativ dosiert:
+
+    - **Grundlagen-Slot** (``duration_min``): erfüllt, sobald EINE lockere Fahrt
+      heute die geforderte Bewegungszeit erreicht. Zwei kurze Spins ersetzen keine
+      durchgehende Grundlagen-Einheit (die aerobe Wirkung hängt an der Dauer am
+      Stück) — und genau so zählt eine zweite Einheit auch nicht doppelt (§14
+      Übertrainings-Bremse). Eine HARTE Fahrt legt keine Grundlage, sie belastet;
+      sie erfüllt den lockeren Slot darum nicht.
+    - **Boss-/Sprint-Slot** (``intervals``): GPS kann Intervalle nicht nachmessen
+      (§5 „Schätzung, kein Labor"). Erfüllt gilt darum, wenn heute überhaupt eine
+      harte Fahrt gefahren wurde — der Boss wurde gestellt.
+    - **Onboarding/Erkundung/Rast**: kein Tages-Erledigt-Status. Die Aufnahme­prüfung
+      hat ihren eigenen 3-Fahrten-Fortschritt, die Erkundung ihren Fund, und eine
+      Rast-Quest lässt sich nicht am Ausbleiben einer Fahrt „abhaken".
+    """
+    if quest.intervals is not None:
+        return any(r.is_hard for r in rides_today)
+    if quest.quest_type is QuestType.ZONE2_PATROL and quest.duration_min is not None:
+        need_s = quest.duration_min * 60
+        return any(
+            not r.is_hard and (r.moving_time_s or 0.0) >= need_s for r in rides_today
+        )
+    return False
 
 
 # --- Gate 3: Dosierung nach Form-Stufe (tunebare Starttabellen, §9) -------------

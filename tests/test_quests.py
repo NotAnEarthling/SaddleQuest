@@ -5,8 +5,10 @@ from datetime import date, timedelta
 from saddlequest.core.classification import FormStufe
 from saddlequest.core.constants import SkillTree
 from saddlequest.core.quests import (
+    DailyRideFacts,
     QuestType,
     daily_quest,
+    daily_quest_done,
     weekly_progress,
     weekly_quest,
 )
@@ -231,3 +233,68 @@ def test_wochenfortschritt_zaehlt_nur_diese_woche():
     progress = weekly_progress(loads, today=monday + timedelta(days=2))
     assert progress.rides_done == 2
     assert progress.hard_rides_done == 1
+
+
+# --- Tages-Quest: Erledigt-Status gegen echte Fahrten (§10 „verifizierbar") --------
+
+
+def _zone2_quest():
+    # Gestern hart → heute Grundlagen-Patrouille (WANDERER: 60 Min).
+    quest = daily_quest(_loads((1, 100.0)), TODAY, FormStufe.WANDERER)
+    assert quest.quest_type is QuestType.ZONE2_PATROL
+    assert quest.duration_min == 60
+    return quest
+
+
+def _boss_quest():
+    # Mana voll, kein Fokus → Hügel-Boss (Intervalle).
+    quest = daily_quest({}, TODAY, FormStufe.WANDERER)
+    assert quest.quest_type is QuestType.HILL_BOSS
+    assert quest.intervals is not None
+    return quest
+
+
+def test_grundlagen_quest_erfuellt_durch_lockere_einheit():
+    rides = [DailyRideFacts(moving_time_s=60 * 60, is_hard=False)]
+    assert daily_quest_done(_zone2_quest(), rides)
+
+
+def test_grundlagen_quest_zu_kurz_ist_offen():
+    rides = [DailyRideFacts(moving_time_s=59 * 60, is_hard=False)]
+    assert not daily_quest_done(_zone2_quest(), rides)
+
+
+def test_zwei_kurze_spins_ersetzen_die_grundlage_nicht():
+    # Übertrainings-Bremse: zwei 40-Min-Fahrten sind KEINE 60-Min-Einheit,
+    # und die zweite zählt darum auch nicht zur Erfüllung.
+    rides = [
+        DailyRideFacts(moving_time_s=40 * 60, is_hard=False),
+        DailyRideFacts(moving_time_s=40 * 60, is_hard=False),
+    ]
+    assert not daily_quest_done(_zone2_quest(), rides)
+
+
+def test_harte_fahrt_erfuellt_den_lockeren_slot_nicht():
+    rides = [DailyRideFacts(moving_time_s=90 * 60, is_hard=True)]
+    assert not daily_quest_done(_zone2_quest(), rides)
+
+
+def test_boss_quest_erfuellt_durch_harte_fahrt():
+    rides = [DailyRideFacts(moving_time_s=50 * 60, is_hard=True)]
+    assert daily_quest_done(_boss_quest(), rides)
+
+
+def test_boss_quest_ohne_harte_fahrt_bleibt_offen():
+    rides = [DailyRideFacts(moving_time_s=120 * 60, is_hard=False)]
+    assert not daily_quest_done(_boss_quest(), rides)
+
+
+def test_onboarding_hat_keinen_tages_erledigt_status():
+    quest = daily_quest({}, TODAY, stufe=None)
+    rides = [DailyRideFacts(moving_time_s=60 * 60, is_hard=False)]
+    assert not daily_quest_done(quest, rides)
+
+
+def test_ohne_fahrten_ist_nichts_erfuellt():
+    assert not daily_quest_done(_zone2_quest(), [])
+    assert not daily_quest_done(_boss_quest(), [])

@@ -150,7 +150,7 @@ export default function Quests() {
       {ruhetag ? (
         <RuheGebot quest={quests.daily} mana={mana} />
       ) : (
-        <TagesQuest quest={quests.daily} />
+        <TagesQuest quest={quests.daily} done={quests.daily_done} />
       )}
 
       {quests.weekly && (
@@ -303,17 +303,22 @@ function geländeLabel(t: TFunc, terrain: string | null): string {
   return t("quests.terrain.unknown");
 }
 
-function TagesQuest({ quest }: { quest: DailyQuest }) {
+// `done` = die Tages-Quest ist heute durch echte Fahrten erfüllt (§10). Dann
+// zeigt die Karte „erledigt ✓" und den Ruhe-Hinweis (§3.4 gesundes Coaching),
+// statt weiter zum Hochladen zu drängen — eine zweite Einheit ist nicht das Ziel.
+function TagesQuest({ quest, done }: { quest: DailyQuest; done: boolean }) {
   const t = useT();
   return (
-    <div className="sq-quest-hero">
+    <div className={`sq-quest-hero${done ? " erledigt" : ""}`}>
       <div style={{ maxWidth: 640 }}>
-        <span className="sq-quest-kicker">{t("quests.dailyKicker")}</span>
+        <span className="sq-quest-kicker">
+          {done ? `✓ ${t("quests.doneKicker")}` : t("quests.dailyKicker")}
+        </span>
         <div
           style={{
             fontFamily: "var(--font-heading)",
             fontSize: 24,
-            color: "var(--color-accent-800)",
+            color: done ? "var(--color-accent-2-800)" : "var(--color-accent-800)",
             marginTop: 10,
           }}
         >
@@ -321,7 +326,9 @@ function TagesQuest({ quest }: { quest: DailyQuest }) {
           {questText(t, quest.title_key, quest.params, quest.title)}
         </div>
         <div style={{ marginTop: 6, color: "var(--color-neutral-800)" }}>
-          {questText(t, quest.narrative_key, quest.params, quest.narrative)}
+          {done
+            ? t("quests.doneRestHint")
+            : questText(t, quest.narrative_key, quest.params, quest.narrative)}
         </div>
         <div className="sq-quest-meta">
           {quest.duration_min !== null && (
@@ -340,9 +347,15 @@ function TagesQuest({ quest }: { quest: DailyQuest }) {
           </div>
         </details>
       </div>
-      <Link className="btn btn-primary" to="/rides" style={{ whiteSpace: "nowrap" }}>
-        {t("quests.uploadRide")}
-      </Link>
+      {done ? (
+        <span className="sq-quest-doneflag" style={{ whiteSpace: "nowrap" }}>
+          ✓ {t("quests.doneBadge")}
+        </span>
+      ) : (
+        <Link className="btn btn-primary" to="/rides" style={{ whiteSpace: "nowrap" }}>
+          {t("quests.uploadRide")}
+        </Link>
+      )}
     </div>
   );
 }
