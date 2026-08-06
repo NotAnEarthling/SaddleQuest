@@ -73,6 +73,12 @@ from ..core.quests import (
     weekly_progress,
     weekly_quest,
 )
+from ..core.recap import (
+    RecapRide,
+    month_bounds,
+    monthly_recap,
+    months_with_rides,
+)
 from ..core.rpe import calibration_factor, srpe_score
 from ..core.sensors import has_usable_power, recorded_power_w
 from ..core.history import (
@@ -913,6 +919,108 @@ def _form_stufe(user: UserRow, rides: Sequence[RideRow], today: date):
     if ftp is None:
         return None
     return classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), today.year - user.birth_year)
+
+
+def _recap_rides(rides: Sequence[RideRow], calibration: float) -> list[RecapRide]:
+    """DB-Zeilen → das, was der Rückblick-Kern braucht. Der Effort wird
+    RPE-kalibriert übergeben, damit die Monats-XP zu der zählt, die der Held
+    real gewonnen hat (dieselbe Kalibrierung wie Status/Formkurve)."""
+    return [
+        RecapRide(
+            day=r.start_time.date(),
+            distance_m=r.distance_m,
+            ascent_m=r.ascent_m,
+            moving_time_s=r.moving_time_s,
+            effort_score=(r.effort_score * calibration) if r.effort_score is not None else None,
+            best_20min_w=r.best_20min_w,
+            top_speed_mps=r.top_speed_mps,
+        )
+        for r in rides
+    ]
+
+
+def user_recap(
+    session, user: UserRow, year: int | None = None, month: int | None = None,
+    today: date | None = None,
+) -> dict:
+    """Monats-Rückblick (§11): der Monat in ehrlichen Zahlen, „Wrapped"-Stil.
+
+    Ohne (year, month) der jüngste Monat mit Fahrten; gibt es gar keine Fahrten,
+    fällt es auf den laufenden Monat zurück (leerer, aber gültiger Rückblick).
+    Jede Antwort trägt die Liste wählbarer Monate mit, damit die UI den Umschalter
+    daraus bauen kann — ein Abruf genügt.
+    """
+    today = today or date.today()
+    rides = list(user.rides)
+    calibration = user_calibration(rides)
+    recap_rides = _recap_rides(rides, calibration)
+
+    available = months_with_rides(recap_rides)
+    if year is None or month is None:
+        year, month = available[0] if available else (today.year, today.month)
+
+    recap = monthly_recap(recap_rides, year, month)
+    start, end = month_bounds(year, month)
+
+    # Meilensteine, die über die reinen Fahrtzahlen hinausgehen (Service-Wissen).
+    # Stufe zu MonatsBEGINN vs. -ENDE: nur Fahrten bis dahin, sonst wäre es kein
+    # historischer Vergleich. Die Stufe kann None sein (vor der Einstufung, §7).
+    before_start = [r for r in rides if r.start_time.date() < start]
+    before_end = [r for r in rides if r.start_time.date() < end]
+    stufe_start = _form_stufe(user, before_start, start)
+    stufe_end = _form_stufe(user, before_end, end)
+
+    new_pois = session.scalar(
+        select(func.count())
+        .select_from(PoiDiscoveryRow)
+        .where(
+            PoiDiscoveryRow.user_id == user.id,
+            PoiDiscoveryRow.discovered_at >= _naive_utc_start(start),
+            PoiDiscoveryRow.discovered_at < _naive_utc_start(end),
+        )
+    )
+
+    completed_campaigns = [
+        rec.title
+        for rec in user.campaign_records
+        if start <= rec.completed_at.date() < end
+    ]
+
+    return {
+        "year": year,
+        "month": month,
+        "has_rides": recap.has_rides,
+        "metrics": _recap_metrics_dict(recap.metrics),
+        "previous": _recap_metrics_dict(recap.previous),
+        "best": {
+            "longest_ride_km": recap.best.longest_ride_km,
+            "most_ascent_m": recap.best.most_ascent_m,
+            "best_20min_w": recap.best.best_20min_w,
+            "top_speed_kmh": recap.best.top_speed_kmh,
+        },
+        "milestones": {
+            "stufe_start": stufe_start.name if stufe_start is not None else None,
+            "stufe_end": stufe_end.name if stufe_end is not None else None,
+            "new_pois": int(new_pois or 0),
+            "completed_campaigns": completed_campaigns,
+        },
+        "available_months": [{"year": y, "month": m} for y, m in available],
+    }
+
+
+def _recap_metrics_dict(m) -> dict:
+    return {
+        "ride_count": m.ride_count,
+        "distance_km": m.distance_km,
+        "ascent_m": m.ascent_m,
+        "moving_hours": m.moving_hours,
+        "xp": m.xp,
+    }
+
+
+def _naive_utc_start(day: date) -> datetime:
+    """Tagesbeginn als naives UTC — dieselbe Konvention wie discovered_at."""
+    return datetime(day.year, day.month, day.day)
 
 
 def campaigns_overview(session, user: UserRow, today: date | None = None) -> dict:

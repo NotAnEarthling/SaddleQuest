@@ -251,6 +251,42 @@ def test_ungueltiges_profil_422(client):
 # --- Fahrten-Upload ----------------------------------------------------------------
 
 
+def test_monatsrueckblick_zaehlt_echte_fahrten(client):
+    """Der Rückblick summiert die Fahrten des gewählten Monats und liefert die
+    wählbaren Monate mit (§11)."""
+    user = _create_user(client)
+    # Zwei Fahrten im Juni, eine im Mai (Vormonat) — feste Vergangenheit.
+    _upload(client, user["id"], "a.gpx", _long_gpx_bytes(start=datetime(2026, 6, 3, 9, 0, tzinfo=timezone.utc)))
+    _upload(client, user["id"], "b.gpx", _long_gpx_bytes(start=datetime(2026, 6, 20, 9, 0, tzinfo=timezone.utc)))
+    _upload(client, user["id"], "c.gpx", _long_gpx_bytes(start=datetime(2026, 5, 10, 9, 0, tzinfo=timezone.utc)))
+
+    recap = client.get("/me/recap", params={"year": 2026, "month": 6}).json()
+    assert recap["year"] == 2026 and recap["month"] == 6
+    assert recap["has_rides"] is True
+    assert recap["metrics"]["ride_count"] == 2
+    assert recap["previous"]["ride_count"] == 1  # Mai
+    assert recap["best"]["longest_ride_km"] > 0
+    # Wählbare Monate, neueste zuerst.
+    monate = [(m["year"], m["month"]) for m in recap["available_months"]]
+    assert monate == [(2026, 6), (2026, 5)]
+
+
+def test_monatsrueckblick_default_ist_juengster_monat(client):
+    user = _create_user(client)
+    _upload(client, user["id"], "a.gpx", _long_gpx_bytes(start=datetime(2026, 6, 3, 9, 0, tzinfo=timezone.utc)))
+    recap = client.get("/me/recap").json()
+    assert (recap["year"], recap["month"]) == (2026, 6)
+
+
+def test_monatsrueckblick_ohne_fahrten_ist_leer_aber_gueltig(client):
+    _create_user(client)
+    recap = client.get("/me/recap").json()
+    assert recap["has_rides"] is False
+    assert recap["metrics"]["ride_count"] == 0
+    assert recap["best"]["longest_ride_km"] is None
+    assert recap["available_months"] == []
+
+
 def test_kurze_fahrt_ohne_ftp(client):
     user = _create_user(client)
     response = _upload(client, user["id"], SAMPLE_GPX.name, SAMPLE_GPX.read_bytes())

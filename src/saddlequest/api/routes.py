@@ -49,6 +49,7 @@ from .schemas import (
     PoiOut,
     ProfileIn,
     QuestsOut,
+    RecapOut,
     RegisterIn,
     RideOut,
     RpeIn,
@@ -617,6 +618,19 @@ def get_campaigns(
     """Kampagnen-Übersicht: aktiver Stand (wird hier fortgeschrieben), Katalog,
     Vorschlag und Chronik (§10 Typ 3)."""
     return services.campaigns_overview(session, user)
+
+
+@router.get("/me/recap", response_model=RecapOut)
+def get_recap(
+    year: int | None = None,
+    month: int | None = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Monats-Rückblick (§11, „Wrapped"): der Monat in ehrlichen Zahlen. Ohne
+    year/month der jüngste Monat mit Fahrten; jede Antwort trägt die wählbaren
+    Monate mit."""
+    return services.user_recap(session, user, year, month)
 
 
 @router.put("/me/campaigns/active", response_model=CampaignsOverviewOut)

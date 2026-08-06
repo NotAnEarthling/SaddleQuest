@@ -410,6 +410,59 @@ class ActiveCampaignOut(BaseModel):
     chapters: list[CampaignChapterBriefOut]
 
 
+class RecapMetricsOut(BaseModel):
+    """Kern-Kennzahlen eines Monats (§11)."""
+
+    ride_count: int
+    distance_km: float
+    ascent_m: float
+    moving_hours: float
+    #: Verdiente XP im Monat, je Tag gedeckelt (§14).
+    xp: float
+
+
+class RecapBestOut(BaseModel):
+    """Höhepunkte des Monats — Rekorde gegen dich selbst (§6). null, wenn der
+    Monat den Wert nicht hergab (keine Fahrt/keine Watt)."""
+
+    longest_ride_km: float | None
+    most_ascent_m: float | None
+    best_20min_w: float | None
+    top_speed_kmh: float | None
+
+
+class RecapMilestonesOut(BaseModel):
+    """Meilensteine über die reinen Fahrtzahlen hinaus."""
+
+    #: Form-Stufe zu Monatsbeginn/-ende (FormStufe.value) oder null vor der
+    #: Einstufung (§7). Unterschied = Aufstieg im Monat.
+    stufe_start: str | None
+    stufe_end: str | None
+    new_pois: int
+    #: Titel der in diesem Monat abgeschlossenen Kampagnen (§10 Typ 3).
+    completed_campaigns: list[str]
+
+
+class RecapMonthRef(BaseModel):
+    year: int
+    month: int
+
+
+class RecapOut(BaseModel):
+    """Monats-Rückblick (§11): der Monat in Zahlen, plus wählbare Monate."""
+
+    year: int
+    month: int
+    #: Hatte der Monat überhaupt eine Fahrt? Sonst zeigt die UI „nichts gefahren".
+    has_rides: bool
+    metrics: RecapMetricsOut
+    previous: RecapMetricsOut
+    best: RecapBestOut
+    milestones: RecapMilestonesOut
+    #: Alle Monate mit Fahrten (neueste zuerst) — Grundlage des Umschalters.
+    available_months: list[RecapMonthRef]
+
+
 class QuestsOut(BaseModel):
     daily: QuestOut
     #: Ist die Tages-Quest durch die heutigen Fahrten erfüllt (§10 „verifizierbar")?
