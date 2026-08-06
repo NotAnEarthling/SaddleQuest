@@ -1216,6 +1216,18 @@ th {
 .sq-questhero.erledigt .sq-questhero-title { color: var(--color-accent-2-800); }
 .sq-questhero.erledigt .sq-quest-kicker { background: var(--color-accent-2-500); }
 
+/* Versions-Auskunft in den Einstellungen (§21): schlichte Zwei-Spalten-Liste. */
+.sq-version {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.sq-version dt { color: var(--color-neutral-600); }
+.sq-version dd { margin: 0; color: var(--color-neutral-800); }
+.sq-version code { font-size: 13px; }
+
 @media (max-width: 899px) {
   .sq-dash-grid { grid-template-columns: 1fr; gap: 16px; }
   .sq-dash-figure { padding: 20px; border-radius: 20px; }

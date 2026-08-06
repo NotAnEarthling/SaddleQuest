@@ -55,9 +55,11 @@ from .schemas import (
     StatusOut,
     TrackOut,
     UserOut,
+    VersionOut,
     WeatherBackfillOut,
 )
 from .security import hash_password, new_session_token, verify_password
+from ..version import version_info
 
 router = APIRouter()
 
@@ -72,6 +74,13 @@ _SESSION_TTL = timedelta(hours=12)
 def _now_utc() -> datetime:
     """Naives UTC — dieselbe Konvention wie rides.start_time (models.py)."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+@router.get("/version", response_model=VersionOut)
+def get_version() -> dict[str, str]:
+    """Welcher Commit + Build läuft hier? (§21) Öffentlich, ohne Anmeldung —
+    reine Betriebs-Metadaten, genau das, was beim Deploy-Debugging fehlte."""
+    return version_info()
 
 
 def _issue_session(session: Session, response: Response, user: User, *, remember: bool) -> None:

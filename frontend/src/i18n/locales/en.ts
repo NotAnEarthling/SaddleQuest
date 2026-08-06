@@ -110,6 +110,14 @@ export const en = {
       title: "🎨 Appearance",
       reason: "Light or dark — the choice applies to the whole app and persists across restarts.",
     },
+    version: {
+      title: "Version",
+      loading: "Loading version …",
+      error: "Version unavailable.",
+      commit: "Commit",
+      build: "Build",
+      release: "Release",
+    },
     danger: {
       title: "Delete account",
       reason:

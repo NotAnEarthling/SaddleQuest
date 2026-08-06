@@ -111,6 +111,14 @@ export const es = {
       reason:
         "Claro u oscuro — la elección vale para toda la app y se conserva tras reiniciar.",
     },
+    version: {
+      title: "Versión",
+      loading: "Cargando versión …",
+      error: "Versión no disponible.",
+      commit: "Commit",
+      build: "Compilación",
+      release: "Versión",
+    },
     danger: {
       title: "Eliminar cuenta",
       reason:

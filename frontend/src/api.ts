@@ -19,6 +19,7 @@ import type {
   Status,
   Track,
   User,
+  VersionInfo,
 } from "./types";
 
 const BASE = "/api";
@@ -107,6 +108,11 @@ export async function requestPasswordReset(email: string): Promise<void> {
 
 export function getStatus(): Promise<Status> {
   return request<Status>("/me/status");
+}
+
+// Build-Metadaten der laufenden Instanz (§21) — welche Version läuft hier?
+export function getVersion(): Promise<VersionInfo> {
+  return request<VersionInfo>("/version");
 }
 
 // Optionale lat/lon = aktueller Standort (GPS-Knopf „ich fahre HIER"): Gelände

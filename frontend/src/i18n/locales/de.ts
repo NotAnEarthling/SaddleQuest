@@ -112,6 +112,14 @@ export const de = {
       reason:
         "Hell oder dunkel — die Wahl gilt für die ganze App und bleibt über den Neustart erhalten.",
     },
+    version: {
+      title: "Version",
+      loading: "Version wird geladen …",
+      error: "Version nicht abrufbar.",
+      commit: "Commit",
+      build: "Build",
+      release: "Release",
+    },
     danger: {
       title: "Konto löschen",
       reason:

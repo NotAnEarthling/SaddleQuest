@@ -36,7 +36,13 @@ services:
   # in `docker compose ps`. Teilt sich das Backend-Image (gleicher Tag, gleicher
   # Build-Context) -> auf dem Pi ein Cache-Treffer, kein zweiter Build.
   migrate:
-    build: .
+    build:
+      context: .
+      # Commit + Build-Zeit fürs /api/version-Image (§21). autodeploy.sh
+      # exportiert die Werte; ohne sie greift der „unknown"-Default.
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
     image: saddlequest-backend
     restart: "no"
     command: ["python", "-m", "saddlequest.db.migrate"]
@@ -47,7 +53,11 @@ services:
         condition: service_healthy
 
   backend:
-    build: .
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
     image: saddlequest-backend
     restart: unless-stopped
     environment:

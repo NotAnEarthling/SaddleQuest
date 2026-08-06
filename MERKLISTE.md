@@ -25,7 +25,7 @@ Reihenfolge = grobe Priorität, nicht in Stein gemeißelt.
 - [ ] **Rate-Limiting** auf Auth-Endpoints (Brute-Force-Schutz).
 
 ## 5. Betriebssicherheit
-- [ ] **`/api/version`-Endpunkt** — Git-Commit + Build-Zeit; genau das, was beim Deploy-Debugging fehlte. Klein, sofort nützlich.
+- [x] **`/api/version`-Endpunkt** — Git-Commit + Build-Zeit, ins Image gebrannt (Build-Args, autodeploy.sh). Öffentlich, ohne Anmeldung; zusätzlich sichtbar in den Einstellungen. Ohne Build-Metadaten ehrlich „unknown" (§3). _(erledigt)_
 - [ ] **DB-Backups** — die SD-Karte im Pi ist sterblich; nächtlicher `pg_dump` auf zweiten Datenträger/Tailnet-Ziel.
 - [ ] **CI** — Tests bei jedem Push automatisch laufen lassen.
 - [x] **Import-Plausibilitäts-Riegel** — Upload wird abgewiesen, wenn der Brutto-Schnitt > 65 km/h ist (kaputte/fehlskalierte Datei oder Fahrzeug-Track). Konstante `MAX_PLAUSIBLE_AVG_SPEED_MPS`, übersetzte Fehlermeldung. _(erledigt)_

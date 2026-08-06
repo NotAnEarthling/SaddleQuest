@@ -199,6 +199,27 @@ def _pass_onboarding(client, user_id: int, count: int = ONBOARDING_RIDES) -> lis
 # --- Nutzer ---------------------------------------------------------------------
 
 
+def test_version_endpoint_ist_oeffentlich(client, monkeypatch):
+    """/version braucht keine Anmeldung und liefert die Build-Metadaten (§21)."""
+    monkeypatch.setenv("SADDLEQUEST_GIT_COMMIT", "abc1234def5678")
+    monkeypatch.setenv("SADDLEQUEST_BUILD_TIME", "2026-08-06T13:00:00Z")
+    resp = client.get("/version")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["commit"] == "abc1234def5678"
+    assert body["commit_short"] == "abc1234"
+    assert body["build_time"] == "2026-08-06T13:00:00Z"
+    assert body["version"]  # aus pyproject, nicht leer
+
+
+def test_version_ohne_build_env_ist_ehrlich_unknown(client, monkeypatch):
+    """Ohne Build-Env fällt build_time auf „unknown" — nie etwas Erfundenes (§3)."""
+    monkeypatch.delenv("SADDLEQUEST_GIT_COMMIT", raising=False)
+    monkeypatch.delenv("SADDLEQUEST_BUILD_TIME", raising=False)
+    body = client.get("/version").json()
+    assert body["build_time"] == "unknown"
+
+
 def test_nutzer_anlegen_und_lesen(client):
     user = _create_user(client)
     assert user["id"] == 1

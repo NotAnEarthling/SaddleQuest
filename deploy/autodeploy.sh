@@ -33,8 +33,15 @@ echo "Update gefunden: ${local_rev:0:7} -> ${remote_rev:0:7}"
 # --ff-only: lieber hart scheitern als auf dem Server mergen.
 git pull --ff-only origin "$BRANCH"
 
+# Commit + Build-Zeit ins Image brennen (fuer /api/version, §21). Compose reicht
+# sie als Build-Args weiter (docker-compose*.yml -> Dockerfile ARG). Der Commit
+# ist der gerade ausgecheckte HEAD, die Zeit der Deploy-Moment in UTC.
+export GIT_COMMIT="$(git rev-parse HEAD)"
+export BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
 # Baut nur, was sich geaendert hat (Layer-Cache): ohne Frontend-Aenderung
-# laeuft npm gar nicht erst.
+# laeuft npm gar nicht erst. Die Version-ENV steht ganz unten im Dockerfile,
+# damit nur ihre Schicht neu gebaut wird, nicht der teure pip-Layer.
 docker compose up -d --build
 
 # Alte Layer wegraeumen — die SD-Karte ist klein.

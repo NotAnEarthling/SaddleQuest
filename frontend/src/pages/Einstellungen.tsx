@@ -12,7 +12,8 @@ import UnitsSwitcher from "../components/UnitsSwitcher";
 import ThemeToggle from "../components/ThemeToggle";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
-import { useT } from "../i18n";
+import { localeTag, useI18n, useT } from "../i18n";
+import type { VersionInfo } from "../types";
 
 type Ton = "ok" | "fehler";
 interface Meldung {
@@ -46,6 +47,7 @@ export default function Einstellungen() {
       <KontoKarte email={user.email ?? null} username={user.username ?? null} onReload={reload} />
       <DarstellungKarte />
       <GefahrenzoneKarte onDelete={deleteAccount} />
+      <VersionKarte />
     </>
   );
 }
@@ -500,6 +502,49 @@ function DarstellungKarte() {
       <div style={{ alignSelf: "flex-start" }}>
         <ThemeToggle />
       </div>
+    </div>
+  );
+}
+
+// --- Version: welcher Commit + Build läuft hier? (§21) --------------------------
+// Beim Deploy-Debugging fehlte genau das. Zeigt, was /api/version liefert;
+// „unknown" bleibt stehen, wenn das Image ohne Build-Metadaten gebaut wurde —
+// nie etwas Erfundenes (§3).
+function VersionKarte() {
+  const t = useT();
+  const { lang } = useI18n();
+  const [info, setInfo] = useState<VersionInfo | null>(null);
+  const [fehler, setFehler] = useState(false);
+
+  useEffect(() => {
+    api.getVersion().then(setInfo).catch(() => setFehler(true));
+  }, []);
+
+  const buildText =
+    info && info.build_time !== "unknown"
+      ? new Date(info.build_time).toLocaleString(localeTag(lang), {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : info?.build_time ?? "";
+
+  return (
+    <div className="card sq-settings">
+      <h2>ℹ️ {t("settings.version.title")}</h2>
+      {fehler ? (
+        <p className="reason">{t("settings.version.error")}</p>
+      ) : !info ? (
+        <p className="reason">{t("settings.version.loading")}</p>
+      ) : (
+        <dl className="sq-version">
+          <dt>{t("settings.version.commit")}</dt>
+          <dd><code>{info.commit_short}</code></dd>
+          <dt>{t("settings.version.build")}</dt>
+          <dd>{buildText}</dd>
+          <dt>{t("settings.version.release")}</dt>
+          <dd>{info.version}</dd>
+        </dl>
+      )}
     </div>
   );
 }

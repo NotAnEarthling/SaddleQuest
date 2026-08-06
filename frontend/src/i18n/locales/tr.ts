@@ -111,6 +111,14 @@ export const tr = {
       reason:
         "Açık ya da koyu — seçim tüm uygulama için geçerlidir ve yeniden başlatmada korunur.",
     },
+    version: {
+      title: "Sürüm",
+      loading: "Sürüm yükleniyor …",
+      error: "Sürüm alınamadı.",
+      commit: "Commit",
+      build: "Yapı",
+      release: "Sürüm",
+    },
     danger: {
       title: "Hesabı sil",
       reason:

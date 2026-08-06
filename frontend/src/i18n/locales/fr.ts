@@ -111,6 +111,14 @@ export const fr = {
       reason:
         "Clair ou sombre — le choix s'applique à toute l'app et persiste après redémarrage.",
     },
+    version: {
+      title: "Version",
+      loading: "Chargement de la version …",
+      error: "Version indisponible.",
+      commit: "Commit",
+      build: "Build",
+      release: "Version",
+    },
     danger: {
       title: "Supprimer le compte",
       reason:

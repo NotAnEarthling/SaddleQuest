@@ -302,6 +302,14 @@ export interface CampaignsOverview {
   chronik: CampaignRecord[];
 }
 
+// Build-Metadaten der laufenden Instanz (§21, GET /api/version).
+export interface VersionInfo {
+  version: string;
+  commit: string;
+  commit_short: string;
+  build_time: string;
+}
+
 export interface Quests {
   daily: DailyQuest;
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI

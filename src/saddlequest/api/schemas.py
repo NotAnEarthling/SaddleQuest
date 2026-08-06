@@ -9,6 +9,19 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex, SkillTree
 
 
+class VersionOut(BaseModel):
+    """Version-/Build-Auskunft der laufenden Instanz (§21, /api/version)."""
+
+    #: Paket-Version aus pyproject (z. B. "0.1.0").
+    version: str
+    #: Voller Git-Commit-Hash des Deploys, oder "unknown".
+    commit: str
+    #: Die ersten sieben Stellen des Commits, fürs schnelle Auge.
+    commit_short: str
+    #: Build-Zeitpunkt (ISO-8601, UTC) des Images, oder "unknown".
+    build_time: str
+
+
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     rider_weight_kg: float = Field(gt=0, description="Fahrergewicht allein [kg]")
