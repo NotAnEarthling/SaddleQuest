@@ -56,8 +56,14 @@ export default function App() {
             <Route element={<RequireAuth />}>
               <Route path="/onboarding" element={<Onboarding />} />
 
+              {/* Schon WÄHREND der Aufnahmeprüfung offen (§7): der Spiegel (der
+                  Held wächst ja ab Fahrt 1) und die Einstellungen — Letztere
+                  u. a., damit ein E-Bike-Fahrer den Schalter VOR der ersten
+                  Fahrt setzen kann (services scoren sonst Motor-Watt als Beine). */}
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/einstellungen" element={<Einstellungen />} />
+
               <Route element={<RequireOnboarding />}>
-                <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/quests" element={<Quests />} />
                 <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/entdecken" element={<Entdecken />} />
@@ -68,7 +74,6 @@ export default function App() {
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/rueckblick" element={<Rueckblick />} />
                 <Route path="/profil" element={<Profil />} />
-                <Route path="/einstellungen" element={<Einstellungen />} />
               </Route>
             </Route>
 

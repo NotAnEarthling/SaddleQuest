@@ -516,9 +516,9 @@ export const de = {
     intro:
       "Keine Fragebögen, keine Selbsteinschätzung. Aus drei echten Fahrten lesen wir deine Schwelle, dein Revier und deine Stärken — und setzen deinen Start-Charakter fair auf.",
     plan: {
-      r1: { title: "Locker einrollen", hint: "45 Min nach Gefühl." },
-      r2: { title: "Dein Hausanstieg", hint: "Ein Berg, voll gefahren." },
-      r3: { title: "20-Minuten-Test", hint: "Gleichmäßig hart." },
+      r1: { title: "So, wie du fährst", hint: "Mind. 20 Minuten am Stück — locker, hart, flach oder Berg. Egal." },
+      r2: { title: "So, wie du fährst", hint: "Nochmal mind. 20 Minuten, ganz nach dir." },
+      r3: { title: "So, wie du fährst", hint: "Ein letztes Mal mind. 20 Minuten — fertig ist die Eichung." },
     },
     rideLabel: "Fahrt {{n}} · {{title}}",
     stepDone: "— abgeschlossen.",

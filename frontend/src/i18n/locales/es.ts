@@ -513,9 +513,9 @@ export const es = {
     intro:
       "Sin cuestionarios, sin autoevaluación. De tres salidas reales leemos tu umbral, tu terreno y tus fortalezas — y creamos tu personaje inicial de forma justa.",
     plan: {
-      r1: { title: "Rodar suave", hint: "45 min a sensación." },
-      r2: { title: "Tu repecho de casa", hint: "Una cuesta, a tope." },
-      r3: { title: "Test de 20 minutos", hint: "Constante y duro." },
+      r1: { title: "Como quieras rodar", hint: "Al menos 20 minutos seguidos: suave, fuerte, llano o con cuesta. Da igual." },
+      r2: { title: "Como quieras rodar", hint: "Otros 20 minutos como mínimo, a tu aire." },
+      r3: { title: "Como quieras rodar", hint: "Una última salida de 20+ minutos y el calibrado está listo." },
     },
     rideLabel: "Salida {{n}} · {{title}}",
     stepDone: "— completada.",

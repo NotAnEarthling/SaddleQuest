@@ -513,9 +513,9 @@ export const tr = {
     intro:
       "Anket yok, öz değerlendirme yok. Üç gerçek sürüşten eşiğini, arazini ve güçlü yanlarını okuyoruz — ve başlangıç karakterini adilce kuruyoruz.",
     plan: {
-      r1: { title: "Rahat ısınma", hint: "Hisle 45 dk." },
-      r2: { title: "Evinin yokuşu", hint: "Bir tepe, tam gaz." },
-      r3: { title: "20 dakikalık test", hint: "İstikrarlı ve zorlu." },
+      r1: { title: "Nasıl sürüyorsan", hint: "Aralıksız en az 20 dakika — rahat, sert, düz ya da yokuş. Fark etmez." },
+      r2: { title: "Nasıl sürüyorsan", hint: "En az 20 dakika daha, tamamen sana kalmış." },
+      r3: { title: "Nasıl sürüyorsan", hint: "Son bir 20+ dakikalık sürüş — ve kalibrasyon tamam." },
     },
     rideLabel: "Sürüş {{n}} · {{title}}",
     stepDone: "— tamamlandı.",

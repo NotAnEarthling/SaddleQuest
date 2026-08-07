@@ -511,9 +511,9 @@ export const en = {
     intro:
       "No questionnaires, no self-assessment. From three real rides we read your threshold, your terrain and your strengths — and set up your starting character fairly.",
     plan: {
-      r1: { title: "Easy roll-out", hint: "45 min by feel." },
-      r2: { title: "Your home climb", hint: "One hill, ridden full." },
-      r3: { title: "20-minute test", hint: "Steady and hard." },
+      r1: { title: "However you ride", hint: "At least 20 minutes in one go — easy, hard, flat or hilly. Doesn't matter." },
+      r2: { title: "However you ride", hint: "Another 20 minutes minimum, your call." },
+      r3: { title: "However you ride", hint: "One last ride of 20+ minutes — and the calibration is done." },
     },
     rideLabel: "Ride {{n}} · {{title}}",
     stepDone: "— completed.",

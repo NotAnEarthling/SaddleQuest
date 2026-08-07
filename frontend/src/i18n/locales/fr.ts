@@ -515,9 +515,9 @@ export const fr = {
     intro:
       "Aucun questionnaire, aucune auto-évaluation. À partir de trois vraies sorties, nous lisons ton seuil, ton terrain et tes points forts — et posons ton personnage de départ de façon juste.",
     plan: {
-      r1: { title: "Rouler tranquille", hint: "45 min au ressenti." },
-      r2: { title: "Ta bosse de référence", hint: "Une côte, à fond." },
-      r3: { title: "Test de 20 minutes", hint: "Régulier et dur." },
+      r1: { title: "Comme tu roules", hint: "Au moins 20 minutes d'affilée — tranquille, dur, plat ou en côte. Peu importe." },
+      r2: { title: "Comme tu roules", hint: "Encore 20 minutes minimum, à ta guise." },
+      r3: { title: "Comme tu roules", hint: "Une dernière sortie de 20+ minutes et l'étalonnage est fait." },
     },
     rideLabel: "Sortie {{n}} · {{title}}",
     stepDone: "— terminée.",

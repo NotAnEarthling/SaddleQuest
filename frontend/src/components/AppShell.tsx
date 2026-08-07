@@ -54,6 +54,10 @@ export default function AppShell() {
   const onboardingDone = isOnboardingDone(status);
   // Solange der Status laedt (null), nicht vorschnell aufsperren.
   const locked = onboardingDone !== true;
+  // Schon waehrend der Aufnahmepruefung erreichbar (§7): der Spiegel und die
+  // Einstellungen (u. a. fuer den E-Bike-Schalter VOR der ersten Fahrt). Muss
+  // mit den ungesperrten Routen in App.tsx uebereinstimmen.
+  const OFFEN_IM_ONBOARDING = new Set(["/dashboard", "/einstellungen"]);
 
   const links = (
     <>
@@ -66,7 +70,7 @@ export default function AppShell() {
         </NavLink>
       )}
       {NAV.map((item) =>
-        locked ? (
+        locked && !OFFEN_IM_ONBOARDING.has(item.to) ? (
           <span key={item.to} className="sq-nav-pill locked" aria-disabled="true">
             🔒 {t(`nav.${item.key}`)}
           </span>
