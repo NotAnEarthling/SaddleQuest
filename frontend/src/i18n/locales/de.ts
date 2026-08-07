@@ -63,6 +63,9 @@ export const de = {
       road: "Rennrad",
       gravel: "Gravel",
       mtb: "MTB",
+      ebike: "Ich fahre ein E-Bike",
+      ebikeHint:
+        "Ohne Powermeter oder Herzfrequenz-Gurt bekommen E-Bike-Fahrten keinen Leistungs-Rang — der Motor lässt sich per GPS nicht von den Beinen trennen. Distanz, Höhenmeter und Erkundung zählen voll.",
       submit: "Ausrüstung speichern",
     },
     availability: {

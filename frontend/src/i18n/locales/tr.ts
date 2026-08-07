@@ -62,6 +62,9 @@ export const tr = {
       road: "Yol",
       gravel: "Gravel",
       mtb: "MTB",
+      ebike: "E-bisiklet kullanıyorum",
+      ebikeHint:
+        "Güç ölçer veya göğüs nabız bandı olmadan e-bisiklet sürüşleri performans sıralaması almaz — GPS motoru bacaklardan ayıramaz. Mesafe, tırmanış ve keşif tam olarak sayılır.",
       submit: "Ekipmanı kaydet",
     },
     availability: {

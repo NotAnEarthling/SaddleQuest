@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -47,6 +47,12 @@ class User(Base):
     #: Fokus-Deklaration (§12): SkillTree.value oder None — lenkt nur die
     #: Quest-Auswahl, nie die Punkte-Vergabe (die bleibt Auto-Skilling).
     focus: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    #: „Ich fahre ein E-Bike" (§6/§8): Fahrten ohne Powermeter/HF bekommen keinen
+    #: Watt-Rang (der Motor lässt sich per GPS nicht von den Beinen trennen).
+    #: Ergänzt die Datei-Erkennung (activity.is_ebike_sport) um eine bewusste
+    #: Profil-Angabe. server_default=false, damit bestehende Zeilen bei der
+    #: Migration ein „nein" bekommen (NOT NULL).
+    is_ebike: Mapped[bool] = mapped_column(default=False, server_default=false())
     #: Erkundungs-Historie (§10 Typ 4): schon befahrene Gravel-Rasterzellen als
     #: [lat_idx, lon_idx]-Paare (JSON kennt keine Tupel/Sets). Wächst monoton;
     #: verhindert, dass dieselbe Schotterstraße zweimal als „neu" zählt.
@@ -209,12 +215,16 @@ class Ride(Base):
 
     @property
     def is_ebike(self) -> bool:
-        """Deklariert als E-Bike? Abgeleitet aus `sport`, bewusst KEINE Spalte:
-        Die Deutung (core/activity.is_ebike_sport) kann sich mit neuen
-        Anbieter-Vokabeln ändern — der Rohwert bleibt, die Ableitung folgt."""
+        """E-Bike? Abgeleitet aus der DATEI-Angabe (`sport`) ODER der bewussten
+        Profil-Angabe des Fahrers (`user.is_ebike`) — bewusst KEINE Spalte: Die
+        Deutung (core/activity.is_ebike_sport) kann sich mit neuen Anbieter-
+        Vokabeln ändern, und die Profil-Angabe soll der aktuellen Wahrheit folgen
+        — der Rohwert bleibt, die Ableitung folgt. Die Watt-Unterdrückung selbst
+        ist beim Upload eingefroren (services.process_upload); das hier ist nur
+        die Anzeige-Etikette."""
         from ..core.activity import is_ebike_sport
 
-        return is_ebike_sport(self.sport)
+        return is_ebike_sport(self.sport) or bool(self.user and self.user.is_ebike)
 
 
 class AuthSession(Base):

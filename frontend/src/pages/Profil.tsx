@@ -25,7 +25,10 @@ export default function Profil() {
         <dt>{t("profile.weight")}</dt>
         <dd>{t("profile.weightValue", { rider: user.rider_weight_kg, bike: user.bike_weight_kg })}</dd>
         <dt>{t("profile.bikeType")}</dt>
-        <dd>{t(`settings.equipment.${user.bike_type}`)}</dd>
+        <dd>
+          {t(`settings.equipment.${user.bike_type}`)}
+          {user.is_ebike ? " · 🔋 E-Bike" : ""}
+        </dd>
         <dt>{t("profile.rides")}</dt>
         <dd>{status?.ride_count ?? 0}</dd>
       </dl>

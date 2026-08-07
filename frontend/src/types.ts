@@ -14,6 +14,8 @@ export interface User {
   // Fokus-Deklaration (§12): der Wunsch, nicht die Messung. Lenkt nur, welche
   // Quests kommen — nie das Auto-Skilling.
   focus: string | null;
+  // Fährt E-Bike (§6/§8): Fahrten ohne Powermeter/HF bekommen keinen Watt-Rang.
+  is_ebike: boolean;
 }
 
 export type NewUser = Omit<User, "id" | "focus"> & {
@@ -38,6 +40,7 @@ export interface ProfileUpdate {
   bike_type: string;
   sex: string;
   birth_year: number;
+  is_ebike: boolean;
 }
 
 export interface LoginPayload {

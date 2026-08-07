@@ -213,6 +213,7 @@ def register(
         sex=payload.sex.value,
         birth_year=payload.birth_year,
         focus=payload.focus.value if payload.focus else None,
+        is_ebike=payload.is_ebike,
     )
     session.add(user)
     session.commit()
@@ -386,6 +387,7 @@ def update_profile(
     user.bike_type = payload.bike_type.value
     user.sex = payload.sex.value
     user.birth_year = payload.birth_year
+    user.is_ebike = payload.is_ebike
     session.commit()
     session.refresh(user)
     return user

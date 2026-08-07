@@ -62,6 +62,9 @@ export const en = {
       road: "Road",
       gravel: "Gravel",
       mtb: "MTB",
+      ebike: "I ride an e-bike",
+      ebikeHint:
+        "Without a power meter or heart-rate strap, e-bike rides get no performance rank — GPS can't tell motor from legs. Distance, climbing and exploration still count fully.",
       submit: "Save equipment",
     },
     availability: {

@@ -1228,6 +1228,16 @@ th {
 .sq-version dd { margin: 0; color: var(--color-neutral-800); }
 .sq-version code { font-size: 13px; }
 
+/* Checkbox mit Label in einer Zeile (E-Bike-Schalter u. Ä.). */
+.sq-checkline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 15px;
+}
+.sq-checkline input[type="checkbox"] { width: 18px; height: 18px; }
+
 /* --- Monats-Rückblick: „Wrapped"-Story (§11) --------------------------------
    Vollbild-Overlay über der App-Schale (deckt auch die Navigation). Bewusst ein
    eigener, kräftiger Look — Story-Karten dürfen aus dem restlichen Design

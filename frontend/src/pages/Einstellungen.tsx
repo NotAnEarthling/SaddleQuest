@@ -257,6 +257,7 @@ function AusruestungKarte({
         bike_type: String(data.get("bike_type")),
         sex: user.sex,
         birth_year: user.birth_year,
+        is_ebike: data.get("is_ebike") === "on",
       });
       await onReload();
       await onSaved();
@@ -306,6 +307,11 @@ function AusruestungKarte({
           <option value="mtb">{t("settings.equipment.mtb")}</option>
         </select>
       </label>
+      <label className="sq-checkline">
+        <input type="checkbox" name="is_ebike" defaultChecked={user.is_ebike} />
+        <span>🔋 {t("settings.equipment.ebike")}</span>
+      </label>
+      <p className="reason" style={{ marginTop: -4 }}>{t("settings.equipment.ebikeHint")}</p>
       {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
       <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy}>
         {busy ? t("common.saving") : t("settings.equipment.submit")}
@@ -335,6 +341,7 @@ function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
         bike_type: user.bike_type,
         sex: String(data.get("sex")),
         birth_year: Number(data.get("birth_year")),
+        is_ebike: user.is_ebike,
       });
       await onReload();
       await refresh();

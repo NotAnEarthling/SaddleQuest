@@ -62,6 +62,9 @@ export const es = {
       road: "Carretera",
       gravel: "Gravel",
       mtb: "MTB",
+      ebike: "Uso una e-bike",
+      ebikeHint:
+        "Sin potenciómetro ni banda de frecuencia cardíaca, las salidas en e-bike no reciben rango de rendimiento: el GPS no puede separar el motor de las piernas. Distancia, desnivel y exploración cuentan por completo.",
       submit: "Guardar equipamiento",
     },
     availability: {

@@ -417,7 +417,11 @@ def process_upload(
     # echt, egal wer schiebt) — dann gibt es den hrTSS-Score, aber keine
     # Watt-Kennzahlen. Distanz, Tempo, Höhenmeter und Erkundung bleiben in
     # jedem Fall: gefahren ist gefahren.
-    ebike = is_ebike_sport(ride.sport)
+    # E-Bike aus der Datei-Angabe ODER der bewussten Profil-Angabe (§6/§8): Wer
+    # sein E-Bike im Profil deklariert, dessen Motor-Watt zählen nicht als
+    # Beinarbeit — auch wenn die Datei selbst nichts sagt (viele Radcomputer
+    # schreiben es nicht). So bekommt ein E-Bike-Tester keinen erfundenen Rang.
+    ebike = is_ebike_sport(ride.sport) or bool(user.is_ebike)
     honest_watts = (not ebike) or score_source == "power"
 
     # Beste 20-Min-HF für die spätere LTHR-Schätzung (§15), sofern HF da ist.

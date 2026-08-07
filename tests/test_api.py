@@ -546,6 +546,31 @@ def test_ebike_fahrt_zaehlt_ohne_powermeter_keine_watt(client):
     assert normal.json()["is_ebike"] is False
 
 
+def test_ebike_profil_flag_unterdrueckt_watt_rang(client):
+    """§6/§8: Wer sein E-Bike im PROFIL deklariert, dessen Fahrten bekommen keinen
+    Watt-Rang — auch wenn die DATEI nichts sagt (viele Radcomputer schreiben es
+    nicht). So bleibt einem E-Bike-Tester ein erfundener Rang erspart."""
+    user = _register(client, is_ebike=True)
+    assert user["is_ebike"] is True
+
+    # Datei sagt „racebike" (Muskelrad), aber das Profil sagt E-Bike → E-Bike.
+    ride = _upload(
+        client, user["id"], "tour.gpx",
+        _long_gpx_bytes(start=PRUEFUNG_START, sport="racebike"),
+    ).json()
+    assert ride["is_ebike"] is True
+    assert ride["best_20min_w"] is None  # kein Motor-Rang
+    assert ride["effort_score"] is None
+    assert ride["distance_m"] > 0  # gefahren ist gefahren
+
+    # Über das Profil wieder abschaltbar (wirkt ab der nächsten Fahrt).
+    profil = {
+        "rider_weight_kg": 66.4, "bike_weight_kg": 14.2, "bike_type": "road",
+        "sex": "male", "birth_year": 1995, "is_ebike": False,
+    }
+    assert client.patch("/me/profile", json=profil).json()["is_ebike"] is False
+
+
 def test_revier_im_status_flach(client):
     """Der Spiegel zeigt das Revier als nachpruefbare Zahl (§3/§9): flach."""
     user = _create_user(client)

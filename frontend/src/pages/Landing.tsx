@@ -102,6 +102,7 @@ export default function Landing() {
         sex: String(data.get("sex")),
         birth_year: Number(data.get("birth_year")),
         focus: focus === "" ? null : focus,
+        is_ebike: data.get("is_ebike") === "on",
       });
       // Weiterleitung nach /onboarding macht der Guard in App.tsx: der frische
       // Nutzer hat 0 Fahrten, also ist die Aufnahmepruefung offen.
@@ -406,6 +407,10 @@ export default function Landing() {
                   <option value="mtb">{tf("settings.equipment.mtb")}</option>
                 </select>
               </Field>
+              <label className="sq-checkline">
+                <input type="checkbox" name="is_ebike" />
+                <span>🔋 {tf("settings.equipment.ebike")}</span>
+              </label>
               <Field label={tf("settings.grading.sex")}>
                 <select className="sq-input" name="sex" defaultValue="male">
                   <option value="male">{tf("settings.grading.male")}</option>

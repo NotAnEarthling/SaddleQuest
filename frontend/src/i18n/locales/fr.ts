@@ -62,6 +62,9 @@ export const fr = {
       road: "Route",
       gravel: "Gravel",
       mtb: "VTT",
+      ebike: "Je roule en vélo électrique",
+      ebikeHint:
+        "Sans capteur de puissance ni ceinture cardio, les sorties en VAE n'obtiennent pas de classement de performance — le GPS ne distingue pas le moteur des jambes. Distance, dénivelé et exploration comptent pleinement.",
       submit: "Enregistrer l'équipement",
     },
     availability: {

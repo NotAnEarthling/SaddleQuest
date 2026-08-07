@@ -35,6 +35,13 @@ class UserCreate(BaseModel):
     #: bleibt (§7). Weglassen ist ausdrücklich erlaubt — niemand muss sich
     #: festlegen, um anzufangen.
     focus: SkillTree | None = None
+    #: „Ich fahre ein E-Bike" (§6/§8): Der Motor lässt sich per GPS nicht von den
+    #: Beinen trennen, darum bekommen so markierte Fahrten KEINE Watt-Einstufung
+    #: (kein erfundener Rang, §3) — Distanz/Tempo/Höhe/Erkundung bleiben, mit
+    #: Brustgurt/Powermeter auch ein ehrlicher Score. Vor der ersten Fahrt setzen
+    #: (Scores lassen sich später nicht nachrechnen). Die Datei-Angabe erkennt
+    #: E-Bikes zusätzlich automatisch (activity.is_ebike_sport).
+    is_ebike: bool = False
 
 
 class RegisterIn(UserCreate):
@@ -107,6 +114,8 @@ class UserOut(BaseModel):
     sex: str
     birth_year: int
     focus: str | None
+    #: Fährt E-Bike (§6/§8) — Fahrten ohne Powermeter/HF bekommen keinen Watt-Rang.
+    is_ebike: bool = False
 
 
 class ProfileIn(BaseModel):
@@ -126,6 +135,10 @@ class ProfileIn(BaseModel):
     bike_type: BikeType
     sex: Sex
     birth_year: int = Field(ge=1900, le=2100)
+    #: E-Bike-Angabe (§6/§8). Wirkt wie Gewicht/Radtyp nur nach VORNE: die
+    #: nächste Fahrt wird entsprechend bewertet, alte Fahrten behalten ihre
+    #: eingefrorenen Werte.
+    is_ebike: bool = False
 
 
 class EmailChangeIn(BaseModel):
