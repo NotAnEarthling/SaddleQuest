@@ -52,6 +52,25 @@ def client(app):
         yield test_client
 
 
+@pytest.fixture(autouse=True)
+def _hermetic_network(monkeypatch):
+    """Kein Test greift UNGEWOLLT aufs echte Netz (OSM-Relief/-Ways, Wetter).
+
+    Sonst hängen Ergebnisse an externen Diensten — in CI etwa als SSL-Timeout,
+    der z. B. den Gelände-Boss-Test kippte (echtes Berlin-Relief ist flach,
+    statt aus den hügeligen Fahrten abzuleiten). Standard darum: offline. Gelände
+    kommt dann aus der Fahrten-Historie, es weht kein Wind, kein Schotter-Abgleich.
+    Tests, die den Standort-/OSM-Pfad prüfen, überschreiben das gezielt (ihr
+    eigener monkeypatch greift NACH diesem und schlägt ihn)."""
+
+    def _kein_netz(*args, **kwargs):
+        raise OSError("Test: kein Netz (hermetisch)")
+
+    monkeypatch.setattr(services, "fetch_relief", _kein_netz)
+    monkeypatch.setattr(services, "fetch_ways", _kein_netz)
+    monkeypatch.setattr(services, "fetch_forecast", lambda *a, **k: [])
+
+
 #: Fortlaufende Nummer -> eindeutige E-Mail/Nutzername je Registrierung. Nur die
 #: Kennungen muessen eindeutig sein; die id vergibt die (pro Test frische) DB.
 _user_seq = itertools.count(1)
