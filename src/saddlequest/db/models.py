@@ -8,7 +8,7 @@ werden, wenn sich Modell-Konstanten ändern.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -85,6 +85,11 @@ class User(Base):
     )
     #: Abgeschlossene Kampagnen (die Chronik/Hall of Fame). Löschen kaskadiert.
     campaign_records: Mapped[list["CampaignRecord"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    #: Eingefrorene Tages-Quests (§9 Gedächtnis). Löschen kaskadiert (ORM, greift
+    #: auch auf SQLite ohne PRAGMA — wie rides/campaign_records).
+    daily_quests: Mapped[list["DailyQuest"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -391,3 +396,40 @@ class CampaignRecord(Base):
     completed_at: Mapped[datetime]
 
     user: Mapped[User] = relationship(back_populates="campaign_records")
+
+
+class DailyQuest(Base):
+    """Der EINGEFRORENE Tages-Quest eines Nutzers (§9).
+
+    Die Quest-Engine (core/quests.py) ist rein und rechnet jeden Aufruf neu. Ohne
+    Gedächtnis kippte die Tages-Quest mitten am Tag um, sobald Kampagne oder Mana
+    sich änderten — die erledigte Einheit „verschwand", eine neue erschien (am
+    echten Account bemerkt). Darum wird die Quest beim ERSTEN Abruf des Tages hier
+    festgeschrieben: erledigst du sie, steht den ganzen Tag „erledigt ✓";
+    Kampagnen-Sprung und Mana-Wechsel wirken erst am nächsten Tag.
+
+    Der Erledigt-Status selbst wird NICHT gespeichert — er ist aus den heutigen
+    Fahrten ableitbar (§3: nachprüfbar, kein zweiter Wahrheitsspeicher, der
+    auseinanderlaufen könnte). Gespeichert wird nur die Quest, wie sie an dem Tag
+    erzeugt wurde (`payload`: Schlüssel + Zahlen + Prosa-Fallback).
+    """
+
+    __tablename__ = "daily_quests"
+    __table_args__ = (
+        UniqueConstraint("user_id", "quest_date", name="uq_daily_quests_user_date"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: Der Kalendertag (lokale Server-Zeit, wie date.today() in den Services), für
+    #: den diese Quest gilt. Zusammen mit user_id eindeutig (ein Auftrag je Tag).
+    quest_date: Mapped[date] = mapped_column(index=True)
+    #: Eingefrorene Quest-Felder als JSON (quest_type, duration_min, intervals,
+    #: *_key, params, Prosa-Fallback) — genau das, was das Frontend zum Rendern
+    #: braucht. JSON, weil die Quest ohnehin aus Schlüssel + Zahlen entsteht.
+    payload: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship(back_populates="daily_quests")

@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from ..adapters.calendar import CalendarError, busy_days_from_ics, fetch_ics
 from ..adapters.elevation import fetch_relief
@@ -67,6 +68,8 @@ from ..core.pmc import current_fitness, mana_share
 from ..core.progression import character_progress
 from ..core.quests import (
     DailyRideFacts,
+    Quest,
+    QuestType,
     daily_quest,
     daily_quest_done,
     exploration_quest,
@@ -102,6 +105,7 @@ from ..core.achievements import AchievementStats, evaluate as evaluate_achieveme
 from ..core.models import TrackPoint
 from ..core.weather import RideWeather, classify_weather, rideability
 from ..db.models import CampaignRecord as CampaignRecordRow
+from ..db.models import DailyQuest as DailyQuestRow
 from ..db.models import Poi as PoiRow
 from ..db.models import PoiDiscovery as PoiDiscoveryRow
 from ..db.models import Ride as RideRow
@@ -1056,6 +1060,82 @@ def campaigns_overview(session, user: UserRow, today: date | None = None) -> dic
     }
 
 
+def _quest_to_payload(quest: Quest) -> dict:
+    """Quest → JSON-fähiges Dict fürs Einfrieren (db.models.DailyQuest.payload)."""
+    return {
+        "quest_type": quest.quest_type.value,
+        "title": quest.title,
+        "narrative": quest.narrative,
+        "workout": quest.workout,
+        "duration_min": quest.duration_min,
+        "intervals": list(quest.intervals) if quest.intervals is not None else None,
+        "reason": quest.reason,
+        "title_key": quest.title_key,
+        "narrative_key": quest.narrative_key,
+        "workout_key": quest.workout_key,
+        "reason_key": quest.reason_key,
+        "params": dict(quest.params),
+    }
+
+
+def _quest_from_payload(payload: dict) -> Quest:
+    """Eingefrorenes Dict → Quest (identisch zur ursprünglich erzeugten)."""
+    intervals = payload.get("intervals")
+    return Quest(
+        quest_type=QuestType(payload["quest_type"]),
+        title=payload["title"],
+        narrative=payload["narrative"],
+        workout=payload["workout"],
+        duration_min=payload["duration_min"],
+        intervals=tuple(intervals) if intervals is not None else None,
+        reason=payload["reason"],
+        title_key=payload.get("title_key", ""),
+        narrative_key=payload.get("narrative_key", ""),
+        workout_key=payload.get("workout_key", ""),
+        reason_key=payload.get("reason_key", ""),
+        params=payload.get("params", {}),
+    )
+
+
+def _frozen_daily_quest(session, user_id: int, day: date, fresh: Quest) -> Quest:
+    """Die Tages-Quest des Tages festschreiben und zurückgeben (§9 Gedächtnis).
+
+    Beim ERSTEN Abruf eines Tages wird `fresh` gespeichert; jeder weitere Abruf
+    desselben Tages liefert exakt diese Quest — auch wenn inzwischen die Kampagne
+    weitergesprungen ist oder das Mana gekippt ist. So bleibt eine erledigte
+    Einheit den ganzen Tag „erledigt ✓"; Änderungen wirken erst morgen.
+    """
+    row = session.scalar(
+        select(DailyQuestRow).where(
+            DailyQuestRow.user_id == user_id, DailyQuestRow.quest_date == day
+        )
+    )
+    if row is not None:
+        return _quest_from_payload(row.payload)
+    session.add(
+        DailyQuestRow(
+            user_id=user_id,
+            quest_date=day,
+            payload=_quest_to_payload(fresh),
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        )
+    )
+    try:
+        session.commit()
+    except IntegrityError:
+        # Zwei fast gleichzeitige Abrufe: der andere war zuerst da — dessen
+        # Fassung gilt, unsere verwerfen und die gespeicherte lesen.
+        session.rollback()
+        row = session.scalar(
+            select(DailyQuestRow).where(
+                DailyQuestRow.user_id == user_id, DailyQuestRow.quest_date == day
+            )
+        )
+        if row is not None:
+            return _quest_from_payload(row.payload)
+    return fresh
+
+
 def user_quests(
     user: UserRow,
     today: date | None = None,
@@ -1144,6 +1224,14 @@ def user_quests(
         windy_today=windy,
         base_phase=campaign_base_phase,
     )
+    # Tages-Quest einfrieren (§9 Gedächtnis): Nach der Einstufung wird die eben
+    # berechnete Quest beim ersten Abruf des Tages festgeschrieben und danach
+    # unverändert wiedergegeben — so kippt sie nicht mitten am Tag um (Kampagnen-
+    # Sprung, Mana-Wechsel). Die Aufnahmeprüfung (stufe None) bleibt bewusst
+    # lebendig: Sie zählt die Prüf-Ritte mit. Ohne Session (nur-lesend) wird nicht
+    # eingefroren — der einzige Aufrufer liefert aber ohnehin eine.
+    if stufe is not None and session is not None:
+        quest = _frozen_daily_quest(session, user.id, today, quest)
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.

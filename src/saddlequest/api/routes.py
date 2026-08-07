@@ -596,7 +596,13 @@ def get_quests_today(
     quests = services.user_quests(
         user, location=location, cache_dir=request.app.state.osm_cache_dir, session=session
     )
-    quest_fields = ("title", "narrative", "workout", "duration_min", "intervals", "reason")
+    # Inklusive der i18n-Schlüssel + params (Block B): Ohne sie fiele das Frontend
+    # für Tages- und Erkundungs-Quest auf die deutsche Prosa zurück — sie wären in
+    # anderen Sprachen unübersetzt (die *_key-Felder fehlten hier früher).
+    quest_fields = (
+        "title", "narrative", "workout", "duration_min", "intervals", "reason",
+        "title_key", "narrative_key", "workout_key", "reason_key", "params",
+    )
 
     def _flatten(quest) -> dict:
         return {**{f: getattr(quest, f) for f in quest_fields}, "quest_type": quest.quest_type.value}

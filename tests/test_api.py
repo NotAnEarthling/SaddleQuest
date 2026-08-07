@@ -425,6 +425,33 @@ def test_kurze_fahrten_bestehen_die_aufnahmepruefung_nicht(client):
     assert "0 von 3" in quests["daily"]["narrative"]  # keine zaehlt mit
 
 
+def test_tagesquest_bleibt_am_selben_tag_eingefroren(client):
+    """§9 Gedächtnis: Einmal abgerufen, bleibt die Tages-Quest den Tag über
+    stabil. Ein Fokuswechsel (der eine FRISCHE Quest verändern würde — Sprinter
+    bekäme den Sprint-Hinterhalt) ändert sie NICHT mehr; er wirkt erst morgen."""
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+
+    erst = client.get("/me/quests/today").json()["daily"]
+    assert erst["quest_type"] == "hill_boss"  # jetzt eingefroren
+
+    client.patch("/me/focus", json={"focus": "sprinter"})
+
+    wieder = client.get("/me/quests/today").json()["daily"]
+    assert wieder["quest_type"] == "hill_boss"  # unverändert trotz Fokuswechsel
+    assert wieder["title"] == erst["title"]
+
+
+def test_tagesquest_traegt_i18n_schluessel(client):
+    """Block B: Der Tages-Quest liefert seine i18n-Schlüssel mit — sonst bliebe
+    er in anderen Sprachen deutsch (die *_key-Felder fehlten in _flatten)."""
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    daily = client.get("/me/quests/today").json()["daily"]
+    assert daily["title_key"]
+    assert daily["reason_key"]
+
+
 def test_flaches_revier_verpackt_den_boss_als_gegenwind(client):
     """Gelaende-Boss (§9): flache Fahrten -> Revier FLACH -> Gegenwind-Narrativ.
 
