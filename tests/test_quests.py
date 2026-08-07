@@ -43,6 +43,18 @@ def test_tiefes_mana_sperrt_harte_quests():
     assert "Mana" in quest.reason
 
 
+def test_auslaugende_fahrt_heute_schaltet_die_bremse_scharf():
+    """§9 Sicherheitsventil: Eine große Einheit HEUTE muss Gate 1 auslösen —
+    auch wenn der Stand von gestern noch hart erlaubt hätte. Sonst bietet die
+    Quest einen Boss an, während der Spiegel „Mana leer" zeigt (echter Bug).
+    """
+    # Ausgeruht bis gestern (Frische ~0), dann heute eine auslaugende Einheit.
+    loads = _loads((25, 40.0), (18, 40.0), (0, 250.0))
+    quest = daily_quest(loads, TODAY, FormStufe.WANDERER)
+    assert quest.quest_type is QuestType.RECOVERY
+    assert "Mana" in quest.reason
+
+
 def test_kurze_historie_ohne_frische_gate():
     # Eine einzige moderate Fahrt gestern darf NICHT alles sperren — die
     # Frische ist am Anfang strukturell negativ und noch bedeutungslos.

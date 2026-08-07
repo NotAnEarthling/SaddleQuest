@@ -38,7 +38,7 @@ from .constants import (
     ONBOARDING_RIDES,
     SkillTree,
 )
-from .pmc import fitness_history
+from .pmc import current_fitness, fitness_history
 from .terrain import Terrain
 
 
@@ -225,14 +225,17 @@ def daily_quest(
             reason_key="questContent.reason.restSeason",
         )
 
-    # Gate 1 — Bereitschaft (Übertrainings-Bremse). Der Frische-Gate greift
-    # erst mit genug Historie: die Kennzahlen starten bei 0/0, in den ersten
-    # Wochen wäre die Frische strukturell negativ und würde alles sperren.
-    history_days = (yesterday - min(past)).days + 1 if past else 0
+    # Gate 1 — Bereitschaft (Übertrainings-Bremse, §9 „Sicherheitsventil").
+    # Bewusst MIT der heutigen Last: Der Spiegel zeigt das Mana nach der heutigen
+    # Fahrt (current_fitness). Entschiede die Quest ohne sie, könnte sie einen
+    # Boss anbieten, während der Spiegel „Mana leer" sagt — der Widerspruch, der
+    # das Sicherheitsventil aushebelt (bemerkt am echten Account). Dieselbe
+    # Kennzahl wie der Spiegel → beide sind immer einig. Der Gate greift erst mit
+    # genug Historie: die Kennzahlen starten bei 0/0, in den ersten Wochen wäre
+    # die Frische strukturell negativ und würde alles sperren.
+    history_days = (today - min(daily_load)).days + 1 if daily_load else 0
     if history_days >= MIN_FRESHNESS_GATE_HISTORY_DAYS:
-        padded = dict(past)
-        padded.setdefault(yesterday, 0.0)
-        snapshot = fitness_history(padded)[-1]
+        snapshot = current_fitness(daily_load, today)
         if snapshot.freshness < FRESHNESS_BLOCK_THRESHOLD:
             return _recovery(
                 reason="Mana zu niedrig — erst regenerieren, dann kämpfen.",
