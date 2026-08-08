@@ -72,6 +72,7 @@ export const de = {
     },
     stall: {
       title: "Dein Stall",
+      spiegelHint: "Tippe ein Rad an — dein Charakter nimmt es. Beim Fahrt-Upload ist es vorausgewählt.",
       reason:
         "Deine Räder. Radtyp und Gewicht stecken im Watt-Modell, das E-Bike-Häkchen setzt die Liga. Beim Hochladen einer Fahrt wählst du das gefahrene Rad — Änderungen wirken ab der nächsten Fahrt, nie rückwirkend.",
       name: "Name",
@@ -523,7 +524,7 @@ export const de = {
     stall: "Stall",
     rides: "Fahrten",
     reasonBefore:
-      "Fokus änderst du im Spiegel („Ich will …“). Räder, Gewicht, E-Mail und Passwort verwaltest du in den",
+      "Fokus und Räder änderst du im Spiegel („Ich will …“). Gewicht, E-Mail und Passwort verwaltest du in den",
     reasonAfter: ".",
   },
   onboarding: {

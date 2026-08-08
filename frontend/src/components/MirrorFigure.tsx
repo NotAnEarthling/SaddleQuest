@@ -6,12 +6,23 @@
 //
 // Farben kommen aus theme.ts (zentrale Design-Tokens), nicht mehr als Literale.
 
-import type { Status } from "../types";
+import type { Bike, Status } from "../types";
 import { useT } from "../i18n";
 import { figureColor, stufeColor, stufeColorFallback, stufeColorUnranked } from "../theme";
 
-export default function MirrorFigure({ status }: { status: Status }) {
+// Radgeometrie je Typ (§13): Der Charakter zeigt das im Stall gewählte Rad. Vom
+// schmalen Rennrad-Reifen bis zum fetten MTB — der Radstand (Naben) bleibt gleich,
+// nur Reifen/Größe wachsen, damit der Rahmen weiter passt.
+const WHEELS: Record<string, { r: number; tire: number }> = {
+  road: { r: 19, tire: 3.5 },
+  gravel: { r: 21, tire: 5.5 },
+  mtb: { r: 24, tire: 8 },
+};
+
+export default function MirrorFigure({ status, bike }: { status: Status; bike?: Bike | null }) {
   const t = useT();
+  const wheel = WHEELS[bike?.bike_type ?? "road"] ?? WHEELS.road;
+  const isEbike = bike?.is_ebike ?? false;
   const eingestuft = status.form_stufe !== null;
   const farbe = eingestuft
     ? (stufeColor[status.form_stufe ?? ""] ?? stufeColorFallback)
@@ -83,13 +94,32 @@ export default function MirrorFigure({ status }: { status: Status }) {
         strokeDasharray={eingestuft ? undefined : "4 5"}
         opacity={eingestuft ? 1 : 0.65}
       >
-        {/* Räder */}
-        <circle cx="62" cy="150" r="21" strokeWidth="4" />
-        <circle cx="138" cy="150" r="21" strokeWidth="4" />
+        {/* Räder — Größe/Reifen je gewähltem Radtyp (§13) */}
+        <circle cx="62" cy="150" r={wheel.r} strokeWidth={wheel.tire} />
+        <circle cx="138" cy="150" r={wheel.r} strokeWidth={wheel.tire} />
         {/* Rahmen: Kette-/Sitzstrebe, Sitzrohr, Unterrohr, Oberrohr, Gabel */}
         <path d="M62 150 L100 152 L88 112 L62 150" />
         <path d="M100 152 L128 118 L88 112" />
         <path d="M128 118 L138 150" />
+        {/* E-Bike (§13): Akku am Unterrohr + Blitz — der Motor, sichtbar gemacht */}
+        {isEbike && (
+          <g transform="rotate(-32 82 130)">
+            <rect
+              x="70"
+              y="126"
+              width="24"
+              height="9"
+              rx="2.5"
+              fill={figureColor.battery}
+              stroke="none"
+            />
+            <path
+              d="M83 127 L79 131 L82 131 L80 134 L85 130 L82 130 L84 127 Z"
+              fill={figureColor.batteryBolt}
+              stroke="none"
+            />
+          </g>
+        )}
         {/* Fahrer:in: Rumpf, Kopf, Arm, Beine */}
         <path d="M88 110 L112 88" />
         <circle cx="119" cy="80" r="9" fill={farbe} stroke="none" />

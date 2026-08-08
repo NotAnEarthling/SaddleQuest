@@ -71,6 +71,7 @@ export const en = {
     },
     stall: {
       title: "Your stable",
+      spiegelHint: "Tap a bike — your character takes it. It's pre-selected when you upload a ride.",
       reason:
         "Your bikes. Bike type and weight feed the watt model, the e-bike checkbox sets the league. When you upload a ride you pick the bike you rode — changes take effect from your next ride, never retroactively.",
       name: "Name",

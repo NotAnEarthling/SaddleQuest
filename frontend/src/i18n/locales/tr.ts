@@ -71,6 +71,7 @@ export const tr = {
     },
     stall: {
       title: "Ahırın",
+      spiegelHint: "Bir bisiklete dokun — karakterin onu alır. Sürüş yüklerken önceden seçili olur.",
       reason:
         "Bisikletlerin. Tür ve ağırlık watt modelini besler, e-bike kutusu ligi belirler. Bir sürüş yüklerken kullandığın bisikleti seçersin — değişiklikler bir sonraki sürüşten itibaren geçerlidir, asla geriye dönük değil.",
       name: "Ad",

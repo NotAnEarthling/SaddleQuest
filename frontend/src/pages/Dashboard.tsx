@@ -21,6 +21,7 @@ import MirrorFigure from "../components/MirrorFigure";
 import MirrorRing from "../components/MirrorRing";
 import QuestHero from "../components/QuestHero";
 import SkillTree from "../components/SkillTree";
+import StallPanel from "../components/StallPanel";
 import StatBar from "../components/StatBar";
 import { useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
@@ -49,6 +50,11 @@ export default function Dashboard() {
   }
 
   if (!status) return <p>{t("dashboard.loading")}</p>;
+
+  // Das aktive Rad (§13): das Standard-Rad aus dem Stall — es entscheidet, welches
+  // Rad die Spiegel-Figur zeigt. Ohne Rad (theoretisch) fällt die Figur aufs Rennrad.
+  const activeBikes = (user.bikes ?? []).filter((b) => !b.archived);
+  const activeBike = activeBikes.find((b) => b.is_default) ?? activeBikes[0] ?? null;
 
   const stufe = formStufeLabel(t, status.form_stufe, status.form_division);
   const levelProzent =
@@ -85,7 +91,7 @@ export default function Dashboard() {
       <div className="sq-dash-grid">
         <div className="sq-dash-figure">
           <MirrorRing percent={levelProzent} level={status.level}>
-            <MirrorFigure status={status} />
+            <MirrorFigure status={status} bike={activeBike} />
           </MirrorRing>
           <div
             style={{
@@ -98,6 +104,9 @@ export default function Dashboard() {
           >
             {t("dashboard.figureCaption")}
           </div>
+          {/* Der Stall (§13): direkt unter dem Charakter — das gewählte Rad nimmt
+              die Figur oben in die Hand. */}
+          <StallPanel />
         </div>
 
         <div className="sq-dash-values">

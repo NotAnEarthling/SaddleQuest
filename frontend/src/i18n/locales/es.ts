@@ -71,6 +71,7 @@ export const es = {
     },
     stall: {
       title: "Tu establo",
+      spiegelHint: "Toca una bici — tu personaje la coge. Va preseleccionada al subir una salida.",
       reason:
         "Tus bicis. El tipo y el peso alimentan el modelo de vatios, la casilla de e-bike fija la liga. Al subir una salida eliges la bici que usaste — los cambios rigen desde tu próxima salida, nunca con efecto retroactivo.",
       name: "Nombre",

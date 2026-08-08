@@ -71,6 +71,7 @@ export const fr = {
     },
     stall: {
       title: "Ton écurie",
+      spiegelHint: "Touche un vélo — ton personnage le prend. Il est présélectionné à l'import d'une sortie.",
       reason:
         "Tes vélos. Le type et le poids nourrissent le modèle de watts, la case e-bike fixe la ligue. À l'import d'une sortie tu choisis le vélo utilisé — les changements valent à partir de ta prochaine sortie, jamais rétroactivement.",
       name: "Nom",

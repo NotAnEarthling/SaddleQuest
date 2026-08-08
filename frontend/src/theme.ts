@@ -62,4 +62,6 @@ export const figureColor = {
   waitText: "#82796a",
   auraOk: "rgba(122,138,94,0.30)", // Mana >= 0: olivgrüne Aura
   auraLow: "rgba(140,106,158,0.25)", // Mana < 0: violette Aura
+  battery: "#3fae6b", // E-Bike-Akku am Rahmen (§13): grün, klar als Motor lesbar
+  batteryBolt: "#ffffff", // Blitz auf dem Akku
 };

@@ -1644,6 +1644,64 @@ th {
   padding: 14px 16px;
 }
 
+/* Der Stall auf dem Spiegel (§13): unter dem Charakter, volle Breite der
+   Figur-Karte, mit Trennlinie darüber. */
+.sq-stall-panel {
+  align-self: stretch;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--card-edge);
+}
+.sq-stall-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 18px;
+}
+.sq-stall-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Ein Rad als antippbarer Chip: aktiv = Rahmen in Akzentfarbe (die Figur zeigt es). */
+.sq-bike-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  text-align: left;
+  background: var(--card);
+  border: 1.5px solid var(--card-edge);
+  border-radius: 14px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: border-color 0.1s ease, background 0.1s ease, box-shadow 0.1s ease;
+}
+.sq-bike-chip:hover { border-color: var(--color-accent-2-300); }
+.sq-bike-chip.on {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.sq-bike-chip-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sq-bike-chip-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sq-bike-chip-actions .btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
 /* Am Handy wird aus der Tabelle eine Karte: Kopfzeile weg, Werte nebeneinander. */
 @media (max-width: 899px) {
   .sq-ride-head { display: none; }
