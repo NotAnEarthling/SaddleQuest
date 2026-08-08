@@ -575,6 +575,10 @@ class StatusOut(BaseModel):
     #: Mana als Anteil 0..1 — die einzige Form, in der die Frische dem Nutzer
     #: gezeigt wird (§9). Bezug ist die eigene Form, nicht eine feste Skala (§3).
     mana: float | None
+    #: Zieht die Übertrainings-Bremse (Gate 1) heute an? Dieselbe Wahrheit wie die
+    #: Quest. Nur dann darf der Spiegel „Rast" kommandieren — sonst ist niedriges
+    #: Mana bloß Info (Einschwingen/geringe Form), kein Widerspruch zum Boss (§9).
+    recovery_advised: bool = False
     # Permanente Achse (§5): Level sinkt nie, XP nur durch echtes Fahren (§11).
     level: int
     total_xp: float

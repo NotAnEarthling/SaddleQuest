@@ -172,6 +172,29 @@ SPRINT_DOSAGE: dict[FormStufe, int] = {
 }
 
 
+def recovery_gate_active(daily_load: Mapping[date, float], today: date) -> bool:
+    """Zieht die Übertrainings-Bremse (§9 Gate 1) HEUTE tatsächlich an?
+
+    Die EINE Wahrheit für „Rast nötig", geteilt von Quest-Engine und Spiegel: Der
+    Boss-Gate (unten in daily_quest) und die Mana-Ansage im Spiegel fragen genau
+    hier — sonst kann der Spiegel „Mana leer → Rast" sagen, während die Quest einen
+    Boss anbietet (am echten Account bemerkt, 08.08.2026).
+
+    Zwei Bedingungen, beide wie in Gate 1:
+    - Genug Historie (≥ MIN_FRESHNESS_GATE_HISTORY_DAYS): davor starten die
+      PMC-Kennzahlen bei 0/0, die Frische ist strukturell negativ und bedeutungslos
+      — die Bremse ist bewusst noch nicht scharf.
+    - Frische unter der Blockschwelle: dieselbe today-inklusive Momentaufnahme, die
+      auch der Spiegel zeigt (current_fitness), damit beide nie auseinanderlaufen.
+    """
+    if not daily_load:
+        return False
+    history_days = (today - min(daily_load)).days + 1
+    if history_days < MIN_FRESHNESS_GATE_HISTORY_DAYS:
+        return False
+    return current_fitness(daily_load, today).freshness < FRESHNESS_BLOCK_THRESHOLD
+
+
 def daily_quest(
     daily_load: Mapping[date, float],
     today: date,
@@ -234,14 +257,11 @@ def daily_quest(
     # Kennzahl wie der Spiegel → beide sind immer einig. Der Gate greift erst mit
     # genug Historie: die Kennzahlen starten bei 0/0, in den ersten Wochen wäre
     # die Frische strukturell negativ und würde alles sperren.
-    history_days = (today - min(daily_load)).days + 1 if daily_load else 0
-    if history_days >= MIN_FRESHNESS_GATE_HISTORY_DAYS:
-        snapshot = current_fitness(daily_load, today)
-        if snapshot.freshness < FRESHNESS_BLOCK_THRESHOLD:
-            return _recovery(
-                reason="Mana zu niedrig — erst regenerieren, dann kämpfen.",
-                reason_key="questContent.reason.manaLow",
-            )
+    if recovery_gate_active(daily_load, today):
+        return _recovery(
+            reason="Mana zu niedrig — erst regenerieren, dann kämpfen.",
+            reason_key="questContent.reason.manaLow",
+        )
 
     load_yesterday = past.get(yesterday, 0.0)
     load_day_before = past.get(yesterday - timedelta(days=1), 0.0)

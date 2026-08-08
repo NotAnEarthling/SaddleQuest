@@ -7,11 +7,18 @@ import StatBar from "./StatBar";
 import { useT, type TFunc } from "../i18n";
 import type { Status } from "../types";
 
-export function manaWort(mana: number, t: TFunc): string {
+// Die Mana-Ansage. Der „Rast"-Befehl (empty) hängt NICHT am Balken-Prozent,
+// sondern an der echten Bremse (recovery_advised, §9 Gate 1): Nur wenn die Quest
+// wirklich auf Erholung stellt, sagt der Spiegel „Rast". In den ersten Wochen
+// (PMC am Einschwingen) oder bei geringer Form kann das Mana niedrig sein, ohne
+// dass der Körper ausgelaugt ist — dann ist es bloß Info, kein Widerspruch zum
+// angebotenen Boss (am echten Account bemerkt, 08.08.2026).
+export function manaWort(mana: number, recoveryAdvised: boolean, t: TFunc): string {
+  if (recoveryAdvised) return t("mana.empty");
   if (mana >= 0.85) return t("mana.full");
   if (mana >= 0.5) return t("mana.filled");
   if (mana >= 0.25) return t("mana.draining");
-  return t("mana.empty");
+  return t("mana.lowClear");
 }
 
 export default function ManaBar({ status }: { status: Status }) {
@@ -39,7 +46,7 @@ export default function ManaBar({ status }: { status: Status }) {
         trackColor="var(--color-accent-2-200)"
       />
       <div style={{ marginTop: 8, color: "var(--color-accent-2-800)", fontSize: 14 }}>
-        {manaWort(status.mana, t)}
+        {manaWort(status.mana, status.recovery_advised, t)}
       </div>
       {status.form_ramp_up && (
         <div

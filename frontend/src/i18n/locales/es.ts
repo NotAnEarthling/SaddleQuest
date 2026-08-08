@@ -454,7 +454,8 @@ export const es = {
     full: "Maná lleno — te espera un jefe.",
     filled: "Maná cargado — estás listo.",
     draining: "Maná menguando — tómatelo con calma.",
-    empty: "Maná vacío — hora de descansar junto a la hoguera.",
+    empty: "Hora de descansar junto a la hoguera — primero recupérate, luego pelea.",
+    lowClear: "Maná bajo — pero aún no estás agotado. Un día duro todavía cabe.",
     label: "✦ Maná",
     labelSub: "· tu estado de recuperación",
     rampUp:

@@ -78,6 +78,7 @@ from ..core.quests import (
     daily_quest,
     daily_quest_done,
     exploration_quest,
+    recovery_gate_active,
     weekly_progress,
     weekly_quest,
 )
@@ -819,6 +820,8 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         "fatigue": None,
         "freshness": None,
         "mana": None,
+        # Ohne Fahrten keine Bremse: nichts zu erholen (bleibt False, s. u.).
+        "recovery_advised": False,
         "level": progress.level,
         "total_xp": progress.total_xp,
         "xp_into_level": progress.xp_into_level,
@@ -890,6 +893,13 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         # Die Frische wird nur als Anteil 0..1 gezeigt — roh sagt eine
         # Differenz wie „0,8" niemandem etwas (§9).
         status["mana"] = round(mana_share(snapshot), 4)
+        # Zieht die Übertrainings-Bremse (Gate 1) HEUTE an? Dieselbe Wahrheit wie
+        # die Quest (recovery_gate_active) — so kommandiert der Spiegel „Rast" nur,
+        # wenn die Quest wirklich auf Erholung stellt. In den ersten Wochen (PMC
+        # noch am Einschwingen) ist die Bremse dormant: dann zeigt der Balken zwar
+        # niedriges Mana, aber der Spiegel befiehlt keine Rast (kein Widerspruch
+        # zum angebotenen Boss, §3).
+        status["recovery_advised"] = recovery_gate_active(daily_load, today)
     return status
 
 

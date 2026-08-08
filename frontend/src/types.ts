@@ -156,6 +156,10 @@ export interface Status {
   // Mana als Anteil 0..1 — die einzige Form, in der die Frische sichtbar wird
   // (§9). Bezugsgröße ist die eigene Form, nicht eine feste Skala (§3).
   mana: number | null;
+  // Zieht die Übertrainings-Bremse (Gate 1) heute an? Dieselbe Wahrheit wie die
+  // Quest. Nur dann darf der Spiegel „Rast" kommandieren — sonst ist niedriges
+  // Mana bloß Info (Einschwingen/geringe Form), kein Widerspruch zum Boss (§9).
+  recovery_advised: boolean;
   // Permanente Achse (§5): Level sinkt nie, XP nur durch echtes Fahren.
   level: number;
   total_xp: number;

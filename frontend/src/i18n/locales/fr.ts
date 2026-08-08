@@ -456,7 +456,8 @@ export const fr = {
     full: "Mana plein — un boss t'attend.",
     filled: "Mana rempli — tu es prêt.",
     draining: "Mana qui baisse — reste tranquille.",
-    empty: "Mana vide — l'heure du repos au coin du feu.",
+    empty: "L'heure du repos au coin du feu — récupère d'abord, combats ensuite.",
+    lowClear: "Mana bas — mais tu n'es pas épuisé. Une journée dure reste possible.",
     label: "✦ Mana",
     labelSub: "· ton état de récupération",
     rampUp:

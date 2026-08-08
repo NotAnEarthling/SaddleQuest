@@ -454,7 +454,8 @@ export const tr = {
     full: "Mana dolu — bir patron bekliyor.",
     filled: "Mana dolu — hazırsın.",
     draining: "Mana azalıyor — hafiften al.",
-    empty: "Mana boş — ateş başında dinlenme vakti.",
+    empty: "Ateş başında dinlenme vakti — önce toparlan, sonra dövüş.",
+    lowClear: "Mana düşük — ama henüz tükenmedin. Zorlu bir gün hâlâ mümkün.",
     label: "✦ Mana",
     labelSub: "· toparlanma durumun",
     rampUp:

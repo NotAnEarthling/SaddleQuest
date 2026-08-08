@@ -4,11 +4,13 @@ from datetime import date, timedelta
 
 from saddlequest.core.classification import FormStufe
 from saddlequest.core.constants import SkillTree
+from saddlequest.core.pmc import current_fitness, mana_share
 from saddlequest.core.quests import (
     DailyRideFacts,
     QuestType,
     daily_quest,
     daily_quest_done,
+    recovery_gate_active,
     weekly_progress,
     weekly_quest,
 )
@@ -61,6 +63,26 @@ def test_kurze_historie_ohne_frische_gate():
     loads = _loads((1, 60.0))
     quest = daily_quest(loads, TODAY, FormStufe.WANDERER)
     assert quest.quest_type is not QuestType.RECOVERY
+
+
+def test_recovery_gate_active_ist_die_eine_wahrheit_fuer_rast():
+    """Der geteilte Helper (Spiegel + Quest fragen ihn) muss genau dann anziehen,
+    wenn die Quest auf RECOVERY stellt — sonst widerspräche der Spiegel der Quest."""
+    tief = _loads(*[(i, 100.0 if i % 2 else 70.0) for i in range(1, 15)])
+    assert recovery_gate_active(tief, TODAY) is True
+    assert daily_quest(tief, TODAY, FormStufe.WANDERER).quest_type is QuestType.RECOVERY
+
+
+def test_junge_historie_dormant_trotz_niedrigem_mana():
+    """Der Kern des Fixes (08.08.2026): Bei kurzer Historie ist die Bremse dormant
+    — auch wenn das Mana schon niedrig liest. Dann darf der Spiegel keine Rast
+    kommandieren (recovery_gate_active False), obwohl die Quest einen Boss anbietet."""
+    loads = _loads((1, 60.0))  # eine moderate Fahrt gestern → Historie 2 Tage
+    # Mana ist bereits niedrig (Ermüdung > Form am Anfang) …
+    assert mana_share(current_fitness(loads, TODAY)) < 0.5
+    # … aber die Bremse ist dormant und die Quest bietet einen Boss an.
+    assert recovery_gate_active(loads, TODAY) is False
+    assert daily_quest(loads, TODAY, FormStufe.WANDERER).quest_type is not QuestType.RECOVERY
 
 
 def test_zwei_harte_tage_erzwingen_rast():
