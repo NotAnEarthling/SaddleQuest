@@ -13,7 +13,7 @@ import ThemeToggle from "../components/ThemeToggle";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT } from "../i18n";
-import type { VersionInfo } from "../types";
+import type { Bike, BikeInput, VersionInfo } from "../types";
 
 type Ton = "ok" | "fehler";
 interface Meldung {
@@ -40,7 +40,7 @@ export default function Einstellungen() {
 
       <SpracheKarte />
       <EinheitenKarte />
-      <AusruestungKarte onSaved={refresh} onReload={reload} />
+      <StallKarte onSaved={refresh} onReload={reload} />
       <VerfuegbarkeitKarte />
       <KalenderKarte />
       <EinstufungKarte onReload={reload} />
@@ -231,9 +231,9 @@ function KalenderKarte() {
   );
 }
 
-// --- Ausrüstung: Gewicht, Radgewicht, Radtyp (§8/§16) ---------------------------
+// --- Der Stall: mehrere Räder je Nutzer, je Fahrt wählbar (§13) -----------------
 
-function AusruestungKarte({
+function StallKarte({
   onSaved,
   onReload,
 }: {
@@ -244,23 +244,26 @@ function AusruestungKarte({
   const t = useT();
   const [meldung, setMeldung] = useState<Meldung | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
+  // Archivierte Räder bleiben in user.bikes (für alte Fahrten) — im Stall ausblenden.
+  const bikes = (user.bikes ?? []).filter((b) => !b.archived);
+
+  async function reloadAll() {
+    await onReload();
+    await onSaved();
+  }
+
+  async function saveBike(bikeId: number | null, form: BikeInput) {
     setBusy(true);
     setMeldung(null);
     try {
-      await api.updateProfile({
-        rider_weight_kg: Number(data.get("rider_weight_kg")),
-        bike_weight_kg: Number(data.get("bike_weight_kg")),
-        bike_type: String(data.get("bike_type")),
-        sex: user.sex,
-        birth_year: user.birth_year,
-        is_ebike: data.get("is_ebike") === "on",
-      });
-      await onReload();
-      await onSaved();
+      if (bikeId == null) await api.createBike(form);
+      else await api.updateBike(bikeId, form);
+      await reloadAll();
+      setEditId(null);
+      setAdding(false);
       setMeldung({ ton: "ok", text: t("settings.savedForNextRide") });
     } catch (err) {
       setMeldung({ ton: "fehler", text: fehlerText(err) });
@@ -269,22 +272,171 @@ function AusruestungKarte({
     }
   }
 
+  async function makeDefault(bike: Bike) {
+    setBusy(true);
+    setMeldung(null);
+    try {
+      await api.updateBike(bike.id, {
+        name: bike.name,
+        bike_type: bike.bike_type,
+        bike_weight_kg: bike.bike_weight_kg,
+        is_ebike: bike.is_ebike,
+        is_default: true,
+      });
+      await reloadAll();
+    } catch (err) {
+      setMeldung({ ton: "fehler", text: fehlerText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(bike: Bike) {
+    if (!window.confirm(t("settings.stall.removeConfirm", { name: bike.name }))) return;
+    setBusy(true);
+    setMeldung(null);
+    try {
+      await api.deleteBike(bike.id);
+      await reloadAll();
+    } catch (err) {
+      setMeldung({ ton: "fehler", text: fehlerText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <form className="card sq-settings" onSubmit={handleSubmit}>
-      <h2>🎒 {t("settings.equipment.title")}</h2>
-      <p className="reason">{t("settings.equipment.reason")}</p>
+    <section className="card sq-settings">
+      <h2>🚲 {t("settings.stall.title")}</h2>
+      <p className="reason">{t("settings.stall.reason")}</p>
+
+      {bikes.map((bike) =>
+        editId === bike.id ? (
+          <BikeForm
+            key={bike.id}
+            bike={bike}
+            busy={busy}
+            onCancel={() => setEditId(null)}
+            onSubmit={(f) => void saveBike(bike.id, f)}
+          />
+        ) : (
+          <div key={bike.id} className="sq-bike-row">
+            <div>
+              <div className="sq-bike-name">
+                {bike.is_ebike ? "🔋 " : "🚲 "}
+                <strong>{bike.name}</strong>
+                {bike.is_default && (
+                  <span className="sq-badge">{t("settings.stall.default")}</span>
+                )}
+              </div>
+              <div className="reason">
+                {t(`settings.equipment.${bike.bike_type}`)} · {bike.bike_weight_kg} kg
+              </div>
+            </div>
+            <div className="sq-bike-actions">
+              {!bike.is_default && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() => void makeDefault(bike)}
+                >
+                  {t("settings.stall.makeDefault")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => setEditId(bike.id)}
+              >
+                {t("common.edit")}
+              </button>
+              {bikes.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() => void remove(bike)}
+                >
+                  {t("settings.stall.remove")}
+                </button>
+              )}
+            </div>
+          </div>
+        ),
+      )}
+
+      {adding ? (
+        <BikeForm
+          busy={busy}
+          onCancel={() => setAdding(false)}
+          onSubmit={(f) => void saveBike(null, f)}
+        />
+      ) : (
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ alignSelf: "flex-start" }}
+          disabled={busy}
+          onClick={() => setAdding(true)}
+        >
+          + {t("settings.stall.add")}
+        </button>
+      )}
+
+      {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
+    </section>
+  );
+}
+
+// Ein Rad anlegen/ändern. `bike` gesetzt = Bearbeiten, sonst Neu. is_default bleibt
+// beim Bearbeiten erhalten (die Standard-Rolle wechselt man über „Als Standard").
+function BikeForm({
+  bike,
+  busy,
+  onCancel,
+  onSubmit,
+}: {
+  bike?: Bike;
+  busy: boolean;
+  onCancel: () => void;
+  onSubmit: (form: BikeInput) => void;
+}) {
+  const t = useT();
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    onSubmit({
+      name: String(data.get("name")).trim(),
+      bike_type: String(data.get("bike_type")),
+      bike_weight_kg: Number(data.get("bike_weight_kg")),
+      is_ebike: data.get("is_ebike") === "on",
+      is_default: bike?.is_default ?? false,
+    });
+  }
+
+  return (
+    <form className="sq-settings sq-bike-form" onSubmit={handleSubmit}>
       <label>
-        <span className="sq-label">{t("settings.equipment.weight")}</span>
+        <span className="sq-label">{t("settings.stall.name")}</span>
         <input
           className="sq-input"
-          name="rider_weight_kg"
-          type="number"
-          step="0.1"
-          min="30"
-          max="200"
-          defaultValue={user.rider_weight_kg}
+          name="name"
+          defaultValue={bike?.name ?? ""}
+          placeholder={t("settings.stall.namePlaceholder")}
           required
+          maxLength={80}
         />
+      </label>
+      <label>
+        <span className="sq-label">{t("settings.equipment.bikeType")}</span>
+        <select className="sq-input" name="bike_type" defaultValue={bike?.bike_type ?? "road"}>
+          <option value="road">{t("settings.equipment.road")}</option>
+          <option value="gravel">{t("settings.equipment.gravel")}</option>
+          <option value="mtb">{t("settings.equipment.mtb")}</option>
+        </select>
       </label>
       <label>
         <span className="sq-label">{t("settings.equipment.bikeWeight")}</span>
@@ -293,29 +445,25 @@ function AusruestungKarte({
           name="bike_weight_kg"
           type="number"
           step="0.1"
-          min="5"
-          max="30"
-          defaultValue={user.bike_weight_kg}
+          min="3"
+          max="50"
+          defaultValue={bike?.bike_weight_kg ?? 10}
           required
         />
       </label>
-      <label>
-        <span className="sq-label">{t("settings.equipment.bikeType")}</span>
-        <select className="sq-input" name="bike_type" defaultValue={user.bike_type}>
-          <option value="road">{t("settings.equipment.road")}</option>
-          <option value="gravel">{t("settings.equipment.gravel")}</option>
-          <option value="mtb">{t("settings.equipment.mtb")}</option>
-        </select>
-      </label>
       <label className="sq-checkline">
-        <input type="checkbox" name="is_ebike" defaultChecked={user.is_ebike} />
+        <input type="checkbox" name="is_ebike" defaultChecked={bike?.is_ebike ?? false} />
         <span>🔋 {t("settings.equipment.ebike")}</span>
       </label>
       <p className="reason" style={{ marginTop: -4 }}>{t("settings.equipment.ebikeHint")}</p>
-      {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
-      <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy}>
-        {busy ? t("common.saving") : t("settings.equipment.submit")}
-      </button>
+      <div className="sq-bike-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? t("common.saving") : t("common.save")}
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={onCancel}>
+          {t("common.cancel")}
+        </button>
+      </div>
     </form>
   );
 }
@@ -336,12 +484,9 @@ function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
     setMeldung(null);
     try {
       await api.updateProfile({
-        rider_weight_kg: user.rider_weight_kg,
-        bike_weight_kg: user.bike_weight_kg,
-        bike_type: user.bike_type,
+        rider_weight_kg: Number(data.get("rider_weight_kg")),
         sex: String(data.get("sex")),
         birth_year: Number(data.get("birth_year")),
-        is_ebike: user.is_ebike,
       });
       await onReload();
       await refresh();
@@ -357,6 +502,19 @@ function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
     <form className="card sq-settings" onSubmit={handleSubmit}>
       <h2>⚖️ {t("settings.grading.title")}</h2>
       <p className="reason">{t("settings.grading.reason")}</p>
+      <label>
+        <span className="sq-label">{t("settings.equipment.weight")}</span>
+        <input
+          className="sq-input"
+          name="rider_weight_kg"
+          type="number"
+          step="0.1"
+          min="30"
+          max="200"
+          defaultValue={user.rider_weight_kg}
+          required
+        />
+      </label>
       <label>
         <span className="sq-label">{t("settings.grading.sex")}</span>
         <select className="sq-input" name="sex" defaultValue={user.sex}>

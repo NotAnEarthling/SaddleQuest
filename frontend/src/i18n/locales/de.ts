@@ -22,6 +22,8 @@ export const de = {
   common: {
     save: "Speichern",
     saving: "Speichere…",
+    cancel: "Abbrechen",
+    edit: "Bearbeiten",
     rides: { one: "Fahrt", other: "Fahrten" },
     weekdayShort: {
       mon: "Mo",
@@ -67,6 +69,18 @@ export const de = {
       ebikeHint:
         "Ohne Powermeter oder Herzfrequenz-Gurt bekommen E-Bike-Fahrten keinen Leistungs-Rang — der Motor lässt sich per GPS nicht von den Beinen trennen. Distanz, Höhenmeter und Erkundung zählen voll.",
       submit: "Ausrüstung speichern",
+    },
+    stall: {
+      title: "Dein Stall",
+      reason:
+        "Deine Räder. Radtyp und Gewicht stecken im Watt-Modell, das E-Bike-Häkchen setzt die Liga. Beim Hochladen einer Fahrt wählst du das gefahrene Rad — Änderungen wirken ab der nächsten Fahrt, nie rückwirkend.",
+      name: "Name",
+      namePlaceholder: "z. B. Mein Rennrad",
+      default: "Standard",
+      makeDefault: "Als Standard",
+      add: "Rad hinzufügen",
+      remove: "Entfernen",
+      removeConfirm: "„{{name}}“ aus dem Stall nehmen? Alte Fahrten behalten ihre Zuordnung.",
     },
     availability: {
       title: "Verfügbarkeit",
@@ -433,6 +447,7 @@ export const de = {
     clickToChoose: "oder klicken, um vom Gerät zu wählen",
     readyToImport: "Bereit zum Import",
     removeFromQueue: "{{name}} aus der Warteschlange nehmen",
+    bikeLabel: "Gefahrenes Rad",
     osmLabel: "Untergrund über OpenStreetMap erkennen (braucht Internet)",
     importing: "Importiere…",
     importBtn: "{{count}} {{rides}} importieren",
@@ -502,12 +517,12 @@ export const de = {
     title: "🎽 Dein Stall",
     username: "Benutzername",
     email: "E-Mail",
-    weight: "Gewicht",
-    weightValue: "{{rider}} kg (Fahrer) · {{bike}} kg (Rad)",
-    bikeType: "Radtyp",
+    weight: "Fahrergewicht",
+    weightValue: "{{rider}} kg",
+    stall: "Stall",
     rides: "Fahrten",
     reasonBefore:
-      "Fokus änderst du im Spiegel („Ich will …“). Gewicht, Rad, E-Mail und Passwort verwaltest du in den",
+      "Fokus änderst du im Spiegel („Ich will …“). Räder, Gewicht, E-Mail und Passwort verwaltest du in den",
     reasonAfter: ".",
   },
   onboarding: {

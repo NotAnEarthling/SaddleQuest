@@ -5,6 +5,8 @@ import type {
   Achievement,
   Areas,
   Bbox,
+  Bike,
+  BikeInput,
   CampaignsOverview,
   ForecastDay,
   DiscoveryResult,
@@ -251,15 +253,60 @@ export function setRideRpe(rideId: number, rpe: number): Promise<Ride> {
   });
 }
 
-export function uploadRide(file: File, useOsm: boolean): Promise<Ride> {
+export function uploadRide(
+  file: File,
+  useOsm: boolean,
+  bikeId?: number | null,
+): Promise<Ride> {
   const form = new FormData();
   form.append("file", file);
+  // Das Rad aus dem Stall (§13): bestimmt Physik + E-Bike-Liga der Fahrt. Ohne
+  // Angabe nimmt der Server das Standard-Rad.
+  const bikeParam = bikeId != null ? `&bike_id=${bikeId}` : "";
   // use_weather=true: fuer die Wetter-Achievements holt der Server beim Upload
   // das historische Wetter der Fahrt (best-effort, §11).
-  return request<Ride>(`/me/rides?use_osm=${useOsm}&use_weather=true`, {
+  return request<Ride>(`/me/rides?use_osm=${useOsm}&use_weather=true${bikeParam}`, {
     method: "POST",
     body: form,
   });
+}
+
+// --- Der Stall (§13): mehrere Räder je Nutzer ---------------------------------
+
+export function listBikes(): Promise<Bike[]> {
+  return request<Bike[]>("/me/bikes");
+}
+
+export function createBike(payload: BikeInput): Promise<Bike> {
+  return request<Bike>("/me/bikes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateBike(bikeId: number, payload: BikeInput): Promise<Bike> {
+  return request<Bike>(`/me/bikes/${bikeId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+// 204 ohne Body -> eigener fetch (request() erwartet JSON).
+export async function deleteBike(bikeId: number): Promise<void> {
+  const response = await fetch(`${BASE}/me/bikes/${bikeId}`, { method: "DELETE" });
+  if (!response.ok) {
+    const fallback = `${response.status} ${response.statusText}`;
+    let message = fallback;
+    try {
+      const body = await response.json();
+      if (body.detail) message = detailToMessage(body.detail, fallback);
+    } catch {
+      // kein JSON
+    }
+    throw new Error(message);
+  }
 }
 
 // --- POI-Erkundung / Entdecker-Karte (§10.1) ----------------------------------

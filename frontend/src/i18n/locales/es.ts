@@ -21,6 +21,8 @@ export const es = {
   common: {
     save: "Guardar",
     saving: "Guardando…",
+    cancel: "Cancelar",
+    edit: "Editar",
     rides: { one: "salida", other: "salidas" },
     weekdayShort: {
       mon: "Lun",
@@ -66,6 +68,18 @@ export const es = {
       ebikeHint:
         "Sin potenciómetro ni banda de frecuencia cardíaca, las salidas en e-bike no reciben rango de rendimiento: el GPS no puede separar el motor de las piernas. Distancia, desnivel y exploración cuentan por completo.",
       submit: "Guardar equipamiento",
+    },
+    stall: {
+      title: "Tu establo",
+      reason:
+        "Tus bicis. El tipo y el peso alimentan el modelo de vatios, la casilla de e-bike fija la liga. Al subir una salida eliges la bici que usaste — los cambios rigen desde tu próxima salida, nunca con efecto retroactivo.",
+      name: "Nombre",
+      namePlaceholder: "p. ej. Mi bici de carretera",
+      default: "Predeterminada",
+      makeDefault: "Predeterminar",
+      add: "Añadir bici",
+      remove: "Quitar",
+      removeConfirm: "¿Quitar «{{name}}» del establo? Las salidas antiguas conservan su asignación.",
     },
     availability: {
       title: "Disponibilidad",
@@ -430,6 +444,7 @@ export const es = {
     clickToChoose: "o haz clic para elegir desde tu dispositivo",
     readyToImport: "Listo para importar",
     removeFromQueue: "Quitar {{name}} de la cola",
+    bikeLabel: "Bici usada",
     osmLabel: "Detectar el firme vía OpenStreetMap (necesita internet)",
     importing: "Importando…",
     importBtn: "Importar {{count}} {{rides}}",
@@ -499,8 +514,9 @@ export const es = {
     title: "🎽 Tu cuadra",
     username: "Usuario",
     email: "Correo",
-    weight: "Peso",
-    weightValue: "{{rider}} kg (ciclista) · {{bike}} kg (bici)",
+    weight: "Peso del ciclista",
+    weightValue: "{{rider}} kg",
+    stall: "Establo",
     bikeType: "Tipo de bici",
     rides: "Salidas",
     reasonBefore:

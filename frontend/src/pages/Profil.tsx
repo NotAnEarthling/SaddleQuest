@@ -23,11 +23,18 @@ export default function Profil() {
         <dt>{t("profile.email")}</dt>
         <dd>{user.email ?? "—"}</dd>
         <dt>{t("profile.weight")}</dt>
-        <dd>{t("profile.weightValue", { rider: user.rider_weight_kg, bike: user.bike_weight_kg })}</dd>
-        <dt>{t("profile.bikeType")}</dt>
+        <dd>{t("profile.weightValue", { rider: user.rider_weight_kg })}</dd>
+        <dt>{t("profile.stall")}</dt>
         <dd>
-          {t(`settings.equipment.${user.bike_type}`)}
-          {user.is_ebike ? " · 🔋 E-Bike" : ""}
+          {(user.bikes ?? [])
+            .filter((b) => !b.archived)
+            .map((bike) => (
+              <div key={bike.id}>
+                {bike.is_ebike ? "🔋 " : "🚲 "}
+                {bike.name} · {t(`settings.equipment.${bike.bike_type}`)} · {bike.bike_weight_kg} kg
+                {bike.is_default ? ` · ${t("settings.stall.default")}` : ""}
+              </div>
+            ))}
         </dd>
         <dt>{t("profile.rides")}</dt>
         <dd>{status?.ride_count ?? 0}</dd>

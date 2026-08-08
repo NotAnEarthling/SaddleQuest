@@ -21,6 +21,8 @@ export const fr = {
   common: {
     save: "Enregistrer",
     saving: "Enregistrement…",
+    cancel: "Annuler",
+    edit: "Modifier",
     rides: { one: "sortie", other: "sorties" },
     weekdayShort: {
       mon: "Lun",
@@ -66,6 +68,18 @@ export const fr = {
       ebikeHint:
         "Sans capteur de puissance ni ceinture cardio, les sorties en VAE n'obtiennent pas de classement de performance — le GPS ne distingue pas le moteur des jambes. Distance, dénivelé et exploration comptent pleinement.",
       submit: "Enregistrer l'équipement",
+    },
+    stall: {
+      title: "Ton écurie",
+      reason:
+        "Tes vélos. Le type et le poids nourrissent le modèle de watts, la case e-bike fixe la ligue. À l'import d'une sortie tu choisis le vélo utilisé — les changements valent à partir de ta prochaine sortie, jamais rétroactivement.",
+      name: "Nom",
+      namePlaceholder: "p. ex. Mon vélo de route",
+      default: "Par défaut",
+      makeDefault: "Définir par défaut",
+      add: "Ajouter un vélo",
+      remove: "Retirer",
+      removeConfirm: "Retirer « {{name}} » de l'écurie ? Les sorties passées gardent leur affectation.",
     },
     availability: {
       title: "Disponibilité",
@@ -432,6 +446,7 @@ export const fr = {
     clickToChoose: "ou clique pour choisir depuis ton appareil",
     readyToImport: "Prêt à importer",
     removeFromQueue: "Retirer {{name}} de la file",
+    bikeLabel: "Vélo utilisé",
     osmLabel: "Détecter le revêtement via OpenStreetMap (nécessite internet)",
     importing: "Importation…",
     importBtn: "Importer {{count}} {{rides}}",
@@ -501,8 +516,9 @@ export const fr = {
     title: "🎽 Ton écurie",
     username: "Nom d'utilisateur",
     email: "E-mail",
-    weight: "Poids",
-    weightValue: "{{rider}} kg (cycliste) · {{bike}} kg (vélo)",
+    weight: "Poids du cycliste",
+    weightValue: "{{rider}} kg",
+    stall: "Écurie",
     bikeType: "Type de vélo",
     rides: "Sorties",
     reasonBefore:

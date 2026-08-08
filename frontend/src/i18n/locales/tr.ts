@@ -21,6 +21,8 @@ export const tr = {
   common: {
     save: "Kaydet",
     saving: "Kaydediliyor…",
+    cancel: "İptal",
+    edit: "Düzenle",
     rides: { one: "sürüş", other: "sürüş" },
     weekdayShort: {
       mon: "Pzt",
@@ -66,6 +68,18 @@ export const tr = {
       ebikeHint:
         "Güç ölçer veya göğüs nabız bandı olmadan e-bisiklet sürüşleri performans sıralaması almaz — GPS motoru bacaklardan ayıramaz. Mesafe, tırmanış ve keşif tam olarak sayılır.",
       submit: "Ekipmanı kaydet",
+    },
+    stall: {
+      title: "Ahırın",
+      reason:
+        "Bisikletlerin. Tür ve ağırlık watt modelini besler, e-bike kutusu ligi belirler. Bir sürüş yüklerken kullandığın bisikleti seçersin — değişiklikler bir sonraki sürüşten itibaren geçerlidir, asla geriye dönük değil.",
+      name: "Ad",
+      namePlaceholder: "örn. Yol bisikletim",
+      default: "Varsayılan",
+      makeDefault: "Varsayılan yap",
+      add: "Bisiklet ekle",
+      remove: "Kaldır",
+      removeConfirm: "“{{name}}” ahırdan çıkarılsın mı? Eski sürüşler atamalarını korur.",
     },
     availability: {
       title: "Uygunluk",
@@ -430,6 +444,7 @@ export const tr = {
     clickToChoose: "veya cihazından seçmek için tıkla",
     readyToImport: "İçe aktarmaya hazır",
     removeFromQueue: "{{name}} dosyasını kuyruktan çıkar",
+    bikeLabel: "Kullanılan bisiklet",
     osmLabel: "Zemini OpenStreetMap ile algıla (internet gerekir)",
     importing: "İçe aktarılıyor…",
     importBtn: "{{count}} {{rides}} içe aktar",
@@ -499,8 +514,9 @@ export const tr = {
     title: "🎽 Ahırın",
     username: "Kullanıcı adı",
     email: "E-posta",
-    weight: "Ağırlık",
-    weightValue: "{{rider}} kg (sürücü) · {{bike}} kg (bisiklet)",
+    weight: "Sürücü ağırlığı",
+    weightValue: "{{rider}} kg",
+    stall: "Ahır",
     bikeType: "Bisiklet tipi",
     rides: "Sürüşler",
     reasonBefore:

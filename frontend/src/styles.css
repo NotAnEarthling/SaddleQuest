@@ -1613,6 +1613,37 @@ th {
   padding: 12px 16px;
 }
 
+/* Der Stall (§13): eine Rad-Zeile mit Name/Details links, Aktionen rechts. */
+.sq-bike-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--color-accent-2-100);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+.sq-bike-name { display: flex; align-items: center; gap: 8px; }
+.sq-bike-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sq-bike-actions .btn { padding: 6px 12px; font-size: 13px; }
+.sq-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--color-accent);
+  color: #fff;
+}
+/* Das Rad-Formular hebt sich als eingerückte Karte im Stall ab. */
+.sq-bike-form {
+  background: var(--color-accent-2-100);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
 /* Am Handy wird aus der Tabelle eine Karte: Kopfzeile weg, Werte nebeneinander. */
 @media (max-width: 899px) {
   .sq-ride-head { display: none; }

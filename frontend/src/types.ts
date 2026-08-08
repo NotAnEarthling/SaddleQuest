@@ -1,5 +1,31 @@
 // TypeScript-Spiegel der Pydantic-Schemata (api/schemas.py).
 
+// Ein Rad im Stall (§13, BikeOut). Radtyp/Gewicht/E-Bike hängen hier, nicht mehr
+// am Nutzer — ein Nutzer kann mehrere Räder haben und je Fahrt wechseln.
+export interface Bike {
+  id: number;
+  name: string;
+  bike_type: string;
+  bike_weight_kg: number;
+  // E-Bike? Setzt die Liga: Fahrten damit ohne Powermeter/HF bekommen keinen
+  // Watt-Rang (§6/§8). Orthogonal zum Typ (ein E-Rennrad ist Typ „road").
+  is_ebike: boolean;
+  // Standard-Rad (Upload-Vorbelegung) — genau eines je Nutzer.
+  is_default: boolean;
+  // Aus dem Stall genommen, aber wegen alter Fahrten behalten (§3).
+  archived: boolean;
+}
+
+// Ein neues Rad (BikeIn) bzw. Änderung (BikeUpdateIn). Beim Update setzt
+// is_default=true dieses Rad zum Standard (die anderen verlieren es).
+export interface BikeInput {
+  name: string;
+  bike_type: string;
+  bike_weight_kg: number;
+  is_ebike: boolean;
+  is_default?: boolean;
+}
+
 export interface User {
   id: number;
   // Login-Kennungen (UserOut); null bei intern angelegten profil-only Nutzern.
@@ -7,18 +33,21 @@ export interface User {
   username?: string | null;
   name: string;
   rider_weight_kg: number;
-  bike_weight_kg: number;
-  bike_type: string;
   sex: string;
   birth_year: number;
   // Fokus-Deklaration (§12): der Wunsch, nicht die Messung. Lenkt nur, welche
   // Quests kommen — nie das Auto-Skilling.
   focus: string | null;
-  // Fährt E-Bike (§6/§8): Fahrten ohne Powermeter/HF bekommen keinen Watt-Rang.
-  is_ebike: boolean;
+  // Der Stall (§13): alle Räder des Nutzers, archivierte inklusive.
+  bikes: Bike[];
 }
 
-export type NewUser = Omit<User, "id" | "focus"> & {
+// Registrierung fragt genau EIN Rad ab (Typ/Gewicht/E-Bike) — das wird das erste
+// Standard-Rad im Stall. Diese Felder liegen nicht (mehr) am User selbst.
+export type NewUser = Omit<User, "id" | "focus" | "bikes"> & {
+  bike_weight_kg: number;
+  bike_type: string;
+  is_ebike: boolean;
   // Optional schon beim Anlegen: Der Wunsch ist da, bevor die erste Fahrt
   // hochgeladen ist. Wirkt aber erst NACH der Aufnahmeprüfung (§7) — deren
   // Quest ist fix, damit die Einstufung vergleichbar bleibt.
@@ -32,15 +61,13 @@ export type RegisterPayload = NewUser & {
   password: string;
 };
 
-// Änderbare Profil-Angaben (§16). Spiegelt ProfileIn im Backend: Gewicht/Radtyp
-// wirken erst ab der nächsten Fahrt, Geschlecht/Geburtsjahr stufen sofort neu ein.
+// Änderbare FAHRER-Angaben (§16). Spiegelt ProfileIn im Backend: Radtyp/Gewicht/
+// E-Bike sind seit dem Stall (§13) je Rad (siehe /me/bikes), nicht mehr im Profil.
+// Fahrergewicht wirkt ab der nächsten Fahrt, Geschlecht/Geburtsjahr sofort.
 export interface ProfileUpdate {
   rider_weight_kg: number;
-  bike_weight_kg: number;
-  bike_type: string;
   sex: string;
   birth_year: number;
-  is_ebike: boolean;
 }
 
 export interface LoginPayload {
@@ -80,6 +107,8 @@ export interface Ride {
   // Deklariert als E-Bike (§6/§8): ohne Powermeter keine Watt-Kennzahlen,
   // Distanz/Tempo/Erkundung bleiben.
   is_ebike: boolean;
+  // Das Rad aus dem Stall (§13), mit dem gefahren wurde; null bei Bestandsfahrten.
+  bike_id: number | null;
   surface_shares: Record<string, number>;
   // Auto-Skilling (§12): Punkte je Tree aus dieser Fahrt.
   skill_points: Record<string, number>;

@@ -21,6 +21,8 @@ export const en = {
   common: {
     save: "Save",
     saving: "Saving…",
+    cancel: "Cancel",
+    edit: "Edit",
     rides: { one: "ride", other: "rides" },
     weekdayShort: {
       mon: "Mon",
@@ -66,6 +68,18 @@ export const en = {
       ebikeHint:
         "Without a power meter or heart-rate strap, e-bike rides get no performance rank — GPS can't tell motor from legs. Distance, climbing and exploration still count fully.",
       submit: "Save equipment",
+    },
+    stall: {
+      title: "Your stable",
+      reason:
+        "Your bikes. Bike type and weight feed the watt model, the e-bike checkbox sets the league. When you upload a ride you pick the bike you rode — changes take effect from your next ride, never retroactively.",
+      name: "Name",
+      namePlaceholder: "e.g. My road bike",
+      default: "Default",
+      makeDefault: "Make default",
+      add: "Add bike",
+      remove: "Remove",
+      removeConfirm: "Remove “{{name}}” from the stable? Old rides keep their assignment.",
     },
     availability: {
       title: "Availability",
@@ -428,6 +442,7 @@ export const en = {
     clickToChoose: "or click to choose from your device",
     readyToImport: "Ready to import",
     removeFromQueue: "Remove {{name}} from the queue",
+    bikeLabel: "Bike ridden",
     osmLabel: "Detect surface via OpenStreetMap (needs internet)",
     importing: "Importing…",
     importBtn: "Import {{count}} {{rides}}",
@@ -497,8 +512,9 @@ export const en = {
     title: "🎽 Your stable",
     username: "Username",
     email: "Email",
-    weight: "Weight",
-    weightValue: "{{rider}} kg (rider) · {{bike}} kg (bike)",
+    weight: "Rider weight",
+    weightValue: "{{rider}} kg",
+    stall: "Stable",
     bikeType: "Bike type",
     rides: "Rides",
     reasonBefore:

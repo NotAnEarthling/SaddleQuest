@@ -11,6 +11,7 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import * as api from "../api";
+import { useCurrentUser } from "../hooks/useAuth";
 import { useT } from "../i18n";
 import type { Ride } from "../types";
 
@@ -30,12 +31,19 @@ export default function UploadDropzone({
   hint?: string;
 }) {
   const t = useT();
+  const user = useCurrentUser();
   const inputRef = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<File[]>([]);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [useOsm, setUseOsm] = useState(true);
   const [results, setResults] = useState<UploadResult[]>([]);
+
+  // Der Stall (§13): welches Rad wurde gefahren? Vorbelegt aufs Standard-Rad. Die
+  // Wahl gilt für den ganzen Import-Stapel. Nur ein Rad → keine Auswahl nötig.
+  const activeBikes = (user.bikes ?? []).filter((b) => !b.archived);
+  const defaultBikeId = (activeBikes.find((b) => b.is_default) ?? activeBikes[0])?.id ?? null;
+  const [bikeId, setBikeId] = useState<number | null>(defaultBikeId);
 
   function accept(files: FileList | null) {
     if (!files) return;
@@ -67,7 +75,7 @@ export default function UploadDropzone({
     const rides: Ride[] = [];
     for (const file of queue) {
       try {
-        rides.push(await api.uploadRide(file, useOsm));
+        rides.push(await api.uploadRide(file, useOsm, bikeId));
         done.push({ file: file.name, error: null });
       } catch (err) {
         done.push({ file: file.name, error: err instanceof Error ? err.message : String(err) });
@@ -160,6 +168,24 @@ export default function UploadDropzone({
               </button>
             </div>
           ))}
+
+          {activeBikes.length > 1 && (
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 14 }}>
+              <span style={{ color: "var(--color-neutral-700)" }}>{t("upload.bikeLabel")}</span>
+              <select
+                className="sq-input"
+                value={bikeId ?? ""}
+                onChange={(event) => setBikeId(Number(event.target.value))}
+              >
+                {activeBikes.map((bike) => (
+                  <option key={bike.id} value={bike.id}>
+                    {bike.is_ebike ? "🔋 " : "🚲 "}
+                    {bike.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label
             style={{
