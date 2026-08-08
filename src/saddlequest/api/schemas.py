@@ -576,6 +576,12 @@ class StatusOut(BaseModel):
     #: Ob eine Kalender-ICS-Adresse hinterlegt ist (§9). Nur der Zustand — die
     #: geheime URL selbst gibt der Server nie zurück.
     calendar_connected: bool
+    #: E-Bike-Explorer (§13): kein Watt-Fitness-Rang, aber echte Progression aus
+    #: Fahrzeit. Der Spiegel zeigt „Entdecker" statt „noch nicht eingestuft".
+    is_ebike: bool = False
+    #: Aufnahmeprüfung bestanden? Muskelrad über die Schwelle, E-Bike über die
+    #: Dauer (3× ≥20 Min). Der Onboarding-Guard im Frontend hängt daran.
+    onboarding_done: bool = False
 
 
 class AvailabilityIn(BaseModel):

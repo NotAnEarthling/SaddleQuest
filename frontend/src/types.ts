@@ -153,6 +153,12 @@ export interface Status {
   // Ob eine Kalender-ICS-Adresse hinterlegt ist (§9). Nur der Zustand — die
   // geheime URL selbst gibt der Server nie zurück.
   calendar_connected: boolean;
+  // E-Bike-Explorer (§13): kein Watt-Fitness-Rang, aber echte Progression aus
+  // Fahrzeit. Der Spiegel zeigt „Entdecker" statt „noch nicht eingestuft".
+  is_ebike: boolean;
+  // Aufnahmeprüfung bestanden? Muskelrad über die Schwelle, E-Bike über die
+  // Dauer. Der Onboarding-Guard hängt daran.
+  onboarding_done: boolean;
   // Wohin die Arbeit bisher floss — als Vorschlag, damit statt eines leeren
   // Formulars etwas dasteht. Beobachtung, keine Vorschrift; null, solange es
   // nichts zu beobachten gibt.

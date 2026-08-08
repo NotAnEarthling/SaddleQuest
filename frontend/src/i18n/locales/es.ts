@@ -368,6 +368,8 @@ export const es = {
     todo: "por lograr",
     notRanked:
       "Aún sin clasificar — para ello hace falta la prueba de acceso con una salida de al menos 20 minutos seguidos.",
+    explorer:
+      "En e-bike no hay rango de vatios: el motor no se puede separar de tus piernas. En su lugar progresas como Explorador: kilómetros, desnivel y lugares nuevos.",
     progressTo: "Progreso hacia",
     topReached: "Cima de la escala alcanzada",
     explain:
@@ -739,6 +741,7 @@ export const es = {
   mirrorFigure: {
     ranked: "Tu figura del espejo: nivel {{level}}, grado {{stufe}}",
     unranked: "Tu figura del espejo espera la prueba de acceso",
+    explorer: "Tu figura del espejo: Explorador, nivel {{level}}",
   },
   achievements: {
     groups: {
@@ -919,6 +922,7 @@ export const es = {
     },
     reason: {
       restSeason: "Temporada de descanso: esta semana la recuperación cuenta como progreso (§9 puerta 4).",
+      ebikeBase: "E-bike: hoy solo suma kilómetros suaves — con motor los intervalos no sirven.",
       manaLow: "Maná demasiado bajo — recupera primero, luego lucha.",
       twoHardDays: "Dos días duros seguidos — el héroe necesita un campamento.",
       yesterdayHard: "Ayer fue duro — hoy cuenta la base.",
@@ -952,6 +956,7 @@ export const es = {
     loading: "Cargando espejo…",
     welcome: "Bienvenido de nuevo al sillín.",
     notRanked: "Sin clasificar aún",
+    explorer: "Explorador",
     figureCaption:
       "Tu espejo se fortalece con cada salida real. El maillot muestra tu nivel de forma, el tamaño tu nivel, el aura tu maná.",
     level: "Nivel de personaje",

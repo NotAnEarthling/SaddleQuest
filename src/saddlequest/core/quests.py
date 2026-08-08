@@ -182,6 +182,7 @@ def daily_quest(
     terrain: Terrain | None = None,
     windy_today: bool = False,
     base_phase: bool = False,
+    ebike: bool = False,
 ) -> Quest:
     """Die tägliche Entscheidung: „Was soll ich heute tun?" (§9, schnelle Schleife).
 
@@ -248,6 +249,17 @@ def daily_quest(
         return _recovery(
             reason="Zwei harte Tage in Folge — der Held braucht ein Lager.",
             reason_key="questContent.reason.twoHardDays",
+        )
+
+    # E-Bike-Explorer (§13): kein harter Slot — der Motor macht Schwellen-
+    # Intervalle sinnlos. Nach dem Bereitschafts-Gate (oben, gilt auch hier: nach
+    # zwei großen Tagen Rast) bleibt es beim lockeren Grundlagen-Volumen. Die
+    # Erkundung läuft additiv daneben (§10 Typ 4).
+    if ebike:
+        return _zone2(
+            stufe,
+            reason="E-Bike: heute locker Kilometer sammeln — Intervalle bringen mit Motor nichts.",
+            reason_key="questContent.reason.ebikeBase",
         )
 
     # Gate 2 — Verteilung (~80/20).

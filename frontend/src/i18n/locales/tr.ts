@@ -368,6 +368,8 @@ export const tr = {
     todo: "gidilecek",
     notRanked:
       "Henüz sınıflandırılmadı — bunun için aralıksız en az 20 dakikalık bir sürüşle giriş sınavı gerekir.",
+    explorer:
+      "E-bisiklette watt sıralaması yoktur — motor bacaklarından ayırt edilemez. Bunun yerine bir Kâşif olarak ilerlersin: kilometreler, tırmanış ve yeni yerler.",
     progressTo: "İlerleme:",
     topReached: "Merdivenin zirvesine ulaşıldı",
     explain:
@@ -739,6 +741,7 @@ export const tr = {
   mirrorFigure: {
     ranked: "Ayna figürün: seviye {{level}}, kademe {{stufe}}",
     unranked: "Ayna figürün giriş sınavını bekliyor",
+    explorer: "Ayna figürün: Kâşif, seviye {{level}}",
   },
   achievements: {
     groups: {
@@ -919,6 +922,7 @@ export const tr = {
     },
     reason: {
       restSeason: "Dinlenme sezonu: bu hafta toparlanma ilerleme sayılır (§9 kapı 4).",
+      ebikeBase: "E-bisiklet: bugün sadece rahat kilometreler topla — motorla aralıklar anlamsız.",
       manaLow: "Mana çok düşük — önce toparlan, sonra savaş.",
       twoHardDays: "Üst üste iki zor gün — kahramanın bir kampa ihtiyacı var.",
       yesterdayHard: "Dün zordu — bugün temel sayılır.",
@@ -952,6 +956,7 @@ export const tr = {
     loading: "Ayna yükleniyor…",
     welcome: "Sele geri hoş geldin.",
     notRanked: "Henüz sıralanmadı",
+    explorer: "Kâşif",
     figureCaption:
       "Aynan her gerçek sürüşle güçlenir. Forma form kademeni, boyut seviyeni, aura manani gösterir.",
     level: "Karakter seviyesi",

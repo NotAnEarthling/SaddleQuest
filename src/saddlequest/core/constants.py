@@ -195,6 +195,13 @@ ONBOARDING_RIDES = 3
 #: eine lange, gesunde Tagestour; bremst nur das „noch eine Einheit"-Farmen.
 DAILY_XP_CAP = 200.0
 
+#: Aktivitäts-Score je Stunde Bewegungszeit für E-Bikes ohne Powermeter/HF
+#: (§13 „eigene Liga"). Der Motor macht eine Fitness-/Watt-Aussage unmöglich —
+#: die Zeit im Sattel ist aber echtes Tun und speist die Stolz-Achse (§5 Level).
+#: Bewusst moderat (grob wie eine lockere Muskelstunde ~30), damit ehrlich und
+#: nicht über den Tages-Cap hinaus farmbar. Startwert, tunebar (§21).
+EBIKE_ACTIVITY_SCORE_PER_HOUR = 30.0
+
 #: Level-Kurve: kumulierte XP, um Level L zu erreichen =
 #: XP_LEVEL_BASE · (L−1)^XP_LEVEL_EXPONENT. Level 2 nach einer soliden Fahrt
 #: (~100 XP, früher Dopamin-Moment), Level 10 nach ~2700 XP (~2–3 Monate

@@ -78,7 +78,7 @@ export default function Dashboard() {
             fontSize: 20,
           }}
         >
-          {stufe ?? t("dashboard.notRanked")}
+          {stufe ?? (status.is_ebike ? `🧭 ${t("dashboard.explorer")}` : t("dashboard.notRanked"))}
         </span>
       </div>
 

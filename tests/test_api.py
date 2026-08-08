@@ -525,9 +525,10 @@ def test_ebike_fahrt_zaehlt_ohne_powermeter_keine_watt(client):
         ride = response.json()
         assert ride["is_ebike"] is True
         assert ride["sport"] == "e_racebike"
-        assert ride["best_20min_w"] is None
-        assert ride["effort_score"] is None
-        assert ride["skill_points"] == {}
+        assert ride["best_20min_w"] is None  # kein Watt-Bestwert (Motor)
+        # Aktivitäts-Score aus der Fahrzeit (§13): echtes Tun, kein Watt-Rang.
+        assert ride["effort_score"] > 0
+        assert ride["skill_points"] == {}  # ohne Watt nichts zu verteilen
         # Distanz und Tempo bleiben: gefahren ist gefahren.
         assert ride["distance_m"] > 0
         assert ride["top_speed_mps"] is not None
@@ -559,8 +560,8 @@ def test_ebike_profil_flag_unterdrueckt_watt_rang(client):
         _long_gpx_bytes(start=PRUEFUNG_START, sport="racebike"),
     ).json()
     assert ride["is_ebike"] is True
-    assert ride["best_20min_w"] is None  # kein Motor-Rang
-    assert ride["effort_score"] is None
+    assert ride["best_20min_w"] is None  # kein Watt-Rang (Motor)
+    assert ride["effort_score"] > 0  # aber Aktivitäts-Score aus der Fahrzeit (§13)
     assert ride["distance_m"] > 0  # gefahren ist gefahren
 
     # Über das Profil wieder abschaltbar (wirkt ab der nächsten Fahrt).
@@ -569,6 +570,29 @@ def test_ebike_profil_flag_unterdrueckt_watt_rang(client):
         "sex": "male", "birth_year": 1995, "is_ebike": False,
     }
     assert client.patch("/me/profile", json=profil).json()["is_ebike"] is False
+
+
+def test_ebike_liga_progression_ohne_watt(client):
+    """§13 E-Bike-Liga: Ein E-Bike-Explorer besteht die Prüfung über die DAUER,
+    sammelt XP/Level aus der Fahrzeit — aber OHNE Watt-Fitness-Rang, und die
+    Tages-Quest bleibt Volumen (nie ein Boss, nie ewig Aufnahmeprüfung)."""
+    user = _register(client, is_ebike=True)
+    for i in range(ONBOARDING_RIDES):
+        r = _upload(
+            client, user["id"], f"e{i}.gpx",
+            _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i), sport="racebike"),
+        )
+        assert r.json()["effort_score"] > 0  # Aktivitäts-Score aus der Fahrzeit
+
+    status = client.get("/me/status").json()
+    assert status["is_ebike"] is True
+    assert status["onboarding_done"] is True  # über die Dauer bestanden
+    assert status["form_stufe"] is None  # kein Watt-Rang (Entdecker)
+    assert status["ftp_w"] is None
+    assert status["total_xp"] > 0  # XP aus Fahrzeit → Level läuft
+
+    daily = client.get("/me/quests/today").json()["daily"]
+    assert daily["quest_type"] == "zone2_patrol"  # Volumen, kein Boss, kein Onboarding
 
 
 def test_revier_im_status_flach(client):

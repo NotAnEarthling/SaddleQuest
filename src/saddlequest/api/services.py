@@ -31,7 +31,12 @@ from ..core.campaigns import (
     step_campaign,
     suggest_campaign,
 )
-from ..core.classification import classify_form_stufe, classify_sub_stufe, graded_wkg
+from ..core.classification import (
+    FormStufe,
+    classify_form_stufe,
+    classify_sub_stufe,
+    graded_wkg,
+)
 from ..core.constants import (
     BEST_EFFORT_LONG_WINDOW_S,
     BEST_EFFORT_SHORT_WINDOW_S,
@@ -50,7 +55,7 @@ from ..core.constants import (
     SkillTree,
     Surface,
 )
-from ..core.effort import effort_score
+from ..core.effort import ebike_activity_score, effort_score
 from ..core.exploration import Cell, RideTrace, gravel_cells, new_gravel_by_ride
 from ..core.ftp import BestEfforts, best_effort_w, estimate_ftp_w
 from ..core.hr import (
@@ -516,6 +521,14 @@ def process_upload(
                 for tree, value in skill_points(row.effort_score, shares).items()
             }
 
+    # E-Bike ohne Powermeter/HF: kein Watt-/HF-Score, aber echtes Fahren. Statt
+    # gar nichts ein ehrlicher AKTIVITÄTS-Score aus der Bewegungszeit (§13 „eigene
+    # Liga") — speist Level/XP/Mana/Kampagnen. Die Form-Stufe (Fitness-Rang) bleibt
+    # leer; Skillpunkte auch (kein Watt zum Verteilen). Läuft außerhalb des
+    # `if ftp is not None`-Blocks, weil ein E-Bike ohne Watt gar keine FTP hat.
+    if ebike and row.effort_score is None:
+        row.effort_score = ebike_activity_score(row.moving_time_s, row.duration_s)
+
     # Neuland fuer ALLE Fahrten bestimmen, nicht nur fuer diese: Eine nachge-
     # reichte aeltere Fahrt verschiebt, wer welches Terrain zuerst gesehen hat.
     _recompute_new_gravel(user, [*existing_rides, row])
@@ -556,6 +569,33 @@ def ftp_for_classification(rides: Sequence[RideRow]) -> float | None:
     if len(qualifying_rides(rides)) < ONBOARDING_RIDES:
         return None
     return user_ftp_w(rides)
+
+
+#: Bewegungszeit [s], ab der eine E-Bike-Fahrt für die (dauerbasierte)
+#: Aufnahmeprüfung zählt — dieselben 20 Minuten wie die Watt-Prüfung (§7).
+_EBIKE_ONBOARDING_MIN_MOVING_S = 20 * 60
+
+
+def qualifying_ebike_rides(rides: Sequence[RideRow]) -> list[RideRow]:
+    """E-Bike-Fahrten, die die Aufnahmeprüfung über die DAUER bestehen (§13).
+
+    E-Bikes haben kein 20-Min-Watt (best_20min_w None) und würden nie über
+    qualifying_rides bestehen. Hier zählt stattdessen die Zeit im Sattel: ≥20 Min
+    Bewegung (ersatzweise Bruttodauer) — echtes Fahren, nur eben ohne Watt-Rang."""
+    return [
+        r
+        for r in rides
+        if (r.moving_time_s or r.duration_s or 0.0) >= _EBIKE_ONBOARDING_MIN_MOVING_S
+    ]
+
+
+def onboarding_done(user: UserRow, rides: Sequence[RideRow]) -> bool:
+    """Aufnahmeprüfung bestanden? (§7). Muskelrad: eine Schwelle steht
+    (ftp_for_classification). E-Bike (§13): drei Fahrten à ≥20 Min — ohne Watt gibt
+    es keinen Fitness-Rang, aber die Prüfung darf nicht ewig hängen bleiben."""
+    if user.is_ebike:
+        return len(qualifying_ebike_rides(rides)) >= ONBOARDING_RIDES
+    return ftp_for_classification(rides) is not None
 
 
 def user_ftp_w(rides: Sequence[RideRow]) -> float | None:
@@ -655,6 +695,12 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         "terrain_sample_size": terrain.sample_size,
         "availability": availability_of(user),
         "calendar_connected": bool(user.calendar_ics_url),
+        # E-Bike-Explorer (§13): kein Watt-Fitness-Rang, aber echte Progression aus
+        # Fahrzeit. Der Spiegel zeigt „Entdecker" statt „noch nicht eingestuft".
+        "is_ebike": bool(user.is_ebike),
+        # Aufnahmeprüfung bestanden? Muskelrad über die Schwelle, E-Bike über die
+        # Dauer (3× ≥20 Min) — die eine Wahrheit für Guard und Spiegel.
+        "onboarding_done": onboarding_done(user, rides),
     }
 
     # Die gemessene Schwelle ist ab der ersten Fahrt ehrlich zeigbar — sie ist
@@ -1170,14 +1216,25 @@ def user_quests(
         age_years = today.year - user.birth_year
         stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
 
+    # E-Bike-Explorer (§13): kein Watt-Fitness-Rang (form_stufe bleibt None fürs
+    # Display), aber nach der dauerbasierten Prüfung echte Quests + Kampagnen —
+    # dosiert auf einer neutralen Default-Stufe (WANDERER). Vor der Prüfung None →
+    # Aufnahme-Quest wie beim Muskelrad. `quest_stufe` ist rein die Dosier-/Gate-
+    # Stufe; der ANGEZEIGTE Rang (status.form_stufe) bleibt davon unberührt.
+    ebike = bool(user.is_ebike)
+    if ebike:
+        quest_stufe = FormStufe.WANDERER if onboarding_done(user, rides) else None
+    else:
+        quest_stufe = stufe
+
     # Kampagne (§10 Typ 3): schaltet anhand echter Fahrten fort (nur mit Session,
     # sonst nur-lesend) und setzt für ihre Dauer den Fokus. Das aktuelle Kapitel
     # liefert später die Wochenziele. Die Gates bleiben unangetastet.
     campaign_view = None
     if session is not None:
-        campaign_view = sync_campaign(session, user, stufe, rides, calibration)
+        campaign_view = sync_campaign(session, user, quest_stufe, rides, calibration)
     else:
-        campaign_view = _campaign_view_readonly(user, stufe, rides, calibration)
+        campaign_view = _campaign_view_readonly(user, quest_stufe, rides, calibration)
     # Die Kampagne setzt Fokus UND Trainingsphase: eine Aufbau-Etappe gibt
     # Grundlage statt Boss, eine Erholungs-Etappe die Rast — echte Periodisierung.
     campaign_base_phase = False
@@ -1220,13 +1277,14 @@ def user_quests(
     quest = daily_quest(
         daily_load,
         today,
-        stufe,
+        quest_stufe,
         rest_week=campaign_rest,
         focus=focus,
-        rides_done=len(qualifying_rides(rides)),
+        rides_done=len(qualifying_ebike_rides(rides) if ebike else qualifying_rides(rides)),
         terrain=terrain,
         windy_today=windy,
         base_phase=campaign_base_phase,
+        ebike=ebike,
     )
     # Tages-Quest einfrieren (§9 Gedächtnis): Nach der Einstufung wird die eben
     # berechnete Quest beim ersten Abruf des Tages festgeschrieben und danach
@@ -1234,7 +1292,7 @@ def user_quests(
     # Sprung, Mana-Wechsel). Die Aufnahmeprüfung (stufe None) bleibt bewusst
     # lebendig: Sie zählt die Prüf-Ritte mit. Ohne Session (nur-lesend) wird nicht
     # eingefroren — der einzige Aufrufer liefert aber ohnehin eine.
-    if stufe is not None and session is not None:
+    if quest_stufe is not None and session is not None:
         quest = _frozen_daily_quest(session, user.id, today, quest)
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
@@ -1253,7 +1311,7 @@ def user_quests(
         "daily": quest,
         "daily_done": daily_quest_done(quest, rides_today),
         "weekly": None,
-        "exploration": _exploration_status(user, rides) if stufe is not None else None,
+        "exploration": _exploration_status(user, rides) if quest_stufe is not None else None,
         "context": {
             "terrain": terrain.value if terrain is not None else None,
             "terrain_source": terrain_source,
@@ -1262,7 +1320,7 @@ def user_quests(
         },
         "campaign": campaign,
     }
-    if stufe is not None:
+    if quest_stufe is not None:
         progress = weekly_progress(daily_load, today)
         # Läuft eine Kampagne, liefert das aktuelle Kapitel die Wochenziele —
         # EIN stimmiger Zielsatz statt zwei konkurrierender.
@@ -1280,7 +1338,7 @@ def user_quests(
                 "hard_rides_done": progress.hard_rides_done,
             }
         else:
-            weekly = weekly_quest(stufe)
+            weekly = weekly_quest(quest_stufe)
             result["weekly"] = {
                 "title": weekly.title,
                 "narrative": weekly.narrative,
@@ -1292,6 +1350,10 @@ def user_quests(
                 "narrative_key": weekly.narrative_key,
                 "params": dict(weekly.params),
             }
+        # E-Bike-Explorer (§13): keine Bossfights fordern — mit Motor sind harte
+        # Intervalle sinnlos. Das Wochenziel bleibt reines Volumen (Ausfahrten).
+        if ebike and result["weekly"] is not None:
+            result["weekly"]["hard_rides_target"] = 0
     return result
 
 

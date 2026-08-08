@@ -371,6 +371,8 @@ export const de = {
     todo: "noch zu",
     notRanked:
       "Noch nicht eingestuft — dafür braucht es die Aufnahmeprüfung mit einer Fahrt von mindestens 20 Minuten am Stück.",
+    explorer:
+      "Mit E-Bike gibt es keinen Watt-Rang — der Motor lässt sich nicht von den Beinen trennen. Du sammelst stattdessen als Entdecker: Kilometer, Höhenmeter und neue Orte.",
     progressTo: "Fortschritt zu",
     topReached: "Spitze der Leiter erreicht",
     explain:
@@ -743,6 +745,7 @@ export const de = {
   mirrorFigure: {
     ranked: "Deine Spiegel-Figur: Level {{level}}, Stufe {{stufe}}",
     unranked: "Deine Spiegel-Figur wartet auf die Aufnahmeprüfung",
+    explorer: "Deine Spiegel-Figur: Entdecker, Level {{level}}",
   },
   achievements: {
     groups: {
@@ -923,6 +926,7 @@ export const de = {
     },
     reason: {
       restSeason: "Rast-Saison: Diese Woche zählt Erholung als Fortschritt (§9 Gate 4).",
+      ebikeBase: "E-Bike: heute locker Kilometer sammeln — Intervalle bringen mit Motor nichts.",
       manaLow: "Mana zu niedrig — erst regenerieren, dann kämpfen.",
       twoHardDays: "Zwei harte Tage in Folge — der Held braucht ein Lager.",
       yesterdayHard: "Gestern war hart — heute zählt die Grundlage.",
@@ -956,6 +960,7 @@ export const de = {
     loading: "Lade Spiegel…",
     welcome: "Willkommen zurück im Sattel.",
     notRanked: "Noch nicht eingestuft",
+    explorer: "Entdecker",
     figureCaption:
       "Dein Spiegel wird mit jeder echten Fahrt kräftiger. Trikot zeigt die Form-Stufe, Größe das Level, die Aura dein Mana.",
     level: "Charakter-Level",

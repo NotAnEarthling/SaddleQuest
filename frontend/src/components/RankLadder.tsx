@@ -91,7 +91,7 @@ export default function RankLadder({ status }: { status: Status }) {
 
       {aktuellerIndex < 0 ? (
         <p style={{ marginTop: 12, fontSize: 13, color: "var(--color-neutral-700)" }}>
-          {t("rankLadder.notRanked")}
+          {status.is_ebike ? t("rankLadder.explorer") : t("rankLadder.notRanked")}
         </p>
       ) : (
         status.form_progress !== null && (

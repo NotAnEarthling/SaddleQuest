@@ -34,7 +34,9 @@ export default function MirrorFigure({ status }: { status: Status }) {
         level: status.level,
         stufe: t(`terms.stufe.${status.form_stufe}`),
       })
-    : t("mirrorFigure.unranked");
+    : status.is_ebike
+      ? t("mirrorFigure.explorer", { level: status.level })
+      : t("mirrorFigure.unranked");
 
   return (
     <svg viewBox="0 0 200 200" className="mirror-figure" role="img" aria-label={label}>

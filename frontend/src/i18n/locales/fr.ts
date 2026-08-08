@@ -369,6 +369,8 @@ export const fr = {
     todo: "à venir",
     notRanked:
       "Pas encore classé — il faut pour cela l'épreuve d'admission avec une sortie d'au moins 20 minutes d'affilée.",
+    explorer:
+      "En vélo électrique, pas de classement en watts — le moteur ne se distingue pas de tes jambes. Tu progresses en tant qu'Explorateur : kilomètres, dénivelé et nouveaux lieux.",
     progressTo: "Progression vers",
     topReached: "Sommet de l'échelle atteint",
     explain:
@@ -741,6 +743,7 @@ export const fr = {
   mirrorFigure: {
     ranked: "Ta figure du miroir : niveau {{level}}, rang {{stufe}}",
     unranked: "Ta figure du miroir attend l'épreuve d'admission",
+    explorer: "Ta figure miroir : Explorateur, niveau {{level}}",
   },
   achievements: {
     groups: {
@@ -921,6 +924,7 @@ export const fr = {
     },
     reason: {
       restSeason: "Saison de repos : cette semaine la récupération compte comme progrès (§9 porte 4).",
+      ebikeBase: "Vélo électrique : aujourd'hui, accumule des kilomètres tranquilles — les intervalles n'ont aucun sens avec un moteur.",
       manaLow: "Mana trop bas — récupère d'abord, puis combats.",
       twoHardDays: "Deux jours durs d'affilée — le héros a besoin d'un camp.",
       yesterdayHard: "Hier était dur — aujourd'hui c'est la base qui compte.",
@@ -954,6 +958,7 @@ export const fr = {
     loading: "Chargement du miroir…",
     welcome: "Bon retour en selle.",
     notRanked: "Pas encore classé",
+    explorer: "Explorateur",
     figureCaption:
       "Ton miroir se renforce à chaque vraie sortie. Le maillot montre ton palier de forme, la taille ton niveau, l'aura ton mana.",
     level: "Niveau de personnage",

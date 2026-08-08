@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from .constants import EBIKE_ACTIVITY_SCORE_PER_HOUR
 from .models import Ride
 from .physics import PhysicsParams, estimate_ride_power
 from .series import resample_1hz, rolling_mean
@@ -27,6 +28,25 @@ from .series import resample_1hz, rolling_mean
 #: Glättungsfenster für die normalisierte Leistung [s] — Standardwert der
 #: Trainingslehre; tunebar (PROJECT.md §21: Glättungs-Parameter offen).
 SMOOTHING_WINDOW_S = 30
+
+
+def ebike_activity_score(
+    moving_time_s: float | None, duration_s: float | None = None
+) -> float | None:
+    """Ehrlicher AKTIVITÄTS-Score für E-Bikes ohne Powermeter/HF (§13 „eigene Liga").
+
+    Misst „du warst unterwegs", NICHT Leistung: rein aus der Bewegungszeit mal
+    einer moderaten Pauschalrate (EBIKE_ACTIVITY_SCORE_PER_HOUR). Der Motor macht
+    eine Fitness-/Watt-Aussage unmöglich; die Zeit im Sattel ist trotzdem echtes
+    Tun und speist die Stolz-Achse (§5 Level) sowie Mana/Kampagnen. Die Form-Stufe
+    (Fitness-Rang) bleibt bewusst leer — dafür braucht es Watt oder HF.
+
+    Fällt auf die Bruttodauer zurück, wenn keine Bewegungszeit vorliegt
+    (Bestandsdaten); None nur ohne jede Zeit."""
+    seconds = moving_time_s if moving_time_s is not None else duration_s
+    if seconds is None or seconds <= 0:
+        return None
+    return (seconds / 3600.0) * EBIKE_ACTIVITY_SCORE_PER_HOUR
 
 
 @dataclass(frozen=True, slots=True)

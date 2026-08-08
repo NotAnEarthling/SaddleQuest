@@ -366,6 +366,8 @@ export const en = {
     todo: "to go",
     notRanked:
       "Not yet ranked — that needs the assessment with a ride of at least 20 minutes at a stretch.",
+    explorer:
+      "On an e-bike there's no watt rank — the motor can't be told apart from your legs. Instead you progress as an Explorer: kilometers, climbing and new places.",
     progressTo: "Progress to",
     topReached: "Top of the ladder reached",
     explain:
@@ -737,6 +739,7 @@ export const en = {
   mirrorFigure: {
     ranked: "Your mirror figure: level {{level}}, tier {{stufe}}",
     unranked: "Your mirror figure awaits the assessment",
+    explorer: "Your mirror figure: Explorer, level {{level}}",
   },
   achievements: {
     groups: {
@@ -917,6 +920,7 @@ export const en = {
     },
     reason: {
       restSeason: "Rest season: this week recovery counts as progress (§9 gate 4).",
+      ebikeBase: "E-bike: today just gather easy kilometers — intervals are pointless with a motor.",
       manaLow: "Mana too low — recover first, then fight.",
       twoHardDays: "Two hard days in a row — the hero needs a camp.",
       yesterdayHard: "Yesterday was hard — today the base counts.",
@@ -950,6 +954,7 @@ export const en = {
     loading: "Loading mirror…",
     welcome: "Welcome back to the saddle.",
     notRanked: "Not yet ranked",
+    explorer: "Explorer",
     figureCaption:
       "Your mirror grows stronger with every real ride. The jersey shows your form tier, size your level, the aura your mana.",
     level: "Character level",

@@ -124,5 +124,8 @@ export function useDash(): DashApi {
 // „weiss ich nicht" — der Guard wartet dann, statt zu raten.
 export function isOnboardingDone(status: Status | null): boolean | null {
   if (!status) return null;
-  return status.form_stufe !== null;
+  // Eine Wahrheit vom Server (services.onboarding_done): Muskelrad über die
+  // Schwelle (form_stufe), E-Bike über die Dauer (§13) — sonst hinge ein
+  // E-Bike-Fahrer ewig fest, weil ohne Watt nie eine Form-Stufe entsteht.
+  return status.onboarding_done;
 }
