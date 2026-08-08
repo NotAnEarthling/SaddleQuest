@@ -109,6 +109,7 @@ from ..core.surfaces import match_surfaces, surface_shares
 from ..core.achievements import AchievementStats, evaluate as evaluate_achievements
 from ..core.models import TrackPoint
 from ..core.weather import RideWeather, classify_weather, rideability
+from ..db.models import Bike as BikeRow
 from ..db.models import CampaignRecord as CampaignRecordRow
 from ..db.models import DailyQuest as DailyQuestRow
 from ..db.models import Poi as PoiRow
@@ -120,13 +121,160 @@ from ..db.models import User as UserRow
 logger = logging.getLogger(__name__)
 
 
-def physics_params_for(user: UserRow) -> PhysicsParams:
-    """Physik-Parameter aus dem Profil; Basis-Crr = Asphalt für unzugeordnete Punkte."""
+def physics_params_for(user: UserRow, bike: BikeRow | None) -> PhysicsParams:
+    """Physik-Parameter aus Fahrer + gewähltem Rad (§13); Basis-Crr = Asphalt für
+    unzugeordnete Punkte. Das Rad bringt Gewicht (Gesamtmasse) und Typ (CdA/Sitz-
+    position) mit. Ohne Rad (Defensive) greifen Rennrad-Standardwerte."""
+    bike_weight = bike.bike_weight_kg if bike is not None else 10.0
+    bike_type = BikeType(bike.bike_type) if bike is not None else BikeType.ROAD
     return PhysicsParams(
-        total_mass_kg=user.rider_weight_kg + user.bike_weight_kg,
+        total_mass_kg=user.rider_weight_kg + bike_weight,
         crr=CRR_DEFAULTS[Surface.ASPHALT],
-        cda_m2=CDA_DEFAULTS[BikeType(user.bike_type)],
+        cda_m2=CDA_DEFAULTS[bike_type],
     )
+
+
+def active_bikes(user: UserRow) -> list[BikeRow]:
+    """Nicht-archivierte Räder im Stall (§13) — was der Nutzer aktuell fährt."""
+    return [b for b in user.bikes if not b.archived]
+
+
+def default_bike(user: UserRow) -> BikeRow | None:
+    """Das Standard-Rad (Upload-Vorbelegung): das mit is_default, sonst das erste
+    aktive. None nur, wenn der Stall leer ist (sollte nach der Migration nie sein)."""
+    active = active_bikes(user)
+    for bike in active:
+        if bike.is_default:
+            return bike
+    return active[0] if active else None
+
+
+def resolve_upload_bike(user: UserRow, bike_id: int | None) -> BikeRow | None:
+    """Welches Rad gilt für diesen Upload? Die explizit gewählte ID (nur eigene
+    Räder), sonst das Standard-Rad. Eine fremde/unbekannte ID fällt bewusst auf das
+    Standard-Rad zurück statt zu scheitern — der Upload soll nie an der Rad-Wahl
+    hängen bleiben."""
+    if bike_id is not None:
+        for bike in user.bikes:
+            if bike.id == bike_id:
+                return bike
+    return default_bike(user)
+
+
+def user_is_ebike_only(user: UserRow) -> bool:
+    """Ist der GANZE Stall E-Bike (§13 „eigene Liga")? Dann gibt es nie ehrliche
+    Watt → Explorer-Liga: dauerbasierte Aufnahme, kein Fitness-Rang. Sobald auch
+    nur EIN Muskelrad im Stall steht, ist es die normale Liga — die E-Bike-Fahrten
+    steuern dann bloß Volumen/XP bei, die Muskelrad-Fahrten bauen die Form-Stufe.
+    Leerer Stall: kein E-Bike-Zwang (False), damit die normale Aufnahme greift."""
+    active = active_bikes(user)
+    return bool(active) and all(bike.is_ebike for bike in active)
+
+
+class BikeNotFoundError(Exception):
+    """Das Rad gibt es nicht (oder gehört einem anderen Nutzer). API -> 404."""
+
+
+class LastBikeError(Exception):
+    """Das letzte aktive Rad lässt sich nicht aus dem Stall nehmen (§13): Ohne Rad
+    gäbe es keine Upload-Vorbelegung und keine Physik. API -> 409."""
+
+
+#: Standard-Radnamen je Typ fürs erste Rad (Registrierung) — deckungsgleich mit
+#: der Migration. Im Stall jederzeit umbenennbar.
+_BIKE_TYPE_NAMES = {"road": "Rennrad", "gravel": "Gravelbike", "mtb": "Mountainbike"}
+
+
+def default_bike_name(bike_type: str, is_ebike: bool) -> str:
+    base = _BIKE_TYPE_NAMES.get(bike_type, "Rad")
+    return f"E-{base}" if is_ebike else base
+
+
+def _owned_bike(user: UserRow, bike_id: int) -> BikeRow:
+    for bike in user.bikes:
+        if bike.id == bike_id:
+            return bike
+    raise BikeNotFoundError(f"Rad {bike_id} nicht gefunden.")
+
+
+def _make_sole_default(user: UserRow, chosen: BikeRow) -> None:
+    """Genau ein Standard-Rad: `chosen` wird es, alle anderen verlieren es."""
+    for bike in user.bikes:
+        bike.is_default = bike is chosen
+
+
+def add_bike(
+    session: Session,
+    user: UserRow,
+    *,
+    name: str,
+    bike_type: str,
+    bike_weight_kg: float,
+    is_ebike: bool,
+    make_default: bool = False,
+    now: datetime | None = None,
+) -> BikeRow:
+    """Ein Rad in den Stall stellen (§13). Das ERSTE Rad wird immer Standard (sonst
+    gäbe es keine Upload-Vorbelegung); sonst nur, wenn ausdrücklich gewünscht."""
+    bike = BikeRow(
+        user=user,
+        name=name,
+        bike_type=bike_type,
+        bike_weight_kg=bike_weight_kg,
+        is_ebike=is_ebike,
+        is_default=False,
+        archived=False,
+        created_at=now if now is not None else datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    session.add(bike)
+    session.flush()  # id vergeben, bevor wir Standard setzen/zurückgeben
+    if make_default or not active_bikes(user):
+        _make_sole_default(user, bike)
+    return bike
+
+
+def update_bike(
+    session: Session,
+    user: UserRow,
+    bike_id: int,
+    *,
+    name: str,
+    bike_type: str,
+    bike_weight_kg: float,
+    is_ebike: bool,
+    is_default: bool,
+) -> BikeRow:
+    """Ein Rad ändern (§13). Wirkt nur nach VORNE (§8): alte Fahrten behalten ihre
+    eingefrorenen Watt. `is_default=True` macht es zum Standard; die Standard-Rolle
+    lässt sich nicht wegnehmen, ohne ein anderes Rad zu wählen (immer genau eins)."""
+    bike = _owned_bike(user, bike_id)
+    bike.name = name
+    bike.bike_type = bike_type
+    bike.bike_weight_kg = bike_weight_kg
+    bike.is_ebike = is_ebike
+    if is_default:
+        _make_sole_default(user, bike)
+    session.commit()
+    session.refresh(user)
+    return bike
+
+
+def archive_bike(session: Session, user: UserRow, bike_id: int) -> None:
+    """Ein Rad aus dem Stall nehmen (§13) — sanft (archived=True), damit alte
+    Fahrten ihre Zuordnung behalten. Das letzte aktive Rad bleibt (LastBikeError);
+    war es das Standard-Rad, rückt ein anderes aktives nach."""
+    bike = _owned_bike(user, bike_id)
+    if bike.archived:
+        return
+    if len(active_bikes(user)) <= 1:
+        raise LastBikeError("Das letzte Rad im Stall lässt sich nicht entfernen.")
+    bike.archived = True
+    bike.is_default = False
+    if default_bike(user) is None:
+        # Standard rückte mit dem archivierten Rad ab — ein anderes aktives wählen.
+        _make_sole_default(user, active_bikes(user)[0])
+    session.commit()
+    session.refresh(user)
 
 
 def _cells_to_json(cells: Mapping[Cell, float]) -> dict[str, float]:
@@ -274,8 +422,13 @@ def process_upload(
     use_osm: bool,
     osm_cache_dir: Path,
     use_weather: bool = False,
+    bike: BikeRow | None = None,
 ) -> RideRow:
     """Hochgeladene FIT-/GPX-Datei -> verbuchte Fahrt mit Kennzahlen.
+
+    `bike` ist das Rad aus dem Stall (§13), mit dem gefahren wurde: Es bestimmt
+    Physik (Crr/CdA, Masse) und ob Watt unterdrückt werden (E-Bike). None nur in
+    Alt-Aufrufen/Tests — dann greifen Rennrad-Standardwerte und keine E-Bike-Regel.
 
     Score wird gegen die FTP inkl. dieser Fahrt gerechnet (beim Onboarding
     gibt es noch keine ältere Schwelle). None, solange keine 5-Min-Anstrengung
@@ -405,7 +558,7 @@ def process_upload(
     # Herzfrequenz (innere Last) > GPS-Physik-Schätzung. Watt braucht es immer
     # für Bestwerte/FTP/Einstufung/Skills — HF liefert nur den besseren
     # LAST-Score, ersetzt aber keine W/kg.
-    params = physics_params_for(user)
+    params = physics_params_for(user, bike)
     if has_usable_power(points):
         watts = recorded_power_w(points)
         score_source = "power"
@@ -422,11 +575,12 @@ def process_upload(
     # echt, egal wer schiebt) — dann gibt es den hrTSS-Score, aber keine
     # Watt-Kennzahlen. Distanz, Tempo, Höhenmeter und Erkundung bleiben in
     # jedem Fall: gefahren ist gefahren.
-    # E-Bike aus der Datei-Angabe ODER der bewussten Profil-Angabe (§6/§8): Wer
-    # sein E-Bike im Profil deklariert, dessen Motor-Watt zählen nicht als
-    # Beinarbeit — auch wenn die Datei selbst nichts sagt (viele Radcomputer
-    # schreiben es nicht). So bekommt ein E-Bike-Tester keinen erfundenen Rang.
-    ebike = is_ebike_sport(ride.sport) or bool(user.is_ebike)
+    # E-Bike aus der Datei-Angabe ODER dem gewählten Rad (§6/§8/§13): Wer die Fahrt
+    # ihrem E-Bike im Stall zuordnet, dessen Motor-Watt zählen nicht als Beinarbeit
+    # — auch wenn die Datei selbst nichts sagt (viele Radcomputer schreiben es
+    # nicht). So bekommt eine E-Bike-Fahrt keinen erfundenen Rang, während die
+    # Fahrten desselben Nutzers auf dem Muskelrad ganz normal Watt tragen.
+    ebike = is_ebike_sport(ride.sport) or bool(bike and bike.is_ebike)
     honest_watts = (not ebike) or score_source == "power"
 
     # Beste 20-Min-HF für die spätere LTHR-Schätzung (§15), sofern HF da ist.
@@ -440,6 +594,7 @@ def process_upload(
     # ein Autoflush mit der noch nicht persistierten Zeile aus.
     row = RideRow(
         user=user,
+        bike=bike,
         name=ride.name,
         source_format=ride.source_format or suffix.lstrip("."),
         sport=ride.sport,
@@ -591,9 +746,11 @@ def qualifying_ebike_rides(rides: Sequence[RideRow]) -> list[RideRow]:
 
 def onboarding_done(user: UserRow, rides: Sequence[RideRow]) -> bool:
     """Aufnahmeprüfung bestanden? (§7). Muskelrad: eine Schwelle steht
-    (ftp_for_classification). E-Bike (§13): drei Fahrten à ≥20 Min — ohne Watt gibt
-    es keinen Fitness-Rang, aber die Prüfung darf nicht ewig hängen bleiben."""
-    if user.is_ebike:
+    (ftp_for_classification). Reiner E-Bike-Stall (§13): drei Fahrten à ≥20 Min —
+    ohne Watt gibt es keinen Fitness-Rang, aber die Prüfung darf nicht ewig hängen
+    bleiben. Sobald ein Muskelrad im Stall steht, gilt die Watt-Prüfung (die
+    E-Bike-Fahrten steuern dann bloß Volumen bei)."""
+    if user_is_ebike_only(user):
         return len(qualifying_ebike_rides(rides)) >= ONBOARDING_RIDES
     return ftp_for_classification(rides) is not None
 
@@ -696,8 +853,10 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
         "availability": availability_of(user),
         "calendar_connected": bool(user.calendar_ics_url),
         # E-Bike-Explorer (§13): kein Watt-Fitness-Rang, aber echte Progression aus
-        # Fahrzeit. Der Spiegel zeigt „Entdecker" statt „noch nicht eingestuft".
-        "is_ebike": bool(user.is_ebike),
+        # Fahrzeit. Der Spiegel zeigt „Entdecker" statt „noch nicht eingestuft" —
+        # aber NUR, wenn der ganze Stall E-Bike ist. Mit einem Muskelrad dabei ist
+        # es die normale Liga, die Form-Stufe kommt aus den Muskelrad-Fahrten.
+        "is_ebike": user_is_ebike_only(user),
         # Aufnahmeprüfung bestanden? Muskelrad über die Schwelle, E-Bike über die
         # Dauer (3× ≥20 Min) — die eine Wahrheit für Guard und Spiegel.
         "onboarding_done": onboarding_done(user, rides),
@@ -1221,7 +1380,7 @@ def user_quests(
     # dosiert auf einer neutralen Default-Stufe (WANDERER). Vor der Prüfung None →
     # Aufnahme-Quest wie beim Muskelrad. `quest_stufe` ist rein die Dosier-/Gate-
     # Stufe; der ANGEZEIGTE Rang (status.form_stufe) bleibt davon unberührt.
-    ebike = bool(user.is_ebike)
+    ebike = user_is_ebike_only(user)
     if ebike:
         quest_stufe = FormStufe.WANDERER if onboarding_done(user, rides) else None
     else:

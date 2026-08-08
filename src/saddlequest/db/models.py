@@ -40,19 +40,16 @@ class User(Base):
     )
     name: Mapped[str] = mapped_column(String(80))
     rider_weight_kg: Mapped[float]  # Fahrer allein — für die W/kg-Einstufung (§6)
-    bike_weight_kg: Mapped[float]  # separat, geht nur in die Physik-Gesamtmasse ein
-    bike_type: Mapped[str] = mapped_column(String(16))  # BikeType.value
     sex: Mapped[str] = mapped_column(String(8))  # Sex.value
     birth_year: Mapped[int]  # fürs Age-Grading; zählt NIE im Watt-Modell (§16)
     #: Fokus-Deklaration (§12): SkillTree.value oder None — lenkt nur die
     #: Quest-Auswahl, nie die Punkte-Vergabe (die bleibt Auto-Skilling).
     focus: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    #: „Ich fahre ein E-Bike" (§6/§8): Fahrten ohne Powermeter/HF bekommen keinen
-    #: Watt-Rang (der Motor lässt sich per GPS nicht von den Beinen trennen).
-    #: Ergänzt die Datei-Erkennung (activity.is_ebike_sport) um eine bewusste
-    #: Profil-Angabe. server_default=false, damit bestehende Zeilen bei der
-    #: Migration ein „nein" bekommen (NOT NULL).
-    is_ebike: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Der Stall (§13): Radtyp, Radgewicht und E-Bike-Flag hängen NICHT mehr am
+    #: Nutzer, sondern an je einem Bike hier. Ein Nutzer kann Renn- UND E-Bike
+    #: haben und je Fahrt wechseln; die gewählte Fahrt entscheidet Physik (Crr/CdA,
+    #: Masse) und Liga (E-Bike → Watt unterdrückt, §8). Genau ein Rad trägt
+    #: is_default=True (die Vorbelegung beim Upload).
     #: Erkundungs-Historie (§10 Typ 4): schon befahrene Gravel-Rasterzellen als
     #: [lat_idx, lon_idx]-Paare (JSON kennt keine Tupel/Sets). Wächst monoton;
     #: verhindert, dass dieselbe Schotterstraße zweimal als „neu" zählt.
@@ -98,6 +95,55 @@ class User(Base):
     daily_quests: Mapped[list["DailyQuest"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    #: Der Stall (§13): alle Räder des Nutzers, aktive wie archivierte. Löschen
+    #: kaskadiert (ORM, greift auch auf SQLite ohne PRAGMA — wie rides).
+    bikes: Mapped[list["Bike"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class Bike(Base):
+    """Ein Rad im Stall des Nutzers (§13 „Der Stall").
+
+    Der Radtyp (Crr/CdA-Startwerte) UND die Liga-Zuordnung (E-Bike separat) sitzen
+    hier, nicht mehr am Nutzer: Viele Leute haben Renn- *und* E-Bike und wechseln je
+    Fahrt. Jede Fahrt merkt sich ihr Rad (`Ride.bike_id`); die gewählte Fahrt
+    entscheidet Physik und ob Watt unterdrückt werden (§8).
+
+    `is_ebike` ist BEWUSST ein eigenes Flag, nicht aus `bike_type` ableitbar: Ein
+    E-Rennrad ist Typ „road" (Sitzposition/CdA wie ein Rennrad), fährt aber mit
+    Motor — Physik und Liga sind orthogonal (core/constants: BikeType kennt keine
+    E-Variante).
+
+    Löschen ist ein SANFTES Archivieren (`archived=True`), kein echtes Entfernen:
+    Alte Fahrten behalten so ihre Rad-Zuordnung und damit ihre E-Bike-Etikette
+    (§3: die Historie bleibt wahr). Nur nicht-archivierte Räder erscheinen im
+    Upload-Picker und zählen für die Liga-Frage „ist der ganze Stall E-Bike?".
+    """
+
+    __tablename__ = "bikes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: Anzeigename im Stall („Mein Rennrad", „E-Bike"). Frei wählbar.
+    name: Mapped[str] = mapped_column(String(80))
+    bike_type: Mapped[str] = mapped_column(String(16))  # BikeType.value (Crr/CdA)
+    bike_weight_kg: Mapped[float]  # geht nur in die Physik-Gesamtmasse ein
+    #: „Dieses Rad ist ein E-Bike" (§6/§8): Fahrten damit ohne Powermeter/HF
+    #: bekommen keinen Watt-Rang. server_default=false für die Migration (NOT NULL).
+    is_ebike: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Genau ein Rad je Nutzer ist das Standard-Rad — die Vorbelegung beim Upload.
+    is_default: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Sanft gelöscht (aus dem Stall genommen), aber wegen alter Fahrten behalten.
+    archived: Mapped[bool] = mapped_column(default=False, server_default=false())
+    created_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+    user: Mapped[User] = relationship(back_populates="bikes")
+    #: Fahrten auf diesem Rad. KEIN Cascade-Delete: Ein Rad wird archiviert, nicht
+    #: gelöscht — und selbst ein echtes Löschen dürfte nie Fahrten mitreißen.
+    rides: Mapped[list["Ride"]] = relationship(back_populates="bike")
 
 
 class Ride(Base):
@@ -115,6 +161,14 @@ class Ride(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    #: Das Rad aus dem Stall (§13), mit dem gefahren wurde. Bestimmt beim Upload
+    #: Physik (Crr/CdA, Masse) und ob Watt unterdrückt werden. NULL nur für
+    #: Bestandsfahrten aus der Ein-Rad-Zeit ohne Zuordnung; SET NULL beim (seltenen)
+    #: echten Löschen eines Rads, damit die Fahrt bleibt. Der Watt-/E-Bike-Zustand
+    #: der Fahrt ist ohnehin beim Upload eingefroren (services.process_upload).
+    bike_id: Mapped[int | None] = mapped_column(
+        ForeignKey("bikes.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     source_format: Mapped[str] = mapped_column(String(8))
     #: Sportart, wie die Datei sie deklarierte — ROHWERT, unnormalisiert
@@ -204,6 +258,7 @@ class Ride(Base):
     weather: Mapped[dict] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(back_populates="rides")
+    bike: Mapped["Bike | None"] = relationship(back_populates="rides")
     #: Verdichtete Zeitreihe (Karte + Kurven, §3), eigene Tabelle statt Spalte —
     #: der Blob soll NICHT bei jeder Fahrtenliste mitgeladen werden (list_rides),
     #: nur die Detailansicht holt ihn. None für Bestandsfahrten (vor der
@@ -215,16 +270,17 @@ class Ride(Base):
 
     @property
     def is_ebike(self) -> bool:
-        """E-Bike? Abgeleitet aus der DATEI-Angabe (`sport`) ODER der bewussten
-        Profil-Angabe des Fahrers (`user.is_ebike`) — bewusst KEINE Spalte: Die
+        """E-Bike? Abgeleitet aus der DATEI-Angabe (`sport`) ODER dem zugeordneten
+        Rad aus dem Stall (`bike.is_ebike`, §13) — bewusst KEINE eigene Spalte: Die
         Deutung (core/activity.is_ebike_sport) kann sich mit neuen Anbieter-
-        Vokabeln ändern, und die Profil-Angabe soll der aktuellen Wahrheit folgen
-        — der Rohwert bleibt, die Ableitung folgt. Die Watt-Unterdrückung selbst
-        ist beim Upload eingefroren (services.process_upload); das hier ist nur
-        die Anzeige-Etikette."""
+        Vokabeln ändern, und das Rad-Flag soll der aktuellen Wahrheit folgen — der
+        Rohwert bleibt, die Ableitung folgt. Die Watt-Unterdrückung selbst ist beim
+        Upload eingefroren (services.process_upload); das hier ist nur die
+        Anzeige-Etikette. Ohne zugeordnetes Rad (Bestandsfahrt) zählt nur die
+        Datei-Angabe."""
         from ..core.activity import is_ebike_sport
 
-        return is_ebike_sport(self.sport) or bool(self.user and self.user.is_ebike)
+        return is_ebike_sport(self.sport) or bool(self.bike and self.bike.is_ebike)
 
 
 class AuthSession(Base):

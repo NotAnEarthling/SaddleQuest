@@ -25,7 +25,7 @@ from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_in_bbox
 from ..core.constants import AREA_TILE_ZOOM
 from ..core.history import HistorySpan
-from ..db.models import AuthSession, Poi, PoiDiscovery, Ride, User
+from ..db.models import AuthSession, Bike, Poi, PoiDiscovery, Ride, User
 from ..db.session import get_session
 from . import services
 from .schemas import (
@@ -33,6 +33,9 @@ from .schemas import (
     AreasOut,
     AvailabilityIn,
     AvailabilityOut,
+    BikeIn,
+    BikeOut,
+    BikeUpdateIn,
     CalendarIn,
     CalendarOut,
     CampaignsOverviewOut,
@@ -208,14 +211,23 @@ def register(
         created_at=_now_utc(),
         name=payload.name,
         rider_weight_kg=payload.rider_weight_kg,
-        bike_weight_kg=payload.bike_weight_kg,
-        bike_type=payload.bike_type.value,
         sex=payload.sex.value,
         birth_year=payload.birth_year,
         focus=payload.focus.value if payload.focus else None,
-        is_ebike=payload.is_ebike,
     )
     session.add(user)
+    # Das erste Rad kommt gleich mit in den Stall (§13) und wird Standard — die
+    # Registrierung fragt genau ein Rad ab (Typ/Gewicht/E-Bike).
+    services.add_bike(
+        session,
+        user,
+        name=services.default_bike_name(payload.bike_type.value, payload.is_ebike),
+        bike_type=payload.bike_type.value,
+        bike_weight_kg=payload.bike_weight_kg,
+        is_ebike=payload.is_ebike,
+        make_default=True,
+        now=_now_utc(),
+    )
     session.commit()
     session.refresh(user)
     # Nach der Registrierung als Sitzung angemeldet (ohne „bleiben"-Häkchen);
@@ -377,20 +389,91 @@ def update_profile(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> User:
-    """Ausrüstung + Einstufungs-Angaben ändern (§16).
+    """Fahrer-Angaben ändern (§16). Radtyp/Gewicht/E-Bike liegen seit dem Stall
+    (§13) je Rad — die ändert man über /me/bikes.
 
     Kein Neuberechnen alter Fahrten: deren Watt sind beim Upload eingefroren
-    (§8). Gewicht/Radtyp wirken ab der nächsten Fahrt; Geschlecht/Geburtsjahr
+    (§8). Fahrergewicht wirkt ab der nächsten Fahrt; Geschlecht/Geburtsjahr
     stufen sofort neu ein (Age-Grading, §6). Siehe ProfileIn."""
     user.rider_weight_kg = payload.rider_weight_kg
-    user.bike_weight_kg = payload.bike_weight_kg
-    user.bike_type = payload.bike_type.value
     user.sex = payload.sex.value
     user.birth_year = payload.birth_year
-    user.is_ebike = payload.is_ebike
     session.commit()
     session.refresh(user)
     return user
+
+
+# --- Der Stall (§13): mehrere Räder je Nutzer, je Fahrt wählbar ----------------
+
+
+@router.get("/me/bikes", response_model=list[BikeOut])
+def list_bikes(user: User = Depends(get_current_user)) -> list:
+    """Alle Räder im Stall (§13), Standard-Rad zuerst, archivierte zuletzt."""
+    return sorted(
+        user.bikes, key=lambda b: (b.archived, not b.is_default, b.id)
+    )
+
+
+@router.post("/me/bikes", response_model=BikeOut, status_code=201)
+def create_bike(
+    payload: BikeIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Bike:
+    """Ein Rad in den Stall stellen (§13). Das erste Rad wird automatisch Standard."""
+    bike = services.add_bike(
+        session,
+        user,
+        name=payload.name,
+        bike_type=payload.bike_type.value,
+        bike_weight_kg=payload.bike_weight_kg,
+        is_ebike=payload.is_ebike,
+        now=_now_utc(),
+    )
+    session.commit()
+    session.refresh(bike)
+    return bike
+
+
+@router.patch("/me/bikes/{bike_id}", response_model=BikeOut)
+def update_bike(
+    bike_id: int,
+    payload: BikeUpdateIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Bike:
+    """Ein Rad ändern (§13). Wirkt nur nach vorne (§8); `is_default` macht es zum
+    Standard-Rad (die anderen verlieren es)."""
+    try:
+        bike = services.update_bike(
+            session,
+            user,
+            bike_id,
+            name=payload.name,
+            bike_type=payload.bike_type.value,
+            bike_weight_kg=payload.bike_weight_kg,
+            is_ebike=payload.is_ebike,
+            is_default=payload.is_default,
+        )
+    except services.BikeNotFoundError as err:
+        raise _api_error(404, "bike_not_found", str(err), id=bike_id) from err
+    return bike
+
+
+@router.delete("/me/bikes/{bike_id}", status_code=204)
+def delete_bike(
+    bike_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Ein Rad aus dem Stall nehmen (§13) — sanft archiviert, alte Fahrten behalten
+    ihre Zuordnung. Das letzte aktive Rad bleibt (409)."""
+    try:
+        services.archive_bike(session, user, bike_id)
+    except services.BikeNotFoundError as err:
+        raise _api_error(404, "bike_not_found", str(err), id=bike_id) from err
+    except services.LastBikeError as err:
+        raise _api_error(409, "last_bike", str(err)) from err
 
 
 @router.patch("/me/email", response_model=UserOut)
@@ -443,10 +526,14 @@ async def upload_ride(
     request: Request,
     use_osm: bool = True,
     use_weather: bool = False,
+    bike_id: int | None = None,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Ride:
     data = await _read_limited(file)
+    # Welches Rad (§13)? Die gewählte ID, sonst das Standard-Rad. Es entscheidet
+    # Physik (Crr/CdA, Masse) und ob Watt unterdrückt werden (E-Bike).
+    bike = services.resolve_upload_bike(user, bike_id)
     try:
         ride = services.process_upload(
             user,
@@ -455,6 +542,7 @@ async def upload_ride(
             use_osm=use_osm,
             osm_cache_dir=request.app.state.osm_cache_dir,
             use_weather=use_weather,
+            bike=bike,
         )
     except services.DuplicateRideError as err:
         # 409, nicht 422: die Datei ist nicht kaputt, sie ist nur nicht neu (§15.1).

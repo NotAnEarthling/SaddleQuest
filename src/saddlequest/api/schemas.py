@@ -100,6 +100,45 @@ class PasswordResetIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
 
 
+class BikeIn(BaseModel):
+    """Ein neues Rad für den Stall (§13). Name frei, Typ setzt CdA (Sitzposition),
+    is_ebike setzt die Liga (Watt-Unterdrückung ohne Powermeter/HF)."""
+
+    name: str = Field(min_length=1, max_length=80)
+    bike_type: BikeType
+    bike_weight_kg: float = Field(default=10.0, gt=0)
+    is_ebike: bool = False
+
+
+class BikeUpdateIn(BaseModel):
+    """Änderungen an einem Rad. Wirkt wie beim Profil nur nach VORNE: die nächste
+    Fahrt wird entsprechend bewertet, alte Fahrten behalten ihre eingefrorenen
+    Werte (§8). `is_default` hier setzen macht dieses Rad zum Standard (die anderen
+    verlieren es automatisch)."""
+
+    name: str = Field(min_length=1, max_length=80)
+    bike_type: BikeType
+    bike_weight_kg: float = Field(gt=0)
+    is_ebike: bool = False
+    is_default: bool = False
+
+
+class BikeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    bike_type: str
+    bike_weight_kg: float
+    #: E-Bike? Setzt die Liga: Fahrten damit ohne Powermeter/HF bekommen keinen
+    #: Watt-Rang (§6/§8). Orthogonal zum Typ (ein E-Rennrad ist Typ „road").
+    is_ebike: bool
+    #: Standard-Rad (Upload-Vorbelegung) — genau eines je Nutzer.
+    is_default: bool
+    #: Aus dem Stall genommen, aber wegen alter Fahrten behalten (§3).
+    archived: bool
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -109,36 +148,30 @@ class UserOut(BaseModel):
     username: str | None = None
     name: str
     rider_weight_kg: float
-    bike_weight_kg: float
-    bike_type: str
     sex: str
     birth_year: int
     focus: str | None
-    #: Fährt E-Bike (§6/§8) — Fahrten ohne Powermeter/HF bekommen keinen Watt-Rang.
-    is_ebike: bool = False
+    #: Der Stall (§13): alle Räder des Nutzers. Radtyp/Gewicht/E-Bike hängen hier,
+    #: nicht mehr am Nutzer — ein Nutzer kann mehrere Räder haben und je Fahrt
+    #: wechseln. Archivierte Räder bleiben enthalten (die UI blendet sie aus).
+    bikes: list[BikeOut] = Field(default_factory=list)
 
 
 class ProfileIn(BaseModel):
-    """Änderbare Profil-Angaben (§16). Wirkt NUR nach vorne bzw. auf die
-    lebendige Einstufung — nie auf die eingefrorenen Werte alter Fahrten:
+    """Änderbare FAHRER-Angaben (§16). Radtyp/Gewicht/E-Bike sind seit dem Stall
+    (§13) KEINE Profil-Angaben mehr — die liegen je Rad und werden über die
+    /me/bikes-Endpunkte geändert. Hier bleibt, was den Fahrer selbst betrifft:
 
-    - Gewicht und Radtyp stecken im Watt-Modell (§8) und greifen erst bei der
-      NÄCHSTEN Fahrt: Jede Fahrt trägt die beim Upload berechneten Watt, die
-      bleiben. Entschieden am 23.07.2026 („ab jetzt neu, mit sichtbarem Hinweis").
+    - Fahrergewicht steckt im Watt-Modell (§8) und greift erst bei der NÄCHSTEN
+      Fahrt: Jede Fahrt trägt die beim Upload berechneten Watt, die bleiben.
     - Geschlecht und Geburtsjahr zählen nur fürs Age-Grading (§6), nie fürs
       Watt-Modell. Sie stufen sofort neu ein — genau richtig, wenn ein Tippfehler
       im Geburtsjahr korrigiert wird; der Rang darf ohnehin leben (§6).
     """
 
     rider_weight_kg: float = Field(gt=0, description="Fahrergewicht allein [kg]")
-    bike_weight_kg: float = Field(gt=0)
-    bike_type: BikeType
     sex: Sex
     birth_year: int = Field(ge=1900, le=2100)
-    #: E-Bike-Angabe (§6/§8). Wirkt wie Gewicht/Radtyp nur nach VORNE: die
-    #: nächste Fahrt wird entsprechend bewertet, alte Fahrten behalten ihre
-    #: eingefrorenen Werte.
-    is_ebike: bool = False
 
 
 class EmailChangeIn(BaseModel):
@@ -189,6 +222,9 @@ class RideOut(BaseModel):
     #: Distanz/Tempo/Erkundung, aber ohne Powermeter keine Watt-Kennzahlen —
     #: die GPS-Physik kann Motor und Beine nicht trennen.
     is_ebike: bool
+    #: Das Rad aus dem Stall (§13), mit dem gefahren wurde; null bei Bestands-
+    #: fahrten ohne Zuordnung. Die Fahrtenliste zeigt darüber den Radnamen.
+    bike_id: int | None = None
     start_time: datetime
     #: Bruttodauer [s]: Ende − Start, inklusive Pausen.
     duration_s: float

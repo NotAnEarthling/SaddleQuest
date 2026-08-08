@@ -163,12 +163,11 @@ def test_konto_loeschen_ohne_anmeldung_ist_401(client):
 
 def test_profil_aendern_speichert_neue_werte(client):
     client.post("/auth/register", json=REG)
+    # Radtyp/Gewicht liegen seit dem Stall (§13) je Rad, nicht mehr im Profil.
     resp = client.patch(
         "/me/profile",
         json={
             "rider_weight_kg": 61.0,
-            "bike_weight_kg": 9.5,
-            "bike_type": "road",
             "sex": "female",
             "birth_year": 1985,
         },
@@ -176,7 +175,6 @@ def test_profil_aendern_speichert_neue_werte(client):
     assert resp.status_code == 200
     body = resp.json()
     assert body["rider_weight_kg"] == 61.0
-    assert body["bike_type"] == "road"
     assert body["sex"] == "female"
     assert body["birth_year"] == 1985
     # Persistiert — beim nächsten Laden noch da.

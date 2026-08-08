@@ -181,10 +181,13 @@ def _hr_gpx_bytes(
     return gpx.encode("utf-8")
 
 
-def _upload(client, user_id: int, filename: str, data: bytes):
+def _upload(client, user_id: int, filename: str, data: bytes, bike_id: int | None = None):
+    params: dict = {"use_osm": "false"}
+    if bike_id is not None:
+        params["bike_id"] = bike_id
     return client.post(
         "/me/rides",
-        params={"use_osm": "false"},
+        params=params,
         files={"file": (filename, data, "application/octet-stream")},
     )
 
@@ -244,7 +247,12 @@ def test_nutzer_anlegen_und_lesen(client):
     assert user["id"] == 1
     fetched = client.get("/auth/me").json()  # Identitaet aus der Session
     assert fetched["name"] == "Nils"
-    assert fetched["bike_type"] == "road"
+    # Der Stall (§13): die Registrierung stellt das erste Rad als Standard hinein.
+    assert len(fetched["bikes"]) == 1
+    bike = fetched["bikes"][0]
+    assert bike["bike_type"] == "road"
+    assert bike["is_default"] is True
+    assert bike["is_ebike"] is False
 
 
 def test_ohne_anmeldung_kein_zugriff_401(client):
@@ -547,29 +555,47 @@ def test_ebike_fahrt_zaehlt_ohne_powermeter_keine_watt(client):
     assert normal.json()["is_ebike"] is False
 
 
-def test_ebike_profil_flag_unterdrueckt_watt_rang(client):
-    """§6/§8: Wer sein E-Bike im PROFIL deklariert, dessen Fahrten bekommen keinen
-    Watt-Rang — auch wenn die DATEI nichts sagt (viele Radcomputer schreiben es
-    nicht). So bleibt einem E-Bike-Tester ein erfundener Rang erspart."""
+def test_ebike_rad_unterdrueckt_watt_rang(client):
+    """§8/§13: Ein E-Bike im Stall unterdrückt den Watt-Rang SEINER Fahrten — auch
+    wenn die DATEI nichts sagt (viele Radcomputer schreiben es nicht). Über das Rad
+    wieder abschaltbar (wirkt ab der nächsten Fahrt)."""
     user = _register(client, is_ebike=True)
-    assert user["is_ebike"] is True
+    # Registrierung mit is_ebike=True → das Standard-Rad im Stall ist ein E-Bike.
+    bike = user["bikes"][0]
+    assert bike["is_ebike"] is True
+    # Reiner E-Bike-Stall → Explorer-Liga im Status.
+    assert client.get("/me/status").json()["is_ebike"] is True
 
-    # Datei sagt „racebike" (Muskelrad), aber das Profil sagt E-Bike → E-Bike.
+    # Datei sagt „racebike" (Muskelrad), aber das gewählte Rad ist ein E-Bike.
     ride = _upload(
         client, user["id"], "tour.gpx",
         _long_gpx_bytes(start=PRUEFUNG_START, sport="racebike"),
     ).json()
     assert ride["is_ebike"] is True
+    assert ride["bike_id"] == bike["id"]
     assert ride["best_20min_w"] is None  # kein Watt-Rang (Motor)
     assert ride["effort_score"] > 0  # aber Aktivitäts-Score aus der Fahrzeit (§13)
     assert ride["distance_m"] > 0  # gefahren ist gefahren
 
-    # Über das Profil wieder abschaltbar (wirkt ab der nächsten Fahrt).
-    profil = {
-        "rider_weight_kg": 66.4, "bike_weight_kg": 14.2, "bike_type": "road",
-        "sex": "male", "birth_year": 1995, "is_ebike": False,
-    }
-    assert client.patch("/me/profile", json=profil).json()["is_ebike"] is False
+    # Das Rad umstellen (kein E-Bike mehr) → die nächste Fahrt trägt wieder Watt.
+    upd = client.patch(
+        f"/me/bikes/{bike['id']}",
+        json={
+            "name": "Rennrad",
+            "bike_type": "road",
+            "bike_weight_kg": 9.0,
+            "is_ebike": False,
+            "is_default": True,
+        },
+    )
+    assert upd.status_code == 200
+    assert upd.json()["is_ebike"] is False
+    ride2 = _upload(
+        client, user["id"], "tour2.gpx",
+        _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=1), sport="racebike"),
+    ).json()
+    assert ride2["is_ebike"] is False
+    assert ride2["best_20min_w"] is not None  # jetzt wieder ein Watt-Bestwert
 
 
 def test_ebike_liga_progression_ohne_watt(client):
@@ -593,6 +619,86 @@ def test_ebike_liga_progression_ohne_watt(client):
 
     daily = client.get("/me/quests/today").json()["daily"]
     assert daily["quest_type"] == "zone2_patrol"  # Volumen, kein Boss, kein Onboarding
+
+
+def test_stall_crud_und_letztes_rad_bleibt(client):
+    """Der Stall (§13): Räder anlegen, Standard umstellen, archivieren — das letzte
+    aktive Rad lässt sich nicht entfernen (sonst keine Upload-Vorbelegung)."""
+    user = _create_user(client)
+    bikes = client.get("/me/bikes").json()
+    assert len(bikes) == 1
+    rennrad = bikes[0]
+    assert rennrad["is_default"] is True
+
+    # Ein E-Bike dazustellen — nicht automatisch Standard (es gibt schon eins).
+    created = client.post(
+        "/me/bikes",
+        json={"name": "Mein E-Bike", "bike_type": "gravel", "bike_weight_kg": 24.0, "is_ebike": True},
+    )
+    assert created.status_code == 201
+    ebike = created.json()
+    assert ebike["is_ebike"] is True
+    assert ebike["is_default"] is False
+
+    # Standard aufs E-Bike umstellen → das Rennrad verliert den Standard.
+    upd = client.patch(
+        f"/me/bikes/{ebike['id']}",
+        json={"name": "Mein E-Bike", "bike_type": "gravel", "bike_weight_kg": 24.0,
+              "is_ebike": True, "is_default": True},
+    ).json()
+    assert upd["is_default"] is True
+    listed = {b["id"]: b for b in client.get("/me/bikes").json()}
+    assert listed[rennrad["id"]]["is_default"] is False
+    assert listed[ebike["id"]]["is_default"] is True
+
+    # Rennrad archivieren (löschen) → verschwindet aus dem Stall, E-Bike bleibt Standard.
+    assert client.delete(f"/me/bikes/{rennrad['id']}").status_code == 204
+    aktive = [b for b in client.get("/me/bikes").json() if not b["archived"]]
+    assert [b["id"] for b in aktive] == [ebike["id"]]
+
+    # Das letzte aktive Rad lässt sich nicht entfernen (409).
+    assert client.delete(f"/me/bikes/{ebike['id']}").status_code == 409
+
+
+def test_stall_gemischt_rennrad_baut_form_ebike_nur_volumen(client):
+    """§13 gemischter Stall (der Kern des Rennstalls): Rennrad-Fahrten bauen eine
+    echte Form-Stufe (Watt), die E-Bike-Fahrt derselben Person gibt XP/Volumen —
+    aber unterdrückt Watt und verfälscht die Einstufung NICHT."""
+    user = _create_user(client)  # Standard-Rad: Rennrad (kein E-Bike)
+    rennrad = user["bikes"][0]
+
+    # Ein E-Bike in denselben Stall stellen.
+    ebike = client.post(
+        "/me/bikes",
+        json={"name": "E-Bike", "bike_type": "gravel", "bike_weight_kg": 24.0, "is_ebike": True},
+    ).json()
+
+    # Aufnahmeprüfung auf dem Rennrad (Standard) → echte Schwelle + Form-Stufe.
+    _pass_onboarding(client, user["id"])
+    status = client.get("/me/status").json()
+    assert status["is_ebike"] is False, "gemischter Stall ist die normale Liga"
+    assert status["onboarding_done"] is True
+    assert status["form_stufe"] is not None, "Rennrad-Fahrten stufen ein"
+    assert status["ftp_w"] is not None
+    xp_vor = status["total_xp"]
+    ftp_vor = status["ftp_w"]
+
+    # Jetzt eine Fahrt auf dem E-Bike (explizit gewählt) → kein Watt, aber XP.
+    ride = _upload(
+        client, user["id"], "ebike.gpx",
+        _long_gpx_bytes(start=PRUEFUNG_START + timedelta(days=20), sport="racebike"),
+        bike_id=ebike["id"],
+    ).json()
+    assert ride["is_ebike"] is True
+    assert ride["bike_id"] == ebike["id"]
+    assert ride["best_20min_w"] is None  # Motor-Watt zählen nicht
+    assert ride["effort_score"] > 0  # aber Aktivitäts-Score aus der Fahrzeit
+
+    nach = client.get("/me/status").json()
+    assert nach["total_xp"] > xp_vor, "E-Bike-Fahrt bringt XP/Volumen"
+    assert nach["ftp_w"] == ftp_vor, "E-Bike-Fahrt verschiebt die Schwelle nicht"
+    assert nach["is_ebike"] is False  # weiterhin normale Liga
+    assert nach["form_stufe"] == status["form_stufe"]
 
 
 def test_revier_im_status_flach(client):
