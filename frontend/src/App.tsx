@@ -23,6 +23,7 @@ import { UnitsProvider } from "./units";
 import Abzeichen from "./pages/Abzeichen";
 import Aufzeichnen from "./pages/Aufzeichnen";
 import Dashboard from "./pages/Dashboard";
+import Door from "./pages/Door";
 import Einstellungen from "./pages/Einstellungen";
 import Entdecken from "./pages/Entdecken";
 import Kampagne from "./pages/Kampagne";
@@ -62,6 +63,12 @@ export default function App() {
                   Fahrt setzen kann (services scoren sonst Motor-Watt als Beine). */}
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/einstellungen" element={<Einstellungen />} />
+
+              {/* Interne Verwaltung — bewusst NICHT im Menü verlinkt und nicht
+                  unter /admin. Angemeldet erreichbar, ohne Onboarding-Zwang; die
+                  Seite selbst leitet Nicht-Admins weg, und der Server prüft die
+                  Berechtigung bei jedem /door-Aufruf (require_admin). */}
+              <Route path="/door" element={<Door />} />
 
               <Route element={<RequireOnboarding />}>
                 <Route path="/quests" element={<Quests />} />

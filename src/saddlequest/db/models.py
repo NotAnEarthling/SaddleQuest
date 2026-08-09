@@ -83,6 +83,19 @@ class User(Base):
     #: Shortcut). Persistent, weil nicht aus den Fahrten rückrechenbar; wächst nur.
     campaign_bonus_xp: Mapped[float] = mapped_column(default=0.0)
 
+    @property
+    def is_admin(self) -> bool:
+        """Darf dieser Nutzer die interne Verwaltung (`/door`) sehen?
+
+        KEIN DB-Feld: Die Rolle kommt aus der Server-Umgebung
+        (`SADDLEQUEST_ADMIN_EMAILS`, siehe ``saddlequest.admin``), nicht aus den
+        Nutzerdaten — so kann sich niemand durch Schreiben in die DB selbst
+        befördern. Berechnet, nicht gespeichert; wandert automatisch in `UserOut`.
+        """
+        from ..admin import is_admin_email
+
+        return is_admin_email(self.email)
+
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )

@@ -40,6 +40,22 @@ export interface User {
   focus: string | null;
   // Der Stall (§13): alle Räder des Nutzers, archivierte inklusive.
   bikes: Bike[];
+  // Darf dieser Nutzer die interne Verwaltung (/door) sehen? Kommt aus der
+  // Admin-Allowlist der Server-Umgebung — nur ein UI-Hinweis, die Berechtigung
+  // erzwingt der Server bei jedem /door-Aufruf selbst.
+  is_admin?: boolean;
+}
+
+// Ein Nutzer in der internen Verwaltung (/door, AdminUserOut). Bewusst sparsam:
+// keine Geheimnisse, nur was zum Zuordnen und Zurücksetzen nötig ist.
+export interface AdminUser {
+  id: number;
+  name: string;
+  email?: string | null;
+  username?: string | null;
+  created_at?: string | null;
+  ride_count: number;
+  is_admin: boolean;
 }
 
 // Registrierung fragt genau EIN Rad ab (Typ/Gewicht/E-Bike) — das wird das erste

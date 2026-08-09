@@ -62,6 +62,10 @@ services:
     restart: unless-stopped
     environment:
       SADDLEQUEST_DATABASE_URL: postgresql+psycopg://saddlequest:${POSTGRES_PASSWORD:-saddlequest}@db:5432/saddlequest
+      # Interne Verwaltung (/door): komma-getrennte Admin-E-Mails. Leer = niemand
+      # ist Admin (die /door-API antwortet dann für alle mit 404). In .env setzen,
+      # nicht im Repo, z. B. SADDLEQUEST_ADMIN_EMAILS="ich@example.com".
+      SADDLEQUEST_ADMIN_EMAILS: ${SADDLEQUEST_ADMIN_EMAILS:-}
     volumes:
       # OSM-/Overpass-Cache ueberlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache

@@ -155,6 +155,11 @@ class UserOut(BaseModel):
     #: nicht mehr am Nutzer — ein Nutzer kann mehrere Räder haben und je Fahrt
     #: wechseln. Archivierte Räder bleiben enthalten (die UI blendet sie aus).
     bikes: list[BikeOut] = Field(default_factory=list)
+    #: Darf dieser Nutzer die interne Verwaltung (`/door`) sehen? Berechnet aus der
+    #: Admin-Allowlist (Server-Umgebung, siehe ``saddlequest.admin``), kein DB-Feld.
+    #: Nur ein UI-Hinweis fürs Frontend — die Berechtigung erzwingt der Server bei
+    #: JEDEM `/door`-Aufruf erneut (``require_admin``), nicht dieses Feld.
+    is_admin: bool = False
 
 
 class ProfileIn(BaseModel):
@@ -760,3 +765,37 @@ class DiscoveryResultOut(BaseModel):
     reason: str
     distance_m: float
     poi: PoiOut
+
+
+class AdminUserOut(BaseModel):
+    """Ein Nutzer in der Verwaltungsliste (`GET /door/users`).
+
+    Bewusst SPARSAM: nur, was ein Admin zum Zuordnen und Zurücksetzen braucht.
+    KEIN `password_hash` (der verlässt die Datenbank nie), KEINE geheime
+    Kalender-Feed-URL, keine Fahrten-Rohdaten — die Verwaltung ist kein
+    Daten-Abfluss. Passwörter sind gehasht und lassen sich nicht anzeigen, nur
+    zurücksetzen (§3, Ehrlichkeit über die eigenen Grenzen)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    email: str | None = None
+    username: str | None = None
+    #: Anlage-Zeitpunkt (kann bei intern angelegten Alt-Nutzern fehlen).
+    created_at: datetime | None = None
+    #: Anzahl hochgeladener Fahrten — grobe Aktivitäts-Anzeige.
+    ride_count: int = 0
+    #: Ist dieser Nutzer selbst Admin (steht in der Allowlist)?
+    is_admin: bool = False
+
+
+class TempPasswordOut(BaseModel):
+    """Antwort des Admin-Passwort-Resets — das Einweg-Passwort, EINMALIG.
+
+    Der Klartext existiert nur in dieser einen Antwort; gespeichert wird sofort
+    nur sein Hash. Der Admin gibt ihn dem Nutzer weiter, der sich damit anmeldet
+    und ihn umgehend ändert. Es gibt keinen zweiten Weg, ihn erneut zu sehen —
+    ein weiterer Reset erzeugt ein neues."""
+
+    temporary_password: str

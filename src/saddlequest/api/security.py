@@ -71,3 +71,18 @@ def verify_password(password: str, stored: str) -> bool:
 def new_session_token() -> str:
     """Undurchschaubares Session-Token (43 URL-sichere Zeichen, ~256 Bit)."""
     return secrets.token_urlsafe(32)
+
+
+#: Zeichenvorrat fürs Temp-Passwort — bewusst OHNE verwechselbare Zeichen
+#: (0/O, 1/l/I), damit ein Admin es fehlerfrei vorlesen/abtippen kann.
+_TEMP_PW_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+
+def generate_temp_password(length: int = 14) -> str:
+    """Kryptografisch zufälliges Einweg-Passwort für den Admin-Reset.
+
+    Nur zum einmaligen Weitergeben gedacht: Der Nutzer meldet sich damit an und
+    ändert es sofort über die normale Passwort-Änderung. 14 Zeichen aus einem
+    54er-Alphabet ≈ 80 Bit Entropie — reichlich für einen kurzlebigen Zweck.
+    """
+    return "".join(secrets.choice(_TEMP_PW_ALPHABET) for _ in range(length))
