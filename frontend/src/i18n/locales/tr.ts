@@ -513,7 +513,7 @@ export const tr = {
     durMin: "{{min}} dk",
   },
   profile: {
-    title: "🎽 Ahırın",
+    title: "👤 Profilin",
     username: "Kullanıcı adı",
     email: "E-posta",
     weight: "Sürücü ağırlığı",
@@ -522,7 +522,7 @@ export const tr = {
     bikeType: "Bisiklet tipi",
     rides: "Sürüşler",
     reasonBefore:
-      "Odağı aynada değiştirirsin («İstiyorum …»). Ağırlık, bisiklet, e-posta ve parolayı şuradan yönetirsin:",
+      "Odağı ve bisikletleri aynada değiştirirsin («İstiyorum …»). Ağırlık, e-posta ve parolayı şuradan yönetirsin:",
     reasonAfter: ".",
   },
   onboarding: {

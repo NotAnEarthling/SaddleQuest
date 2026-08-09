@@ -511,7 +511,7 @@ export const en = {
     durMin: "{{min}} min",
   },
   profile: {
-    title: "🎽 Your stable",
+    title: "👤 Your profile",
     username: "Username",
     email: "Email",
     weight: "Rider weight",
@@ -520,7 +520,7 @@ export const en = {
     bikeType: "Bike type",
     rides: "Rides",
     reasonBefore:
-      "You change focus in the mirror (“I want …”). Weight, bike, email and password you manage in",
+      "You change focus and bikes in the mirror (“I want …”). Weight, email and password you manage in",
     reasonAfter: ".",
   },
   onboarding: {

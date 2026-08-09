@@ -516,7 +516,7 @@ export const de = {
     durMin: "{{min}} min",
   },
   profile: {
-    title: "🎽 Dein Stall",
+    title: "👤 Dein Profil",
     username: "Benutzername",
     email: "E-Mail",
     weight: "Fahrergewicht",

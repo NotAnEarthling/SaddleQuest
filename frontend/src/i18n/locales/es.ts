@@ -513,7 +513,7 @@ export const es = {
     durMin: "{{min}} min",
   },
   profile: {
-    title: "🎽 Tu cuadra",
+    title: "👤 Tu perfil",
     username: "Usuario",
     email: "Correo",
     weight: "Peso del ciclista",
@@ -522,7 +522,7 @@ export const es = {
     bikeType: "Tipo de bici",
     rides: "Salidas",
     reasonBefore:
-      "El enfoque lo cambias en el espejo («Quiero …»). Peso, bici, correo y contraseña los gestionas en",
+      "El enfoque y las bicis los cambias en el espejo («Quiero …»). Peso, correo y contraseña los gestionas en",
     reasonAfter: ".",
   },
   onboarding: {

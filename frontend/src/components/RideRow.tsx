@@ -8,6 +8,7 @@
 // die der Nutzer beim Lesen einer Zahl wirklich braucht (§16).
 
 import { Link } from "react-router-dom";
+import { useCurrentUser } from "../hooks/useAuth";
 import { localeTag, useI18n, type TFunc } from "../i18n";
 import { useUnits } from "../units";
 import type { Ride } from "../types";
@@ -15,6 +16,10 @@ import type { Ride } from "../types";
 export default function RideRow({ ride }: { ride: Ride }) {
   const { t, lang } = useI18n();
   const u = useUnits();
+  const user = useCurrentUser();
+  // Das gefahrene Rad (§13): Name aus dem Stall, auch wenn es inzwischen
+  // archiviert ist (die Historie bleibt wahr). Null bei Bestandsfahrten ohne Rad.
+  const bike = (user.bikes ?? []).find((b) => b.id === ride.bike_id);
   return (
     <Link className="sq-ride" to={`/rides/${ride.id}`}>
       <div>
@@ -24,6 +29,7 @@ export default function RideRow({ ride }: { ride: Ride }) {
         </div>
         <div style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>
           {wann(ride.start_time, t, lang)} · {ride.source_format.toUpperCase()}
+          {bike ? ` · ${bike.name}` : ""}
         </div>
       </div>
       <span className="zahl">{u.distance(ride.distance_m)}</span>
