@@ -54,6 +54,10 @@ services:
     restart: unless-stopped
     environment:
       SADDLEQUEST_DATABASE_URL: sqlite:////data/saddlequest.db
+      # Interne Verwaltung (/door): komma-getrennte Admin-E-Mails. Leer = niemand
+      # ist Admin (die /door-API antwortet dann für alle mit 404). In der .env
+      # dieser Instanz setzen (~/Saddlequest-dev/.env), nicht im Repo.
+      SADDLEQUEST_ADMIN_EMAILS: ${SADDLEQUEST_ADMIN_EMAILS:-}
     volumes:
       # OSM-/Overpass-Cache überlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache
