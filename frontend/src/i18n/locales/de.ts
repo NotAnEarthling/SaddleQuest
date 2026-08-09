@@ -459,7 +459,7 @@ export const de = {
     filled: "Mana gefüllt — du bist bereit.",
     draining: "Mana zehrt — halte es locker.",
     empty: "Zeit für die Rast am Lagerfeuer — erst erholen, dann kämpfen.",
-    lowClear: "Mana niedrig — aber du bist noch nicht ausgelaugt. Ein harter Tag ist noch drin.",
+    lowClear: "Mana niedrig — heute locker rollen. Der Boss wartet an einem frischen Tag.",
     label: "✦ Mana",
     labelSub: "· dein Erholungszustand",
     rampUp:
@@ -950,9 +950,11 @@ export const de = {
       enoughHard: "Genug Härte diese Woche — 80/20 hält dich gesund.",
       basePhase:
         "Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.",
-      manaFullSprinter: "Mana voll — dein Sprinter-Fokus ruft.",
-      manaFullClimber: "Mana voll — dein Climber-Fokus ruft.",
-      manaFullBoss: "Mana voll — ein Boss wartet.",
+      manaNotFull:
+        "Mana noch nicht voll — heute Grundlage; der Boss kommt an einem frischen Tag.",
+      manaFullSprinter: "Frisch genug — dein Sprinter-Fokus ruft.",
+      manaFullClimber: "Frisch genug — dein Climber-Fokus ruft.",
+      manaFullBoss: "Frisch genug — der Boss wartet.",
     },
   },
   errors: {

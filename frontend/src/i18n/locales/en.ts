@@ -454,7 +454,7 @@ export const en = {
     filled: "Mana filled — you're ready.",
     draining: "Mana draining — keep it easy.",
     empty: "Time to rest at the campfire — recover first, then fight.",
-    lowClear: "Mana low — but you're not spent yet. A hard day is still on.",
+    lowClear: "Mana low — roll easy today. The boss waits for a fresh day.",
     label: "✦ Mana",
     labelSub: "· your recovery state",
     rampUp:
@@ -945,9 +945,11 @@ export const en = {
       enoughHard: "Enough hardness this week — 80/20 keeps you healthy.",
       basePhase:
         "Build chapter of your campaign: the aerobic foundation first — the bosses come later.",
-      manaFullSprinter: "Mana full — your sprinter focus calls.",
-      manaFullClimber: "Mana full — your climber focus calls.",
-      manaFullBoss: "Mana full — a boss awaits.",
+      manaNotFull:
+        "Mana not full yet — base today; the boss comes on a fresh day.",
+      manaFullSprinter: "Fresh enough — your sprinter focus calls.",
+      manaFullClimber: "Fresh enough — your climber focus calls.",
+      manaFullBoss: "Fresh enough — a boss awaits.",
     },
   },
   errors: {

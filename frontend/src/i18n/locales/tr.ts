@@ -456,7 +456,7 @@ export const tr = {
     filled: "Mana dolu — hazırsın.",
     draining: "Mana azalıyor — hafiften al.",
     empty: "Ateş başında dinlenme vakti — önce toparlan, sonra dövüş.",
-    lowClear: "Mana düşük — ama henüz tükenmedin. Zorlu bir gün hâlâ mümkün.",
+    lowClear: "Mana düşük — bugün rahat sür. Patron dinç bir günü bekliyor.",
     label: "✦ Mana",
     labelSub: "· toparlanma durumun",
     rampUp:
@@ -947,9 +947,11 @@ export const tr = {
       enoughHard: "Bu hafta yeterince sert oldu — 80/20 seni sağlıklı tutar.",
       basePhase:
         "Kampanyanın inşa bölümü: önce aerobik temel — patronlar sonra gelir.",
-      manaFullSprinter: "Mana dolu — sprinter odağın çağırıyor.",
-      manaFullClimber: "Mana dolu — tırmanıcı odağın çağırıyor.",
-      manaFullBoss: "Mana dolu — bir patron bekliyor.",
+      manaNotFull:
+        "Mana henüz dolu değil — bugün temel; patron dinç bir günde gelir.",
+      manaFullSprinter: "Yeterince dinç — sprinter odağın çağırıyor.",
+      manaFullClimber: "Yeterince dinç — tırmanıcı odağın çağırıyor.",
+      manaFullBoss: "Yeterince dinç — bir patron bekliyor.",
     },
   },
   errors: {

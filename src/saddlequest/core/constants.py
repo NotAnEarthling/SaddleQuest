@@ -162,9 +162,19 @@ AGE_GRADING_FACTORS: tuple[tuple[int, float], ...] = (
 #: Schwelle = 100). Steuert Gate 1 (zwei harte Tage) und Gate 2 (80/20).
 HARD_DAY_SCORE = 80.0
 
-#: Frische („Mana"), unter der harte Quests gesperrt werden (Gate 1 —
-#: die Übertrainings-Bremse aus §14). Einheit wie der Effort-Score.
+#: Frische („Mana"), unter der harte Quests HART gesperrt werden (Gate 1 —
+#: die Übertrainings-Bremse aus §14, erzwingt Rast). Einheit wie der Effort-Score.
 FRESHNESS_BLOCK_THRESHOLD = -10.0
+
+#: Mana-Anteil (0..1), ab dem ein BOSS angeboten wird (weiche Bereitschafts-
+#: Bremse, §9). Darunter gibt es Grundlage statt Intervalle — nicht als erzwungene
+#: Rast (das macht Gate 1 tiefer unten), sondern als „heute noch nicht frisch
+#: genug für den harten Slot". 0,5 = neutrale Frische (Ermüdung = Form): erst wenn
+#: du netto ausgeruht bist, kommt der Boss. Der springende Punkt ist, dass GENAU
+#: DIESE Kennzahl auch der Spiegel als Mana zeigt (core/pmc.mana_share) — so können
+#: „Mana 16 %" und ein angebotener Boss nie mehr nebeneinanderstehen (am echten
+#: Account bemerkt, 09.08.2026). Bewusst relativ zur eigenen Form (§3), tunebar.
+BOSS_MANA_FLOOR = 0.5
 
 #: Ziel-Härteanteil der Trainingstage (~80 % locker / 20 % hart, Gate 2).
 HARD_SHARE_TARGET = 0.2

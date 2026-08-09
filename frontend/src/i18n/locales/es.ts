@@ -456,7 +456,7 @@ export const es = {
     filled: "Maná cargado — estás listo.",
     draining: "Maná menguando — tómatelo con calma.",
     empty: "Hora de descansar junto a la hoguera — primero recupérate, luego pelea.",
-    lowClear: "Maná bajo — pero aún no estás agotado. Un día duro todavía cabe.",
+    lowClear: "Maná bajo — hoy rueda suave. El jefe espera a un día fresco.",
     label: "✦ Maná",
     labelSub: "· tu estado de recuperación",
     rampUp:
@@ -947,9 +947,11 @@ export const es = {
       enoughHard: "Suficiente dureza esta semana — el 80/20 te mantiene sano.",
       basePhase:
         "Capítulo de construcción de tu campaña: primero la base aeróbica — los jefes vienen después.",
-      manaFullSprinter: "Maná lleno — tu enfoque de sprinter llama.",
-      manaFullClimber: "Maná lleno — tu enfoque de escalador llama.",
-      manaFullBoss: "Maná lleno — te espera un jefe.",
+      manaNotFull:
+        "El maná aún no está lleno — hoy base; el jefe llega en un día fresco.",
+      manaFullSprinter: "Bastante fresco — tu enfoque de sprinter llama.",
+      manaFullClimber: "Bastante fresco — tu enfoque de escalador llama.",
+      manaFullBoss: "Bastante fresco — te espera un jefe.",
     },
   },
   errors: {

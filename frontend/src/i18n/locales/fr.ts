@@ -458,7 +458,7 @@ export const fr = {
     filled: "Mana rempli — tu es prêt.",
     draining: "Mana qui baisse — reste tranquille.",
     empty: "L'heure du repos au coin du feu — récupère d'abord, combats ensuite.",
-    lowClear: "Mana bas — mais tu n'es pas épuisé. Une journée dure reste possible.",
+    lowClear: "Mana bas — roule tranquille aujourd'hui. Le boss attend un jour frais.",
     label: "✦ Mana",
     labelSub: "· ton état de récupération",
     rampUp:
@@ -949,9 +949,11 @@ export const fr = {
       enoughHard: "Assez de dur cette semaine — le 80/20 te garde en bonne santé.",
       basePhase:
         "Chapitre de construction de ta campagne : d'abord la base aérobie — les boss viennent plus tard.",
-      manaFullSprinter: "Mana plein — ton focus sprinteur appelle.",
-      manaFullClimber: "Mana plein — ton focus grimpeur appelle.",
-      manaFullBoss: "Mana plein — un boss t'attend.",
+      manaNotFull:
+        "Mana pas encore plein — base aujourd'hui ; le boss vient un jour frais.",
+      manaFullSprinter: "Assez frais — ton focus sprinteur appelle.",
+      manaFullClimber: "Assez frais — ton focus grimpeur appelle.",
+      manaFullBoss: "Assez frais — un boss t'attend.",
     },
   },
   errors: {

@@ -30,6 +30,7 @@ QuestParams = dict[str, int | str | bool]
 
 from .classification import FormStufe
 from .constants import (
+    BOSS_MANA_FLOOR,
     EXPLORATION_MIN_NEW_GRAVEL_M,
     FRESHNESS_BLOCK_THRESHOLD,
     HARD_DAY_SCORE,
@@ -38,7 +39,7 @@ from .constants import (
     ONBOARDING_RIDES,
     SkillTree,
 )
-from .pmc import current_fitness, fitness_history
+from .pmc import current_fitness, fitness_history, mana_share
 from .terrain import Terrain
 
 
@@ -310,19 +311,32 @@ def daily_quest(
             reason_key="questContent.reason.basePhase",
         )
 
-    # Gate 3 — Mana voll, Härteanteil frei: der harte Slot, gelenkt vom Fokus (§12)
-    # und verpackt nach dem Revier (§9 Gelände-Boss). Der Fokus wählt WAS (Sprint
-    # vs. Schwelle), das Revier nur, wie die Schwellen-Quest heißt.
+    # Weiche Bereitschafts-Bremse (§9): Ein Boss kommt nur, wenn du netto frisch
+    # genug bist — gemessen an GENAU DEM Mana, das der Spiegel zeigt (mana_share).
+    # Darunter Grundlage statt Intervalle. Das ist der Riegel gegen den Widerspruch
+    # „Mana 16 %, aber ein Boss wartet": Gate 1 oben erzwingt erst bei tiefer Frische
+    # Rast (absolute Schwelle) — bei niedriger Form fällt das Mana aber schon lange
+    # vorher, ohne dass die harte Bremse greift. Diese Bremse schließt die Lücke.
+    if daily_load and mana_share(current_fitness(daily_load, today)) < BOSS_MANA_FLOOR:
+        return _zone2(
+            stufe,
+            reason="Mana noch nicht voll — heute Grundlage; der Boss kommt an einem frischen Tag.",
+            reason_key="questContent.reason.manaNotFull",
+        )
+
+    # Gate 3 — frisch genug, Härteanteil frei: der harte Slot, gelenkt vom Fokus
+    # (§12) und verpackt nach dem Revier (§9 Gelände-Boss). Der Fokus wählt WAS
+    # (Sprint vs. Schwelle), das Revier nur, wie die Schwellen-Quest heißt.
     if focus is SkillTree.SPRINTER:
         return _sprint_ambush(
             stufe,
-            reason="Mana voll — dein Sprinter-Fokus ruft.",
+            reason="Frisch genug — dein Sprinter-Fokus ruft.",
             reason_key="questContent.reason.manaFullSprinter",
         )
     if focus is SkillTree.CLIMBER:
         return _hill_boss(
             stufe,
-            reason="Mana voll — dein Climber-Fokus ruft.",
+            reason="Frisch genug — dein Climber-Fokus ruft.",
             reason_key="questContent.reason.manaFullClimber",
             focus=focus,
             terrain=terrain,
@@ -330,7 +344,7 @@ def daily_quest(
         )
     return _hill_boss(
         stufe,
-        reason="Mana voll — ein Boss wartet.",
+        reason="Frisch genug — der Boss wartet.",
         reason_key="questContent.reason.manaFullBoss",
         focus=focus,
         terrain=terrain,

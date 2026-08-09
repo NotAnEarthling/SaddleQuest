@@ -73,16 +73,16 @@ def test_recovery_gate_active_ist_die_eine_wahrheit_fuer_rast():
     assert daily_quest(tief, TODAY, FormStufe.WANDERER).quest_type is QuestType.RECOVERY
 
 
-def test_junge_historie_dormant_trotz_niedrigem_mana():
-    """Der Kern des Fixes (08.08.2026): Bei kurzer Historie ist die Bremse dormant
-    — auch wenn das Mana schon niedrig liest. Dann darf der Spiegel keine Rast
-    kommandieren (recovery_gate_active False), obwohl die Quest einen Boss anbietet."""
+def test_junge_historie_haelt_die_harte_bremse_dormant():
+    """Bei kurzer Historie bleibt die HARTE Bremse (Gate 1, erzwungene Rast) dormant
+    — die PMC-Zahlen sind noch bedeutungslos. Der Spiegel kommandiert dann keine
+    Rast (recovery_gate_active False). Niedriges Mana führt aber trotzdem nicht zum
+    Boss: die weiche Bereitschafts-Bremse gibt Grundlage (kein Widerspruch)."""
     loads = _loads((1, 60.0))  # eine moderate Fahrt gestern → Historie 2 Tage
-    # Mana ist bereits niedrig (Ermüdung > Form am Anfang) …
-    assert mana_share(current_fitness(loads, TODAY)) < 0.5
-    # … aber die Bremse ist dormant und die Quest bietet einen Boss an.
-    assert recovery_gate_active(loads, TODAY) is False
-    assert daily_quest(loads, TODAY, FormStufe.WANDERER).quest_type is not QuestType.RECOVERY
+    assert mana_share(current_fitness(loads, TODAY)) < 0.5  # Mana niedrig
+    assert recovery_gate_active(loads, TODAY) is False  # aber keine erzwungene Rast
+    quest = daily_quest(loads, TODAY, FormStufe.WANDERER)
+    assert quest.quest_type is QuestType.ZONE2_PATROL  # Grundlage, kein Boss
 
 
 def test_zwei_harte_tage_erzwingen_rast():
@@ -219,10 +219,30 @@ def test_genug_haerte_in_der_woche_heisst_locker():
 
 
 def test_ausgeruht_und_nur_lockeres_training_dann_boss():
-    # 4 lockere Tage, nichts Hartes, Frische ok → der Boss wartet.
-    loads = _loads((2, 40.0), (3, 40.0), (4, 40.0), (5, 40.0))
+    # Aufgebaute Form aus lockeren Wochen, dann ausgeruht (Mana ≥ 50 %): nichts
+    # Hartes → der Boss wartet. Der Kontrast steht unten (test_niedriges_mana_gibt_
+    # grundlage_statt_boss): dieselbe „nur locker"-Lage bei tiefem Mana → Grundlage.
+    loads = _loads(*[(i, 60.0) for i in range(9, 52)])  # locker aufgebaut, letzte 8 Tage Rast
+    assert mana_share(current_fitness(loads, TODAY)) >= 0.5  # wirklich frisch
     quest = daily_quest(loads, TODAY, FormStufe.WANDERER)
     assert quest.quest_type is QuestType.HILL_BOSS
+
+
+def test_niedriges_mana_gibt_grundlage_statt_boss():
+    """Die weiche Bereitschafts-Bremse (§9): Unter BOSS_MANA_FLOOR (≈50 % Mana) gibt
+    es Grundlage statt Boss — nicht als erzwungene Rast (Frische ist noch über der
+    harten Schwelle), sondern „heute noch nicht frisch genug". Genau der Fall, den
+    der Spiegel als niedriges Mana zeigt: so widersprechen sich Spiegel und Quest
+    nie mehr (16 % Mana + Boss)."""
+    # Genug Historie (Warm-up vorbei), aufgebaut und leicht verausgabt → Mana tief,
+    # Frische aber noch über der harten Blockschwelle (kein RECOVERY).
+    loads = _loads(*[(i, 50.0) for i in range(5, 20)])  # 15 Trainingstage, 4 Tage Rast
+    snap = current_fitness(loads, TODAY)
+    assert mana_share(snap) < 0.5  # der Spiegel zeigt niedriges Mana
+    assert snap.freshness >= -10.0  # aber die harte Bremse (Gate 1) greift NICHT
+    quest = daily_quest(loads, TODAY, FormStufe.WANDERER)
+    assert quest.quest_type is QuestType.ZONE2_PATROL
+    assert quest.reason_key == "questContent.reason.manaNotFull"
 
 
 def test_frischer_nutzer_mit_stufe_bekommt_boss():
