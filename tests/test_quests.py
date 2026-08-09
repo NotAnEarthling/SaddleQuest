@@ -228,6 +228,28 @@ def test_ausgeruht_und_nur_lockeres_training_dann_boss():
     assert quest.quest_type is QuestType.HILL_BOSS
 
 
+def test_sicherheit_stuft_eingefrorenen_boss_herunter():
+    """§9 Gedächtnis, EINE Ausnahme: Ein festgeschriebener Boss, den die Bereit-
+    schaft heute nicht mehr hergibt (frisch = Grundlage, z. B. nach einem Deploy),
+    darf heruntergestuft werden — außer er ist schon erledigt. Nie umgekehrt."""
+    from saddlequest.api.services import _should_downgrade_frozen
+
+    boss = daily_quest({}, TODAY, FormStufe.WANDERER)  # leere Last → Boss
+    base = daily_quest(
+        _loads(*[(i, 50.0) for i in range(5, 20)]), TODAY, FormStufe.WANDERER
+    )  # tiefes Mana → Grundlage
+    assert boss.quest_type is QuestType.HILL_BOSS
+    assert base.quest_type is QuestType.ZONE2_PATROL
+
+    # Boss steht, frisch wäre Grundlage, nichts erledigt → herunterstufen.
+    assert _should_downgrade_frozen(boss, base, []) is True
+    # Boss bereits gestellt (harte Fahrt heute) → bleibt stehen (Leistung zählt).
+    hart = [DailyRideFacts(moving_time_s=3600, is_hard=True)]
+    assert _should_downgrade_frozen(boss, base, hart) is False
+    # Nie hochstufen: stehende Grundlage bleibt, auch wenn frisch ein Boss käme.
+    assert _should_downgrade_frozen(base, boss, []) is False
+
+
 def test_niedriges_mana_gibt_grundlage_statt_boss():
     """Die weiche Bereitschafts-Bremse (§9): Unter BOSS_MANA_FLOOR (≈50 % Mana) gibt
     es Grundlage statt Boss — nicht als erzwungene Rast (Frische ist noch über der

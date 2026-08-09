@@ -1316,13 +1316,45 @@ def _quest_from_payload(payload: dict) -> Quest:
     )
 
 
-def _frozen_daily_quest(session, user_id: int, day: date, fresh: Quest) -> Quest:
+#: „Harte" Quest-Typen (Intervalle/Boss). Nur diese darf die Bereitschafts-Bremse
+#: nachträglich herunterstufen (siehe _frozen_daily_quest).
+_HARD_QUEST_TYPES = frozenset({QuestType.HILL_BOSS, QuestType.SPRINT_AMBUSH})
+
+
+def _is_hard_quest(quest: Quest) -> bool:
+    return quest.quest_type in _HARD_QUEST_TYPES
+
+
+def _should_downgrade_frozen(
+    stored: Quest, fresh: Quest, rides_today: Sequence[DailyRideFacts]
+) -> bool:
+    """Darf die Sicherheit die eingefrorene Quest herunterstufen? Nur wenn ein
+    HARTER Auftrag steht, die frische Rechnung heute etwas Lockeres ergibt (Rast/
+    Grundlage) UND der harte Auftrag noch NICHT erledigt ist. In EINE Richtung."""
+    return (
+        _is_hard_quest(stored)
+        and not _is_hard_quest(fresh)
+        and not daily_quest_done(stored, rides_today)
+    )
+
+
+def _frozen_daily_quest(
+    session, user_id: int, day: date, fresh: Quest, rides_today: Sequence[DailyRideFacts] = ()
+) -> Quest:
     """Die Tages-Quest des Tages festschreiben und zurückgeben (§9 Gedächtnis).
 
     Beim ERSTEN Abruf eines Tages wird `fresh` gespeichert; jeder weitere Abruf
     desselben Tages liefert exakt diese Quest — auch wenn inzwischen die Kampagne
     weitergesprungen ist oder das Mana gekippt ist. So bleibt eine erledigte
     Einheit den ganzen Tag „erledigt ✓"; Änderungen wirken erst morgen.
+
+    EINE Ausnahme, in EINE Richtung: Sicherheit darf herunterstufen. Steht ein
+    HARTER Auftrag (Boss/Intervalle) fest, den die Bereitschaft heute nicht mehr
+    hergibt (`fresh` ist locker — Rast oder Grundlage, z. B. nach einem Logik-Deploy
+    oder einer auslaugenden Fahrt), wird der stehende Boss durch die lockere Einheit
+    ERSETZT und neu festgeschrieben — außer er ist schon erledigt (dann zählt die
+    Leistung, §11). Nie umgekehrt: eine lockere Einheit wird nie zum Boss
+    hochgestuft (Stabilität), und ein erledigter Boss bleibt stehen.
     """
     row = session.scalar(
         select(DailyQuestRow).where(
@@ -1330,7 +1362,12 @@ def _frozen_daily_quest(session, user_id: int, day: date, fresh: Quest) -> Quest
         )
     )
     if row is not None:
-        return _quest_from_payload(row.payload)
+        stored = _quest_from_payload(row.payload)
+        if _should_downgrade_frozen(stored, fresh, rides_today):
+            row.payload = _quest_to_payload(fresh)
+            session.commit()
+            return fresh
+        return stored
     session.add(
         DailyQuestRow(
             user_id=user_id,
@@ -1455,6 +1492,17 @@ def user_quests(
         base_phase=campaign_base_phase,
         ebike=ebike,
     )
+    # Erledigt-Status der Tages-Quest gegen die HEUTIGEN Fahrten (§10 „verifizierbar",
+    # §3.4 gesundes Coaching): Ist sie erfüllt, zeigt der Spiegel „erledigt ✓, jetzt
+    # ist Ruhe Teil des Plans" statt weiter zur selben Einheit zu drängen. Eine zweite
+    # Einheit ändert daran nichts — der Tages-XP-Cap (§14) bremst das Farmen ohnehin.
+    # Steht VOR dem Einfrieren, weil das Sicherheits-Downgrade (unten) wissen muss,
+    # ob ein festgeschriebener Boss schon erledigt ist.
+    rides_today = [
+        DailyRideFacts(moving_time_s=r.moving_time_s, is_hard=_ride_is_hard(r, calibration))
+        for r in rides
+        if r.start_time.date() == today
+    ]
     # Tages-Quest einfrieren (§9 Gedächtnis): Nach der Einstufung wird die eben
     # berechnete Quest beim ersten Abruf des Tages festgeschrieben und danach
     # unverändert wiedergegeben — so kippt sie nicht mitten am Tag um (Kampagnen-
@@ -1462,20 +1510,11 @@ def user_quests(
     # lebendig: Sie zählt die Prüf-Ritte mit. Ohne Session (nur-lesend) wird nicht
     # eingefroren — der einzige Aufrufer liefert aber ohnehin eine.
     if quest_stufe is not None and session is not None:
-        quest = _frozen_daily_quest(session, user.id, today, quest)
+        quest = _frozen_daily_quest(session, user.id, today, quest, rides_today)
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
     campaign = campaign_view if (campaign_view and not campaign_view.get("just_completed")) else None
-    # Erledigt-Status der Tages-Quest gegen die HEUTIGEN Fahrten (§10 „verifizierbar",
-    # §3.4 gesundes Coaching): Ist sie erfüllt, zeigt der Spiegel „erledigt ✓, jetzt
-    # ist Ruhe Teil des Plans" statt weiter zur selben Einheit zu drängen. Eine zweite
-    # Einheit ändert daran nichts — der Tages-XP-Cap (§14) bremst das Farmen ohnehin.
-    rides_today = [
-        DailyRideFacts(moving_time_s=r.moving_time_s, is_hard=_ride_is_hard(r, calibration))
-        for r in rides
-        if r.start_time.date() == today
-    ]
     result: dict = {
         "daily": quest,
         "daily_done": daily_quest_done(quest, rides_today),
