@@ -36,24 +36,45 @@ eigenen Kanälen statt auf der Kleidung.
 
 ## 2. Die neue Pose
 
-Fahrer **steht neben dem Rad und hält es am Lenker** (Held-Pose). Trennt Fahrer
-(Aussehen) und Rad (Lack/Typ) sauber — beide unabhängig änderbar. Rang-Emblem,
-Aura und Skill-Kulisse bleiben drumherum.
+Fahrer steht **frontal, Blick nach vorne**, und hält das Rad **vor sich** (eine Hand
+am Sattel, eine am Lenker); das Rad im Seitenprofil davor, **dominant** (fast bild-
+breit, vom Boden bis Hüfthöhe). Trennt Fahrer (Aussehen) und Rad (Typ/Lack) sauber
+— beide unabhängig. Rang-Emblem, Aura und Skill-Kulisse bleiben drumherum.
 
-Umsetzung als **modularer Flach-Vektor**: pro Slot ein SVG-Teil mit fester
-Layer-Reihenfolge (z-Index). Später kann ein einzelnes Teil (oder alles) durch
-reichere Illustration ersetzt werden — **ohne Datenmodell-Änderung**: Slots
-bleiben, nur die Grafik pro Item wird hübscher.
+Umsetzung als **modularer Vektor**: pro Slot ein SVG-Teil mit fester Layer-
+Reihenfolge (z-Index) und Schattierung (Verläufe/Glanz). Später kann ein einzelnes
+Teil (oder alles) durch reichere Illustration ersetzt werden — **ohne Datenmodell-
+Änderung**: Slots bleiben, nur die Grafik pro Item wird hübscher.
+
+> **Der finale Look kommt von einem Grafiker/Designer.** Die aktuellen SVGs sind
+> bewusst funktionale Platzhalter. Der modulare Slot-Aufbau ist genau dafür da:
+> Der Designer liefert je Slot ein SVG-Teil, das Datenmodell bleibt unberührt.
+
+> **Rahmen-Hinweis (Layout):** Die stehende Figur ist hoch **und** breit und passt
+> **nicht** in den runden, beschnittenen Level-Ring (`sq-mirror-ring`, `overflow:
+> hidden`), in dem die alte Fahr-Figur sitzt. Sie braucht einen eigenen Rahmen
+> (Hochformat-Medaillon statt Roundel). Der Level-Ring/-Zähler kann daneben/darunter
+> weiterleben. Diese Layout-Frage gehört mit zum Design-Schritt.
 
 ## 3. Anpassbare Teile
 
-### V1 (minimal, bewusst klein)
-- **Fahrer:** Hautton, Haare (Stil + Farbe), Augen, Helm, Brille, Trikot (Design + Farbe)
-- **Rad:** Lackierung
+### Grund-Figur: männlich / weiblich
+Zwei Basis-Silhouetten (Schulter-/Taille-/Hüft-Verhältnis, Standard-Haar). **Startwert
+aus dem vorhandenen `user.sex`** (ist fürs W/kg-Modell §6 ohnehin da) — kein neues
+Pflichtfeld. Später ein **rein kosmetischer** Umschalter, falls jemand die Darstellung
+abweichend vom physiologischen `sex` will (die Einstufung bleibt an `sex`, die Figur
+darf abweichen — Ausdruck, nie Vorteil).
+
+### V1 (bewusst klein, aber genug für ein Gesicht)
+- **Fahrer:** Hautton, Haare (Stil + Farbe), **Augen (Form + Farbe)**, **Bart** (inkl.
+  „keiner"), Augenbrauen, Helm, Brille, Trikot (Design + Farbe)
+- **Helm & Brille haben den Wert „keiner"** (ausgeblendet) — nur so sieht man Haare,
+  Augen und Bart überhaupt. Das ist ein normaler Slot-Zustand, kein Sonderfall.
+- **Rad:** Lackierung (Typ/Form folgt dem aktiven Stall-Rad, ist kein Slot)
 
 ### Zukunft (nicht V1 — Katalog wächst, Schema nicht)
 Nur damit V1 nichts verbaut. Alles rein kosmetisch, nie Vorteil.
-- **Fahrer:** Handschuhe, Hose/Bib, Socken, Schuhe/Überschuhe, Bart/Augenbrauen,
+- **Fahrer:** Handschuhe, Hose/Bib, Socken, Schuhe/Überschuhe, Frisuren-Vielfalt,
   Sommersprossen/Make-up, Statur (kosmetisch, **nicht** an Fitness gekoppelt),
   Regen-/Winter-Sets (evtl. an echtes Wetter gekoppelt), Arm-/Beinlinge.
 - **Rad:** mehrere Lack-Zonen (Rahmen/Gabel/Laufräder), Decals, Sattel-/Reifenfarbe,
@@ -71,6 +92,10 @@ Leitplanke: **Neue Teile = neue Katalog-Einträge, kein Schema-Change.**
   - `tint` optional als Hex/HSV → **ein** Trikot-Item deckt viele Farben ab, statt
     pro Farbe ein eigenes Item (verhindert Katalog-Explosion). V1 kann feste Farben
     liefern, das Feld ist aber von Anfang an da.
+  - **`item_id = null` = „keiner"** (Helm/Brille/Bart ausgeblendet) — ein normaler
+    Wert, kein Sonderfall.
+  - **Figur-Basis** (`figure_base`-Slot: `male`/`female`): Default aus `user.sex`,
+    per Slot überschreibbar (rein kosmetisch). Steuert die Basis-Silhouette.
   - Default = kostenloses Starter-Set.
 - `Bike`: bekommt Lack-Felder (`paint`, später `deco`) — **pro Rad**, nicht pro Nutzer.
 - `CosmeticItem` (Katalog, Code oder Tabelle): `id, slot, name, rarity, z_index,
