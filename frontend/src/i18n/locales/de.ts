@@ -208,8 +208,8 @@ export const de = {
       title: "Diese Woche",
       rides: "Ausfahrten",
       ridesText: "Regelmäßig im Sattel — Konsistenz schlägt Einzelleistung.",
-      bosses: "Bossfights",
-      bossesText: "Die harten Einheiten dieser Woche.",
+      bosses: "Harte Einheit",
+      bossesText: "Eine einzelne harte Fahrt diese Woche.",
       done: "erledigt",
     },
     explore: {
@@ -939,7 +939,7 @@ export const de = {
     },
     weekly: {
       title: "Wochen-Feldzug",
-      narrative: "Bestreite {{rides}} Ausfahrten diese Woche — eine davon als Bossfight.",
+      narrative: "Bestreite {{rides}} Ausfahrten diese Woche — eine davon als harte Einheit.",
     },
     reason: {
       restSeason: "Rast-Saison: Diese Woche zählt Erholung als Fortschritt (§9 Gate 4).",

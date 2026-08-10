@@ -205,8 +205,8 @@ export const tr = {
       title: "Bu hafta",
       rides: "Sürüşler",
       ridesText: "Düzenli olarak selede — istikrar tek seferlik performansı yener.",
-      bosses: "Boss dövüşleri",
-      bossesText: "Bu haftanın sert antrenmanları.",
+      bosses: "Zorlu antrenman",
+      bossesText: "Bu hafta tek bir zorlu sürüş.",
       done: "tamam",
     },
     explore: {
@@ -936,7 +936,7 @@ export const tr = {
     },
     weekly: {
       title: "Haftalık sefer",
-      narrative: "Bu hafta {{rides}} sürüş yap — biri patron dövüşü olsun.",
+      narrative: "Bu hafta {{rides}} sürüş yap — biri zorlu olsun.",
     },
     reason: {
       restSeason: "Dinlenme sezonu: bu hafta toparlanma ilerleme sayılır (§9 kapı 4).",

@@ -205,8 +205,8 @@ export const es = {
       title: "Esta semana",
       rides: "Salidas",
       ridesText: "Constancia sobre el sillín — la regularidad gana a la hazaña puntual.",
-      bosses: "Combates de jefe",
-      bossesText: "Las sesiones duras de esta semana.",
+      bosses: "Sesión dura",
+      bossesText: "Una salida dura esta semana.",
       done: "hecho",
     },
     explore: {
@@ -936,7 +936,7 @@ export const es = {
     },
     weekly: {
       title: "Campaña semanal",
-      narrative: "Afronta {{rides}} salidas esta semana — una de ellas como combate de jefe.",
+      narrative: "Afronta {{rides}} salidas esta semana — una de ellas dura.",
     },
     reason: {
       restSeason: "Temporada de descanso: esta semana la recuperación cuenta como progreso (§9 puerta 4).",

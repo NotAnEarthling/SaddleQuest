@@ -963,6 +963,19 @@ def _ride_is_hard(ride: RideRow, calibration: float) -> bool:
     return ride.effort_score is not None and ride.effort_score * calibration >= HARD_DAY_SCORE
 
 
+def _hard_rides_by_day(rides: Sequence[RideRow], calibration: float) -> dict[date, int]:
+    """Anzahl EINZELNER harter Fahrten je Kalendertag (§ Wochen-Bossfight).
+
+    Bewusst je Fahrt, nicht die Tages-Summe: Der Wochen-Bossfight verlangt eine
+    einzelne intensive Einheit — drei lockere Fahrten an einem Tag ergeben keinen
+    Bossfight (siehe quests.weekly_progress)."""
+    counts: dict[date, int] = defaultdict(int)
+    for ride in rides:
+        if _ride_is_hard(ride, calibration):
+            counts[ride.start_time.date()] += 1
+    return dict(counts)
+
+
 def _chapter_stats(
     rides: Sequence[RideRow], since: datetime, calibration: float
 ) -> ChapterStats:
@@ -1529,7 +1542,7 @@ def user_quests(
         "campaign": campaign,
     }
     if quest_stufe is not None:
-        progress = weekly_progress(daily_load, today)
+        progress = weekly_progress(daily_load, today, _hard_rides_by_day(rides, calibration))
         # Läuft eine Kampagne, liefert das aktuelle Kapitel die Wochenziele —
         # EIN stimmiger Zielsatz statt zwei konkurrierender.
         if campaign is not None:
