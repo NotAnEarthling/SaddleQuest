@@ -17,9 +17,10 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_in_bbox
@@ -30,6 +31,7 @@ from ..db.session import get_session
 from . import services
 from .schemas import (
     AchievementOut,
+    AdminUserOut,
     AreasOut,
     AvailabilityIn,
     AvailabilityOut,
@@ -57,12 +59,18 @@ from .schemas import (
     RideOut,
     RpeIn,
     StatusOut,
+    TempPasswordOut,
     TrackOut,
     UserOut,
     VersionOut,
     WeatherBackfillOut,
 )
-from .security import hash_password, new_session_token, verify_password
+from .security import (
+    generate_temp_password,
+    hash_password,
+    new_session_token,
+    verify_password,
+)
 from ..version import version_info
 
 router = APIRouter()
@@ -133,6 +141,38 @@ def get_current_user(
     if row is None or row.expires_at < _now_utc():
         raise _api_error(401, "session_expired", "Sitzung abgelaufen oder ungültig.")
     return row.user
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    """Wie ``get_current_user``, aber nur für Admins (Allowlist, ``saddlequest.admin``).
+
+    Wer angemeldet, aber kein Admin ist, bekommt **404** statt 403: Die Verwaltung
+    soll für Unbefugte gar nicht erst als „vorhanden, aber verboten" erkennbar sein
+    (dieselbe Nicht-Verräter-Haltung wie beim Login und beim Passwort-Reset). Die
+    Prüfung läuft bei JEDEM Aufruf frisch gegen die Server-Umgebung — ein
+    Session-Cookie allein macht niemanden zum Admin.
+    """
+    if not is_admin_email(user.email):
+        raise _api_error(404, "not_found", "Nicht gefunden.")
+    return user
+
+
+def _purge_user(session: Session, user: User) -> None:
+    """Löscht einen Nutzer samt aller abhängigen Daten — verlässlich auf SQLite wie Postgres.
+
+    Abhängiges bewusst explizit zuerst, nicht über DB-Cascade: Das ON-DELETE-CASCADE
+    der Fremdschlüssel greift auf SQLite nur mit PRAGMA foreign_keys=ON, das hier
+    nicht garantiert an ist. So ist das Verhalten überall gleich (§3). Die eigenen
+    POIs (source=custom) bleiben global bestehen — nur der Melder-Verweis wird gelöst.
+    """
+    for ride in list(user.rides):
+        session.delete(ride)
+    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    session.execute(delete(PoiDiscovery).where(PoiDiscovery.user_id == user.id))
+    session.execute(
+        update(Poi).where(Poi.created_by_user_id == user.id).values(created_by_user_id=None)
+    )
+    session.delete(user)
 
 
 #: Größte akzeptierte Upload-Datei [Bytes].
@@ -310,20 +350,8 @@ def delete_account(
 ) -> None:
     """Konto unwiderruflich loeschen: Fahrten + alle Sitzungen + Nutzer, dann Cookie raus.
 
-    Nur der angemeldete Nutzer kann sein EIGENES Konto loeschen (get_current_user).
-    Abhaengiges bewusst explizit zuerst — verlaesst sich nicht auf DB-Cascade, das
-    auf SQLite ohne PRAGMA nicht greift; so ist das Verhalten ueberall gleich."""
-    for ride in list(user.rides):
-        session.delete(ride)
-    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
-    # POI-Entdeckungen des Nutzers mit (§10.1). Die eigenen POIs (source=custom)
-    # bleiben global bestehen — nur der Melder-Verweis wird gelöst (SET NULL von
-    # Hand, weil SQLite die FK-Regel ohne PRAGMA nicht fährt).
-    session.execute(delete(PoiDiscovery).where(PoiDiscovery.user_id == user.id))
-    session.execute(
-        update(Poi).where(Poi.created_by_user_id == user.id).values(created_by_user_id=None)
-    )
-    session.delete(user)
+    Nur der angemeldete Nutzer kann sein EIGENES Konto loeschen (get_current_user)."""
+    _purge_user(session, user)
     session.commit()
     response.delete_cookie(SESSION_COOKIE, path="/")
 
@@ -973,3 +1001,83 @@ def backfill_weather(
     """Wetter für bestehende Fahrten mit Track nachladen (§11) — für die Wetter-
     Achievements rückwirkend. Fahrten ohne Track können nicht nachgebessert werden."""
     return services.backfill_weather(session, user, request.app.state.osm_cache_dir)
+
+
+# --- Interne Verwaltung (`/door`) ---------------------------------------------
+# Bewusst NICHT unter `/admin`: weder Frontend-Adresse noch API-Pfad. Alles hier
+# hängt an `require_admin` (Allowlist aus der Server-Umgebung) — die Berechtigung
+# entscheidet der Server bei jedem Aufruf, der Pfadname ist nur eine zusätzliche
+# Hürde, keine Sicherheit für sich. Passwörter kann diese Verwaltung NICHT
+# anzeigen (sie liegen nur als scrypt-Hash vor), nur zurücksetzen.
+
+
+@router.get("/door/users", response_model=list[AdminUserOut])
+def admin_list_users(
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+) -> list[AdminUserOut]:
+    """Alle Nutzer mit Fahrten-Anzahl — sparsam (kein Hash, keine Geheimnisse)."""
+    rows = session.execute(
+        select(User, func.count(Ride.id))
+        .outerjoin(Ride, Ride.user_id == User.id)
+        .group_by(User.id)
+        .order_by(User.id)
+    ).all()
+    return [
+        AdminUserOut(
+            id=u.id,
+            name=u.name,
+            email=u.email,
+            username=u.username,
+            created_at=u.created_at,
+            ride_count=ride_count,
+            is_admin=u.is_admin,
+        )
+        for u, ride_count in rows
+    ]
+
+
+@router.post("/door/users/{user_id}/reset-password", response_model=TempPasswordOut)
+def admin_reset_password(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+) -> TempPasswordOut:
+    """Setzt ein Einweg-Passwort und meldet den Nutzer überall ab.
+
+    Der Klartext wird EINMALIG zurückgegeben (gespeichert wird nur der Hash). Alle
+    Sitzungen des Nutzers werden verworfen — ein evtl. mitlesender Angreifer fliegt
+    dadurch sofort raus, und der Nutzer meldet sich mit dem neuen Passwort neu an
+    (und ändert es dann selbst über die normale Passwort-Änderung)."""
+    target = session.get(User, user_id)
+    if target is None:
+        raise _api_error(404, "user_not_found", "Nutzer nicht gefunden.")
+    temporary = generate_temp_password()
+    target.password_hash = hash_password(temporary)
+    session.execute(delete(AuthSession).where(AuthSession.user_id == target.id))
+    session.commit()
+    return TempPasswordOut(temporary_password=temporary)
+
+
+@router.delete("/door/users/{user_id}", status_code=204)
+def admin_delete_user(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+) -> None:
+    """Löscht ein fremdes Konto samt Fahrten/Sitzungen (unwiderruflich).
+
+    Das EIGENE Konto lässt sich hier bewusst nicht löschen — sonst könnte sich ein
+    Admin versehentlich selbst aussperren. Fürs eigene Konto gibt es den normalen
+    Weg (DELETE /auth/me)."""
+    if user_id == admin.id:
+        raise _api_error(
+            400,
+            "cannot_delete_self",
+            "Das eigene Admin-Konto lässt sich hier nicht löschen.",
+        )
+    target = session.get(User, user_id)
+    if target is None:
+        raise _api_error(404, "user_not_found", "Nutzer nicht gefunden.")
+    _purge_user(session, target)
+    session.commit()

@@ -3,6 +3,7 @@
 import { translateStandalone } from "./i18n";
 import type {
   Achievement,
+  AdminUser,
   Areas,
   Bbox,
   Bike,
@@ -391,4 +392,37 @@ export function backfillWeather(): Promise<{ updated: number; skipped: number }>
   return request<{ updated: number; skipped: number }>("/me/achievements/backfill-weather", {
     method: "POST",
   });
+}
+
+// --- Interne Verwaltung (/door) -----------------------------------------------
+// Bewusst nicht unter /admin. Alle Aufrufe sind admin-only; ein Nicht-Admin
+// bekommt vom Server 404 (die Verwaltung soll für Unbefugte nicht als vorhanden
+// erkennbar sein). Passwörter kann sie nicht anzeigen, nur zurücksetzen.
+
+export function adminListUsers(): Promise<AdminUser[]> {
+  return request<AdminUser[]>("/door/users");
+}
+
+// Setzt ein Einweg-Passwort und meldet den Nutzer überall ab. Der Klartext kommt
+// EINMALIG zurück — danach gibt es keinen Weg, ihn erneut zu sehen.
+export function adminResetPassword(userId: number): Promise<{ temporary_password: string }> {
+  return request<{ temporary_password: string }>(`/door/users/${userId}/reset-password`, {
+    method: "POST",
+  });
+}
+
+// Fremdes Konto löschen (unwiderruflich). 204 ohne Body -> eigener fetch.
+export async function adminDeleteUser(userId: number): Promise<void> {
+  const response = await fetch(`${BASE}/door/users/${userId}`, { method: "DELETE" });
+  if (!response.ok) {
+    const fallback = `${response.status} ${response.statusText}`;
+    let message = fallback;
+    try {
+      const body = await response.json();
+      if (body.detail) message = detailToMessage(body.detail, fallback);
+    } catch {
+      // kein JSON
+    }
+    throw new Error(message);
+  }
 }
