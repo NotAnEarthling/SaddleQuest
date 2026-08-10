@@ -90,6 +90,29 @@ export default function Door() {
     }
   }
 
+  async function handleGrantGold(user: AdminUser) {
+    const input = window.prompt(
+      `Gold für „${user.name}" (aktuell ${user.gold}). Betrag eingeben (negativ zieht ab):`,
+      "100",
+    );
+    if (input === null) return;
+    const amount = Number.parseInt(input, 10);
+    if (Number.isNaN(amount)) {
+      setError("Ungültiger Betrag.");
+      return;
+    }
+    setBusyId(user.id);
+    setError(null);
+    try {
+      const { gold } = await api.adminGrantGold(user.id, amount);
+      setUsers((prev) => (prev ? prev.map((u) => (u.id === user.id ? { ...u, gold } : u)) : prev));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function copyPassword() {
     if (!reset) return;
     try {
@@ -159,6 +182,7 @@ export default function Door() {
                 <th style={{ padding: "8px 10px" }}>E-Mail</th>
                 <th style={{ padding: "8px 10px" }}>Nutzername</th>
                 <th style={{ padding: "8px 10px", textAlign: "right" }}>Fahrten</th>
+                <th style={{ padding: "8px 10px", textAlign: "right" }}>Gold</th>
                 <th style={{ padding: "8px 10px" }}>Angelegt</th>
                 <th style={{ padding: "8px 10px" }}>Aktionen</th>
               </tr>
@@ -182,6 +206,7 @@ export default function Door() {
                     <td style={{ padding: "8px 10px" }}>{u.email ?? "—"}</td>
                     <td style={{ padding: "8px 10px" }}>{u.username ?? "—"}</td>
                     <td style={{ padding: "8px 10px", textAlign: "right" }}>{u.ride_count}</td>
+                    <td style={{ padding: "8px 10px", textAlign: "right" }}>🪙 {u.gold}</td>
                     <td style={{ padding: "8px 10px" }}>
                       {u.created_at ? new Date(u.created_at).toLocaleDateString("de-DE") : "—"}
                     </td>
@@ -193,6 +218,14 @@ export default function Door() {
                         onClick={() => void handleReset(u)}
                       >
                         Passwort zurücksetzen
+                      </button>{" "}
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={busyId === u.id}
+                        onClick={() => void handleGrantGold(u)}
+                      >
+                        Gold vergeben
                       </button>{" "}
                       <button
                         type="button"

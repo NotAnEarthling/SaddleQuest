@@ -32,6 +32,8 @@ from . import services
 from .schemas import (
     AchievementOut,
     AdminUserOut,
+    AppearanceIn,
+    AppearanceOut,
     AreasOut,
     AvailabilityIn,
     AvailabilityOut,
@@ -46,6 +48,7 @@ from .schemas import (
     EmailChangeIn,
     FocusIn,
     ForecastDayOut,
+    GoldGrantIn,
     HistoryOut,
     LoginIn,
     PasswordChangeIn,
@@ -1003,6 +1006,44 @@ def backfill_weather(
     return services.backfill_weather(session, user, request.app.state.osm_cache_dir)
 
 
+# --- Aussehen der Spiegel-Figur (§ docs/charakter.md) -------------------------
+# Reine Ausdrucks-Ökonomie (§11): gewählte Kosmetik, nie ein Vorteil. Das
+# Aussehen liegt als JSON am Nutzer (`appearance`); die Grafik pro Slot kommt
+# später (Designer) — das Datenmodell bleibt.
+
+
+def _resolve_figure_base(user: User) -> str:
+    """Basis-Silhouette: gesetzter figure_base-Slot, sonst Default aus `sex`."""
+    stored = (user.appearance or {}).get("figure_base") or {}
+    item = stored.get("item_id") if isinstance(stored, dict) else None
+    if item in ("male", "female"):
+        return item
+    return "female" if user.sex == "female" else "male"
+
+
+@router.get("/me/appearance", response_model=AppearanceOut)
+def get_appearance(user: User = Depends(get_current_user)) -> AppearanceOut:
+    """Das gewählte Aussehen + der aufgelöste figure_base (aus `sex`, falls nicht gesetzt)."""
+    return AppearanceOut(
+        slots=user.appearance or {}, resolved_figure_base=_resolve_figure_base(user)
+    )
+
+
+@router.put("/me/appearance", response_model=AppearanceOut)
+def set_appearance(
+    payload: AppearanceIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> AppearanceOut:
+    """Ersetzt das gewählte Aussehen (nur bekannte Slots, validiert in AppearanceIn)."""
+    user.appearance = {slot: value.model_dump() for slot, value in payload.slots.items()}
+    session.commit()
+    session.refresh(user)
+    return AppearanceOut(
+        slots=user.appearance or {}, resolved_figure_base=_resolve_figure_base(user)
+    )
+
+
 # --- Interne Verwaltung (`/door`) ---------------------------------------------
 # Bewusst NICHT unter `/admin`: weder Frontend-Adresse noch API-Pfad. Alles hier
 # hängt an `require_admin` (Allowlist aus der Server-Umgebung) — die Berechtigung
@@ -1032,6 +1073,7 @@ def admin_list_users(
             created_at=u.created_at,
             ride_count=ride_count,
             is_admin=u.is_admin,
+            gold=u.gold,
         )
         for u, ride_count in rows
     ]
@@ -1057,6 +1099,25 @@ def admin_reset_password(
     session.execute(delete(AuthSession).where(AuthSession.user_id == target.id))
     session.commit()
     return TempPasswordOut(temporary_password=temporary)
+
+
+@router.post("/door/users/{user_id}/gold")
+def admin_grant_gold(
+    user_id: int,
+    payload: GoldGrantIn,
+    admin: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Vergibt (oder korrigiert) Gold — `amount` wird ADDIERT, Ergebnis nie negativ.
+
+    Reine Ausdrucks-Währung (§11): Gold kauft nur Kosmetik, nie einen Vorteil —
+    das Vergeben verändert also keinen Rang, keine Liga, keine Fitness."""
+    target = session.get(User, user_id)
+    if target is None:
+        raise _api_error(404, "user_not_found", "Nutzer nicht gefunden.")
+    target.gold = max(0, (target.gold or 0) + payload.amount)
+    session.commit()
+    return {"id": target.id, "gold": target.gold}
 
 
 @router.delete("/door/users/{user_id}", status_code=204)

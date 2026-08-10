@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
@@ -160,6 +161,8 @@ class UserOut(BaseModel):
     #: Nur ein UI-Hinweis fürs Frontend — die Berechtigung erzwingt der Server bei
     #: JEDEM `/door`-Aufruf erneut (``require_admin``), nicht dieses Feld.
     is_admin: bool = False
+    #: „Gold" — weiche Ausdrucks-Währung (§11). Kandiszucker, nie ein Vorteil.
+    gold: int = 0
 
 
 class ProfileIn(BaseModel):
@@ -788,6 +791,8 @@ class AdminUserOut(BaseModel):
     ride_count: int = 0
     #: Ist dieser Nutzer selbst Admin (steht in der Allowlist)?
     is_admin: bool = False
+    #: Gold-Kontostand (§11) — fürs Admin-Vergeben sichtbar.
+    gold: int = 0
 
 
 class TempPasswordOut(BaseModel):
@@ -799,3 +804,80 @@ class TempPasswordOut(BaseModel):
     ein weiterer Reset erzeugt ein neues."""
 
     temporary_password: str
+
+
+# --- Aussehen (§ docs/charakter.md) + Gold (§11) ------------------------------
+
+#: Erlaubte Aussehen-Slots. Bewusst geschlossen: unbekannte Slots werden
+#: abgelehnt, damit der gespeicherte Blob nicht wuchert.
+APPEARANCE_SLOTS = frozenset(
+    {"figure_base", "skin", "hair", "brows", "eyes", "beard", "helmet", "glasses", "jersey"}
+)
+#: Gültige Werte des figure_base-Slots (Basis-Silhouette).
+FIGURE_BASES = frozenset({"male", "female"})
+
+_TINT_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_ITEM_ID_RE = re.compile(r"^[a-z0-9_-]+$")
+
+
+class SlotValue(BaseModel):
+    """Ein Slot-Wert: gewähltes Teil (`item_id`) + optionale Färbung (`tint`).
+
+    `item_id = None` heißt „keiner" (Helm/Brille/Bart aus) — ein normaler Wert.
+    `tint` ist eine Hex-Farbe (#rrggbb): so deckt EIN Teil viele Farben ab, statt
+    pro Farbe ein eigenes Item (§ docs/charakter.md, verhindert Katalog-Explosion)."""
+
+    item_id: str | None = Field(default=None, max_length=40)
+    tint: str | None = None
+
+    @field_validator("item_id")
+    @classmethod
+    def _slug(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            return None
+        if not _ITEM_ID_RE.match(value):
+            raise ValueError("item_id: nur a–z, 0–9, _ und - erlaubt")
+        return value
+
+    @field_validator("tint")
+    @classmethod
+    def _hex(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not _TINT_RE.match(value):
+            raise ValueError("tint muss eine Hex-Farbe #rrggbb sein")
+        return value.lower()
+
+
+class AppearanceIn(BaseModel):
+    """Gewähltes Aussehen (ERSETZT den gespeicherten Stand). Nur bekannte Slots."""
+
+    slots: dict[str, SlotValue] = Field(default_factory=dict)
+
+    @field_validator("slots")
+    @classmethod
+    def _known(cls, value: dict[str, SlotValue]) -> dict[str, SlotValue]:
+        unknown = set(value) - APPEARANCE_SLOTS
+        if unknown:
+            raise ValueError(f"Unbekannte Slots: {', '.join(sorted(unknown))}")
+        base = value.get("figure_base")
+        if base is not None and base.item_id is not None and base.item_id not in FIGURE_BASES:
+            raise ValueError("figure_base muss male oder female sein")
+        return value
+
+
+class AppearanceOut(BaseModel):
+    """Gespeicherte Slots + der aufgelöste `figure_base` (aus `sex`, falls nicht gesetzt)."""
+
+    slots: dict[str, SlotValue] = Field(default_factory=dict)
+    resolved_figure_base: str
+
+
+class GoldGrantIn(BaseModel):
+    """Admin vergibt Gold: `amount` wird auf den Kontostand ADDIERT (darf negativ
+    sein, um zu korrigieren). Das Ergebnis wird nie negativ (auf 0 geklemmt)."""
+
+    amount: int = Field(ge=-1_000_000, le=1_000_000)
