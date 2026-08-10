@@ -204,8 +204,8 @@ export const en = {
       title: "This week",
       rides: "Rides",
       ridesText: "Regularly in the saddle — consistency beats one-off efforts.",
-      bosses: "Boss fights",
-      bossesText: "This week's hard sessions.",
+      bosses: "Hard session",
+      bossesText: "A single hard ride this week.",
       done: "done",
     },
     explore: {
@@ -934,7 +934,7 @@ export const en = {
     },
     weekly: {
       title: "Weekly Campaign",
-      narrative: "Take on {{rides}} rides this week — one of them as a boss fight.",
+      narrative: "Take on {{rides}} rides this week — one of them a hard session.",
     },
     reason: {
       restSeason: "Rest season: this week recovery counts as progress (§9 gate 4).",

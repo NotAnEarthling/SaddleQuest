@@ -299,16 +299,25 @@ def test_wochenquest_dosiert_nach_stufe():
     assert weekly_quest(FormStufe.NEULING).hard_rides_target == 1
 
 
-def test_wochenfortschritt_zaehlt_nur_diese_woche():
+def test_wochenfortschritt_zaehlt_tage_und_einzelne_harte_fahrten():
     monday = TODAY - timedelta(days=TODAY.weekday())
+    today = monday + timedelta(days=2)
     loads = {
-        monday: 90.0,  # diese Woche, hart
-        monday + timedelta(days=1): 40.0,  # diese Woche, locker
+        monday: 140.0,  # harter TAG durch Volumen (z. B. 3 lockere Fahrten)
+        monday + timedelta(days=1): 40.0,  # locker
         monday - timedelta(days=2): 100.0,  # letzte Woche — zählt nicht
     }
-    progress = weekly_progress(loads, today=monday + timedelta(days=2))
-    assert progress.rides_done == 2
+    hard_by_day = {
+        monday: 0,  # KEINE einzelne harte Fahrt — nur gestapeltes Volumen
+        monday + timedelta(days=1): 1,  # eine einzelne harte Fahrt
+        monday - timedelta(days=2): 1,  # letzte Woche — zählt nicht
+    }
+    progress = weekly_progress(loads, today, hard_by_day)
+    assert progress.rides_done == 2  # zwei Trainingstage (Last > 0)
+    # Bossfight = einzelne harte Fahrt; der reine Volumen-Tag zählt NICHT mit.
     assert progress.hard_rides_done == 1
+    # Ohne Härte-Info (Rückwärtskompatibilität): keine harten Fahrten gezählt.
+    assert weekly_progress(loads, today).hard_rides_done == 0
 
 
 # --- Tages-Quest: Erledigt-Status gegen echte Fahrten (§10 „verifizierbar") --------

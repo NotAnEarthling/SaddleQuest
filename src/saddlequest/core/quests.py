@@ -366,14 +366,27 @@ def weekly_quest(stufe: FormStufe) -> WeeklyQuest:
     )
 
 
-def weekly_progress(daily_load: Mapping[date, float], today: date) -> WeeklyProgress:
-    """Fortschritt der laufenden Woche (Montag bis heute), aus den Tages-Scores."""
+def weekly_progress(
+    daily_load: Mapping[date, float],
+    today: date,
+    hard_rides_by_day: Mapping[date, int] | None = None,
+) -> WeeklyProgress:
+    """Fortschritt der laufenden Woche (Montag bis heute).
+
+    - `rides_done` = **Tage** mit Last: Konsistenz zählt Trainingstage, nicht jede
+      Einzelfahrt (drei Spins an einem Tag sind ein Trainingstag).
+    - `hard_rides_done` = Anzahl **einzelner harter Fahrten** (die „Bossfights").
+      BEWUSST nicht mehr die Tages-*Summe*: drei lockere Fahrten summieren sich zwar
+      über die Tages-Schwelle, sind aber kein Bossfight. Eine harte Einheit ist eine
+      *einzelne* intensive Fahrt (Intensität, nicht gestapeltes Volumen). Welche
+      Fahrt „hart" ist, entscheidet der Aufrufer (services._ride_is_hard, kalibrierter
+      Effort ≥ HARD_DAY_SCORE) und reicht die Tages-Zähler in `hard_rides_by_day`."""
     monday = today - timedelta(days=today.weekday())
     week_loads = [v for d, v in daily_load.items() if monday <= d <= today and v > 0]
-    return WeeklyProgress(
-        rides_done=len(week_loads),
-        hard_rides_done=sum(1 for v in week_loads if v >= HARD_DAY_SCORE),
-    )
+    hard_rides_done = 0
+    if hard_rides_by_day:
+        hard_rides_done = sum(n for d, n in hard_rides_by_day.items() if monday <= d <= today)
+    return WeeklyProgress(rides_done=len(week_loads), hard_rides_done=hard_rides_done)
 
 
 def exploration_quest() -> Quest:

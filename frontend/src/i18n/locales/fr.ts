@@ -206,8 +206,8 @@ export const fr = {
       title: "Cette semaine",
       rides: "Sorties",
       ridesText: "Régulièrement en selle — la constance bat l'exploit isolé.",
-      bosses: "Combats de boss",
-      bossesText: "Les séances dures de cette semaine.",
+      bosses: "Séance intense",
+      bossesText: "Une sortie intense cette semaine.",
       done: "fait",
     },
     explore: {
@@ -938,7 +938,7 @@ export const fr = {
     },
     weekly: {
       title: "Campagne de la semaine",
-      narrative: "Relève {{rides}} sorties cette semaine — dont une en combat de boss.",
+      narrative: "Relève {{rides}} sorties cette semaine — dont une intense.",
     },
     reason: {
       restSeason: "Saison de repos : cette semaine la récupération compte comme progrès (§9 porte 4).",
