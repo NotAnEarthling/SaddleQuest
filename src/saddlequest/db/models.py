@@ -82,6 +82,16 @@ class User(Base):
     #: ist (der Bonus ist ein Meilenstein-Aufschlag auf echte Arbeit, kein
     #: Shortcut). Persistent, weil nicht aus den Fahrten rückrechenbar; wächst nur.
     campaign_bonus_xp: Mapped[float] = mapped_column(default=0.0)
+    #: Gewähltes Aussehen der Spiegel-Figur (§ docs/charakter.md). Map
+    #: `slot → {item_id, tint}` als JSON: figure_base (male/female, Default aus
+    #: `sex`), skin, hair, brows, eyes, beard, helmet, glasses, jersey. `item_id`
+    #: = None heißt „keiner" (Helm/Brille/Bart aus). NULL/leer = Starter-Look aus
+    #: `sex`. BEWUSST reine Kosmetik (Ausdrucks-Ökonomie, §11) — nie ein Vorteil.
+    appearance: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)
+    #: „Gold" — die weiche Ausdrucks-Währung (§11, Arbeitstitel „Proviant"). Wird
+    #: erspielt (später: Quests/Abzeichen) und für Kosmetik ausgegeben; ein Admin
+    #: kann sie über /door vergeben. Kandiszucker, NIE ein Spielvorteil (§11/§3).
+    gold: Mapped[int] = mapped_column(default=0)
 
     @property
     def is_admin(self) -> bool:

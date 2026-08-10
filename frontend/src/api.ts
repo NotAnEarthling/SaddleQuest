@@ -4,6 +4,7 @@ import { translateStandalone } from "./i18n";
 import type {
   Achievement,
   AdminUser,
+  Appearance,
   Areas,
   Bbox,
   Bike,
@@ -425,4 +426,29 @@ export async function adminDeleteUser(userId: number): Promise<void> {
     }
     throw new Error(message);
   }
+}
+
+// Gold vergeben (§11): amount wird ADDIERT (darf negativ sein), Ergebnis nie < 0.
+export function adminGrantGold(userId: number, amount: number): Promise<{ id: number; gold: number }> {
+  return request<{ id: number; gold: number }>(`/door/users/${userId}/gold`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ amount }),
+  });
+}
+
+// --- Aussehen der Figur (§ docs/charakter.md) ---------------------------------
+// Reine Ausdrucks-Ökonomie: gewählte Kosmetik, nie ein Vorteil. Die Grafik pro
+// Slot kommt später (Designer); Modell + Endpunkte stehen schon.
+
+export function getAppearance(): Promise<Appearance> {
+  return request<Appearance>("/me/appearance");
+}
+
+export function setAppearance(slots: Appearance["slots"]): Promise<Appearance> {
+  return request<Appearance>("/me/appearance", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slots }),
+  });
 }

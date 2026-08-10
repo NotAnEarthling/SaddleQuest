@@ -106,7 +106,9 @@ def test_admin_listet_nutzer_ohne_geheimnisse(app, monkeypatch):
         assert "password_hash" not in u
         assert "calendar_ics_url" not in u
         assert u["ride_count"] == 0
-        assert set(u) == {"id", "name", "email", "username", "created_at", "ride_count", "is_admin"}
+        assert set(u) == {
+            "id", "name", "email", "username", "created_at", "ride_count", "is_admin", "gold"
+        }
 
 
 # --- Passwort-Reset -------------------------------------------------------------

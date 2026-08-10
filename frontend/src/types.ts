@@ -44,6 +44,22 @@ export interface User {
   // Admin-Allowlist der Server-Umgebung — nur ein UI-Hinweis, die Berechtigung
   // erzwingt der Server bei jedem /door-Aufruf selbst.
   is_admin?: boolean;
+  // „Gold" — weiche Ausdrucks-Währung (§11). Kandiszucker, nie ein Vorteil.
+  gold?: number;
+}
+
+// Ein Slot-Wert des Aussehens (§ docs/charakter.md): gewähltes Teil + optionale
+// Färbung. item_id = null heißt „keiner" (Helm/Brille/Bart aus).
+export interface SlotValue {
+  item_id: string | null;
+  tint?: string | null;
+}
+
+// Das gewählte Aussehen der Figur + der aufgelöste figure_base (aus sex, falls
+// nicht gesetzt). Die Grafik pro Slot kommt später (Designer); das Modell steht.
+export interface Appearance {
+  slots: Record<string, SlotValue>;
+  resolved_figure_base: string;
 }
 
 // Ein Nutzer in der internen Verwaltung (/door, AdminUserOut). Bewusst sparsam:
@@ -56,6 +72,7 @@ export interface AdminUser {
   created_at?: string | null;
   ride_count: number;
   is_admin: boolean;
+  gold: number;
 }
 
 // Registrierung fragt genau EIN Rad ab (Typ/Gewicht/E-Bike) — das wird das erste
