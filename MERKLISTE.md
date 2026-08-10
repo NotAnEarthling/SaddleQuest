@@ -29,3 +29,12 @@ Reihenfolge = grobe Priorität, nicht in Stein gemeißelt.
 - [x] **DB-Backups** — nächtliches Backup der Dev-Instanz (SQLite-DB + Trophäen-Fotos) rein über Docker, konsistent per SQLite-Online-Backup-API, mit Rotation. `deploy/backup.sh` + systemd-Timer; `BACKUP_DIR` zeigt später mit einer Zeile auf den USB-Stick/Tailnet. Restore + Stick-Einrichtung in `deploy/DB-BACKUP.md`. _(erledigt — systemd-Timer muss einmalig auf dem Pi installiert werden)_
 - [x] **CI** — GitHub Actions (`.github/workflows/ci.yml`) bei jedem Push und PR: Backend `pytest` (SQLite, inkl. Migrations-Diff) + Frontend `tsc --noEmit && vite build`. Läuft auf GitHubs Runnern, rührt den Pi nicht an. _(erledigt)_
 - [x] **Import-Plausibilitäts-Riegel** — Upload wird abgewiesen, wenn der Brutto-Schnitt > 65 km/h ist (kaputte/fehlskalierte Datei oder Fahrzeug-Track). Konstante `MAX_PLAUSIBLE_AVG_SPEED_MPS`, übersetzte Fehlermeldung. _(erledigt)_
+
+## 6. Interne Verwaltung (`/door`)
+Betreiber-Werkzeug hinter der Admin-Allowlist (`SADDLEQUEST_ADMIN_EMAILS`, siehe `saddlequest.admin`). Bewusst nicht unter `/admin`, Nicht-Admins bekommen 404.
+- [x] **Nutzerliste + Passwort-Reset** — sparsame Liste (kein Hash/Geheimnis), Einweg-Passwort einmalig, wirft alle Sitzungen des Nutzers raus. _(erledigt)_
+- [x] **Konto löschen** — fremdes Konto samt Fahrten/Sitzungen; eigenes Konto gesperrt. _(erledigt)_
+- [x] **Gold vergeben** — weiche Ausdrucks-Währung (§11), addiert, nie < 0; nie ein Spielvorteil. _(erledigt)_
+- [ ] **Sperren / Bannen** — Login blockieren (temporär oder dauerhaft), mit Grund; gesperrte Sitzungen fliegen sofort raus. Braucht ein `blocked`/`banned`-Feld am Nutzer + Prüfung im Login/`get_current_user`.
+- [ ] **Audit-/Aktivitäts-Log** — wer (Admin) hat wann was getan (Reset/Löschen/Gold/Bann). Eigene Tabelle; im `/door` einsehbar. Wichtig, sobald mehr als eine Person Admin ist.
+- [ ] **Nutzer bearbeiten** — E-Mail/Name korrigieren, E-Mail als verifiziert markieren (wenn der SMTP-Versand steht, §17).
