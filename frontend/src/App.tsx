@@ -36,6 +36,7 @@ import Rechtliches from "./pages/Rechtliches";
 import RideAnalysis from "./pages/RideAnalysis";
 import Rides from "./pages/Rides";
 import Rueckblick from "./pages/Rueckblick";
+import Umkleide from "./pages/Umkleide";
 
 export default function App() {
   return (
@@ -83,6 +84,7 @@ export default function App() {
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/rueckblick" element={<Rueckblick />} />
                 <Route path="/profil" element={<Profil />} />
+                <Route path="/umkleide" element={<Umkleide />} />
               </Route>
             </Route>
 

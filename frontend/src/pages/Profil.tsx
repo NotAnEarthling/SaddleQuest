@@ -39,6 +39,11 @@ export default function Profil() {
         <dt>{t("profile.rides")}</dt>
         <dd>{status?.ride_count ?? 0}</dd>
       </dl>
+      <p style={{ marginTop: 12 }}>
+        <Link to="/umkleide" className="btn btn-primary">
+          👕 Aussehen anpassen
+        </Link>
+      </p>
       <p className="reason">
         {t("profile.reasonBefore")} <Link to="/einstellungen">{t("nav.settings")}</Link>
         {t("profile.reasonAfter")}
