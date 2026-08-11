@@ -246,6 +246,10 @@ export const fr = {
     focus: { climber: "Grimpe", rouleur: "Endurance", sprinter: "Sprint" },
   },
   record: {
+    warnNoWakeLock:
+      "⚠️ Ton navigateur ne garde pas l'écran allumé automatiquement. Laisse-le allumé et désactive le verrouillage — sinon le GPS se met en pause et le tracé aura des trous.",
+    warnGpsStale:
+      "⚠️ Pas de signal GPS pour le moment — l'enregistrement peut avoir des trous. Garde l'écran allumé ; un ciel dégagé aide.",
     title: "Enregistrer une sortie",
     subtitle:
       "Directement dans le navigateur — sans compteur, Strava ni Komoot. À la fin, la sortie est enregistrée comme un import.",

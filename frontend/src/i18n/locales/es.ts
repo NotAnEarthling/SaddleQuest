@@ -245,6 +245,10 @@ export const es = {
     focus: { climber: "Escalada", rouleur: "Resistencia", sprinter: "Sprint" },
   },
   record: {
+    warnNoWakeLock:
+      "⚠️ Tu navegador no mantiene la pantalla encendida automáticamente. Mantenla activa y desactiva el bloqueo — si no, el GPS se pausa y la ruta tendrá huecos.",
+    warnGpsStale:
+      "⚠️ Sin señal GPS ahora — la grabación puede tener huecos. Mantén la pantalla encendida; a cielo abierto va mejor.",
     title: "Grabar una salida",
     subtitle:
       "Directamente en el navegador — sin ciclocomputador, Strava ni Komoot. Al final la ruta se registra igual que una importación.",

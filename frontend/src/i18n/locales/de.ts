@@ -248,6 +248,10 @@ export const de = {
     focus: { climber: "Climbing", rouleur: "Ausdauer", sprinter: "Sprint" },
   },
   record: {
+    warnNoWakeLock:
+      "⚠️ Dein Browser hält den Bildschirm nicht automatisch wach. Lass ihn an und schalte die Bildschirmsperre aus — sonst pausiert das GPS und die Strecke bekommt Lücken.",
+    warnGpsStale:
+      "⚠️ Gerade kein GPS-Signal — die Aufnahme kann Lücken bekommen. Bildschirm anlassen, freier Himmel hilft.",
     title: "Fahrt aufzeichnen",
     subtitle:
       "Direkt im Browser — ohne Radcomputer, Strava oder Komoot. Am Ende wird die Tour wie ein Import verbucht.",

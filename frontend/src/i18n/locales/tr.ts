@@ -245,6 +245,10 @@ export const tr = {
     focus: { climber: "Tırmanış", rouleur: "Dayanıklılık", sprinter: "Sprint" },
   },
   record: {
+    warnNoWakeLock:
+      "⚠️ Tarayıcın ekranı otomatik açık tutmuyor. Açık bırak ve ekran kilidini kapat — yoksa GPS duraklar ve rotada boşluklar oluşur.",
+    warnGpsStale:
+      "⚠️ Şu anda GPS sinyali yok — kayıtta boşluklar olabilir. Ekranı açık tut; açık gökyüzü yardımcı olur.",
     title: "Sürüş kaydet",
     subtitle:
       "Doğrudan tarayıcıda — bisiklet bilgisayarı, Strava ya da Komoot olmadan. Sonunda sürüş, bir içe aktarma gibi kaydedilir.",
