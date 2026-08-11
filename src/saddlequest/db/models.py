@@ -92,6 +92,10 @@ class User(Base):
     #: erspielt (später: Quests/Abzeichen) und für Kosmetik ausgegeben; ein Admin
     #: kann sie über /door vergeben. Kandiszucker, NIE ein Spielvorteil (§11/§3).
     gold: Mapped[int] = mapped_column(default=0)
+    #: Mit Gold GEKAUFTE Kosmetik-Item-IDs (§ cosmetics.py). Freie und erspielte
+    #: (level-basierte) Teile stehen NICHT hier — die leitet der Server aus dem
+    #: Katalog bzw. dem Level ab. Nur die käuflichen Freischaltungen sind Zustand.
+    unlocked_cosmetics: Mapped[list | None] = mapped_column(JSON, nullable=True, default=list)
 
     @property
     def is_admin(self) -> bool:

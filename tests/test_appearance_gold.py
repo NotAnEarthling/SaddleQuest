@@ -88,7 +88,7 @@ def test_appearance_put_roundtrip_mit_keiner_und_override(app):
     client, _ = _register(app, "u@e.com", "usr", sex="male")
     payload = {
         "slots": {
-            "hair": {"item_id": "short", "tint": "#3A2F27"},
+            "hair": {"item_id": "hair_short", "tint": "#3A2F27"},  # freies Teil
             "helmet": {"item_id": None},  # „keiner" (Helm aus)
             "figure_base": {"item_id": "female"},  # kosmetischer Override
         }
@@ -99,7 +99,7 @@ def test_appearance_put_roundtrip_mit_keiner_und_override(app):
     assert body["slots"]["helmet"]["item_id"] is None  # „keiner" bleibt erhalten
     # persistiert
     again = client.get("/me/appearance").json()
-    assert again["slots"]["hair"]["item_id"] == "short"
+    assert again["slots"]["hair"]["item_id"] == "hair_short"
 
 
 def test_appearance_lehnt_unbekannten_slot_ab(app):
@@ -116,3 +116,67 @@ def test_appearance_lehnt_ungueltige_werte_ab(app):
 
 def test_appearance_braucht_anmeldung(app):
     assert TestClient(app).get("/me/appearance").status_code == 401
+
+
+# --- Kosmetik-Katalog + Kauf ---------------------------------------------------
+
+
+def test_cosmetics_liste_zeigt_besitz_und_sperren(app):
+    client, _ = _register(app, "u@e.com", "usr")
+    data = client.get("/me/cosmetics").json()
+    assert data["gold"] == 0 and data["level"] == 1
+    by_id = {i["id"]: i for i in data["items"]}
+    assert by_id["helmet_road"]["owned"] is True  # frei
+    assert by_id["glasses_mirror"]["owned"] is False
+    assert by_id["glasses_mirror"]["locked_reason"] == "gold"  # kaufbar
+    assert by_id["helmet_pro"]["owned"] is False
+    assert by_id["helmet_pro"]["locked_reason"] == "level"  # erspielbar (Level 5)
+
+
+def test_kauf_mit_gold(app, monkeypatch):
+    monkeypatch.setenv(ADMIN_EMAILS_ENV, ADMIN_EMAIL)
+    admin, _ = _register(app, ADMIN_EMAIL, "chef")
+    user, ub = _register(app, "u@e.com", "usr")
+
+    # Ohne Gold: Kauf scheitert.
+    assert user.post("/me/cosmetics/glasses_mirror/buy").status_code == 400
+    admin.post(f"/door/users/{ub['id']}/gold", json={"amount": 200})
+    bought = user.post("/me/cosmetics/glasses_mirror/buy")
+    assert bought.status_code == 200
+    assert bought.json()["gold"] == 50  # 200 - 150
+    assert "glasses_mirror" in bought.json()["unlocked"]
+    # Nochmal kaufen → schon besessen.
+    assert user.post("/me/cosmetics/glasses_mirror/buy").status_code == 409
+    # Erspielbares Teil ist NICHT käuflich.
+    assert user.post("/me/cosmetics/jersey_champion/buy").status_code == 400
+    # Unbekanntes Teil.
+    assert user.post("/me/cosmetics/gibtsnicht/buy").status_code == 404
+
+
+def test_appearance_prueft_besitz_und_nullbarkeit(app, monkeypatch):
+    monkeypatch.setenv(ADMIN_EMAILS_ENV, ADMIN_EMAIL)
+    admin, _ = _register(app, ADMIN_EMAIL, "chef")
+    user, ub = _register(app, "u@e.com", "usr")
+
+    # Gesperrtes Gold-Teil anlegen → 403.
+    assert user.put(
+        "/me/appearance", json={"slots": {"glasses": {"item_id": "glasses_mirror"}}}
+    ).status_code == 403
+    # Freies Teil → ok.
+    assert user.put(
+        "/me/appearance", json={"slots": {"glasses": {"item_id": "glasses_sport"}}}
+    ).status_code == 200
+    # Unbekanntes Teil für den Slot → 422.
+    assert user.put(
+        "/me/appearance", json={"slots": {"helmet": {"item_id": "helmet_alien"}}}
+    ).status_code == 422
+    # „keiner" für nullbaren Slot (Helm) ok, für nicht-nullbaren (Trikot) nicht.
+    assert user.put("/me/appearance", json={"slots": {"helmet": {"item_id": None}}}).status_code == 200
+    assert user.put("/me/appearance", json={"slots": {"jersey": {"item_id": None}}}).status_code == 422
+
+    # Nach dem Kauf lässt sich das Gold-Teil anlegen.
+    admin.post(f"/door/users/{ub['id']}/gold", json={"amount": 200})
+    user.post("/me/cosmetics/glasses_mirror/buy")
+    assert user.put(
+        "/me/appearance", json={"slots": {"glasses": {"item_id": "glasses_mirror"}}}
+    ).status_code == 200

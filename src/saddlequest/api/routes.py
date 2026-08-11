@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from .. import cosmetics
 from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
@@ -40,10 +41,13 @@ from .schemas import (
     BikeIn,
     BikeOut,
     BikeUpdateIn,
+    BuyResultOut,
     CalendarIn,
     CalendarOut,
     CampaignsOverviewOut,
     CampaignStartIn,
+    CosmeticItemOut,
+    CosmeticsOut,
     DiscoveryResultOut,
     EmailChangeIn,
     FocusIn,
@@ -1035,13 +1039,87 @@ def set_appearance(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> AppearanceOut:
-    """Ersetzt das gewählte Aussehen (nur bekannte Slots, validiert in AppearanceIn)."""
+    """Ersetzt das gewählte Aussehen.
+
+    AppearanceIn prüft schon Format + bekannte Slots + Hex-Tint. Hier kommt die
+    inhaltliche Prüfung dazu: „keiner" nur für nullbare Slots, jedes gewählte Teil
+    muss es im Katalog geben UND dem Nutzer gehören (§ Ausdrucks-Ökonomie: man kann
+    nur anlegen, was man frei/erspielt/gekauft hat)."""
+    level = services.user_level(user)
+    unlocked = set(user.unlocked_cosmetics or [])
+    for slot, value in payload.slots.items():
+        if value.item_id is None:
+            if slot not in cosmetics.NULLABLE_SLOTS:
+                raise _api_error(422, "slot_required", f"Der Slot {slot} braucht ein Teil.")
+            continue
+        item = cosmetics.get_item(slot, value.item_id)
+        if item is None:
+            raise _api_error(
+                422, "unknown_cosmetic", f"Unbekanntes Teil {value.item_id} für Slot {slot}."
+            )
+        if not cosmetics.is_owned(item, unlocked, level):
+            raise _api_error(403, "cosmetic_locked", f"{item.name} ist noch nicht freigeschaltet.")
+
     user.appearance = {slot: value.model_dump() for slot, value in payload.slots.items()}
     session.commit()
     session.refresh(user)
     return AppearanceOut(
         slots=user.appearance or {}, resolved_figure_base=_resolve_figure_base(user)
     )
+
+
+@router.get("/me/cosmetics", response_model=CosmeticsOut)
+def list_cosmetics(user: User = Depends(get_current_user)) -> CosmeticsOut:
+    """Der Kosmetik-Katalog aus Nutzersicht: Kontostand, Level und jedes Teil mit
+    Besitz-/Sperr-Status. Grundlage für Umkleide + Shop (frei/erspielbar/kaufbar)."""
+    level = services.user_level(user)
+    unlocked = set(user.unlocked_cosmetics or [])
+    items = []
+    for item in cosmetics.CATALOG:
+        owned = cosmetics.is_owned(item, unlocked, level)
+        items.append(
+            CosmeticItemOut(
+                id=item.id,
+                slot=item.slot,
+                name=item.name,
+                rarity=item.rarity,
+                source=item.source,
+                price=item.price,
+                unlock_level=item.unlock_level,
+                owned=owned,
+                locked_reason=None if owned else ("gold" if item.source == "gold" else "level"),
+            )
+        )
+    return CosmeticsOut(gold=user.gold or 0, level=level, items=items)
+
+
+@router.post("/me/cosmetics/{item_id}/buy", response_model=BuyResultOut)
+def buy_cosmetic(
+    item_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> BuyResultOut:
+    """Kauft ein Gold-Teil frei. Nur `source="gold"`, nur wenn genug Gold da ist —
+    erspielbare (earned) Teile sind bewusst NICHT käuflich (Stolz, nicht Geld, §11)."""
+    item = cosmetics.get_item_by_id(item_id)
+    if item is None:
+        raise _api_error(404, "unknown_cosmetic", "Dieses Teil gibt es nicht.")
+    if item.source != "gold":
+        raise _api_error(400, "not_for_sale", "Dieses Teil lässt sich nicht kaufen.")
+    unlocked = list(user.unlocked_cosmetics or [])
+    if item.id in unlocked:
+        raise _api_error(409, "already_owned", "Das hast du schon freigeschaltet.")
+    if (user.gold or 0) < item.price:
+        raise _api_error(
+            400, "not_enough_gold", f"Zu wenig Gold — {item.name} kostet {item.price}.",
+            price=item.price,
+        )
+    user.gold = (user.gold or 0) - item.price
+    unlocked.append(item.id)
+    user.unlocked_cosmetics = unlocked
+    session.commit()
+    session.refresh(user)
+    return BuyResultOut(gold=user.gold or 0, unlocked=list(user.unlocked_cosmetics or []))
 
 
 # --- Interne Verwaltung (`/door`) ---------------------------------------------

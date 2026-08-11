@@ -881,3 +881,37 @@ class GoldGrantIn(BaseModel):
     sein, um zu korrigieren). Das Ergebnis wird nie negativ (auf 0 geklemmt)."""
 
     amount: int = Field(ge=-1_000_000, le=1_000_000)
+
+
+class CosmeticItemOut(BaseModel):
+    """Ein Kosmetik-Teil aus dem Katalog, mit Besitz-Status für diesen Nutzer."""
+
+    id: str
+    slot: str
+    name: str
+    rarity: str
+    #: "free" | "earned" | "gold".
+    source: str
+    #: Preis in Gold (nur source="gold").
+    price: int = 0
+    #: Ab diesem Level freigeschaltet (nur source="earned").
+    unlock_level: int = 0
+    #: Besitzt der Nutzer das Teil schon?
+    owned: bool = False
+    #: Wenn nicht: warum gesperrt — "gold" (kaufbar) oder "level" (erspielbar).
+    locked_reason: str | None = None
+
+
+class CosmeticsOut(BaseModel):
+    """Der Katalog aus Nutzersicht: Kontostand, Level und alle Teile mit Status."""
+
+    gold: int
+    level: int
+    items: list[CosmeticItemOut] = Field(default_factory=list)
+
+
+class BuyResultOut(BaseModel):
+    """Nach einem Kauf: neuer Gold-Stand + die vollständige Besitz-Liste (gekauft)."""
+
+    gold: int
+    unlocked: list[str] = Field(default_factory=list)

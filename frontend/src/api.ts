@@ -10,6 +10,7 @@ import type {
   Bike,
   BikeInput,
   CampaignsOverview,
+  Cosmetics,
   ForecastDay,
   DiscoveryResult,
   History,
@@ -450,5 +451,17 @@ export function setAppearance(slots: Appearance["slots"]): Promise<Appearance> {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slots }),
+  });
+}
+
+// Kosmetik-Katalog mit Besitz-/Sperr-Status (frei/erspielbar/kaufbar).
+export function getCosmetics(): Promise<Cosmetics> {
+  return request<Cosmetics>("/me/cosmetics");
+}
+
+// Ein Gold-Teil kaufen. Gibt den neuen Gold-Stand + die Besitz-Liste zurück.
+export function buyCosmetic(itemId: string): Promise<{ gold: number; unlocked: string[] }> {
+  return request<{ gold: number; unlocked: string[] }>(`/me/cosmetics/${itemId}/buy`, {
+    method: "POST",
   });
 }
