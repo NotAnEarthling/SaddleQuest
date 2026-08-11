@@ -550,6 +550,8 @@ export const de = {
     progressCount: "{{done}} von {{total}}",
     tooShortOne: "Eine deiner Fahrten war kürzer als 20 Minuten am Stück.",
     tooShortMany: "{{count}} deiner Fahrten waren kürzer als 20 Minuten am Stück.",
+    ebikeIgnoredHint:
+      "Deine E-Bike-Fahrt zählt für die Watt-Einstufung nicht — mit Motor gibt es keine Watt. Fahre eine Runde ≥ 20 Min mit dem Muskelrad, oder nimm das Muskelrad aus dem Stall (Einstellungen → Stall): dann steigst du als E-Bike-Explorer über die Fahrzeit ein.",
     tooShortRest:
       "Sie ist verbucht und bringt XP, zählt aber nicht für die Einstufung: Aus so kurzen Fahrten lässt sich deine Schwelle nicht ablesen. Für die Prüfung brauchst du {{total}} Fahrten von jeweils mindestens 20 Minuten.",
     uploadHint:

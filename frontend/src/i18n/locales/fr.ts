@@ -550,6 +550,8 @@ export const fr = {
     progressCount: "{{done}} sur {{total}}",
     tooShortOne: "Une de tes sorties faisait moins de 20 minutes d'affilée.",
     tooShortMany: "{{count}} de tes sorties faisaient moins de 20 minutes d'affilée.",
+    ebikeIgnoredHint:
+      "Ta sortie en vélo électrique ne compte pas pour le classement en watts — avec un moteur, il n'y a pas de watts. Fais une sortie de ≥ 20 min en vélo musculaire, ou retire le vélo musculaire de ton écurie (Réglages → Écurie) pour entrer comme Explorer e-bike via le temps.",
     tooShortRest:
       "Elle est enregistrée et rapporte de l'XP, mais ne compte pas pour le classement : sur des sorties aussi courtes, ton seuil ne peut pas être lu. Pour l'épreuve il te faut {{total}} sorties d'au moins 20 minutes chacune.",
     uploadHint: "Sortie qualifiante {{n}} sur {{total}} — au moins 20 min, GPX, FIT ou TCX.",

@@ -29,8 +29,16 @@ export default function Onboarding() {
   // Fortschritt zaehlt nur qualifizierende Fahrten (>= 20 Min) — genau wie die
   // Einstufung im Backend. Eine kurze Fahrt zaehlt hoch (ride_count), aber nicht
   // hier.
-  const qualifiziert = rides.filter(isQualifyingRide).length;
-  const zuKurz = rides.length - qualifiziert;
+  // E-Bike-Stall zählt über die Dauer, Muskelrad über die 20-Min-Watt — genau wie
+  // das Backend. Ohne diese Unterscheidung sähe ein E-Bike-Fahrer ewig 0/3.
+  const isEbikeStall = status?.is_ebike ?? false;
+  const nichtQualifiziert = rides.filter((r) => !isQualifyingRide(r, isEbikeStall));
+  const qualifiziert = rides.length - nichtQualifiziert.length;
+  // Falle: gemischter Stall (ein Muskelrad drin → Watt-Prüfung), aber E-Bike
+  // gefahren → die E-Bike-Fahrt hat keine Watt und zählt nicht. Das ist NICHT
+  // „zu kurz" — dafür ein eigener, ehrlicher Hinweis.
+  const ebikeIgnoriert = !isEbikeStall && nichtQualifiziert.some((r) => r.is_ebike);
+  const zuKurz = ebikeIgnoriert ? 0 : nichtQualifiziert.length;
   const done = Math.min(qualifiziert, ONBOARDING_RIDES);
   const percent = Math.round((done / ONBOARDING_RIDES) * 100);
   const stufe = formStufeLabel(t, status?.form_stufe, status?.form_division);
@@ -119,6 +127,21 @@ export default function Onboarding() {
               />
             </div>
           </div>
+
+          {ebikeIgnoriert && (
+            <div
+              style={{
+                background: "var(--color-accent-2-100)",
+                border: "1.5px solid var(--fatigue)",
+                color: "var(--color-accent-2-800)",
+                borderRadius: 14,
+                padding: "12px 16px",
+                fontSize: 14,
+              }}
+            >
+              {t("onboarding.ebikeIgnoredHint")}
+            </div>
+          )}
 
           {zuKurz > 0 && (
             <div
