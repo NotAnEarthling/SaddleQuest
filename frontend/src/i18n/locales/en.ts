@@ -243,6 +243,10 @@ export const en = {
     focus: { climber: "Climbing", rouleur: "Endurance", sprinter: "Sprint" },
   },
   record: {
+    warnNoWakeLock:
+      "⚠️ Your browser won't keep the screen awake automatically. Keep it on and turn off auto-lock — otherwise GPS pauses and your track gets gaps.",
+    warnGpsStale:
+      "⚠️ No GPS signal right now — the recording may get gaps. Keep the screen on; open sky helps.",
     title: "Record a ride",
     subtitle:
       "Right in the browser — no bike computer, Strava or Komoot. In the end the ride is logged just like an import.",

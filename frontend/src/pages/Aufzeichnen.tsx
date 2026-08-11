@@ -164,6 +164,17 @@ export default function Aufzeichnen() {
               : `❚❚ ${t("record.paused")}`}
           </div>
 
+          {rec.state === "recording" && !rec.wakeLockActive && (
+            <div className="card" style={{ borderColor: "var(--fatigue)", color: "var(--fatigue)" }}>
+              {t("record.warnNoWakeLock")}
+            </div>
+          )}
+          {rec.state === "recording" && rec.gpsStale && (
+            <div className="card" style={{ borderColor: "var(--fatigue)" }}>
+              {t("record.warnGpsStale")}
+            </div>
+          )}
+
           {showMap && <div ref={mapNode} className="sq-rec-map" />}
 
           <div className="sq-rec-controls">
