@@ -39,9 +39,12 @@ export default function Profil() {
         <dt>{t("profile.rides")}</dt>
         <dd>{status?.ride_count ?? 0}</dd>
       </dl>
-      <p style={{ marginTop: 12 }}>
+      <p style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
         <Link to="/umkleide" className="btn btn-primary">
           👕 Aussehen anpassen
+        </Link>
+        <Link to="/shop" className="btn btn-secondary">
+          🛒 Shop
         </Link>
       </p>
       <p className="reason">
