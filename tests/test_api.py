@@ -621,6 +621,19 @@ def test_ebike_liga_progression_ohne_watt(client):
     assert daily["quest_type"] == "zone2_patrol"  # Volumen, kein Boss, kein Onboarding
 
 
+def test_ebike_aufnahme_zaehlt_gesamtdauer_nicht_bewegungszeit():
+    """§13/§7: Eine echte >20-Min-E-Bike-Runde mit vielen Ampel-Stopps zählt für
+    die Aufnahme — die Bewegungszeit kann durch die Stopps unter 20 Min liegen,
+    die Gesamt-Dauer entscheidet (wie beim Muskelrad das Elapsed-Fenster)."""
+    from types import SimpleNamespace
+
+    mit_stopps = SimpleNamespace(duration_s=25 * 60, moving_time_s=18 * 60)  # 25 Min unterwegs
+    zu_kurz = SimpleNamespace(duration_s=12 * 60, moving_time_s=12 * 60)  # echte 12-Min-Runde
+    qualifiziert = services.qualifying_ebike_rides([mit_stopps, zu_kurz])
+    assert mit_stopps in qualifiziert  # zählt jetzt trotz <20 Min Bewegung
+    assert zu_kurz not in qualifiziert
+
+
 def test_stall_crud_und_letztes_rad_bleibt(client):
     """Der Stall (§13): Räder anlegen, Standard umstellen, archivieren — das letzte
     aktive Rad lässt sich nicht entfernen (sonst keine Upload-Vorbelegung)."""

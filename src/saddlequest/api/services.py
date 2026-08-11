@@ -727,21 +727,25 @@ def ftp_for_classification(rides: Sequence[RideRow]) -> float | None:
     return user_ftp_w(rides)
 
 
-#: Bewegungszeit [s], ab der eine E-Bike-Fahrt für die (dauerbasierte)
+#: Gesamt-Dauer [s], ab der eine E-Bike-Fahrt für die (dauerbasierte)
 #: Aufnahmeprüfung zählt — dieselben 20 Minuten wie die Watt-Prüfung (§7).
-_EBIKE_ONBOARDING_MIN_MOVING_S = 20 * 60
+_EBIKE_ONBOARDING_MIN_DURATION_S = 20 * 60
 
 
 def qualifying_ebike_rides(rides: Sequence[RideRow]) -> list[RideRow]:
     """E-Bike-Fahrten, die die Aufnahmeprüfung über die DAUER bestehen (§13).
 
     E-Bikes haben kein 20-Min-Watt (best_20min_w None) und würden nie über
-    qualifying_rides bestehen. Hier zählt stattdessen die Zeit im Sattel: ≥20 Min
-    Bewegung (ersatzweise Bruttodauer) — echtes Fahren, nur eben ohne Watt-Rang."""
+    qualifying_rides bestehen. Hier zählt stattdessen die **Gesamt-Dauer** der
+    Fahrt: ≥20 Min unterwegs — bewusst NICHT die Bewegungszeit, sonst würden
+    Ampel-/Kreuzungs-Stopps eine echte >20-Min-Runde unter die Schwelle drücken.
+    Damit verhält sich die E-Bike-Aufnahme wie die Muskelrad-Prüfung, deren
+    20-Min-Fenster ebenfalls über die verstrichene Zeit läuft (nicht die Bewegung).
+    Fallback auf moving_time_s nur, falls die Bruttodauer ausnahmsweise fehlt."""
     return [
         r
         for r in rides
-        if (r.moving_time_s or r.duration_s or 0.0) >= _EBIKE_ONBOARDING_MIN_MOVING_S
+        if (r.duration_s or r.moving_time_s or 0.0) >= _EBIKE_ONBOARDING_MIN_DURATION_S
     ]
 
 

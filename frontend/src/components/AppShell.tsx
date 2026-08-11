@@ -57,7 +57,7 @@ export default function AppShell() {
   // Schon waehrend der Aufnahmepruefung erreichbar (§7): der Spiegel und die
   // Einstellungen (u. a. fuer den E-Bike-Schalter VOR der ersten Fahrt). Muss
   // mit den ungesperrten Routen in App.tsx uebereinstimmen.
-  const OFFEN_IM_ONBOARDING = new Set(["/dashboard", "/einstellungen", "/aufzeichnen"]);
+  const OFFEN_IM_ONBOARDING = new Set(["/dashboard", "/einstellungen", "/aufzeichnen", "/rides"]);
 
   const links = (
     <>
