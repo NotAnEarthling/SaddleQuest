@@ -17,7 +17,7 @@ import { Link, useNavigate } from "react-router-dom";
 import * as api from "../api";
 import FocusPicker from "../components/FocusPicker";
 import ManaBar from "../components/ManaBar";
-import MirrorFigure from "../components/MirrorFigure";
+import CharacterFigure from "../components/CharacterFigure";
 import MirrorRing from "../components/MirrorRing";
 import QuestHero from "../components/QuestHero";
 import SkillTree from "../components/SkillTree";
@@ -91,7 +91,7 @@ export default function Dashboard() {
       <div className="sq-dash-grid">
         <div className="sq-dash-figure">
           <MirrorRing percent={levelProzent} level={status.level}>
-            <MirrorFigure status={status} bike={activeBike} />
+            <CharacterFigure status={status} bike={activeBike} />
           </MirrorRing>
           <div
             style={{
