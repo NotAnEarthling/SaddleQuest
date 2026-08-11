@@ -548,6 +548,8 @@ export const es = {
     progressCount: "{{done}} de {{total}}",
     tooShortOne: "Una de tus salidas fue más corta que 20 minutos seguidos.",
     tooShortMany: "{{count}} de tus salidas fueron más cortas que 20 minutos seguidos.",
+    ebikeIgnoredHint:
+      "Tu salida en e-bike no cuenta para la clasificación por vatios — con motor no hay vatios. Haz una salida de ≥ 20 min con la bici muscular, o quita la bici muscular del establo (Ajustes → Establo) para entrar como Explorer de e-bike por tiempo.",
     tooShortRest:
       "Está registrada y da XP, pero no cuenta para la clasificación: de salidas tan cortas no se puede leer tu umbral. Para la prueba necesitas {{total}} salidas de al menos 20 minutos cada una.",
     uploadHint: "Salida válida {{n}} de {{total}} — mín. 20 min, GPX, FIT o TCX.",

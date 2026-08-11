@@ -29,7 +29,13 @@ export const ONBOARDING_RIDES = 3;
 // Eine Fahrt zaehlt fuer die Pruefung, wenn sie ein 20-Min-Bestwert-Fenster
 // hat. Genau dieselbe Regel wie im Backend (best_20min_w is not None), damit
 // die x/3-Anzeige nicht luegt.
-export function isQualifyingRide(ride: { best_20min_w: number | null }): boolean {
+export function isQualifyingRide(
+  ride: { best_20min_w: number | null; duration_s?: number; moving_time_s?: number | null },
+  ebikeStall = false,
+): boolean {
+  // E-Bike-Stall (§13): kein Watt-Fenster — die Aufnahme zählt die GESAMT-DAUER
+  // ≥ 20 Min (genau wie services.qualifying_ebike_rides). Muskelrad: 20-Min-Watt.
+  if (ebikeStall) return (ride.duration_s ?? ride.moving_time_s ?? 0) >= 20 * 60;
   return ride.best_20min_w !== null;
 }
 

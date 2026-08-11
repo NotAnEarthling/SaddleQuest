@@ -546,6 +546,8 @@ export const en = {
     progressCount: "{{done}} of {{total}}",
     tooShortOne: "One of your rides was shorter than 20 minutes at a stretch.",
     tooShortMany: "{{count}} of your rides were shorter than 20 minutes at a stretch.",
+    ebikeIgnoredHint:
+      "Your e-bike ride doesn't count toward the watt-based classification — with a motor there are no watts. Ride ≥ 20 min on a muscle bike, or remove the muscle bike from your stall (Settings → Stall) to enter as an e-bike Explorer via ride time.",
     tooShortRest:
       "It's booked and earns XP, but doesn't count towards ranking: your threshold can't be read from rides that short. For the assessment you need {{total}} rides of at least 20 minutes each.",
     uploadHint: "Qualifying ride {{n}} of {{total}} — at least 20 min, GPX, FIT or TCX.",

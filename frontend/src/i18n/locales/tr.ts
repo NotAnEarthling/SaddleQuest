@@ -548,6 +548,8 @@ export const tr = {
     progressCount: "{{total}} sürüşten {{done}}",
     tooShortOne: "Sürüşlerinden biri aralıksız 20 dakikadan kısaydı.",
     tooShortMany: "Sürüşlerinden {{count}} tanesi aralıksız 20 dakikadan kısaydı.",
+    ebikeIgnoredHint:
+      "E-bike sürüşün watt sınıflandırmasına saymaz — motorla watt olmaz. Kaslı bisikletle ≥ 20 dk sür ya da kaslı bisikleti ahırdan çıkar (Ayarlar → Ahır); böylece süreyle e-bike Explorer olarak başlarsın.",
     tooShortRest:
       "İşlendi ve XP kazandırır ama sınıflandırmaya sayılmaz: bu kadar kısa sürüşlerden eşiğin okunamaz. Sınav için her biri en az 20 dakikalık {{total}} sürüşe ihtiyacın var.",
     uploadHint: "Geçerli sürüş {{total}} içinden {{n}} — en az 20 dk, GPX, FIT veya TCX.",
