@@ -122,6 +122,29 @@ export default function Umkleide() {
     }
   }
 
+  // Ein Gold-Teil freischalten (Shop). Erspielbare (level-basierte) Teile lösen
+  // sich von allein beim Aufsteigen — die kann man nicht kaufen (Stolz, §11).
+  async function buy(item: CosmeticItem, slot: string) {
+    if (!cosmetics) return;
+    if (cosmetics.gold < item.price) {
+      setMsg({ ok: false, text: `Zu wenig Gold — „${item.name}" kostet ${item.price}, du hast ${cosmetics.gold}.` });
+      return;
+    }
+    if (!window.confirm(`„${item.name}" für ${item.price} Gold freischalten? (Du hast ${cosmetics.gold}.)`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api.buyCosmetic(item.id);
+      setCosmetics(await api.getCosmetics()); // Besitz + Gold-Stand neu ziehen
+      setItem(slot, item.id); // gleich anlegen
+      setMsg({ ok: true, text: `„${item.name}" freigeschaltet.` });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <div>
@@ -171,22 +194,29 @@ export default function Umkleide() {
                         onClick={() => setItem(conf.key, null)}
                       />
                     )}
-                    {items.map((it) => (
-                      <OptionChip
-                        key={it.id}
-                        label={it.name}
-                        active={current?.item_id === it.id}
-                        locked={!it.owned}
-                        lockLabel={
-                          it.locked_reason === "gold"
-                            ? `🔒 ${it.price}`
-                            : it.locked_reason === "level"
-                              ? `🔒 Lvl ${it.unlock_level}`
-                              : undefined
-                        }
-                        onClick={() => it.owned && setItem(conf.key, it.id)}
-                      />
-                    ))}
+                    {items.map((it) => {
+                      const goldLocked = !it.owned && it.locked_reason === "gold";
+                      const levelLocked = !it.owned && it.locked_reason === "level";
+                      return (
+                        <OptionChip
+                          key={it.id}
+                          label={it.name}
+                          active={current?.item_id === it.id}
+                          disabled={levelLocked || busy}
+                          lockLabel={
+                            goldLocked
+                              ? `🔓 ${it.price}`
+                              : levelLocked
+                                ? `🔒 Lvl ${it.unlock_level}`
+                                : undefined
+                          }
+                          onClick={() => {
+                            if (it.owned) setItem(conf.key, it.id);
+                            else if (goldLocked) void buy(it, conf.key);
+                          }}
+                        />
+                      );
+                    })}
                   </div>
                 )}
                 {conf.tint && (
@@ -205,8 +235,9 @@ export default function Umkleide() {
             );
           })}
           <p className="reason" style={{ marginTop: 4 }}>
-            Gesperrte Teile (🔒) schaltest du bald im Shop frei — Gold verdienst du fürs Fahren.
-            Zurück zum <Link to="/profil">Profil</Link>.
+            <b>🔓 {"{Preis}"}</b> = für Gold freischalten (antippen) · <b>🔒 Lvl N</b> = löst sich beim
+            Erreichen des Levels von selbst (erspielbar, nicht käuflich). Gold verdienst du künftig
+            fürs Fahren. Zurück zum <Link to="/profil">Profil</Link>.
           </p>
         </div>
       </div>
@@ -217,13 +248,13 @@ export default function Umkleide() {
 function OptionChip({
   label,
   active,
-  locked,
+  disabled,
   lockLabel,
   onClick,
 }: {
   label: string;
   active?: boolean;
-  locked?: boolean;
+  disabled?: boolean;
   lockLabel?: string;
   onClick?: () => void;
 }) {
@@ -231,13 +262,12 @@ function OptionChip({
     <button
       type="button"
       className={`sq-nav-pill${active ? " active" : ""}`}
-      disabled={locked}
+      disabled={disabled}
       onClick={onClick}
-      style={{ cursor: locked ? "not-allowed" : "pointer", opacity: locked ? 0.55 : 1 }}
-      title={locked ? "Noch nicht freigeschaltet" : undefined}
+      style={{ cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1 }}
     >
       {label}
-      {locked && lockLabel ? ` · ${lockLabel}` : ""}
+      {lockLabel ? ` · ${lockLabel}` : ""}
     </button>
   );
 }
