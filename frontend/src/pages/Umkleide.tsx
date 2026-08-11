@@ -236,8 +236,8 @@ export default function Umkleide() {
           })}
           <p className="reason" style={{ marginTop: 4 }}>
             <b>🔓 {"{Preis}"}</b> = für Gold freischalten (antippen) · <b>🔒 Lvl N</b> = löst sich beim
-            Erreichen des Levels von selbst (erspielbar, nicht käuflich). Gold verdienst du künftig
-            fürs Fahren. Zurück zum <Link to="/profil">Profil</Link>.
+            Erreichen des Levels von selbst (erspielbar, nicht käuflich). Mehr im{" "}
+            <Link to="/shop">🛒 Shop</Link> · zurück zum <Link to="/profil">Profil</Link>.
           </p>
         </div>
       </div>

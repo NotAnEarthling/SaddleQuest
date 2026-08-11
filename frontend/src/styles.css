@@ -2420,3 +2420,16 @@ th {
   .sq-umkleide { grid-template-columns: 1fr; }
   .sq-umkleide-preview { position: static; }
 }
+
+/* — Shop (Shop.tsx) — */
+.sq-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.sq-shop-item {
+  border: 1px solid var(--color-neutral-300);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--color-bg);
+}
