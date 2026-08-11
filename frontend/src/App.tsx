@@ -59,11 +59,15 @@ export default function App() {
 
               {/* Schon WÄHREND der Aufnahmeprüfung offen (§7): der Spiegel (der
                   Held wächst ja ab Fahrt 1), die Einstellungen (u. a. der E-Bike-
-                  Schalter VOR der ersten Fahrt) UND das Aufzeichnen — die Prüfung
-                  besteht man ja gerade durch Fahren, also darf man auch aufzeichnen. */}
+                  Schalter VOR der ersten Fahrt), das Aufzeichnen UND die eigenen
+                  Fahrten — die Prüfung besteht man ja gerade durch Fahren, also
+                  muss man aufzeichnen können UND sehen, was gezählt hat (z. B. die
+                  Dauer, an der die Aufnahme hängt). */}
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/einstellungen" element={<Einstellungen />} />
               <Route path="/aufzeichnen" element={<Aufzeichnen />} />
+              <Route path="/rides" element={<Rides />} />
+              <Route path="/rides/:id" element={<RideAnalysis />} />
 
               {/* Interne Verwaltung — bewusst NICHT im Menü verlinkt und nicht
                   unter /admin. Angemeldet erreichbar, ohne Onboarding-Zwang; die
@@ -76,8 +80,6 @@ export default function App() {
                 <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/entdecken" element={<Entdecken />} />
                 <Route path="/abzeichen" element={<Abzeichen />} />
-                <Route path="/rides" element={<Rides />} />
-                <Route path="/rides/:id" element={<RideAnalysis />} />
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/rueckblick" element={<Rueckblick />} />
                 <Route path="/profil" element={<Profil />} />
