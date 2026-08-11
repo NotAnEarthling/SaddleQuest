@@ -36,17 +36,31 @@ function pick(app: Appearance | null, name: string, defId: string | null, defTin
   return { id: defId, tint: defTint };
 }
 
-export default function CharacterFigure({ status, bike }: { status: Status; bike?: Bike | null }) {
+export default function CharacterFigure({
+  status,
+  bike,
+  appearance,
+}: {
+  status: Status;
+  bike?: Bike | null;
+  // Gesteuerter Modus (Umkleide-Live-Vorschau): ist `appearance` gesetzt (auch
+  // null), rendert die Figur genau das und holt NICHTS selbst. Fehlt das Prop
+  // (Dashboard), lädt die Figur ihr Aussehen selbst.
+  appearance?: Appearance | null;
+}) {
   const t = useT();
-  const [app, setApp] = useState<Appearance | null>(null);
+  const [fetched, setFetched] = useState<Appearance | null>(null);
 
   useEffect(() => {
+    if (appearance !== undefined) return; // gesteuert: der Aufrufer liefert es
     let alive = true;
-    api.getAppearance().then((a) => alive && setApp(a)).catch(() => {});
+    api.getAppearance().then((a) => alive && setFetched(a)).catch(() => {});
     return () => {
       alive = false;
     };
-  }, []);
+  }, [appearance]);
+
+  const app = appearance !== undefined ? appearance : fetched;
 
   const eingestuft = status.form_stufe !== null;
   const stufenfarbe = eingestuft

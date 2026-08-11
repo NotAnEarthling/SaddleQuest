@@ -1,0 +1,243 @@
+// Umkleide (/umkleide) — der Charakter-Editor (§ docs/charakter.md, Schritt 3).
+//
+// Man wählt je Slot aus den BESESSENEN Teilen (Farbe / An-Aus), mit Live-Vorschau
+// derselben CharacterFigure, und speichert übers /me/appearance. Gesperrte Teile
+// (kaufbar/erspielbar) erscheinen mit Schloss — das Freischalten/Kaufen kommt in
+// Schritt 4. Bewusst vorerst deutsch (Werkzeug-Charakter); i18n folgt mit dem
+// Design-Feinschliff.
+
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import * as api from "../api";
+import CharacterFigure from "../components/CharacterFigure";
+import MirrorRing from "../components/MirrorRing";
+import { useCurrentUser } from "../hooks/useAuth";
+import { useDash } from "../hooks/useDash";
+import type { Appearance, CosmeticItem, Cosmetics, SlotValue } from "../types";
+
+interface SlotConf {
+  key: string;
+  label: string;
+  nullable?: boolean; // darf „Aus" sein (item_id null)
+  tint?: boolean; // hat eine Farbe
+  colorOnly?: boolean; // nur Farbe, keine Teil-Auswahl (genau ein Teil)
+}
+
+const SLOTS: SlotConf[] = [
+  { key: "figure_base", label: "Figur" },
+  { key: "skin", label: "Hautton", tint: true, colorOnly: true },
+  { key: "hair", label: "Haare", tint: true },
+  { key: "eyes", label: "Augenfarbe", tint: true, colorOnly: true },
+  { key: "beard", label: "Bart", nullable: true },
+  { key: "helmet", label: "Helm", nullable: true, tint: true },
+  { key: "glasses", label: "Brille", nullable: true },
+  { key: "jersey", label: "Trikot", tint: true },
+];
+
+const DEFAULT_ITEM: Record<string, string> = {
+  figure_base: "male",
+  skin: "skin_default",
+  hair: "hair_short",
+  eyes: "eyes_default",
+  helmet: "helmet_aero",
+  glasses: "glasses_sport",
+  jersey: "jersey_plain",
+};
+const DEFAULT_TINT: Record<string, string> = {
+  skin: "#e8b88f",
+  hair: "#6b4f34",
+  eyes: "#3a2f27",
+  helmet: "#efefef",
+  jersey: "#f0f0f0",
+};
+
+export default function Umkleide() {
+  const user = useCurrentUser();
+  const { status } = useDash();
+  const [cosmetics, setCosmetics] = useState<Cosmetics | null>(null);
+  const [slots, setSlots] = useState<Record<string, SlotValue>>({});
+  const [resolvedBase, setResolvedBase] = useState("male");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    Promise.all([api.getCosmetics(), api.getAppearance()])
+      .then(([cos, app]) => {
+        setCosmetics(cos);
+        setResolvedBase(app.resolved_figure_base);
+        // Slots explizit vorbelegen: gesetzte Wahl, sonst der Standard-Look.
+        const next: Record<string, SlotValue> = {};
+        for (const s of SLOTS) {
+          const cur = app.slots?.[s.key];
+          if (cur !== undefined) {
+            next[s.key] = { item_id: cur.item_id ?? null, tint: cur.tint ?? null };
+          } else if (s.key === "figure_base") {
+            next[s.key] = { item_id: app.resolved_figure_base, tint: null };
+          } else if (s.nullable && s.key === "beard") {
+            next[s.key] = { item_id: null, tint: null }; // Bart standardmäßig aus
+          } else {
+            next[s.key] = { item_id: DEFAULT_ITEM[s.key] ?? null, tint: DEFAULT_TINT[s.key] ?? null };
+          }
+        }
+        setSlots(next);
+      })
+      .catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }));
+  }, []);
+
+  const bySlot = useMemo(() => {
+    const m: Record<string, CosmeticItem[]> = {};
+    for (const it of cosmetics?.items ?? []) (m[it.slot] ??= []).push(it);
+    return m;
+  }, [cosmetics]);
+
+  if (!status || !cosmetics) return <p>Lade…</p>;
+
+  const activeBikes = (user.bikes ?? []).filter((b) => !b.archived);
+  const activeBike = activeBikes.find((b) => b.is_default) ?? activeBikes[0] ?? null;
+  const base = slots.figure_base?.item_id ?? resolvedBase;
+  const preview: Appearance = { slots, resolved_figure_base: base };
+  const levelProzent =
+    status.xp_for_next_level > 0 ? (status.xp_into_level / status.xp_for_next_level) * 100 : 0;
+
+  function setItem(slot: string, itemId: string | null) {
+    setMsg(null);
+    setSlots((s) => ({ ...s, [slot]: { item_id: itemId, tint: s[slot]?.tint ?? DEFAULT_TINT[slot] ?? null } }));
+  }
+  function setTint(slot: string, tint: string) {
+    setMsg(null);
+    setSlots((s) => ({ ...s, [slot]: { item_id: s[slot]?.item_id ?? DEFAULT_ITEM[slot] ?? null, tint } }));
+  }
+
+  async function save() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const saved = await api.setAppearance(slots);
+      setResolvedBase(saved.resolved_figure_base);
+      setMsg({ ok: true, text: "Gespeichert." });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div>
+        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>👕 Umkleide</div>
+        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
+          Gestalte deinen Charakter. Gold: <b>🪙 {cosmetics.gold}</b> · Level {cosmetics.level}
+        </div>
+      </div>
+
+      <div className="sq-umkleide">
+        {/* Live-Vorschau im Level-Ring */}
+        <div className="sq-umkleide-preview">
+          <MirrorRing percent={levelProzent} level={status.level}>
+            <CharacterFigure status={status} bike={activeBike} appearance={preview} />
+          </MirrorRing>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ marginTop: 16 }}
+            disabled={busy}
+            onClick={() => void save()}
+          >
+            {busy ? "Speichere…" : "Speichern"}
+          </button>
+          {msg && (
+            <p className={msg.ok ? "sq-ok" : "error"} style={{ marginTop: 8 }}>
+              {msg.text}
+            </p>
+          )}
+        </div>
+
+        {/* Slot-Auswahl */}
+        <div className="sq-umkleide-controls">
+          {SLOTS.map((conf) => {
+            const current = slots[conf.key];
+            const items = bySlot[conf.key] ?? [];
+            const tintDisabled = conf.tint && !conf.colorOnly && current?.item_id === null;
+            return (
+              <section key={conf.key} className="card sq-settings" style={{ gap: 10 }}>
+                <h3 style={{ margin: 0 }}>{conf.label}</h3>
+                {!conf.colorOnly && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {conf.nullable && (
+                      <OptionChip
+                        label="Aus"
+                        active={current?.item_id === null}
+                        onClick={() => setItem(conf.key, null)}
+                      />
+                    )}
+                    {items.map((it) => (
+                      <OptionChip
+                        key={it.id}
+                        label={it.name}
+                        active={current?.item_id === it.id}
+                        locked={!it.owned}
+                        lockLabel={
+                          it.locked_reason === "gold"
+                            ? `🔒 ${it.price}`
+                            : it.locked_reason === "level"
+                              ? `🔒 Lvl ${it.unlock_level}`
+                              : undefined
+                        }
+                        onClick={() => it.owned && setItem(conf.key, it.id)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {conf.tint && (
+                  <label style={{ display: "flex", alignItems: "center", gap: 10, opacity: tintDisabled ? 0.4 : 1 }}>
+                    <span style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>Farbe</span>
+                    <input
+                      type="color"
+                      value={current?.tint ?? DEFAULT_TINT[conf.key] ?? "#888888"}
+                      disabled={tintDisabled}
+                      onChange={(e) => setTint(conf.key, e.target.value)}
+                      style={{ width: 44, height: 30, border: "none", background: "none", cursor: "pointer" }}
+                    />
+                  </label>
+                )}
+              </section>
+            );
+          })}
+          <p className="reason" style={{ marginTop: 4 }}>
+            Gesperrte Teile (🔒) schaltest du bald im Shop frei — Gold verdienst du fürs Fahren.
+            Zurück zum <Link to="/profil">Profil</Link>.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function OptionChip({
+  label,
+  active,
+  locked,
+  lockLabel,
+  onClick,
+}: {
+  label: string;
+  active?: boolean;
+  locked?: boolean;
+  lockLabel?: string;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`sq-nav-pill${active ? " active" : ""}`}
+      disabled={locked}
+      onClick={onClick}
+      style={{ cursor: locked ? "not-allowed" : "pointer", opacity: locked ? 0.55 : 1 }}
+      title={locked ? "Noch nicht freigeschaltet" : undefined}
+    >
+      {label}
+      {locked && lockLabel ? ` · ${lockLabel}` : ""}
+    </button>
+  );
+}
