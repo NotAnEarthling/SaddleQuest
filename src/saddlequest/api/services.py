@@ -760,6 +760,12 @@ def onboarding_done(user: UserRow, rides: Sequence[RideRow]) -> bool:
     return ftp_for_classification(rides) is not None
 
 
+def user_level(user: UserRow) -> int:
+    """Aktuelles Charakter-Level (§5) — Grundlage für erspielbare Kosmetik (earned)."""
+    rides = list(user.rides)
+    return character_progress(_daily_load(rides), user.campaign_bonus_xp or 0.0).level
+
+
 def user_ftp_w(rides: Sequence[RideRow]) -> float | None:
     """FTP aus den gespeicherten Bestwerten aller Fahrten (§7); None ohne Datenbasis."""
     best_5 = max((r.best_5min_w for r in rides if r.best_5min_w is not None), default=None)

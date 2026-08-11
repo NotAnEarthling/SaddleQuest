@@ -62,6 +62,27 @@ export interface Appearance {
   resolved_figure_base: string;
 }
 
+// Ein Kosmetik-Teil aus dem Katalog, mit Besitz-Status (§ cosmetics.py).
+export interface CosmeticItem {
+  id: string;
+  slot: string;
+  name: string;
+  rarity: string;
+  source: string; // "free" | "earned" | "gold"
+  price: number;
+  unlock_level: number;
+  owned: boolean;
+  // null wenn owned; sonst "gold" (kaufbar) oder "level" (erspielbar).
+  locked_reason: string | null;
+}
+
+// Der Katalog aus Nutzersicht: Kontostand, Level, alle Teile mit Status.
+export interface Cosmetics {
+  gold: number;
+  level: number;
+  items: CosmeticItem[];
+}
+
 // Ein Nutzer in der internen Verwaltung (/door, AdminUserOut). Bewusst sparsam:
 // keine Geheimnisse, nur was zum Zuordnen und Zurücksetzen nötig ist.
 export interface AdminUser {
