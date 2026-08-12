@@ -54,6 +54,10 @@ CATALOG: tuple[CosmeticItem, ...] = (
     CosmeticItem("brows_default", "brows", "Augenbrauen", "common", "free"),
     # Augen (Form frei; Farbe via tint)
     CosmeticItem("eyes_default", "eyes", "Augen", "common", "free"),
+    # Gesichtsformen (Platzhalter-Defaults; Varianten kommen mit der Grafik)
+    CosmeticItem("nose_default", "nose", "Nase", "common", "free"),
+    CosmeticItem("mouth_default", "mouth", "Mund", "common", "free"),
+    CosmeticItem("ears_default", "ears", "Ohren", "common", "free"),
     # Bart (darf „keiner" sein)
     CosmeticItem("beard_stubble", "beard", "Drei-Tage-Bart", "common", "free"),
     CosmeticItem("beard_full", "beard", "Vollbart", "rare", "earned", unlock_level=3),
@@ -67,11 +71,21 @@ CATALOG: tuple[CosmeticItem, ...] = (
     CosmeticItem("glasses_sport", "glasses", "Sportbrille", "common", "free"),
     CosmeticItem("glasses_shield", "glasses", "Shield-Brille", "common", "free"),
     CosmeticItem("glasses_mirror", "glasses", "Verspiegelt", "rare", "gold", price=150),
-    # Trikot (Farbe via tint)
-    CosmeticItem("jersey_plain", "jersey", "Schlicht", "common", "free"),
-    CosmeticItem("jersey_stripes", "jersey", "Streifen", "common", "free"),
-    CosmeticItem("jersey_champion", "jersey", "Champion", "epic", "earned", unlock_level=5),
-    CosmeticItem("jersey_neon", "jersey", "Neon", "rare", "gold", price=250),
+    # Oberteil (Typ + Farbe via tint)
+    CosmeticItem("top_jersey", "top", "Radtrikot", "common", "free"),
+    CosmeticItem("top_shirt", "top", "Sportshirt", "common", "free"),
+    CosmeticItem("top_tshirt", "top", "T-Shirt", "common", "free"),
+    CosmeticItem("top_champion", "top", "Champion", "epic", "earned", unlock_level=5),
+    CosmeticItem("top_neon", "top", "Neon", "rare", "gold", price=250),
+    # Unterteil (Typ + Farbe via tint)
+    CosmeticItem("bottom_bibs", "bottom", "Radhose", "common", "free"),
+    CosmeticItem("bottom_shorts", "bottom", "Kurze Hose", "common", "free"),
+    CosmeticItem("bottom_pants", "bottom", "Lange Hose", "common", "free"),
+    CosmeticItem("bottom_sport", "bottom", "Sporthose", "common", "free"),
+    # Schuhe (Typ + Farbe via tint)
+    CosmeticItem("shoes_sneaker", "shoes", "Sneaker", "common", "free"),
+    CosmeticItem("shoes_cycling", "shoes", "Klickschuhe", "common", "free"),
+    CosmeticItem("shoes_boa", "shoes", "BOA-Schuhe", "rare", "gold", price=150),
 )
 
 #: Schneller Zugriff: (slot, id) -> Item und id -> Item.

@@ -81,7 +81,9 @@ export default function CharacterFigure({
   const beard = pick(app, "beard", null, DEFAULT_HAIR);
   const helmet = pick(app, "helmet", "helmet_aero", DEFAULT_HELMET);
   const glasses = pick(app, "glasses", "glasses_sport", "#23272e");
-  const jersey = pick(app, "jersey", "jersey_plain", DEFAULT_JERSEY);
+  const top = pick(app, "top", "top_jersey", DEFAULT_JERSEY);
+  const bottom = pick(app, "bottom", "bottom_bibs", "#2b2b2b");
+  const shoes = pick(app, "shoes", "shoes_cycling", "#1c1c1e");
 
   const tire = WHEEL_TIRE[bike?.bike_type ?? "road"] ?? WHEEL_TIRE.road;
   const isEbike = bike?.is_ebike ?? false;
@@ -126,38 +128,28 @@ export default function CharacterFigure({
       <path d="M100 12 L101.6 16.5 L106 16.5 L102.3 19 L103.7 23.5 L100 21 L96.3 23.5 L97.7 19 L94 16.5 L98.4 16.5 Z" fill="#ffffffcc" />
 
       {/* — FAHRER hinter dem Rad: Bib + Beine + Schuhe — */}
-      <path d="M92 116 L108 116 L106 138 L94 138 Z" fill="#1f1f22" />
+      <path d="M92 116 L108 116 L106 138 L94 138 Z" fill={bottom.tint} />
       <path d="M96 138 L94 174" stroke={skin} strokeWidth="8" strokeLinecap="round" />
       <path d="M104 138 L106 174" stroke={skin} strokeWidth="8" strokeLinecap="round" />
-      <ellipse cx="94" cy="176" rx="9" ry="4.5" fill="#1c1c1e" />
-      <ellipse cx="106" cy="176" rx="9" ry="4.5" fill="#141416" />
+      <ellipse cx="94" cy="176" rx="9" ry="4.5" fill={shoes.tint} />
+      <ellipse cx="106" cy="176" rx="9" ry="4.5" fill={shoes.tint} />
 
       {/* — FAHRER Oberkörper (Trikot) — */}
       <rect x="96" y="55" width="8" height="9" fill={skin} />
       {female ? (
         <path
           d={`M${100 - shoulder} 74 Q${102 - shoulder} 63 100 63 Q${98 + shoulder} 63 ${100 + shoulder} 74 Q${97 + shoulder} 96 ${95 + shoulder} 118 L${105 - shoulder} 118 Q${103 - shoulder} 96 ${100 - shoulder} 74 Z`}
-          fill={jersey.tint}
+          fill={top.tint}
           stroke="#0000001a"
           strokeWidth="0.8"
         />
       ) : (
         <path
           d={`M${100 - shoulder} 74 Q${102 - shoulder} 62 100 62 Q${98 + shoulder} 62 ${100 + shoulder} 74 L${95 + shoulder} 118 L${105 - shoulder} 118 Z`}
-          fill={jersey.tint}
+          fill={top.tint}
           stroke="#0000001a"
           strokeWidth="0.8"
         />
-      )}
-      {/* Trikot-Muster: Streifen / Neon-Kante / Champion-Stern (Platzhalter) */}
-      {jersey.id === "jersey_stripes" && (
-        <path d="M100 64 L100 118" stroke="#00000022" strokeWidth="3" />
-      )}
-      {jersey.id === "jersey_neon" && (
-        <path d="M92 66 L92 116" stroke="#eaff00" strokeWidth="2.5" opacity="0.8" />
-      )}
-      {jersey.id === "jersey_champion" && (
-        <text x="100" y="94" textAnchor="middle" fontSize="12" fill="#d4af37">★</text>
       )}
 
       {/* — Kopf + Gesicht — */}

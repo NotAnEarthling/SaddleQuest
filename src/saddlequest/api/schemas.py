@@ -811,7 +811,10 @@ class TempPasswordOut(BaseModel):
 #: Erlaubte Aussehen-Slots. Bewusst geschlossen: unbekannte Slots werden
 #: abgelehnt, damit der gespeicherte Blob nicht wuchert.
 APPEARANCE_SLOTS = frozenset(
-    {"figure_base", "skin", "hair", "brows", "eyes", "beard", "helmet", "glasses", "jersey"}
+    {
+        "figure_base", "skin", "hair", "brows", "eyes", "nose", "mouth", "ears",
+        "beard", "helmet", "glasses", "top", "bottom", "shoes",
+    }
 )
 #: Gültige Werte des figure_base-Slots (Basis-Silhouette).
 FIGURE_BASES = frozenset({"male", "female"})

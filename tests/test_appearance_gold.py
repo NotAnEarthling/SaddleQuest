@@ -109,7 +109,7 @@ def test_appearance_lehnt_unbekannten_slot_ab(app):
 
 def test_appearance_lehnt_ungueltige_werte_ab(app):
     client, _ = _register(app, "u@e.com", "usr")
-    assert client.put("/me/appearance", json={"slots": {"jersey": {"tint": "rot"}}}).status_code == 422
+    assert client.put("/me/appearance", json={"slots": {"top": {"tint": "rot"}}}).status_code == 422
     assert client.put("/me/appearance", json={"slots": {"figure_base": {"item_id": "alien"}}}).status_code == 422
     assert client.put("/me/appearance", json={"slots": {"hair": {"item_id": "Bad Id!"}}}).status_code == 422
 
@@ -148,7 +148,7 @@ def test_kauf_mit_gold(app, monkeypatch):
     # Nochmal kaufen → schon besessen.
     assert user.post("/me/cosmetics/glasses_mirror/buy").status_code == 409
     # Erspielbares Teil ist NICHT käuflich.
-    assert user.post("/me/cosmetics/jersey_champion/buy").status_code == 400
+    assert user.post("/me/cosmetics/top_champion/buy").status_code == 400
     # Unbekanntes Teil.
     assert user.post("/me/cosmetics/gibtsnicht/buy").status_code == 404
 
@@ -172,7 +172,7 @@ def test_appearance_prueft_besitz_und_nullbarkeit(app, monkeypatch):
     ).status_code == 422
     # „keiner" für nullbaren Slot (Helm) ok, für nicht-nullbaren (Trikot) nicht.
     assert user.put("/me/appearance", json={"slots": {"helmet": {"item_id": None}}}).status_code == 200
-    assert user.put("/me/appearance", json={"slots": {"jersey": {"item_id": None}}}).status_code == 422
+    assert user.put("/me/appearance", json={"slots": {"top": {"item_id": None}}}).status_code == 422
 
     # Nach dem Kauf lässt sich das Gold-Teil anlegen.
     admin.post(f"/door/users/{ub['id']}/gold", json={"amount": 200})
