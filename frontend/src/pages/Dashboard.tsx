@@ -93,17 +93,6 @@ export default function Dashboard() {
           <MirrorRing percent={levelProzent} level={status.level}>
             <CharacterFigure status={status} bike={activeBike} />
           </MirrorRing>
-          <div
-            style={{
-              textAlign: "center",
-              color: "var(--color-accent-800)",
-              fontSize: 14,
-              lineHeight: 1.4,
-              maxWidth: 250,
-            }}
-          >
-            {t("dashboard.figureCaption")}
-          </div>
           {/* Der Stall (§13): direkt unter dem Charakter — das gewählte Rad nimmt
               die Figur oben in die Hand. */}
           <StallPanel />
