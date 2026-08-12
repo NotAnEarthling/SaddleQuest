@@ -11,17 +11,17 @@ import * as api from "../api";
 import type { CosmeticItem, Cosmetics } from "../types";
 
 const SLOT_LABEL: Record<string, string> = {
-  figure_base: "Figur",
-  skin: "Hautton",
-  hair: "Haare",
-  brows: "Augenbrauen",
-  eyes: "Augen",
-  beard: "Bart",
   helmet: "Helm",
   glasses: "Brille",
-  jersey: "Trikot",
+  top: "Oberteil",
+  bottom: "Unterteil",
+  shoes: "Schuhe",
+  beard: "Bart",
+  hair: "Haare",
 };
-const SLOT_ORDER = ["helmet", "glasses", "jersey", "beard", "hair", "eyes", "skin", "brows", "figure_base"];
+// Nur Slots mit etwas zum Freischalten (Gold/erspielbar) — freie Basis-Slots
+// (Haut, Augen, Nase …) gehören in die Umkleide, nicht in den Shop.
+const SLOT_ORDER = ["helmet", "glasses", "top", "bottom", "shoes", "beard", "hair"];
 
 const RARITY_COLOR: Record<string, string> = {
   common: "var(--color-neutral-500)",

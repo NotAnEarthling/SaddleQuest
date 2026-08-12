@@ -31,7 +31,9 @@ const SLOTS: SlotConf[] = [
   { key: "beard", label: "Bart", nullable: true },
   { key: "helmet", label: "Helm", nullable: true, tint: true },
   { key: "glasses", label: "Brille", nullable: true },
-  { key: "jersey", label: "Trikot", tint: true },
+  { key: "top", label: "Oberteil", tint: true },
+  { key: "bottom", label: "Unterteil", tint: true },
+  { key: "shoes", label: "Schuhe", tint: true },
 ];
 
 const DEFAULT_ITEM: Record<string, string> = {
@@ -41,14 +43,18 @@ const DEFAULT_ITEM: Record<string, string> = {
   eyes: "eyes_default",
   helmet: "helmet_aero",
   glasses: "glasses_sport",
-  jersey: "jersey_plain",
+  top: "top_jersey",
+  bottom: "bottom_bibs",
+  shoes: "shoes_cycling",
 };
 const DEFAULT_TINT: Record<string, string> = {
   skin: "#e8b88f",
   hair: "#6b4f34",
   eyes: "#3a2f27",
   helmet: "#efefef",
-  jersey: "#f0f0f0",
+  top: "#f0f0f0",
+  bottom: "#2b2b2b",
+  shoes: "#1c1c1e",
 };
 
 export default function Umkleide() {

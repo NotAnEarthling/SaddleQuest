@@ -46,9 +46,10 @@ Reihenfolge (z-Index) und Schattierung (Verläufe/Glanz). Später kann ein einze
 Teil (oder alles) durch reichere Illustration ersetzt werden — **ohne Datenmodell-
 Änderung**: Slots bleiben, nur die Grafik pro Item wird hübscher.
 
-> **Der finale Look kommt von einem Grafiker/Designer.** Die aktuellen SVGs sind
-> bewusst funktionale Platzhalter. Der modulare Slot-Aufbau ist genau dafür da:
-> Der Designer liefert je Slot ein SVG-Teil, das Datenmodell bleibt unberührt.
+> **Der finale Look kommt von einem Grafiker/Designer (oder Bild-Generator).** Die
+> aktuellen SVGs sind bewusst funktionale Platzhalter. Der modulare Slot-Aufbau ist
+> genau dafür da: je Slot ein **SVG-Teil oder eine (Raster-)Bild-Ebene** — das
+> Datenmodell bleibt unberührt. Details zur Raster-Produktion in §3.
 
 > **Rahmen-Hinweis (Layout):** Die stehende Figur ist hoch **und** breit und passt
 > **nicht** in den runden, beschnittenen Level-Ring (`sq-mirror-ring`, `overflow:
@@ -65,24 +66,68 @@ Pflichtfeld. Später ein **rein kosmetischer** Umschalter, falls jemand die Dars
 abweichend vom physiologischen `sex` will (die Einstufung bleibt an `sex`, die Figur
 darf abweichen — Ausdruck, nie Vorteil).
 
-### V1 (bewusst klein, aber genug für ein Gesicht)
-- **Fahrer:** Hautton, Haare (Stil + Farbe), **Augen (Form + Farbe)**, **Bart** (inkl.
-  „keiner"), Augenbrauen, Helm, Brille, Trikot (Design + Farbe)
-- **Helm & Brille haben den Wert „keiner"** (ausgeblendet) — nur so sieht man Haare,
-  Augen und Bart überhaupt. Das ist ein normaler Slot-Zustand, kein Sonderfall.
-- **Rad:** Lackierung (Typ/Form folgt dem aktiven Stall-Rad, ist kein Slot)
+### Slot-Katalog (kanonisch)
+Jeder Slot ist eine unabhängige Ebene mit optionaler Farbe (`tint`). „im Code" =
+Slot existiert (Katalog + Editor + Figur), „scaffold" = Slot + Default vorhanden,
+Varianten kommen mit der Designer-Grafik.
 
-### Zukunft (nicht V1 — Katalog wächst, Schema nicht)
-Nur damit V1 nichts verbaut. Alles rein kosmetisch, nie Vorteil.
-- **Fahrer:** Handschuhe, Hose/Bib, Socken, Schuhe/Überschuhe, Frisuren-Vielfalt,
-  Sommersprossen/Make-up, Statur (kosmetisch, **nicht** an Fitness gekoppelt),
-  Regen-/Winter-Sets (evtl. an echtes Wetter gekoppelt), Arm-/Beinlinge.
-- **Rad:** mehrere Lack-Zonen (Rahmen/Gabel/Laufräder), Decals, Sattel-/Reifenfarbe,
-  Flaschen, Lampen, Bikepacking-Taschen. (Rad-**Typ/Form** kommt weiter aus dem Stall.)
-- **Neben der Figur:** Titel, Rahmen, Abzeichen (eigene Ausdrucks-Slots, §11).
-- **Kollektionen:** zusammengehörige Fahrer+Rad-Sets; Set-Boni **rein kosmetisch**
-  (z. B. ein Titel), nie Gameplay.
-- **Pose-/Animations-Varianten** später (Winken, Siegerpose) — modular über SVG.
+| Slot | Inhalt | Farbe | „keiner" | Status |
+|---|---|---|---|---|
+| `figure_base` | Basiskörper (m/w; später neutral-athletisch) | — | — | im Code |
+| `skin` | Hautton | ✅ | — | im Code |
+| `hair` | Frisur | ✅ | — | im Code |
+| `brows` | Augenbrauen (Form) | ✅ eigene | — | im Code |
+| `eyes` | Augen (Farbe; Form später) | ✅ | — | im Code |
+| `nose` / `mouth` / `ears` | Gesichtsformen | — | — | scaffold |
+| `beard` | Bart | ✅ | ✅ | im Code |
+| `helmet` | Helm (Modelle) | ✅ | ✅ | im Code |
+| `glasses` | Brille (Modelle) | — | ✅ | im Code |
+| `top` | Oberteil: Trikot/Shirt/T-Shirt | ✅ | — | im Code (scaffold) |
+| `bottom` | Unterteil: Bib/kurz/lang/Sporthose | ✅ | — | im Code (scaffold) |
+| `shoes` | Schuhe: Sneaker/Klick/BOA | ✅ | — | im Code (scaffold) |
+| — Rad — | folgt dem aktiven **Stall-Rad** (kein Slot) | (Lack später) | — | Stall §13 |
+
+**Farbpalette gemeinsam, Auswahl unabhängig:** Haar-, Brauen-, Bartfarbe teilen sich
+eine Palette, sind aber je Slot frei wählbar (eigener `tint`). Master-Kleidung:
+**neutrales Grau** → `tint` legt die Farbe drauf.
+
+### Kunst-Richtung (Design-Brief)
+- **Figur:** erwachsen (~28–34), athletisch, nicht übertrainiert, realistische Anatomie,
+  leicht idealisierte Proportionen (etwas längere Beine, etwas breitere Schultern,
+  neutrale Hüfte). Gesicht oval, dezenter Kiefer/Wangenknochen, weiche Nase, sehr
+  leichtes Lächeln über die Mundwinkel. Mehrere Hauttöne.
+- **Pose:** frontal, Blick direkt zur Kamera, Kopf exakt gerade, selbstbewusst, leicht
+  breitbeiniger Stand, Knie locker; **Rad vollständig vor dem Charakter**, eine Hand am
+  Lenker, eine am Sattel. **Seite spiegelbar** (späterer kosmetischer Toggle).
+- **Kamera:** Augenhöhe, Mittelachse, neutraler Brennweiten-Look, **Ganzkörper inkl.
+  Schuhe**, Luft um die Figur.
+- **Licht:** Hauptlicht weich von oben-links, modellierend; weiche Schatten, dezentes
+  Rim Light, dezenter Bodenschatten.
+- **Stil:** 2D-Illustration mit hochwertigem 3D-Render-Look; realistische Materialien,
+  leicht geglättete Haut, vereinfachte realistische Haare/Stoffe; **Rad etwas
+  realistischer als der Charakter**; clean, hochwertig, sportlich, zeitlos.
+
+### Produktion mit einem Bild-Generator (z. B. ChatGPT) — der Knackpunkt
+Ein Bildgenerator liefert **ganze Kompositionen, keine getrennten Ebenen**. Für das
+modulare Mischen (jeder Helm × jedes Oberteil × jede Frisur …) braucht es **je Slot
+eine EINZELNE, transparente Ebene auf gemeinsamem Raster** — gleiche Kamera, Pose,
+Größe und **Ankerpunkte** (Kopf-Mitte, Griffpunkte Lenker/Sattel). Sonst passen die
+Teile nicht übereinander.
+- **Einfärbbare Slots als neutral-graue Master** exportieren (Haut, Haare, Oberteil,
+  Unterteil, Schuhe, Bart, Brauen) — die App legt die Farbe per `tint` drauf.
+- **Datenmodell trägt Raster wie SVG:** Slot-Grafik = SVG-Pfad **oder** Bild-Ebene
+  (PNG/Data-URI). Nichts am Modell ändert sich, nur die Grafik pro Item.
+- **Empfehlung:** feste Canvas-Größe + Anker definieren, dann jeden Slot einzeln
+  generieren/freistellen (transparenter Hintergrund).
+
+### Rad-Typen (Stall §13, kein Kosmetik-Slot)
+Master: **Gravelbike** (neutral dunkel, keine Marken/Logos, realistische Geometrie).
+Später: Rennrad · Gravel · City · E-Bike · MTB · Fixie · Trekking/Touren. Neue Typen =
+neue `BikeType` im Stall, kein Aussehen-Slot.
+
+### Weiter offen (Katalog wächst, Schema nicht)
+Handschuhe, Socken/Überschuhe, Sommersprossen/Make-up, Regen-/Winter-Sets, Titel/Rahmen/
+Abzeichen (§11), Kollektionen mit **rein kosmetischen** Set-Boni, Pose-/Animations-Varianten.
 
 ## 4. Datenmodell (klein bauen, offen halten)
 
