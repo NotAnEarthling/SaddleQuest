@@ -42,8 +42,9 @@ export default function CharacterPreview({
   const faceRx = 52 + face * 1.1; // BF wirkt auf die Breite
   const faceRy = 66;
   const jawW = 26 + chin * 4; // Kinn/Kiefer
-  const bald = hairId === 16;
-  const longHair = [8, 11, 12, 13, 15].includes(hairId); // fällt an den Seiten runter
+  // Lange Frisuren fallen an den Seiten (HS08 Open Layered Wave, HS11–14, Ties/Bun
+  // gebunden). Ein „Glatze" gibt es im frozen Set NICHT.
+  const longHair = [8, 11, 12, 13, 14].includes(hairId);
   const hairTop = 30 - (hairId % 4) * 2; // kleine Formvariation oben
   const eyeRy = 3 + eyeShape * 0.7;
   const browY = 74 - browShape * 0.8;
@@ -59,7 +60,7 @@ export default function CharacterPreview({
       {/* Hals */}
       <rect x="86" y="150" width="28" height="34" rx="10" fill={skin} />
       {/* langes Haar hinter dem Kopf */}
-      {longHair && !bald && (
+      {longHair && (
         <ellipse cx="100" cy="108" rx={faceRx + 12} ry={faceRy + 14} fill={hair} />
       )}
       {/* Kiefer/Kinn */}
@@ -101,15 +102,13 @@ export default function CharacterPreview({
       />
       {/* Mund */}
       <ellipse cx="100" cy="128" rx={mouthW} ry={mouthH} fill="#b5533f" />
-      {/* Haare oben (Kappe) — außer Glatze */}
-      {!bald && (
-        <path
-          d={`M ${100 - faceRx - 2} 96
-              Q 100 ${40 - hairTop} ${100 + faceRx + 2} 96
-              Q 100 ${70 - hairTop} ${100 - faceRx - 2} 96 Z`}
-          fill={hair}
-        />
-      )}
+      {/* Haare oben (Kappe) */}
+      <path
+        d={`M ${100 - faceRx - 2} 96
+            Q 100 ${40 - hairTop} ${100 + faceRx + 2} 96
+            Q 100 ${70 - hairTop} ${100 - faceRx - 2} 96 Z`}
+        fill={hair}
+      />
     </svg>
   );
 }

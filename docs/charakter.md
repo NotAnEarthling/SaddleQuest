@@ -158,6 +158,20 @@ umbenannt, keine Varianten/Zusatz-Systeme dazu. Farben sind **feste Paletten**
 **Abgeleitet (keine eigenen Regler):** Augenbrauen- **und** Bartfarbe folgen der
 aktiven Haarfarbe (`HC`).
 
+**Namen sind frozen (Designer):** Die per-ID-Namen für Frisur (`HS`), Bart (`FH`),
+Haarfarbe (`HC`) und Augenfarbe (`EC`) sind die vom Designer festgezurrten
+(englischen) Namen — **nicht** übersetzen (sonst Drift). Die Hex-Werte folgen dem
+Namen. Es gibt bewusst **kein „Glatze"** (kürzeste Frisur ist `HS01` Uniform Buzz);
+`HS16` ist ein „High Compact Bun".
+
+**Renderer-Klassifikation (nicht alles ist eine flache PNG-Ebene):** Das Datenmodell
+speichert **jeden** Parameter als diskrete ID (nichts wird „kollabiert") — die
+Realisierung entscheidet der spätere Renderer je Parameter: eigenständige Ebene ·
+Tint (Grau-Master) · sicherer Transform · kontrollierte Deformation · vor-gerenderte
+Geometrie-Variante. Depth-/Verhältnis-Parameter (`LP`, `LR`, `LH`, `MW`, `ET`, `NZ`)
+sind **keine** naiven `scaleX/Y` — sie brauchen kontrollierte Deformation oder
+vor-gerenderte Varianten (Details im Grafik-Auftrag an den Designer).
+
 **Architektur:** Eine autoritative Registry (`character.py`) → API
 (`/me/character`, `/me/character/registry`) → Frontend-Creator (`/charakter`).
 Die Vorschau läuft über einen **austauschbaren `CharacterPreview`-Adapter**
