@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from .. import cosmetics
+from .. import character, cosmetics
 from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
@@ -44,6 +44,9 @@ from .schemas import (
     BuyResultOut,
     CalendarIn,
     CalendarOut,
+    CharacterCategoryOut,
+    CharacterIn,
+    CharacterStateOut,
     CampaignsOverviewOut,
     CampaignStartIn,
     CosmeticItemOut,
@@ -1120,6 +1123,57 @@ def buy_cosmetic(
     session.commit()
     session.refresh(user)
     return BuyResultOut(gold=user.gold or 0, unlocked=list(user.unlocked_cosmetics or []))
+
+
+# --- Charakter-Identität (§ character.py) -------------------------------------
+# Die KOSTENLOSE Identitäts-Schicht (Creator 2D v1.0): frozen-IDs, feste Paletten.
+# Validierung gegen die eine autoritative Registry in `character.py` — die UI wird
+# aus `registry_payload()` erzeugt, IDs werden nirgends doppelt gepflegt.
+
+
+def _character_state(user: User) -> CharacterStateOut:
+    """Den gespeicherten Identitäts-Stand robust laden (Müll/NULL → Default) und
+    mit abgeleiteten Farben + Default für „Reset" ausliefern."""
+    cfg = character.sanitize(user.character)
+    return CharacterStateOut(
+        config=character.serialize(cfg),
+        derived={
+            "eyebrow_color": character.derive_eyebrow_color(cfg),
+            "facial_hair_color": character.derive_facial_hair_color(cfg),
+        },
+        default=character.serialize(character.default_config()),
+    )
+
+
+@router.get("/me/character/registry", response_model=list[CharacterCategoryOut])
+def character_registry(user: User = Depends(get_current_user)) -> list[CharacterCategoryOut]:
+    """Die autoritative Registry (Kategorien → Parameter → Optionen). Statisch —
+    das Frontend erzeugt daraus die Auswahl-UI."""
+    return character.registry_payload()
+
+
+@router.get("/me/character", response_model=CharacterStateOut)
+def get_character(user: User = Depends(get_current_user)) -> CharacterStateOut:
+    """Die gespeicherte Identität (oder die neutrale Referenz, falls nie gesetzt)."""
+    return _character_state(user)
+
+
+@router.put("/me/character", response_model=CharacterStateOut)
+def set_character(
+    payload: CharacterIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> CharacterStateOut:
+    """Ersetzt die Identität. Jeder Parameter muss eine bekannte frozen-ID tragen
+    (Prüfung gegen die Registry); Ungültiges kommt nie in den Zustand (§3)."""
+    try:
+        cfg = character.deserialize(payload.config, strict=True)
+    except ValueError as exc:
+        raise _api_error(422, "invalid_character", str(exc))
+    user.character = character.serialize(cfg)
+    session.commit()
+    session.refresh(user)
+    return _character_state(user)
 
 
 # --- Interne Verwaltung (`/door`) ---------------------------------------------

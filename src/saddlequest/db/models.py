@@ -96,6 +96,13 @@ class User(Base):
     #: (level-basierte) Teile stehen NICHT hier — die leitet der Server aus dem
     #: Katalog bzw. dem Level ab. Nur die käuflichen Freischaltungen sind Zustand.
     unlocked_cosmetics: Mapped[list | None] = mapped_column(JSON, nullable=True, default=list)
+    #: Charakter-Identität (§ character.py, Creator 2D v1.0): die KOSTENLOSE
+    #: Identitäts-Schicht (Gesicht/Haut/Haare/Augen/Nase/Mund/Kinn/Bart) als
+    #: JSON-Map {parameter: frozen-ID}, getrennt von der Gold-Garderobe
+    #: (`appearance`/`unlocked_cosmetics`). NULL/leer = neutrale Referenz
+    #: (character.default_config()). Nur stabile IDs — dieselbe Config ist später
+    #: unverändert Eingabe für den 3D-Avatar. Reiner Ausdruck (§11), nie Vorteil.
+    character: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
 
     @property
     def is_admin(self) -> bool:
