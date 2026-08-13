@@ -100,35 +100,44 @@ REGISTRY: tuple[Parameter, ...] = (
         default="ST05", is_color=True,
     ),
     # ---- Hair ---------------------------------------------------------------
+    # Namen sind die vom Designer FESTGEZURRTEN (englischen) Namen — nicht übersetzen
+    # (sonst Drift). Es gibt bewusst KEIN „Glatze" — kürzeste ist HS01 Uniform Buzz.
     Parameter(
         "hairstyle", "Hair", "Frisur", 1,
         _opts(
-            ("HS01", "Kurz"), ("HS02", "Buzz-Cut"), ("HS03", "Seitenscheitel"),
-            ("HS04", "Undercut"), ("HS05", "Pompadour"), ("HS06", "Wuschelig"),
-            ("HS07", "Locken"), ("HS08", "Mittellang"), ("HS09", "Zurückgekämmt"),
-            ("HS10", "Man-Bun"), ("HS11", "Pferdeschwanz"), ("HS12", "Bob"),
-            ("HS13", "Lang"), ("HS14", "Dutt"), ("HS15", "Afro"), ("HS16", "Glatze"),
+            ("HS01", "Uniform Buzz"), ("HS02", "Close Coily Crop"),
+            ("HS03", "Tapered Micro Crop"), ("HS04", "Soft Side Sweep"),
+            ("HS05", "Compact Blunt Bob"), ("HS06", "Rounded Curl Crop"),
+            ("HS07", "Structured Fringe Crop"), ("HS08", "Open Layered Wave"),
+            ("HS09", "Modern Mullet"), ("HS10", "Coily Halo"),
+            ("HS11", "Center-Part Collar Cut"), ("HS12", "Long Straight Center Fall"),
+            ("HS13", "Long Side-Part Waves"), ("HS14", "Long Coily Layers"),
+            ("HS15", "Low Tie"), ("HS16", "High Compact Bun"),
         ),
         default="HS08",
     ),
+    # Autoritative Palette (Designer, frozen). Hex folgt dem Namen.
     Parameter(
         "hair_color", "Hair", "Haarfarbe", 2,
         _opts(
-            ("HC01", "Schwarz", "#0d0d0d"), ("HC02", "Dunkelbraun", "#2b2018"),
-            ("HC03", "Braun", "#4a3626"), ("HC04", "Mittelbraun", "#6f4e34"),
-            ("HC05", "Kastanie", "#8c5a2b"), ("HC06", "Hellbraun", "#b5813f"),
-            ("HC07", "Dunkelblond", "#d8b45e"), ("HC08", "Blond", "#ecd08a"),
-            ("HC09", "Rot", "#a8371f"), ("HC10", "Grau", "#b0b0b0"),
+            ("HC01", "Soft Black", "#1a1a1a"), ("HC02", "Dark Brown", "#3a2a1e"),
+            ("HC03", "Medium Brown", "#5c4433"), ("HC04", "Light Brown", "#8a6a49"),
+            ("HC05", "Dark Blonde", "#b28b57"), ("HC06", "Light Blonde", "#e0c07a"),
+            ("HC07", "Auburn", "#8a3b24"), ("HC08", "Copper", "#b5652d"),
+            ("HC09", "Grey", "#9a9a9a"), ("HC10", "White / Silver", "#e8e8e8"),
         ),
         default="HC03", is_color=True,
     ),
+    # Autoritative Namen (Designer, frozen). FH09 = Connected Goatee (verbundener
+    # Schnauzer + zentraler Kinnbart, saubere Wangen/Kiefer).
     Parameter(
         "facial_hair", "Hair", "Bart", 3,
         _opts(
-            ("FH01", "Glatt rasiert"), ("FH02", "Stoppeln"), ("FH03", "Drei-Tage-Bart"),
-            ("FH04", "Schnauzer"), ("FH05", "Kinnbart"), ("FH06", "Ziegenbart"),
-            ("FH07", "Kurzer Vollbart"), ("FH08", "Vollbart"), ("FH09", "Backenbart"),
-            ("FH10", "Schifferkrause"),
+            ("FH01", "Clean Shaven"), ("FH02", "Light Stubble"),
+            ("FH03", "Heavy Stubble / 3-Day Beard"), ("FH04", "Short Beard"),
+            ("FH05", "Full Beard"), ("FH06", "Long Full Beard"),
+            ("FH07", "Mustache"), ("FH08", "Mustache + Chin Beard"),
+            ("FH09", "Connected Goatee"), ("FH10", "Short Boxed Beard"),
         ),
         default="FH01",
     ),
@@ -141,13 +150,14 @@ REGISTRY: tuple[Parameter, ...] = (
         ),
         default="ES01",
     ),
+    # Autoritative Palette (Designer, frozen). Hex folgt dem Namen.
     Parameter(
         "eye_color", "Eyes", "Augenfarbe", 2,
         _opts(
-            ("EC01", "Braun", "#4a3220"), ("EC02", "Haselnuss", "#6b4a2f"),
-            ("EC03", "Grün", "#3f6b57"), ("EC04", "Blau", "#4a7ba6"),
-            ("EC05", "Graublau", "#6d8794"), ("EC06", "Grau", "#8a8a8a"),
-            ("EC07", "Dunkel", "#2b2b2b"), ("EC08", "Bernstein", "#7a5230"),
+            ("EC01", "Dark Brown", "#3a2618"), ("EC02", "Medium Brown", "#5c4028"),
+            ("EC03", "Light Brown", "#7d5a34"), ("EC04", "Hazel", "#8a6b3f"),
+            ("EC05", "Olive Green", "#6b6b3a"), ("EC06", "Green", "#3f6b4a"),
+            ("EC07", "Blue Grey", "#6d8794"), ("EC08", "Blue", "#3f6ea6"),
         ),
         default="EC02", is_color=True,
     ),
