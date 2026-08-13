@@ -9,18 +9,22 @@ Statische Grafik des Character Creators. Wird unter `/character/…` ausgeliefer
 
 | Datei | Status | Zweck |
 |---|---|---|
-| `reference_character_default.png` | **fehlt noch** (kommt vom Designer) | 1024×1024 RGBA — der kanonische Referenz-Render der frozen Default-Config; Ausrichtungs- und Qualitäts-Master für alle späteren Slice-Assets |
-| `reference_character_default.json` | vorhanden | Metadaten: Leinwand, Anker, Version, frozen Config |
+| `reference_character_default.png` | **fehlt noch** (kommt vom Designer) | **Full-Body**-Default-Referenz: vollständiger Character + Rennrad (Bike VOR dem Character), frontal, freigestellt (transparente PNG) |
+| `reference_character_default.json` | vorhanden | Metadaten: Präsentation, Face-Layer-Anker, Version, frozen Config |
 
 Solange die PNG fehlt, zeigt der Creator ohne Fehler den **prozeduralen
 Platzhalter** (`CharacterPreview.tsx`, `onError`-Fallback).
 
-## Leinwand & Anker (kanonisch, 1024×1024)
+## Zwei getrennte Ebenen
 
-- `CANVAS_CENTER` (512, 512) · `HEAD_CENTER` (512, 400) · `EYE_LINE` y=452 · `MOUTH_LINE` y=560
-- frontal, Kopf-und-Schultern, Kopf exakt aufrecht, mittig, Luft oben für hohe
-  Frisuren/Dutt (HS16) und lange Haare. Kein Label, kein Logo, kein Rand.
+**(A) Full-Body-Präsentation** — der sichtbare Referenz-Render (Character + Bike).
+Wird mit `object-fit: contain` **vollständig** gezeigt (Kopf, Körper, beide Füße,
+ganzes Rad, beide Räder, Lenker, Sattel), nie beschnitten, unverzerrt, transparent.
 
-Jedes spätere modulare Slice-Asset richtet sich an **exakt diesen Ankern** aus —
-nie eigene Anker je Asset. Dateibenennung der Slice-Assets: siehe Manifest
-(`<param_key>_<ID>.png`, Grau-Master mit `.grey`).
+**(B) Modulares Identitäts-System** — Face-/Hair-Layer auf fester Leinwand
+1024×1024, Anker `CANVAS_CENTER` (512, 512) · `HEAD_CENTER` (512, 400) ·
+`EYE_LINE` y=452 · `MOUTH_LINE` y=560. **Bewusst erhalten** für die späteren
+modularen Slice-Assets (`<param_key>_<ID>.png`, Grau-Master mit `.grey`) — nie
+eigene Anker je Asset. Getrennt von der Full-Body-Referenz.
+
+Die frozen Character-Config (17 IDs) bleibt für beide unverändert.

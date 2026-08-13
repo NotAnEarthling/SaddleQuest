@@ -79,9 +79,19 @@ export default function CharacterCreator() {
       <div className="sq-umkleide">
         {/* Live-Vorschau + Aktionen */}
         <div className="sq-umkleide-preview">
+          {/* Ganzkörper-Referenz (Character + Bike davor): voll sichtbar, nie
+              beschnitten. Responsives Portrait; object-fit: contain im Preview
+              hält jedes Seitenverhältnis ohne Verzerrung. */}
           <div
             className="card"
-            style={{ width: 220, height: 240, display: "grid", placeItems: "center", padding: 8 }}
+            style={{
+              width: "100%",
+              maxWidth: 340,
+              aspectRatio: "3 / 4",
+              display: "grid",
+              placeItems: "center",
+              padding: 8,
+            }}
           >
             <CharacterPreview config={config} registry={registry} />
           </div>

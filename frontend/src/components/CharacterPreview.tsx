@@ -28,13 +28,22 @@ export default function CharacterPreview({
   // fällt onError auf den prozeduralen Platzhalter unten zurück — kein Crash.
   const [referenceMissing, setReferenceMissing] = useState(false);
   if (isReferenceDefault(config) && !referenceMissing) {
+    // Ganzkörper-Referenz (Character + Bike davor). Vollständig sichtbar, nie
+    // beschnitten: contain erhält das Seitenverhältnis der freigestellten PNG.
+    // KEIN Hintergrund vom Preview-Code — transparente Bereiche bleiben transparent.
     return (
       <img
         src={REFERENCE_ASSET_URL}
-        width="100%"
-        height="100%"
         alt="Referenz-Charakter"
-        style={{ objectFit: "contain" }}
+        style={{
+          width: "100%",
+          height: "100%",
+          maxWidth: "100%",
+          maxHeight: "100%",
+          objectFit: "contain",
+          display: "block",
+          background: "transparent",
+        }}
         onError={() => setReferenceMissing(true)}
       />
     );
