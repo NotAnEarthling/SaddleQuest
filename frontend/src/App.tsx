@@ -22,6 +22,7 @@ import { I18nProvider } from "./i18n";
 import { UnitsProvider } from "./units";
 import Abzeichen from "./pages/Abzeichen";
 import Aufzeichnen from "./pages/Aufzeichnen";
+import CharacterCreator from "./pages/CharacterCreator";
 import Dashboard from "./pages/Dashboard";
 import Door from "./pages/Door";
 import Einstellungen from "./pages/Einstellungen";
@@ -85,6 +86,7 @@ export default function App() {
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/rueckblick" element={<Rueckblick />} />
                 <Route path="/profil" element={<Profil />} />
+                <Route path="/charakter" element={<CharacterCreator />} />
                 <Route path="/umkleide" element={<Umkleide />} />
                 <Route path="/shop" element={<Shop />} />
               </Route>

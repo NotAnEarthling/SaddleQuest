@@ -83,6 +83,46 @@ export interface Cosmetics {
   items: CosmeticItem[];
 }
 
+// --- Charakter-Identität (§ character.py, Creator 2D v1.0) --------------------
+// Die KOSTENLOSE Identitäts-Schicht (Gesicht/Haut/Haare/…), getrennt von der
+// Gold-Garderobe. Nur stabile frozen-IDs {parameter: id} — dieselbe Config ist
+// später unverändert Eingabe für den 3D-Avatar.
+export type CharacterConfig = Record<string, string>;
+
+export interface CharacterState {
+  config: CharacterConfig;
+  // Abgeleitete Werte (KEINE Regler): eyebrow_color, facial_hair_color = Haarfarbe.
+  derived: Record<string, string>;
+  // Die neutrale Referenz-Config — Grundlage für „Zurücksetzen".
+  default: CharacterConfig;
+}
+
+// Eine wählbare Option (mit Hex nur bei Farb-Parametern).
+export interface CharacterOption {
+  id: string;
+  label: string;
+  order: number;
+  hex: string | null;
+}
+
+// Ein Parameter mit seinen Optionen (die UI wird daraus erzeugt, nie doppelt gepflegt).
+export interface CharacterParam {
+  key: string;
+  label: string;
+  order: number;
+  default: string;
+  is_color: boolean;
+  options: CharacterOption[];
+}
+
+// Eine Creator-Kategorie (Character/Hair/Eyes/Nose/Mouth/Chin).
+export interface CharacterCategory {
+  category: string;
+  params: CharacterParam[];
+}
+
+export type CharacterRegistry = CharacterCategory[];
+
 // Ein Nutzer in der internen Verwaltung (/door, AdminUserOut). Bewusst sparsam:
 // keine Geheimnisse, nur was zum Zuordnen und Zurücksetzen nötig ist.
 export interface AdminUser {

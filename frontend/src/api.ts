@@ -10,6 +10,9 @@ import type {
   Bike,
   BikeInput,
   CampaignsOverview,
+  CharacterConfig,
+  CharacterRegistry,
+  CharacterState,
   Cosmetics,
   ForecastDay,
   DiscoveryResult,
@@ -463,5 +466,24 @@ export function getCosmetics(): Promise<Cosmetics> {
 export function buyCosmetic(itemId: string): Promise<{ gold: number; unlocked: string[] }> {
   return request<{ gold: number; unlocked: string[] }>(`/me/cosmetics/${itemId}/buy`, {
     method: "POST",
+  });
+}
+
+// --- Charakter-Identität (§ character.py, Creator 2D v1.0) --------------------
+// Die kostenlose Identitäts-Schicht. Registry (statisch) + gespeicherter Stand.
+
+export function getCharacterRegistry(): Promise<CharacterRegistry> {
+  return request<CharacterRegistry>("/me/character/registry");
+}
+
+export function getCharacter(): Promise<CharacterState> {
+  return request<CharacterState>("/me/character");
+}
+
+export function setCharacter(config: CharacterConfig): Promise<CharacterState> {
+  return request<CharacterState>("/me/character", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ config }),
   });
 }
