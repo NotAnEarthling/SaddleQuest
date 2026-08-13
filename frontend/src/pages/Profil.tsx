@@ -40,8 +40,11 @@ export default function Profil() {
         <dd>{status?.ride_count ?? 0}</dd>
       </dl>
       <p style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <Link to="/umkleide" className="btn btn-primary">
-          👕 Aussehen anpassen
+        <Link to="/charakter" className="btn btn-primary">
+          🧑 Charakter
+        </Link>
+        <Link to="/umkleide" className="btn btn-secondary">
+          👕 Kleiderschrank
         </Link>
         <Link to="/shop" className="btn btn-secondary">
           🛒 Shop

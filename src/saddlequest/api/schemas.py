@@ -918,3 +918,57 @@ class BuyResultOut(BaseModel):
 
     gold: int
     unlocked: list[str] = Field(default_factory=list)
+
+
+# --- Charakter-Identität (§ character.py, Creator 2D v1.0) --------------------
+# Die KOSTENLOSE Identitäts-Schicht (Gesicht/Haut/Haare/…), getrennt von der
+# Gold-Garderobe oben. Die Validierung gültiger frozen-IDs macht `character.py`
+# gegen die eine autoritative Registry — hier ist der Vertrag bewusst schlank
+# (ein {parameter: id}-Dict), damit IDs nie doppelt gepflegt werden.
+
+
+class CharacterIn(BaseModel):
+    """Gewählte Identität als {parameter: frozen-ID}-Map (ERSETZT den Stand).
+
+    Inhaltlich geprüft wird gegen die Registry in der Route (unbekannte Parameter
+    oder ungültige IDs → 422); hier nur die grobe Form."""
+
+    config: dict[str, str] = Field(default_factory=dict)
+
+
+class CharacterStateOut(BaseModel):
+    """Der gespeicherte Identitäts-Stand: die Config, die abgeleiteten Farben
+    (Brauen/Bart = Haarfarbe) und der Default (für „Zurücksetzen")."""
+
+    config: dict[str, str]
+    #: Abgeleitete Werte, KEINE eigenen Regler: eyebrow_color, facial_hair_color.
+    derived: dict[str, str]
+    #: Die neutrale Referenz-Config — das Frontend nutzt sie für „Reset".
+    default: dict[str, str]
+
+
+class CharacterOptionOut(BaseModel):
+    """Eine wählbare Option eines Parameters (mit Hex nur bei Farb-Parametern)."""
+
+    id: str
+    label: str
+    order: int
+    hex: str | None = None
+
+
+class CharacterParamOut(BaseModel):
+    """Ein Parameter mit seinen Optionen (die UI wird daraus erzeugt)."""
+
+    key: str
+    label: str
+    order: int
+    default: str
+    is_color: bool
+    options: list[CharacterOptionOut]
+
+
+class CharacterCategoryOut(BaseModel):
+    """Eine Creator-Kategorie (Character/Hair/Eyes/Nose/Mouth/Chin) mit Parametern."""
+
+    category: str
+    params: list[CharacterParamOut]
