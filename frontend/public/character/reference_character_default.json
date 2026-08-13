@@ -1,0 +1,31 @@
+{
+  "asset": "reference_character_default.png",
+  "assetVersion": "1.0.0",
+  "canvas": { "width": 1024, "height": 1024, "format": "PNG", "mode": "RGBA", "background": "transparent" },
+  "anchors": {
+    "CANVAS_CENTER": { "x": 512, "y": 512 },
+    "HEAD_CENTER": { "x": 512, "y": 400 },
+    "EYE_LINE": 452,
+    "MOUTH_LINE": 560
+  },
+  "frozenConfig": {
+    "baseFace": "BF01",
+    "skinTone": "ST05",
+    "hairstyle": "HS08",
+    "hairColor": "HC03",
+    "facialHair": "FH01",
+    "eyeShape": "ES01",
+    "eyeColor": "EC02",
+    "eyebrowShape": "EB01",
+    "eyebrowThickness": "ET02",
+    "noseShape": "NS01",
+    "noseSize": "NZ02",
+    "mouthShape": "MS01",
+    "mouthWidth": "MW02",
+    "lipHeight": "LH02",
+    "lipProjection": "LP02",
+    "lipRatio": "LR02",
+    "chinShape": "CS01"
+  },
+  "_note": "Die App speichert dieselbe Config intern mit snake_case-Keys (base_face, skin_tone, …). Die kanonischen Anker liegen zusätzlich zentral in frontend/src/characterAssets.ts — das ist die Quelle, die der Renderer nutzt."
+}

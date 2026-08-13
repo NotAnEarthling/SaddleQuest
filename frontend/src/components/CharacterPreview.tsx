@@ -6,7 +6,9 @@
 // ein echter 2D-Renderer (Designer-Ebenen) ODER der 3D-Avatar genau diese
 // Komponente — Config und Auswahl-UI bleiben unverändert.
 
+import { useState } from "react";
 import { hexOf } from "../character";
+import { REFERENCE_ASSET_URL, isReferenceDefault } from "../characterAssets";
 import type { CharacterConfig, CharacterRegistry } from "../types";
 
 // Die Ordnungszahl einer ID (z. B. "HS08" → 8) — für Platzhalter-Geometrie.
@@ -21,6 +23,23 @@ export default function CharacterPreview({
   config: CharacterConfig;
   registry: CharacterRegistry;
 }) {
+  // Kanonischer Referenz-Render: NUR wenn die Config exakt dem frozen Default
+  // entspricht UND das Bild wirklich existiert. Fehlt es (Grafik noch nicht da),
+  // fällt onError auf den prozeduralen Platzhalter unten zurück — kein Crash.
+  const [referenceMissing, setReferenceMissing] = useState(false);
+  if (isReferenceDefault(config) && !referenceMissing) {
+    return (
+      <img
+        src={REFERENCE_ASSET_URL}
+        width="100%"
+        height="100%"
+        alt="Referenz-Charakter"
+        style={{ objectFit: "contain" }}
+        onError={() => setReferenceMissing(true)}
+      />
+    );
+  }
+
   const skin = hexOf(registry, "skin_tone", config.skin_tone) ?? "#cf9364";
   const hair = hexOf(registry, "hair_color", config.hair_color) ?? "#4a3626";
   const eye = hexOf(registry, "eye_color", config.eye_color) ?? "#6b4a2f";
