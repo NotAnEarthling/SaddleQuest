@@ -129,6 +129,45 @@ neue `BikeType` im Stall, kein Aussehen-Slot.
 Handschuhe, Socken/Überschuhe, Sommersprossen/Make-up, Regen-/Winter-Sets, Titel/Rahmen/
 Abzeichen (§11), Kollektionen mit **rein kosmetischen** Set-Boni, Pose-/Animations-Varianten.
 
+## 3.1 Charakter-Creator 2D v1.0 (eingefroren)
+
+Die **Identität** (Gesicht, Haut, Haare, Augen, Nase, Mund, Kinn, Bart) ist ein
+**eigenes, festgezurrtes System** (`src/saddlequest/character.py`), getrennt von
+der Garderobe. Vom Designer/Product-Owner **eingefroren**: IDs werden **nicht**
+umbenannt, keine Varianten/Zusatz-Systeme dazu. Farben sind **feste Paletten**
+(diskrete IDs mit Hex), kein freier Wähler.
+
+**Wirtschafts-Trennung (festgelegt):**
+- **Identität = immer gratis.** Der Creator kostet nie Gold (Tag-1-Magie).
+- **Garderobe = Gold/Shop.** Nur Klamotten (Trikot), Helme, Brillen und
+  Bike-Skins sind käuflich (`cosmetics.py`).
+- *Später denkbar:* Erst-Erstellung gratis, spätere **Komplett-Umgestaltung** des
+  Chars einmalig gegen Gold. Datenmodell trägt das ohne Umbau.
+
+**Parameter (frozen IDs), Default = technische neutrale Referenz:**
+
+| Kategorie | Parameter (IDs) | Default |
+|---|---|---|
+| Character | Grundgesicht `BF01–08`, Hautton `ST01–10` (Farbe) | BF01 · ST05 |
+| Hair | Frisur `HS01–16`, Haarfarbe `HC01–10` (Farbe), Bart `FH01–10` | HS08 · HC03 · FH01 |
+| Eyes | Augenform `ES01–06`, Augenfarbe `EC01–08` (Farbe), Brauen-Form `EB01–06`, Brauen-Dicke `ET01–03` | ES01 · EC02 · EB01 · ET02 |
+| Nose | Nasenform `NS01–06`, Nasengröße `NZ01–03` | NS01 · NZ02 |
+| Mouth | Mundform `MS01–05`, Breite `MW01–03`, Lippenhöhe `LH01–03`, Projektion `LP01–03`, Ober-/Unterlippe `LR01–03` | MS01 · MW02 · LH02 · LP02 · LR02 |
+| Chin | Kinnform `CS01–04` | CS01 |
+
+**Abgeleitet (keine eigenen Regler):** Augenbrauen- **und** Bartfarbe folgen der
+aktiven Haarfarbe (`HC`).
+
+**Architektur:** Eine autoritative Registry (`character.py`) → API
+(`/me/character`, `/me/character/registry`) → Frontend-Creator (`/charakter`).
+Die Vorschau läuft über einen **austauschbaren `CharacterPreview`-Adapter**
+(vorerst Platzhalter-SVG); dieselbe `CharacterConfig` ist später unverändert
+Eingabe für den 2D-/3D-Renderer — nur stabile IDs, keine Render-Details.
+
+> **Noch offen:** Onboarding-Creator (gleich beim Anlegen, §5); Ersatz der
+> Platzhalter-Grafik durch Designer-Ebenen (je Parameter eine Ebene auf
+> gemeinsamem Raster, §3 Produktion) — beides ohne Datenmodell-Änderung.
+
 ## 4. Datenmodell (klein bauen, offen halten)
 
 Leitplanke: **Neue Teile = neue Katalog-Einträge, kein Schema-Change.**
