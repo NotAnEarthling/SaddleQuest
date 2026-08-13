@@ -165,12 +165,25 @@ Namen. Es gibt bewusst **kein „Glatze"** (kürzeste Frisur ist `HS01` Uniform 
 `HS16` ist ein „High Compact Bun".
 
 **Renderer-Klassifikation (nicht alles ist eine flache PNG-Ebene):** Das Datenmodell
-speichert **jeden** Parameter als diskrete ID (nichts wird „kollabiert") — die
-Realisierung entscheidet der spätere Renderer je Parameter: eigenständige Ebene ·
-Tint (Grau-Master) · sicherer Transform · kontrollierte Deformation · vor-gerenderte
-Geometrie-Variante. Depth-/Verhältnis-Parameter (`LP`, `LR`, `LH`, `MW`, `ET`, `NZ`)
-sind **keine** naiven `scaleX/Y` — sie brauchen kontrollierte Deformation oder
-vor-gerenderte Varianten (Details im Grafik-Auftrag an den Designer).
+speichert **jeden** Parameter als diskrete ID (nichts wird „kollabiert", 17 IDs
+bleiben) — die Realisierung entscheidet der spätere Renderer. Vom Designer
+festgezurrt (Freigabe v1.0):
+- **`base_face` + `chin_shape`** → **kombinierte** vor-gerenderte Face-Geometrie
+  (max. 8×4 = 32), **kein** sichtbarer Kinn-Patch (Naht-/Doppelkontur-Risiko). Die
+  Config bleibt getrennt (`base_face`/`chin_shape`), der Renderer löst sie intern auf.
+- **Farbe (`skin_tone`/`hair_color`/`eye_color`)** → **material-erhaltende
+  Colorization** (Grau-Master + Farb-/Tonwert-Maske + Gradient-Map/LUT), **nicht**
+  roher `grey × hex`-Multiply. Der Hex in der Registry ist ein Referenz-/Vorschauwert;
+  der finale Renderer koloriert material-treu (HC01 säuft nicht ab, HC09/HC10 brennen
+  nicht aus; Iris behält innere Variation + Limbal-Ring).
+- **`eyebrow_shape` × `eyebrow_thickness`** → vor-gerendert (6×3 = 18 stabile Assets).
+- **`nose_shape` × `nose_size`** → kontrollierte Deformation **oder** vor-gerendert;
+  `NZ` ist **kein** uniformer Scale (Nasenwurzel fix, NS-Identität bleibt).
+- **Mund** (`mouth_shape`+`mouth_width`+`lip_height`+`lip_ratio`) → parametrische
+  kontrollierte Deformation je MS-Basis; **`lip_projection`** als Shading-Overlay
+  (Tiefe, in frontaler 2D nicht als Scale darstellbar).
+
+Renderer-Optimierungen dürfen das semantische Datenmodell **nie** verändern.
 
 **Architektur:** Eine autoritative Registry (`character.py`) → API
 (`/me/character`, `/me/character/registry`) → Frontend-Creator (`/charakter`).
