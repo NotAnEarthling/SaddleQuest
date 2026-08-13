@@ -82,9 +82,9 @@ REGISTRY: tuple[Parameter, ...] = (
     Parameter(
         "base_face", "Character", "Grundgesicht", 1,
         _opts(
-            ("BF01", "Gesicht 1"), ("BF02", "Gesicht 2"), ("BF03", "Gesicht 3"),
-            ("BF04", "Gesicht 4"), ("BF05", "Gesicht 5"), ("BF06", "Gesicht 6"),
-            ("BF07", "Gesicht 7"), ("BF08", "Gesicht 8"),
+            ("BF01", "Core Oval"), ("BF02", "Long Oval"), ("BF03", "Broad Oval"),
+            ("BF04", "Soft Rectangle"), ("BF05", "Soft Round"), ("BF06", "Subtle Heart"),
+            ("BF07", "High Cheek"), ("BF08", "Structured Jaw"),
         ),
         default="BF01",
     ),
@@ -145,8 +145,8 @@ REGISTRY: tuple[Parameter, ...] = (
     Parameter(
         "eye_shape", "Eyes", "Augenform", 1,
         _opts(
-            ("ES01", "Neutral"), ("ES02", "Rund"), ("ES03", "Mandel"),
-            ("ES04", "Schmal"), ("ES05", "Hochstehend"), ("ES06", "Tiefliegend"),
+            ("ES01", "Neutral Standard"), ("ES02", "Soft Almond"), ("ES03", "Open Soft"),
+            ("ES04", "Narrow Horizontal"), ("ES05", "Soft Rounded"), ("ES06", "Subtle Deep-Set"),
         ),
         default="ES01",
     ),
@@ -164,59 +164,59 @@ REGISTRY: tuple[Parameter, ...] = (
     Parameter(
         "eyebrow_shape", "Eyes", "Augenbrauen-Form", 3,
         _opts(
-            ("EB01", "Gerade"), ("EB02", "Leicht gebogen"), ("EB03", "Stark gebogen"),
-            ("EB04", "Aufsteigend"), ("EB05", "Abfallend"), ("EB06", "Geschwungen"),
+            ("EB01", "Straight"), ("EB02", "Soft Straight"), ("EB03", "Soft Arch"),
+            ("EB04", "Moderate Angle"), ("EB05", "Subtle Rising"), ("EB06", "Subtle Falling"),
         ),
         default="EB01",
     ),
     Parameter(
         "eyebrow_thickness", "Eyes", "Augenbrauen-Dicke", 4,
-        _opts(("ET01", "Dünn"), ("ET02", "Mittel"), ("ET03", "Dick")),
+        _opts(("ET01", "Fine"), ("ET02", "Medium"), ("ET03", "Strong")),
         default="ET02",
     ),
     # ---- Nose ---------------------------------------------------------------
     Parameter(
         "nose_shape", "Nose", "Nasenform", 1,
         _opts(
-            ("NS01", "Gerade"), ("NS02", "Römisch"), ("NS03", "Stups"),
-            ("NS04", "Breit"), ("NS05", "Schmal"), ("NS06", "Adler"),
+            ("NS01", "Neutral Standard"), ("NS02", "Narrow Straight"), ("NS03", "Broad Straight"),
+            ("NS04", "Soft Upturned"), ("NS05", "Soft Downturned"), ("NS06", "Subtle Convex"),
         ),
         default="NS01",
     ),
     Parameter(
         "nose_size", "Nose", "Nasengröße", 2,
-        _opts(("NZ01", "Klein"), ("NZ02", "Mittel"), ("NZ03", "Groß")),
+        _opts(("NZ01", "Small"), ("NZ02", "Medium"), ("NZ03", "Large")),
         default="NZ02",
     ),
     # ---- Mouth --------------------------------------------------------------
     Parameter(
         "mouth_shape", "Mouth", "Mundform", 1,
         _opts(
-            ("MS01", "Neutral"), ("MS02", "Voll"), ("MS03", "Schmal"),
-            ("MS04", "Herzform"), ("MS05", "Breit"),
+            ("MS01", "Balanced Neutral"), ("MS02", "Defined Cupid's Bow"),
+            ("MS03", "Soft Cupid's Bow"), ("MS04", "Rounded Contour"),
+            ("MS05", "Structured Linear"),
         ),
         default="MS01",
     ),
     Parameter(
         "mouth_width", "Mouth", "Mundbreite", 2,
-        _opts(("MW01", "Schmal"), ("MW02", "Mittel"), ("MW03", "Breit")),
+        _opts(("MW01", "Narrow"), ("MW02", "Medium"), ("MW03", "Wide")),
         default="MW02",
     ),
     Parameter(
         "lip_height", "Mouth", "Lippenhöhe", 3,
-        _opts(("LH01", "Flach"), ("LH02", "Mittel"), ("LH03", "Hoch")),
+        _opts(("LH01", "Low"), ("LH02", "Medium"), ("LH03", "High")),
         default="LH02",
     ),
     Parameter(
         "lip_projection", "Mouth", "Lippen-Projektion", 4,
-        _opts(("LP01", "Flach"), ("LP02", "Mittel"), ("LP03", "Betont")),
+        _opts(("LP01", "Low"), ("LP02", "Medium"), ("LP03", "High")),
         default="LP02",
     ),
     Parameter(
         "lip_ratio", "Mouth", "Ober-/Unterlippe", 5,
         _opts(
-            ("LR01", "Schmale Oberlippe"), ("LR02", "Ausgeglichen"),
-            ("LR03", "Schmale Unterlippe"),
+            ("LR01", "Upper Emphasis"), ("LR02", "Balanced"), ("LR03", "Lower Emphasis"),
         ),
         default="LR02",
     ),
@@ -224,7 +224,7 @@ REGISTRY: tuple[Parameter, ...] = (
     Parameter(
         "chin_shape", "Chin", "Kinnform", 1,
         _opts(
-            ("CS01", "Neutral"), ("CS02", "Markant"), ("CS03", "Rund"), ("CS04", "Spitz"),
+            ("CS01", "Balanced"), ("CS02", "Rounded"), ("CS03", "Squared"), ("CS04", "Tapered"),
         ),
         default="CS01",
     ),
