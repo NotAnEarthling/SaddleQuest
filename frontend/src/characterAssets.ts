@@ -11,22 +11,17 @@ import type { CharacterConfig } from "./types";
 // Spätere modulare Slice-Assets liegen ebenfalls hier (kein separater Ort).
 export const CHARACTER_ASSET_ROOT = "/character";
 export const CHARACTER_ASSET_VERSION = "1.0.0";
+
+// Diese Datei betrifft AUSSCHLIESSLICH die (A) FULL-BODY-PRÄSENTATION — den
+// sichtbaren Default-Referenz-Render: vollständiger Character + Rennrad (Bike VOR
+// dem Character), frontal, freigestellt (transparente PNG). object-fit: contain
+// zeigt ihn unverzerrt und vollständig, egal welches Seitenverhältnis er hat.
+//
+// (B) MODULARE IDENTITÄT (Face-/Hair-Layer, VS-01B-Anker, /character/v2) liegt
+// bewusst NICHT hier, sondern ist EINE autoritative Quelle in `characterAssetsV2.ts`
+// — kein zweites, konkurrierendes Anker-System im Runtime-Code (Konsolidierung).
 export const REFERENCE_ASSET_FILENAME = "reference_character_default.png";
 export const REFERENCE_ASSET_URL = `${CHARACTER_ASSET_ROOT}/${REFERENCE_ASSET_FILENAME}`;
-
-// Feste Leinwand aller Assets.
-export const CHARACTER_CANVAS = { width: 1024, height: 1024 } as const;
-
-// Kanonische Anker (Pixel auf der 1024²-Leinwand). Der Referenz-Render definiert
-// die Ausrichtung; jedes modulare Asset MUSS diese Anker treffen. Frontal,
-// Kopf-und-Schultern, Kopf exakt aufrecht, mittig, mit Luft oben für hohe
-// Frisuren/Dutt (HS16) und lange Haare.
-export const CHARACTER_ANCHORS = {
-  CANVAS_CENTER: { x: 512, y: 512 },
-  HEAD_CENTER: { x: 512, y: 400 },
-  EYE_LINE: 452, // y
-  MOUTH_LINE: 560, // y
-} as const;
 
 // Die frozen Default-Config (Referenz-Master). Stimmt mit backend default_config()
 // überein; die Vorschau-Erkennung vergleicht die Live-Config hiermit.
