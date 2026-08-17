@@ -10,6 +10,7 @@ import {
 } from "../character";
 import CharacterPreview from "../components/CharacterPreview";
 import { REFERENCE_ASSET_URL, isReferenceDefault } from "../characterAssets";
+import { V2_COMPOSITE_ENABLED } from "../characterAssetsV2";
 import { buildCharacterRenderPlan } from "../characterRenderer";
 import { decidePreviewMode, previewModeLabel } from "../characterPreviewMode";
 import { useCharacterV2AssetStatus } from "../hooks/useCharacterV2AssetStatus";
@@ -109,11 +110,14 @@ export default function CharacterCreator() {
   }
 
   // Vorschau-Modus zentral entscheiden (Source of Truth): Default+Full-Body →
-  // Referenz; sonst v2 wenn alle Layer ready; sonst prozedurale Vorschau.
+  // Referenz; sonst v2 wenn alle Layer ready UND freigeschaltet; sonst prozedural.
+  // Der graue v2-Composite ist bis zur Reife (Farben + Brauen/Nase/Mund) per Schalter
+  // ausgeblendet — dann bleibt es hier bei der farbigen prozeduralen Vorschau.
+  const v2Ready = V2_COMPOSITE_ENABLED && assetStatus.allReady && assetStatus.total > 0;
   const previewMode = decidePreviewMode({
     isDefault: isReferenceDefault(config),
     fullBodyAvailable,
-    v2Ready: assetStatus.allReady && assetStatus.total > 0,
+    v2Ready,
   });
 
   function applyConfig(next: CharacterConfig) {
@@ -208,16 +212,28 @@ export default function CharacterCreator() {
 
           <div className="sq-character-render-status">
             <span>{previewModeLabel(previewMode)}</span>
-            <strong>{totalParams}/17 Parameter aktiv · v2-Layer {assetStatus.pending ? "prüft…" : `${assetStatus.ready}/${assetStatus.total}`}</strong>
-            <small>Modus wird live gewählt: Full-Body-Referenz → v2-Compositor → prozedurale Vorschau. Modulare PNGs unter /character/v2 werden automatisch erkannt.</small>
+            <strong>
+              {totalParams}/17 Parameter aktiv
+              {V2_COMPOSITE_ENABLED
+                ? ` · v2-Layer ${assetStatus.pending ? "prüft…" : `${assetStatus.ready}/${assetStatus.total}`}`
+                : ""}
+            </strong>
+            <small>
+              {V2_COMPOSITE_ENABLED
+                ? "Modus wird live gewählt: Full-Body-Referenz → v2-Compositor → prozedurale Vorschau."
+                : "Vorschau: Full-Body-Referenz bei Default, sonst schnelle Live-Vorschau. Finale modulare Grafik folgt."}
+            </small>
           </div>
 
-          {!assetStatus.pending && !assetStatus.allReady && assetStatus.missing.length > 0 && (
-            <details className="sq-character-asset-status">
-              <summary>Fehlende v2 Raster-Assets ({assetStatus.missing.length})</summary>
-              {assetStatus.missing.map((key) => <code key={key}>{key}</code>)}
-            </details>
-          )}
+          {V2_COMPOSITE_ENABLED &&
+            !assetStatus.pending &&
+            !assetStatus.allReady &&
+            assetStatus.missing.length > 0 && (
+              <details className="sq-character-asset-status">
+                <summary>Fehlende v2 Raster-Assets ({assetStatus.missing.length})</summary>
+                {assetStatus.missing.map((key) => <code key={key}>{key}</code>)}
+              </details>
+            )}
 
           <div className="sq-character-actions">
             <button type="button" className="btn btn-primary" disabled={busy || !dirty || errors.length > 0} onClick={() => void save()}>
