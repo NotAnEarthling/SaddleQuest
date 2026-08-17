@@ -1,196 +1,17 @@
-// Charakter-Creator (/charakter) — der eingefrorene Identitäts-Editor (Creator
-// 2D v1.0). KOSTENLOS (Identität ist Ausdruck, nie Vorteil, §11), getrennt von
-// der Gold-Garderobe (/umkleide, /shop).
-//
-// Eine Source of Truth (`config`); die UI wird komplett aus der Server-Registry
-// erzeugt (keine doppelte ID-Pflege). Vorschau über den austauschbaren
-// CharacterPreview-Adapter. Bewusst vorerst deutsch (Werkzeug); i18n folgt.
-
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
 import {
+  flatParams,
   randomizeCharacter,
   resetCharacter,
   setCharacterOption,
+  validateCharacterConfig,
 } from "../character";
 import CharacterPreview from "../components/CharacterPreview";
-import type { CharacterConfig, CharacterRegistry } from "../types";
-
-export default function CharacterCreator() {
-  const [registry, setRegistry] = useState<CharacterRegistry | null>(null);
-  const [config, setConfig] = useState<CharacterConfig | null>(null);
-  const [defaults, setDefaults] = useState<CharacterConfig>({});
-  const [activeCat, setActiveCat] = useState("Character");
-  const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  useEffect(() => {
-    Promise.all([api.getCharacterRegistry(), api.getCharacter()])
-      .then(([reg, state]) => {
-        setRegistry(reg);
-        setConfig(state.config);
-        setDefaults(state.default);
-      })
-      .catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }));
-  }, []);
-
-  const params = useMemo(
-    () => registry?.find((c) => c.category === activeCat)?.params ?? [],
-    [registry, activeCat],
-  );
-
-  if (!registry || !config) return <p>Lade…</p>;
-
-  function choose(key: string, id: string) {
-    if (!registry || !config) return;
-    setMsg(null);
-    setDirty(true);
-    setConfig(setCharacterOption(config, registry, key, id));
-  }
-
-  async function save() {
-    if (!config) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      const state = await api.setCharacter(config);
-      setConfig(state.config);
-      setDirty(false);
-      setMsg({ ok: true, text: "Gespeichert." });
-    } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <div>
-        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>🧑 Charakter</div>
-        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          Erstelle deinen Fahrer — <b>kostenlos</b>. Klamotten, Helm & Brille gibt&apos;s im{" "}
-          <Link to="/umkleide">👕 Kleiderschrank</Link>.
-        </div>
-      </div>
-
-      <div className="sq-umkleide">
-        {/* Live-Vorschau + Aktionen */}
-        <div className="sq-umkleide-preview">
-          {/* Ganzkörper-Referenz (Character + Bike davor): voll sichtbar, nie
-              beschnitten. Responsives Portrait; object-fit: contain im Preview
-              hält jedes Seitenverhältnis ohne Verzerrung. */}
-          <div
-            className="card"
-            style={{
-              width: "100%",
-              maxWidth: 340,
-              aspectRatio: "3 / 4",
-              display: "grid",
-              placeItems: "center",
-              padding: 8,
-            }}
-          >
-            <CharacterPreview config={config} registry={registry} />
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap", justifyContent: "center" }}>
-            <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={() => void save()}>
-              {busy ? "Speichere…" : "Speichern"}
-            </button>
-            <button
-              type="button"
-              className="sq-nav-pill"
-              disabled={busy}
-              onClick={() => {
-                setConfig(randomizeCharacter(registry));
-                setDirty(true);
-                setMsg(null);
-              }}
-            >
-              🎲 Zufällig
-            </button>
-            <button
-              type="button"
-              className="sq-nav-pill"
-              disabled={busy}
-              onClick={() => {
-                setConfig(resetCharacter(defaults));
-                setDirty(true);
-                setMsg(null);
-              }}
-            >
-              ↺ Zurücksetzen
-            </button>
-          </div>
-          {msg && (
-            <p className={msg.ok ? "sq-ok" : "error"} style={{ marginTop: 8 }}>
-              {msg.text}
-            </p>
-          )}
-        </div>
-
-        {/* Kategorie-Reiter + Parameter der aktiven Kategorie */}
-        <div className="sq-umkleide-controls">
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-            {registry.map((c) => (
-              <button
-                key={c.category}
-                type="button"
-                className={`sq-nav-pill${c.category === activeCat ? " active" : ""}`}
-                onClick={() => setActiveCat(c.category)}
-              >
-                {CATEGORY_LABEL[c.category] ?? c.category}
-              </button>
-            ))}
-          </div>
-
-          {params.map((p) => (
-            <section key={p.key} className="card sq-settings" style={{ gap: 10 }}>
-              <h3 style={{ margin: 0 }}>{p.label}</h3>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {p.options.map((o) =>
-                  p.is_color ? (
-                    <button
-                      key={o.id}
-                      type="button"
-                      title={o.label}
-                      aria-label={o.label}
-                      onClick={() => choose(p.key, o.id)}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: "50%",
-                        background: o.hex ?? "#888",
-                        cursor: "pointer",
-                        border: config[p.key] === o.id ? "3px solid var(--color-accent)" : "2px solid rgba(0,0,0,0.2)",
-                      }}
-                    />
-                  ) : (
-                    <button
-                      key={o.id}
-                      type="button"
-                      className={`sq-nav-pill${config[p.key] === o.id ? " active" : ""}`}
-                      onClick={() => choose(p.key, o.id)}
-                    >
-                      {o.label}
-                    </button>
-                  ),
-                )}
-              </div>
-            </section>
-          ))}
-
-          <p className="reason" style={{ marginTop: 4 }}>
-            Augenbrauen- und Bartfarbe folgen automatisch der Haarfarbe. Zurück zum{" "}
-            <Link to="/profil">Profil</Link>.
-          </p>
-        </div>
-      </div>
-    </>
-  );
-}
+import { buildCharacterRenderPlan } from "../characterRenderer";
+import { useCharacterV2AssetStatus } from "../hooks/useCharacterV2AssetStatus";
+import type { CharacterConfig, CharacterParam, CharacterRegistry } from "../types";
 
 const CATEGORY_LABEL: Record<string, string> = {
   Character: "Charakter",
@@ -200,3 +21,323 @@ const CATEGORY_LABEL: Record<string, string> = {
   Mouth: "Mund",
   Chin: "Kinn",
 };
+
+const DRAFT_STORAGE_KEY = "sq.character.draft.v2";
+
+const CATEGORY_ICON: Record<string, string> = {
+  Character: "◉",
+  Hair: "✦",
+  Eyes: "◌",
+  Nose: "◇",
+  Mouth: "—",
+  Chin: "▽",
+};
+
+function optionLabel(param: CharacterParam, id: string): string {
+  return param.options.find((o) => o.id === id)?.label ?? id;
+}
+
+export default function CharacterCreator() {
+  const [registry, setRegistry] = useState<CharacterRegistry | null>(null);
+  const [config, setConfig] = useState<CharacterConfig | null>(null);
+  const [defaults, setDefaults] = useState<CharacterConfig>({});
+  const [activeCat, setActiveCat] = useState("Character");
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [history, setHistory] = useState<CharacterConfig[]>([]);
+  const [future, setFuture] = useState<CharacterConfig[]>([]);
+  const initialLoad = useRef(true);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([api.getCharacterRegistry(), api.getCharacter()])
+      .then(([reg, state]) => {
+        if (!mounted) return;
+        setRegistry(reg);
+        setDefaults(state.default);
+        let next = state.config;
+        try {
+          const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+          if (raw) {
+            const draft = JSON.parse(raw) as CharacterConfig;
+            const draftErrors = validateCharacterConfig(draft, reg);
+            if (draftErrors.length === 0 && JSON.stringify(draft) !== JSON.stringify(state.config)) {
+              next = draft;
+              setDirty(true);
+              setMsg({ ok: true, text: "Lokalen Entwurf wiederhergestellt." });
+            }
+          }
+        } catch {
+          localStorage.removeItem(DRAFT_STORAGE_KEY);
+        }
+        setConfig(next);
+        initialLoad.current = false;
+        if (!reg.some((c) => c.category === activeCat)) setActiveCat(reg[0]?.category ?? "Character");
+      })
+      .catch((e) => {
+        if (mounted) setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+
+  useEffect(() => {
+    if (!config || initialLoad.current) return;
+    if (dirty) localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(config));
+    else localStorage.removeItem(DRAFT_STORAGE_KEY);
+  }, [config, dirty]);
+
+  const params = useMemo(
+    () => registry?.find((c) => c.category === activeCat)?.params ?? [],
+    [registry, activeCat],
+  );
+
+  const totalParams = registry ? flatParams(registry).length : 0;
+  const renderPlan = config ? buildCharacterRenderPlan(config) : null;
+  const assetStatus = useCharacterV2AssetStatus(renderPlan);
+  const errors = registry && config ? validateCharacterConfig(config, registry) : [];
+
+  if (!registry || !config) {
+    return <div className="sq-character-loading">Character Creator wird geladen…</div>;
+  }
+
+  function applyConfig(next: CharacterConfig) {
+    if (!config || JSON.stringify(next) === JSON.stringify(config)) return;
+    setHistory((items) => [...items.slice(-29), config]);
+    setFuture([]);
+    setConfig(next);
+    setDirty(true);
+    setMsg(null);
+  }
+
+  function choose(key: string, id: string) {
+    // config/registry sind nach dem Guard oben gesetzt; TS verengt Closures nicht,
+    // darum hier explizit — so landet auch nie null in der History.
+    if (!config || !registry) return;
+    applyConfig(setCharacterOption(config, registry, key, id));
+  }
+
+  function undo() {
+    if (!config) return;
+    const previous = history.at(-1);
+    if (!previous) return;
+    setFuture((items) => [config, ...items].slice(0, 30));
+    setHistory((items) => items.slice(0, -1));
+    setConfig(previous);
+    setDirty(true);
+    setMsg(null);
+  }
+
+  function redo() {
+    if (!config) return;
+    const next = future[0];
+    if (!next) return;
+    setHistory((items) => [...items.slice(-29), config]);
+    setFuture((items) => items.slice(1));
+    setConfig(next);
+    setDirty(true);
+    setMsg(null);
+  }
+
+  async function save() {
+    if (!config) return;
+    if (errors.length) {
+      setMsg({ ok: false, text: `Konfiguration ungültig: ${errors.join(", ")}` });
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      const state = await api.setCharacter(config);
+      setConfig(state.config);
+      setDirty(false);
+      setHistory([]);
+      setFuture([]);
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      setMsg({ ok: true, text: "Charakter gespeichert." });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="sq-character-page">
+      <header className="sq-character-header">
+        <div>
+          <div className="sq-character-kicker">SADDLEQUEST / CHARACTER CREATOR</div>
+          <h1>Dein Fahrer. Deine Identität.</h1>
+          <p>
+            Alle {totalParams} Identitätsparameter sind kostenlos und bleiben unabhängig von Kleidung, Helm und Bike.
+          </p>
+        </div>
+        <div className={`sq-character-state${dirty ? " dirty" : ""}`}>
+          <span className="sq-character-state-dot" />
+          {dirty ? "Ungespeicherte Änderungen" : "Gespeichert"}
+        </div>
+      </header>
+
+      <div className="sq-character-shell">
+        <aside className="sq-character-stage">
+          <div className="sq-character-preview-card">
+            <div className="sq-character-preview-grid" aria-hidden="true" />
+            <div className="sq-character-preview-mark">SQ // IDENTITY</div>
+            <CharacterPreview config={config} registry={registry} />
+            <div className="sq-character-preview-meta">
+              <span>{config.base_face}</span>
+              <span>{config.hairstyle}</span>
+              <span>{config.eye_shape}</span>
+            </div>
+          </div>
+
+          <div className="sq-character-render-status">
+            <span>{assetStatus.allReady ? "V2 ASSETS" : "LIVE FALLBACK"}</span>
+            <strong>{totalParams}/17 Parameter aktiv · Art {assetStatus.pending ? "prüft…" : `${assetStatus.ready}/${assetStatus.total}`}</strong>
+            <small>Der Editor läuft heute bereits. Modulare PNGs werden unter /character/v2 automatisch erkannt.</small>
+          </div>
+
+          {!assetStatus.pending && !assetStatus.allReady && assetStatus.missing.length > 0 && (
+            <details className="sq-character-asset-status">
+              <summary>Fehlende v2 Raster-Assets ({assetStatus.missing.length})</summary>
+              {assetStatus.missing.map((key) => <code key={key}>{key}</code>)}
+            </details>
+          )}
+
+          <div className="sq-character-actions">
+            <button type="button" className="btn btn-primary" disabled={busy || !dirty || errors.length > 0} onClick={() => void save()}>
+              {busy ? "Speichere…" : "Änderungen speichern"}
+            </button>
+            <button type="button" className="sq-character-action" disabled={busy || history.length === 0} onClick={undo}>
+              ← Rückgängig
+            </button>
+            <button type="button" className="sq-character-action" disabled={busy || future.length === 0} onClick={redo}>
+              Wiederholen →
+            </button>
+            <button
+              type="button"
+              className="sq-character-action"
+              disabled={busy}
+              onClick={() => applyConfig(randomizeCharacter(registry))}
+            >
+              🎲 Zufällig
+            </button>
+            <button
+              type="button"
+              className="sq-character-action"
+              disabled={busy}
+              onClick={() => applyConfig(resetCharacter(defaults))}
+            >
+              ↺ Default
+            </button>
+          </div>
+
+          {msg && <div className={`sq-character-message${msg.ok ? " ok" : " error"}`}>{msg.text}</div>}
+          {errors.length > 0 && <div className="sq-character-message error">{errors.join(" · ")}</div>}
+
+          {renderPlan && (
+            <details className="sq-character-render-debug">
+              <summary>Renderer-State</summary>
+              <code>{renderPlan.headKey}</code>
+              <code>{renderPlan.hairFrontKey}</code>
+              <code>{renderPlan.eyesInkKey}</code>
+              <code>{renderPlan.eyebrowsKey}</code>
+              <code>{renderPlan.noseKey}</code>
+              <code>{renderPlan.mouthKey}</code>
+              <code>{renderPlan.facialHairKey ?? "facialHair: null (FH01)"}</code>
+            </details>
+          )}
+        </aside>
+
+        <main className="sq-character-editor">
+          <nav className="sq-character-tabs" aria-label="Character Kategorien">
+            {registry.map((c) => (
+              <button
+                key={c.category}
+                type="button"
+                className={c.category === activeCat ? "active" : ""}
+                onClick={() => setActiveCat(c.category)}
+              >
+                <span aria-hidden="true">{CATEGORY_ICON[c.category] ?? "•"}</span>
+                {CATEGORY_LABEL[c.category] ?? c.category}
+                <small>{c.params.length}</small>
+              </button>
+            ))}
+          </nav>
+
+          <div className="sq-character-controls">
+            <div className="sq-character-section-head">
+              <div>
+                <div className="sq-character-kicker">{CATEGORY_LABEL[activeCat] ?? activeCat}</div>
+                <h2>{CATEGORY_LABEL[activeCat] ?? activeCat} anpassen</h2>
+              </div>
+              <span>{params.length} Parameter</span>
+            </div>
+
+            {params.map((p) => (
+              <section key={p.key} className="sq-character-param">
+                <div className="sq-character-param-head">
+                  <div>
+                    <h3>{p.label}</h3>
+                    <div className="sq-character-selection-name">{optionLabel(p, config[p.key])}</div>
+                  </div>
+                  <code>{config[p.key]}</code>
+                </div>
+
+                {p.is_color ? (
+                  <div className="sq-character-swatches" role="list" aria-label={p.label}>
+                    {p.options.map((o) => {
+                      const selected = config[p.key] === o.id;
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          role="listitem"
+                          className={selected ? "selected" : ""}
+                          title={`${o.label} (${o.id})`}
+                          aria-label={`${p.label}: ${o.label}`}
+                          aria-pressed={selected}
+                          onClick={() => choose(p.key, o.id)}
+                        >
+                          <span className="sq-character-swatch" style={{ background: o.hex ?? "#888" }} />
+                          <span>{o.id}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="sq-character-options" role="list" aria-label={p.label}>
+                    {p.options.map((o) => {
+                      const selected = config[p.key] === o.id;
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          role="listitem"
+                          className={selected ? "selected" : ""}
+                          aria-pressed={selected}
+                          onClick={() => choose(p.key, o.id)}
+                        >
+                          <strong>{o.id}</strong>
+                          <span>{o.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ))}
+          </div>
+
+          <footer className="sq-character-footer">
+            <span>Augenbrauen- und Bartfarbe folgen automatisch der Haarfarbe.</span>
+            <Link to="/umkleide">Kleidung & Ausrüstung →</Link>
+          </footer>
+        </main>
+      </div>
+    </div>
+  );
+}
