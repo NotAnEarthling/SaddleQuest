@@ -3,6 +3,14 @@ import type { CharacterRenderPlan } from "./characterRenderer";
 // Character Creator 2D v2 runtime namespace. Kept separate from the historical
 // v1 reference asset contract in characterAssets.ts.
 export const CHARACTER_V2_ASSET_ROOT = "/character/v2";
+
+// TEMPORÄRER SCHALTER: Solange der v2-Composite noch grau ist (Paletten-
+// Colorization + Brauen/Nase/Mund fehlen), ist er KEIN vorzeigbarer Zustand.
+// Deshalb wird der V2-MODULAR-LIVE-Modus in der Vorschau vorerst NICHT angezeigt —
+// der Editor bleibt auf Full-Body-Referenz (Default) bzw. der farbigen prozeduralen
+// Vorschau. Der gesamte v2-Unterbau (Resolver, Compositor, Readiness) bleibt intakt;
+// auf `true` stellen, sobald der Composite präsentabel ist.
+export const V2_COMPOSITE_ENABLED = false;
 export const CHARACTER_V2_CANVAS = { width: 1024, height: 1024 } as const;
 
 // VS-01B canonical production anchors. LEFT/RIGHT are anatomical character side.
