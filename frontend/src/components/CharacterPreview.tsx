@@ -5,7 +5,10 @@
 import { useState } from "react";
 import { hexOf } from "../character";
 import { REFERENCE_ASSET_URL, isReferenceDefault } from "../characterAssets";
+import type { CharacterRenderPlan } from "../characterRenderer";
+import type { PreviewMode } from "../characterPreviewMode";
 import type { CharacterConfig, CharacterRegistry } from "../types";
+import CharacterCompositorV2 from "./CharacterCompositorV2";
 
 function n(id: string | undefined): number {
   return id ? Number.parseInt(id.slice(-2), 10) || 1 : 1;
@@ -35,13 +38,28 @@ function hairPath(id: number, faceRx: number): string {
   }
 }
 
-export default function CharacterPreview({ config, registry }: { config: CharacterConfig; registry: CharacterRegistry }) {
-  // Step 4/5: Bei EXAKT gefrorener Default-Config den Full-Body-Referenz-Render
-  // zeigen (Character + Bike, freigestellt). Fehlt die PNG → onError, dann fällt es
-  // sauber auf die prozedurale Live-Vorschau unten durch. Full-Body- und
-  // Face-Layer-Logik bleiben getrennt (Konsolidierungs-Vorgabe).
+export default function CharacterPreview({
+  config,
+  registry,
+  mode,
+  plan,
+}: {
+  config: CharacterConfig;
+  registry: CharacterRegistry;
+  /** Vom Editor entschiedener Vorschau-Modus (Source of Truth). */
+  mode?: PreviewMode;
+  /** RenderPlan der aktuellen Config — für den v2-Compositor. */
+  plan?: CharacterRenderPlan | null;
+}) {
+  // Ohne mode-Prop fällt es auf das Step-4/5-Verhalten zurück (Default → Full-Body,
+  // sonst prozedural). Full-Body- und Face-/v2-Logik bleiben strikt getrennt.
   const [referenceMissing, setReferenceMissing] = useState(false);
-  if (isReferenceDefault(config) && !referenceMissing) {
+  const effectiveMode: PreviewMode =
+    mode ?? (isReferenceDefault(config) ? "full-body-reference" : "live-fallback");
+
+  // FULL-BODY REFERENCE: freigestellter Referenz-Render (Character + Bike). Fehlt
+  // die PNG → onError → prozedurale Vorschau unten.
+  if (effectiveMode === "full-body-reference" && !referenceMissing) {
     return (
       <img
         src={REFERENCE_ASSET_URL}
@@ -60,6 +78,12 @@ export default function CharacterPreview({ config, registry }: { config: Charact
     );
   }
 
+  // V2 MODULAR LIVE: erforderliche Raster-Layer sind production-ready → Compositor.
+  if (effectiveMode === "v2-modular-live" && plan) {
+    return <CharacterCompositorV2 plan={plan} />;
+  }
+
+  // LIVE FALLBACK: prozedurale deterministische Vorschau.
   const skin = hexOf(registry, "skin_tone", config.skin_tone) ?? "#cf9364";
   const hair = hexOf(registry, "hair_color", config.hair_color) ?? "#5c4433";
   const eye = hexOf(registry, "eye_color", config.eye_color) ?? "#5c4028";

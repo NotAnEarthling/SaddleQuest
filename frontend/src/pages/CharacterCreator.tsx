@@ -9,8 +9,11 @@ import {
   validateCharacterConfig,
 } from "../character";
 import CharacterPreview from "../components/CharacterPreview";
+import { REFERENCE_ASSET_URL, isReferenceDefault } from "../characterAssets";
 import { buildCharacterRenderPlan } from "../characterRenderer";
+import { decidePreviewMode, previewModeLabel } from "../characterPreviewMode";
 import { useCharacterV2AssetStatus } from "../hooks/useCharacterV2AssetStatus";
+import { useImageAvailable } from "../hooks/useImageAvailable";
 import type { CharacterConfig, CharacterParam, CharacterRegistry } from "../types";
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -98,11 +101,20 @@ export default function CharacterCreator() {
   const totalParams = registry ? flatParams(registry).length : 0;
   const renderPlan = config ? buildCharacterRenderPlan(config) : null;
   const assetStatus = useCharacterV2AssetStatus(renderPlan);
+  const fullBodyAvailable = useImageAvailable(REFERENCE_ASSET_URL);
   const errors = registry && config ? validateCharacterConfig(config, registry) : [];
 
   if (!registry || !config) {
     return <div className="sq-character-loading">Character Creator wird geladen…</div>;
   }
+
+  // Vorschau-Modus zentral entscheiden (Source of Truth): Default+Full-Body →
+  // Referenz; sonst v2 wenn alle Layer ready; sonst prozedurale Vorschau.
+  const previewMode = decidePreviewMode({
+    isDefault: isReferenceDefault(config),
+    fullBodyAvailable,
+    v2Ready: assetStatus.allReady && assetStatus.total > 0,
+  });
 
   function applyConfig(next: CharacterConfig) {
     if (!config || JSON.stringify(next) === JSON.stringify(config)) return;
@@ -186,7 +198,7 @@ export default function CharacterCreator() {
           <div className="sq-character-preview-card">
             <div className="sq-character-preview-grid" aria-hidden="true" />
             <div className="sq-character-preview-mark">SQ // IDENTITY</div>
-            <CharacterPreview config={config} registry={registry} />
+            <CharacterPreview config={config} registry={registry} mode={previewMode} plan={renderPlan} />
             <div className="sq-character-preview-meta">
               <span>{config.base_face}</span>
               <span>{config.hairstyle}</span>
@@ -195,9 +207,9 @@ export default function CharacterCreator() {
           </div>
 
           <div className="sq-character-render-status">
-            <span>{assetStatus.allReady ? "V2 ASSETS" : "LIVE FALLBACK"}</span>
-            <strong>{totalParams}/17 Parameter aktiv · Art {assetStatus.pending ? "prüft…" : `${assetStatus.ready}/${assetStatus.total}`}</strong>
-            <small>Der Editor läuft heute bereits. Modulare PNGs werden unter /character/v2 automatisch erkannt.</small>
+            <span>{previewModeLabel(previewMode)}</span>
+            <strong>{totalParams}/17 Parameter aktiv · v2-Layer {assetStatus.pending ? "prüft…" : `${assetStatus.ready}/${assetStatus.total}`}</strong>
+            <small>Modus wird live gewählt: Full-Body-Referenz → v2-Compositor → prozedurale Vorschau. Modulare PNGs unter /character/v2 werden automatisch erkannt.</small>
           </div>
 
           {!assetStatus.pending && !assetStatus.allReady && assetStatus.missing.length > 0 && (

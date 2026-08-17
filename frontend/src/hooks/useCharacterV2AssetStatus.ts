@@ -10,10 +10,34 @@ export interface CharacterV2AssetStatus {
   missing: string[];
 }
 
+// Ein Raster-Layer gilt nur als production-ready, wenn: Datei ladbar (PNG),
+// exakt 1024×1024 UND echter Alpha-Kanal vorhanden (freigestellt). Kein Fake-PASS.
+// Alpha wird ehrlich geprüft: ein freigestellter Layer ist an mindestens einer
+// Ecke transparent (alpha < 255). Same-Origin (/character/v2) → Canvas nicht tainted.
 function probe(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     const image = new Image();
-    image.onload = () => resolve(image.naturalWidth === 1024 && image.naturalHeight === 1024);
+    image.onload = () => {
+      if (image.naturalWidth !== 1024 || image.naturalHeight !== 1024) return resolve(false);
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1024;
+        canvas.height = 1024;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(false);
+        ctx.drawImage(image, 0, 0);
+        const corners: Array<[number, number]> = [
+          [0, 0],
+          [1023, 0],
+          [0, 1023],
+          [1023, 1023],
+        ];
+        const hasAlpha = corners.some(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3] < 255);
+        resolve(hasAlpha);
+      } catch {
+        resolve(false);
+      }
+    };
     image.onerror = () => resolve(false);
     image.src = `${url}?sq-probe=1`;
   });
