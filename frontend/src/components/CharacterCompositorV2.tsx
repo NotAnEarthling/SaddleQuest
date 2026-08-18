@@ -1,19 +1,20 @@
-// v2-Layer-Compositor (Milestone). Rendert die erforderlichen v2-Raster-Layer der
-// aktuellen Config in den kanonischen 1024²-Raum (VS-01B) — Layer werden 1:1 bei
-// Ursprung (0,0) gezeichnet: KEIN Skalieren, Stretchen, Warpen oder Neu-Zentrieren
-// (ein gültiges Production-Raster ist bereits im Canonical Space registriert).
+// v2-Layer-Compositor (Milestone: Colorization + parametrische Surfaces).
 //
-// Source of Truth: CharacterConfig → characterRenderer (RenderPlan) →
-// characterAssetsV2 (Resolver/Anker). Keine zweite Resolver-/Anker-Logik hier.
-// Reihenfolge kommt aus characterPreviewMode.compositorLayerKeys (= v2-Architektur).
+// Pipeline: CharacterConfig → characterRenderer (Plan) → characterAssetsV2
+// (Raster in kanonischer Z-Order) → je Layer material-erhaltende Colorization
+// (Skin/Hair/Iris) → parametrische Surfaces (Brauen/Nase/Mund) zwischen eyes.ink
+// und hair.front. Alles 1:1 im 1024²-Raum (VS-01B): kein Scale/Warp/Recenter.
 //
-// NICHT hier implementiert (bewusst, kein Fake): parametrische Surfaces
-// (Brows/Nose/Mouth) und Paletten-Colorization (Skin/Hair/Iris) — das sind noch
-// offene Renderer-Schritte, keine Raster-Layer.
+// Raster werden NICHT skaliert. Colorization ändert nur RGB freigegebener Material-
+// pixel, nie Alpha/Geometrie. Parametrische Surfaces sind kein Raster (kein Fake-PNG).
 
 import { useEffect, useMemo, useRef } from "react";
 import { CHARACTER_V2_CANVAS, rasterAssetsForPlan } from "../characterAssetsV2";
-import type { CharacterRenderPlan } from "../characterRenderer";
+import { buildCharacterRenderPlan, characterRenderCacheKey } from "../characterRenderer";
+import { colorizeRgba } from "../characterV2Colorize";
+import { hairStops, irisStops, skinStops } from "../characterV2Palettes";
+import { drawParametricSurfaces } from "../characterV2Surfaces";
+import type { CharacterConfig } from "../types";
 
 function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -24,10 +25,19 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-export default function CharacterCompositorV2({ plan }: { plan: CharacterRenderPlan }) {
+// Welche Palette bekommt ein Raster-Layer? (null = keine Colorization)
+function stopsForKey(key: string, config: CharacterConfig): string[] | null {
+  if (key.startsWith("bust") || key.startsWith("head")) return skinStops(config.skin_tone);
+  if (key.startsWith("hair")) return hairStops(config.hair_color);
+  if (key.endsWith(".iris")) return irisStops(config.eye_color);
+  return null; // sclera, ink
+}
+
+export default function CharacterCompositorV2({ config }: { config: CharacterConfig }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Layer in kanonischer back→front-Reihenfolge (aus der v2-Architektur).
+  const plan = useMemo(() => buildCharacterRenderPlan(config), [config]);
   const layers = useMemo(() => rasterAssetsForPlan(plan), [plan]);
+  const sig = characterRenderCacheKey(config);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,16 +50,49 @@ export default function CharacterCompositorV2({ plan }: { plan: CharacterRenderP
     void Promise.all(layers.map((layer) => loadImage(layer.url))).then((images) => {
       if (cancelled) return;
       ctx.clearRect(0, 0, width, height);
-      for (const img of images) {
-        // 1:1 im Canonical Space — kein Scale/Warp/Recenter.
-        if (img) ctx.drawImage(img, 0, 0);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Ein Offscreen-Canvas für die Colorization einzelner Layer.
+      const off = document.createElement("canvas");
+      off.width = width;
+      off.height = height;
+      const octx = off.getContext("2d");
+
+      let surfacesDrawn = false;
+      layers.forEach((layer, i) => {
+        // Surfaces zwischen eyes.ink und hair.front (front ist der letzte Layer).
+        if (!surfacesDrawn && layer.key.endsWith(".front")) {
+          ctx.globalAlpha = 1;
+          drawParametricSurfaces(ctx, config);
+          surfacesDrawn = true;
+        }
+        const img = images[i];
+        if (!img) return;
+        const stops = stopsForKey(layer.key, config);
+        if (stops && octx) {
+          octx.clearRect(0, 0, width, height);
+          octx.drawImage(img, 0, 0);
+          const id = octx.getImageData(0, 0, width, height);
+          colorizeRgba(id.data, stops);
+          octx.putImageData(id, 0, 0);
+          ctx.drawImage(off, 0, 0);
+        } else {
+          ctx.drawImage(img, 0, 0);
+        }
+      });
+      if (!surfacesDrawn) {
+        ctx.globalAlpha = 1;
+        drawParametricSurfaces(ctx, config);
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [layers]);
+    // sig deckt alle 17 Felder ab (Config-Änderung → Neuzeichnen).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layers, sig]);
 
   return (
     <canvas

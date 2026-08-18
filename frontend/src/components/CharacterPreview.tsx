@@ -80,7 +80,7 @@ export default function CharacterPreview({
 
   // V2 MODULAR LIVE: erforderliche Raster-Layer sind production-ready → Compositor.
   if (effectiveMode === "v2-modular-live" && plan) {
-    return <CharacterCompositorV2 plan={plan} />;
+    return <CharacterCompositorV2 config={config} />;
   }
 
   // LIVE FALLBACK: prozedurale deterministische Vorschau.
