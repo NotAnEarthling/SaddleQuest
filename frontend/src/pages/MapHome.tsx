@@ -17,7 +17,7 @@ import * as api from "../api";
 import CharacterFigure from "../components/CharacterFigure";
 import MirrorRing from "../components/MirrorRing";
 import { useCurrentUser } from "../hooks/useAuth";
-import { useDash } from "../hooks/useDash";
+import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useRideRecorder } from "../hooks/useRideRecorder";
 import { useT } from "../i18n";
 import { useUnits } from "../units";
@@ -106,12 +106,20 @@ export default function MapHome() {
   const radiusRef = useRef<L.Circle | null>(null);
   const trackRef = useRef<L.Polyline | null>(null);
   const charPosRef = useRef<[number, number] | null>(null);
+  const loadPoisRef = useRef<(() => void) | null>(null);
   const [selected, setSelected] = useState<Poi | null>(null);
 
   // Aufnahme-Zustand als Ref, damit die (einmal aufgesetzte) moveend-Callback den
   // aktuellen Zustand sieht, ohne die Karte neu zu initialisieren.
   const recStateRef = useRef(rec.state);
   recStateRef.current = rec.state;
+
+  // POIs erst NACH bestandener Aufnahmeprüfung (§7). Vorher zeigt die Karte nur
+  // Charakter + Aufnahme. Als Ref, damit die einmal aufgesetzte loadPois-Closure
+  // den aktuellen Stand sieht.
+  const onboardingDone = isOnboardingDone(status) === true;
+  const onboardingDoneRef = useRef(onboardingDone);
+  onboardingDoneRef.current = onboardingDone;
 
   // Speichern-Overlay nach dem Beenden.
   const [rideName, setRideName] = useState("");
@@ -141,17 +149,6 @@ export default function MapHome() {
           charPosRef.current = here;
           map.setView(here, 15);
           charMarkerRef.current = L.marker(here, { icon: characterIcon(), zIndexOffset: 1000 }).addTo(map);
-          // Neon-Ring: innerhalb davon werden keine Punkte gezeigt (fahr los!).
-          radiusRef.current = L.circle(here, {
-            radius: MIN_POI_DISTANCE_M,
-            color: "#3cdcff",
-            weight: 1.5,
-            dashArray: "6 8",
-            fill: true,
-            fillColor: "#3cdcff",
-            fillOpacity: 0.05,
-            interactive: false,
-          }).addTo(map);
           void loadPois();
         },
         () => void loadPois(),
@@ -173,6 +170,29 @@ export default function MapHome() {
       const m = mapRef.current;
       const layer = poiLayerRef.current;
       if (!m || !layer) return;
+      // Vor bestandener Aufnahmeprüfung: keine Punkte, kein Ring (§7).
+      if (!onboardingDoneRef.current) {
+        layer.clearLayers();
+        if (radiusRef.current) {
+          radiusRef.current.remove();
+          radiusRef.current = null;
+        }
+        return;
+      }
+      // Neon-Ring am Spieler (Mindestabstand) — einmalig, sobald Position bekannt.
+      const cp0 = charPosRef.current;
+      if (cp0 && !radiusRef.current) {
+        radiusRef.current = L.circle(cp0, {
+          radius: MIN_POI_DISTANCE_M,
+          color: "#3cdcff",
+          weight: 1.5,
+          dashArray: "6 8",
+          fill: true,
+          fillColor: "#3cdcff",
+          fillOpacity: 0.05,
+          interactive: false,
+        }).addTo(m);
+      }
       const b = m.getBounds();
       try {
         const pois = await api.listPois({
@@ -203,6 +223,7 @@ export default function MapHome() {
         /* stiller Fehler — Karte bleibt nutzbar */
       }
     }
+    loadPoisRef.current = loadPois;
 
     return () => {
       map.off("moveend", onMove);
@@ -212,8 +233,21 @@ export default function MapHome() {
       charMarkerRef.current = null;
       radiusRef.current = null;
       trackRef.current = null;
+      loadPoisRef.current = null;
     };
   }, []);
+
+  // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann die Punkte
+  // nachladen; frisch verloren (theoretisch) → Layer + Ring leeren.
+  useEffect(() => {
+    if (onboardingDone) {
+      loadPoisRef.current?.();
+    } else {
+      poiLayerRef.current?.clearLayers();
+      radiusRef.current?.remove();
+      radiusRef.current = null;
+    }
+  }, [onboardingDone]);
 
   // Aufnahme-Spur zeichnen: bei jedem neuen Fix die Polylinie verlängern, den
   // Charakter-Punkt mitnehmen und (während aufgenommen wird) der Karte folgen.
