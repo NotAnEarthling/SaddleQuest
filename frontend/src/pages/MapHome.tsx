@@ -25,6 +25,11 @@ import type { Poi } from "../types";
 // Fallback-Mitte (Potsdam), falls kein Standort verfügbar ist.
 const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591];
 
+// Mindestabstand (m), ab dem ein POI überhaupt angezeigt wird. Näheres wäre zu
+// Fuß erreichbar — man soll aber FAHREN. 2 km = jenseits bequemen Gehens, mit dem
+// Rad trivial. Bewusst eine Konstante (leicht justierbar, 1500–3000 sinnvoll).
+const MIN_POI_DISTANCE_M = 2000;
+
 function characterIcon(): L.DivIcon {
   return L.divIcon({
     className: "sq-map-charicon",
@@ -65,6 +70,7 @@ export default function MapHome() {
   const mapRef = useRef<L.Map | null>(null);
   const poiLayerRef = useRef<L.LayerGroup | null>(null);
   const charMarkerRef = useRef<L.Marker | null>(null);
+  const radiusRef = useRef<L.Circle | null>(null);
   const charPosRef = useRef<[number, number] | null>(null);
   const [selected, setSelected] = useState<Poi | null>(null);
 
@@ -89,6 +95,17 @@ export default function MapHome() {
           charPosRef.current = here;
           map.setView(here, 15);
           charMarkerRef.current = L.marker(here, { icon: characterIcon(), zIndexOffset: 1000 }).addTo(map);
+          // Neon-Ring: innerhalb davon werden keine Punkte gezeigt (fahr los!).
+          radiusRef.current = L.circle(here, {
+            radius: MIN_POI_DISTANCE_M,
+            color: "#3cdcff",
+            weight: 1.5,
+            dashArray: "6 8",
+            fill: true,
+            fillColor: "#3cdcff",
+            fillOpacity: 0.05,
+            interactive: false,
+          }).addTo(map);
           void loadPois();
         },
         () => void loadPois(),
@@ -114,7 +131,12 @@ export default function MapHome() {
           east: b.getEast(),
         });
         layer.clearLayers();
+        const cp = charPosRef.current;
         for (const poi of pois) {
+          // Zu nah am Spieler? Nicht anzeigen — das soll man nicht zu Fuß ablaufen.
+          if (cp && distanceKm(cp, [poi.latitude_deg, poi.longitude_deg]) * 1000 < MIN_POI_DISTANCE_M) {
+            continue;
+          }
           const marker = L.marker([poi.latitude_deg, poi.longitude_deg], { icon: poiIcon(poi) });
           marker.on("click", () => setSelected(poi));
           layer.addLayer(marker);
@@ -130,6 +152,7 @@ export default function MapHome() {
       mapRef.current = null;
       poiLayerRef.current = null;
       charMarkerRef.current = null;
+      radiusRef.current = null;
     };
   }, []);
 
