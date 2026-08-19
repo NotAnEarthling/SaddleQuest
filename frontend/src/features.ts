@@ -18,3 +18,9 @@ export const showCosmetics = false;
 
 // Datenguete-/Messstufe als sichtbare Leiter GPS -> HF -> Watt (§7/§16).
 export const showSensors = false;
+
+// Hand-Auswahl des Saison-Fokus auf dem Spiegel (§12). Erstmal aus: Eine aktive
+// Kampagne setzt den Fokus ohnehin selbst (campaign.focus ueberschreibt user.focus
+// in services.py), darum ist die Hand-Auswahl fuer den Normalfall redundant.
+// Backend + FocusPicker bleiben — bei Bedarf hier auf true.
+export const showFocusPicker = false;
