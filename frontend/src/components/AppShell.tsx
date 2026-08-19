@@ -32,7 +32,6 @@ const NAV: NavItem[] = [
   { to: "/entdecken", key: "explore" },
   { to: "/abzeichen", key: "badges" },
   { to: "/progression", key: "analysis" },
-  { to: "/aufzeichnen", key: "record" },
   { to: "/rides", key: "rides" },
   { to: "/profil", key: "profile" },
   { to: "/einstellungen", key: "settings" },
@@ -58,19 +57,7 @@ export default function AppShell() {
   // Schon waehrend der Aufnahmepruefung erreichbar (§7): der Spiegel und die
   // Einstellungen (u. a. fuer den E-Bike-Schalter VOR der ersten Fahrt). Muss
   // mit den ungesperrten Routen in App.tsx uebereinstimmen.
-  const OFFEN_IM_ONBOARDING = new Set([
-    "/map",
-    "/quests",
-    "/dashboard",
-    "/einstellungen",
-    "/aufzeichnen",
-    "/rides",
-  ]);
-
-  // Das separate „Aufzeichnen" ist nach dem Onboarding redundant: Die Home-Karte
-  // nimmt Fahrten direkt auf. WÄHREND der Aufnahmeprüfung ist die Karte aber noch
-  // gesperrt — dann bleibt es der einzige Aufnahme-Weg, also nur dort zeigen.
-  const visibleNav = NAV.filter((item) => item.key !== "record" || locked);
+  const OFFEN_IM_ONBOARDING = new Set(["/map", "/quests", "/dashboard", "/einstellungen", "/rides"]);
 
   const links = (
     <>
@@ -82,7 +69,7 @@ export default function AppShell() {
           {t("nav.onboarding")}
         </NavLink>
       )}
-      {visibleNav.map((item) =>
+      {NAV.map((item) =>
         locked && !OFFEN_IM_ONBOARDING.has(item.to) ? (
           <span key={item.to} className="sq-nav-pill locked" aria-disabled="true">
             🔒 {t(`nav.${item.key}`)}
