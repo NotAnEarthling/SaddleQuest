@@ -60,6 +60,11 @@ export default function AppShell() {
   // mit den ungesperrten Routen in App.tsx uebereinstimmen.
   const OFFEN_IM_ONBOARDING = new Set(["/dashboard", "/einstellungen", "/aufzeichnen", "/rides"]);
 
+  // Das separate „Aufzeichnen" ist nach dem Onboarding redundant: Die Home-Karte
+  // nimmt Fahrten direkt auf. WÄHREND der Aufnahmeprüfung ist die Karte aber noch
+  // gesperrt — dann bleibt es der einzige Aufnahme-Weg, also nur dort zeigen.
+  const visibleNav = NAV.filter((item) => item.key !== "record" || locked);
+
   const links = (
     <>
       {locked && (
@@ -70,7 +75,7 @@ export default function AppShell() {
           {t("nav.onboarding")}
         </NavLink>
       )}
-      {NAV.map((item) =>
+      {visibleNav.map((item) =>
         locked && !OFFEN_IM_ONBOARDING.has(item.to) ? (
           <span key={item.to} className="sq-nav-pill locked" aria-disabled="true">
             🔒 {t(`nav.${item.key}`)}
