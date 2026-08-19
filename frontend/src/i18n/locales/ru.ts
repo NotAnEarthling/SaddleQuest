@@ -2,6 +2,7 @@
 
 export const ru = {
   nav: {
+    map: "Карта",
     dashboard: "Зеркало",
     quests: "Квесты",
     campaign: "Кампания",

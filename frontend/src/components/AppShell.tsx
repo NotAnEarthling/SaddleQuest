@@ -25,6 +25,7 @@ interface NavItem {
 // Reihenfolge wie in der Sidebar der Entwuerfe. „Analyse" fuehrt auf die
 // Progression — das ist der Screen, der die Formkurve traegt.
 const NAV: NavItem[] = [
+  { to: "/map", key: "map" },
   { to: "/dashboard", key: "dashboard" },
   { to: "/quests", key: "quests" },
   { to: "/kampagne", key: "campaign" },

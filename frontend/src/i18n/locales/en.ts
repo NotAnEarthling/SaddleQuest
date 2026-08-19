@@ -2,6 +2,7 @@
 
 export const en = {
   nav: {
+    map: "Map",
     dashboard: "Mirror",
     quests: "Quests",
     campaign: "Campaign",

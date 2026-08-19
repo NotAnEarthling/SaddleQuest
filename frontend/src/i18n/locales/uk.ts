@@ -2,6 +2,7 @@
 
 export const uk = {
   nav: {
+    map: "Мапа",
     dashboard: "Дзеркало",
     quests: "Квести",
     campaign: "Кампанія",

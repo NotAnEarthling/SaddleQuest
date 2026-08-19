@@ -2,6 +2,7 @@
 
 export const es = {
   nav: {
+    map: "Mapa",
     dashboard: "Espejo",
     quests: "Misiones",
     campaign: "Campaña",

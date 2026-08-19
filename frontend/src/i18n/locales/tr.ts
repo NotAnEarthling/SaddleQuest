@@ -2,6 +2,7 @@
 
 export const tr = {
   nav: {
+    map: "Harita",
     dashboard: "Ayna",
     quests: "Görevler",
     campaign: "Kampanya",
