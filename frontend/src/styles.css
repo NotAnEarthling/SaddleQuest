@@ -2636,6 +2636,79 @@ th {
 .sq-map-avatar .sq-mirror-ring-inner { inset: 8px; }
 .sq-map-avatar .sq-mirror-level { font-size: 10.5px; padding: 1px 7px; bottom: -6px; }
 
+/* Aufnahme-HUD (unten links): Tempo · Strecke · Zeit */
+.sq-map-rechud {
+  position: absolute; z-index: 4;
+  left: 14px; bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 16px; border-radius: 16px; min-width: 120px;
+  background: rgba(9,16,26,0.82); border: 1px solid rgba(90,230,255,0.45);
+  box-shadow: 0 0 18px rgba(40,180,230,0.4); backdrop-filter: blur(8px);
+}
+.sq-map-recstat { display: flex; flex-direction: column; line-height: 1.05; }
+.sq-map-recstat .v {
+  font-size: 21px; font-weight: 800; color: #eafcff;
+  text-shadow: 0 0 10px rgba(60,220,255,0.5);
+}
+.sq-map-recstat .l {
+  font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #7fb8cc;
+}
+
+/* Aufnahme-Knopf (unten mittig) */
+.sq-map-recbtn-wrap {
+  position: absolute; z-index: 5; left: 50%; transform: translateX(-50%);
+  bottom: calc(26px + env(safe-area-inset-bottom)); pointer-events: none;
+}
+.sq-map-recbtn {
+  pointer-events: auto; width: 76px; height: 76px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; color: #fff; font-size: 30px;
+  background: radial-gradient(circle at 50% 38%, #8a56ff, #4b1fb0);
+  border: 3px solid rgba(232,224,255,0.9);
+  box-shadow: 0 0 22px rgba(150,90,255,0.7), 0 6px 18px rgba(0,0,0,0.5);
+  transition: transform .1s ease;
+}
+.sq-map-recbtn:active { transform: scale(0.94); }
+.sq-map-recbtn.live {
+  background: radial-gradient(circle at 50% 38%, #ff5c7a, #c11d3c);
+  border-color: rgba(255,224,224,0.95);
+  box-shadow: 0 0 24px rgba(255,60,90,0.8), 0 6px 18px rgba(0,0,0,0.5);
+  animation: sqRecPulse 1.6s ease-out infinite;
+}
+@keyframes sqRecPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(255,60,90,0.55), 0 0 24px rgba(255,60,90,0.8); }
+  70%  { box-shadow: 0 0 0 16px rgba(255,60,90,0.0), 0 0 24px rgba(255,60,90,0.5); }
+  100% { box-shadow: 0 0 0 0 rgba(255,60,90,0.0), 0 0 24px rgba(255,60,90,0.7); }
+}
+.sq-map-recbtn-glyph { line-height: 1; }
+
+/* GPS-Warnung während der Aufnahme */
+.sq-map-gpswarn {
+  position: absolute; z-index: 5; left: 50%; transform: translateX(-50%);
+  bottom: 122px; max-width: 88vw; text-align: center;
+  padding: 7px 12px; border-radius: 10px; font-size: 12.5px; color: #fff;
+  background: rgba(150,20,40,0.88); border: 1px solid rgba(255,120,140,0.6);
+  box-shadow: 0 0 14px rgba(255,60,90,0.5);
+}
+
+/* Speichern-Overlay nach dem Beenden */
+.sq-map-saveoverlay {
+  position: absolute; inset: 0; z-index: 10; display: grid; place-items: center;
+  padding: 16px; background: rgba(4,6,14,0.55); backdrop-filter: blur(3px);
+}
+.sq-map-savecard {
+  width: min(92vw, 420px); display: flex; flex-direction: column; gap: 12px;
+  padding: 18px; border-radius: 18px;
+  background: rgba(12,16,34,0.96); border: 1px solid rgba(150,120,255,0.5);
+  box-shadow: 0 0 30px rgba(120,80,255,0.4);
+}
+.sq-map-savetitle { font-family: var(--font-heading); font-size: 22px; color: #eef0ff; }
+.sq-map-savehint { margin: 0; color: #9fa8d8; font-size: 14px; }
+.sq-map-saverow { display: flex; gap: 22px; }
+.sq-map-saverow .v { font-size: 21px; font-weight: 800; color: #eafcff; }
+.sq-map-saverow .l { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #7f88c8; }
+.sq-map-savebtns { display: flex; gap: 10px; }
+.sq-map-savebtns .btn { flex: 1; }
+
 /* ── „cyber cycling" — Neon-Glow-Akzente ─────────────────────────────────── */
 .btn-primary {
   box-shadow: 0 0 16px color-mix(in srgb, var(--color-accent) 55%, transparent);
