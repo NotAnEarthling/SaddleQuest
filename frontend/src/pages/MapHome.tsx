@@ -30,6 +30,11 @@ const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591];
 // Rad trivial. Bewusst eine Konstante (leicht justierbar, 1500–3000 sinnvoll).
 const MIN_POI_DISTANCE_M = 2000;
 
+// Höchstens so viele Punkte gleichzeitig auf der Karte (Performance + Übersicht).
+// Es werden die NÄCHSTGELEGENEN jenseits des Radius gezeigt; beim Bewegen/Zoomen
+// erscheinen dadurch von selbst wieder andere.
+const MAX_POI_MARKERS = 8;
+
 function characterIcon(): L.DivIcon {
   return L.divIcon({
     className: "sq-map-charicon",
@@ -132,11 +137,18 @@ export default function MapHome() {
         });
         layer.clearLayers();
         const cp = charPosRef.current;
-        for (const poi of pois) {
-          // Zu nah am Spieler? Nicht anzeigen — das soll man nicht zu Fuß ablaufen.
-          if (cp && distanceKm(cp, [poi.latitude_deg, poi.longitude_deg]) * 1000 < MIN_POI_DISTANCE_M) {
-            continue;
-          }
+        const center = b.getCenter();
+        const ref: [number, number] = cp ?? [center.lat, center.lng];
+        const eligible = pois
+          // Zu nah am Spieler? Raus — das soll man nicht zu Fuß ablaufen.
+          .filter(
+            (p) => !cp || distanceKm(cp, [p.latitude_deg, p.longitude_deg]) * 1000 >= MIN_POI_DISTANCE_M,
+          )
+          // Nur die nächstgelegenen paar zeigen (Performance + Übersicht).
+          .map((p) => ({ p, d: distanceKm(ref, [p.latitude_deg, p.longitude_deg]) }))
+          .sort((a, b2) => a.d - b2.d)
+          .slice(0, MAX_POI_MARKERS);
+        for (const { p: poi } of eligible) {
           const marker = L.marker([poi.latitude_deg, poi.longitude_deg], { icon: poiIcon(poi) });
           marker.on("click", () => setSelected(poi));
           layer.addLayer(marker);

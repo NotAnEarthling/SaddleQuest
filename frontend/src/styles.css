@@ -2550,7 +2550,9 @@ th {
   color: #dbe9ef;
   font-family: var(--font-body, sans-serif);
 }
-.sq-map-canvas { position: absolute; inset: 0; }
+/* z-index: 0 macht die Karte zu einem eigenen Stacking-Context — sonst „entkommen"
+   Leaflets interne Panes (z-index bis ~700) und verdecken das HUD. */
+.sq-map-canvas { position: absolute; inset: 0; z-index: 0; }
 .sq-map-canvas .leaflet-container { background: #070b12; }
 /* OSM-Kacheln → dunkles Neon-Nacht-Design */
 .sq-map-canvas .leaflet-tile {
