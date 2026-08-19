@@ -2657,10 +2657,23 @@ th {
   font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #7fb8cc;
 }
 
-/* Aufnahme-Knopf (unten mittig) */
+/* Aufnahme-Knopf (unten mittig) + Pause/Fortsetzen daneben */
 .sq-map-recbtn-wrap {
   position: absolute; z-index: 5; left: 50%; transform: translateX(-50%);
   bottom: calc(26px + env(safe-area-inset-bottom)); pointer-events: none;
+  display: flex; align-items: center; gap: 16px;
+}
+.sq-map-recsub {
+  pointer-events: auto; width: 54px; height: 54px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; color: #eafcff; font-size: 19px;
+  background: rgba(10,18,30,0.82); border: 1.5px solid rgba(90,230,255,0.55);
+  box-shadow: 0 0 14px rgba(40,180,230,0.45), 0 4px 12px rgba(0,0,0,0.45);
+  backdrop-filter: blur(6px); transition: transform .1s ease;
+}
+.sq-map-recsub:active { transform: scale(0.94); }
+.sq-map-recsub.resume {
+  color: #d9ffe9; border-color: rgba(90,255,180,0.6);
+  box-shadow: 0 0 16px rgba(60,230,150,0.5), 0 4px 12px rgba(0,0,0,0.45);
 }
 .sq-map-recbtn {
   pointer-events: auto; width: 76px; height: 76px; border-radius: 50%;
@@ -2682,7 +2695,20 @@ th {
   70%  { box-shadow: 0 0 0 16px rgba(255,60,90,0.0), 0 0 24px rgba(255,60,90,0.5); }
   100% { box-shadow: 0 0 0 0 rgba(255,60,90,0.0), 0 0 24px rgba(255,60,90,0.7); }
 }
+.sq-map-recbtn.paused {
+  background: radial-gradient(circle at 50% 38%, #ffb454, #b56a00);
+  border-color: rgba(255,236,200,0.95);
+  box-shadow: 0 0 22px rgba(255,170,60,0.7), 0 6px 18px rgba(0,0,0,0.5);
+  animation: none;
+}
 .sq-map-recbtn-glyph { line-height: 1; }
+
+/* „Pausiert"-Marke im Aufnahme-HUD */
+.sq-map-recpaused {
+  align-self: flex-start;
+  font-size: 12px; font-weight: 800; letter-spacing: 1px;
+  color: #ffcf8a; text-shadow: 0 0 10px rgba(255,170,60,0.6);
+}
 
 /* GPS-Warnung während der Aufnahme */
 .sq-map-gpswarn {

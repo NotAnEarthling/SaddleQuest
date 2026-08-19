@@ -374,6 +374,7 @@ export default function MapHome() {
       {/* Aufnahme-HUD (unten links): Tempo · Strecke · Zeit */}
       {recording && (
         <div className="sq-map-rechud" aria-live="polite">
+          {rec.state === "paused" && <div className="sq-map-recpaused">❚❚ Pausiert</div>}
           <div className="sq-map-recstat">
             <span className="v">{speedStr}</span>
             <span className="l">Tempo</span>
@@ -394,12 +395,32 @@ export default function MapHome() {
         <div className="sq-map-gpswarn">{t(`record.gps.${rec.gpsError}`)}</div>
       )}
 
-      {/* Aufnahme starten/beenden — mittig unten */}
+      {/* Aufnahme starten/pausieren/beenden — mittig unten */}
       {rec.state !== "review" && (
         <div className="sq-map-recbtn-wrap">
+          {rec.state === "recording" && (
+            <button
+              type="button"
+              className="sq-map-recsub"
+              onClick={rec.pause}
+              aria-label="Aufnahme pausieren"
+            >
+              ❚❚
+            </button>
+          )}
+          {rec.state === "paused" && (
+            <button
+              type="button"
+              className="sq-map-recsub resume"
+              onClick={rec.resume}
+              aria-label="Aufnahme fortsetzen"
+            >
+              ▶
+            </button>
+          )}
           <button
             type="button"
-            className={`sq-map-recbtn${recording ? " live" : ""}`}
+            className={`sq-map-recbtn${rec.state === "recording" ? " live" : ""}${rec.state === "paused" ? " paused" : ""}`}
             onClick={recording ? rec.stop : rec.start}
             aria-label={recording ? "Aufnahme beenden" : "Aufnahme starten"}
           >
