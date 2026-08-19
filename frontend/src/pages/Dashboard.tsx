@@ -27,6 +27,7 @@ import { useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
+import { showFocusPicker } from "../features";
 import { ROEMISCH, STUFEN_REIHE, formStufeLabel, stufenNamen } from "../labels";
 import type { MonthRef, Status } from "../types";
 
@@ -176,14 +177,20 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="sq-cardrow">
-        <FocusPicker
-          focus={status.focus}
-          suggested={status.suggested_focus}
-          eingestuft={status.form_stufe !== null}
-          onPick={(tree) => void handleFocus(tree)}
-        />
-      </div>
+      {/* Fokus erstmal ausgeblendet: Eine aktive Kampagne setzt den Fokus ohnehin
+          selbst (services.py überschreibt user.focus mit campaign.focus), darum ist
+          die Hand-Auswahl hier für den Normalfall redundant. Komponente + Backend
+          bleiben — bei Bedarf showFocusPicker (features.ts) auf true. */}
+      {showFocusPicker && (
+        <div className="sq-cardrow">
+          <FocusPicker
+            focus={status.focus}
+            suggested={status.suggested_focus}
+            eingestuft={status.form_stufe !== null}
+            onPick={(tree) => void handleFocus(tree)}
+          />
+        </div>
+      )}
 
       {quests ? (
         <QuestHero
