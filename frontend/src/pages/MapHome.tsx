@@ -327,6 +327,11 @@ export default function MapHome() {
         <div className="sq-map-chip sq-map-gold">🪙 {user.gold ?? 0}</div>
       </div>
 
+      {/* Solange die Aufnahmeprüfung läuft: erklären, warum die Karte leer ist. */}
+      {!onboardingDone && !recording && (
+        <div className="sq-map-lockchip">🔒 Punkte erscheinen nach der Aufnahmeprüfung</div>
+      )}
+
       {/* Ausgewählter Punkt */}
       {selected && (
         <div className="sq-map-poicard">

@@ -2597,6 +2597,16 @@ th {
 }
 .sq-map-gold { color: #ffe08a; border-color: rgba(255,210,120,0.5); box-shadow: 0 0 12px rgba(255,190,80,0.3); }
 
+/* Hinweis-Chip während der Aufnahmeprüfung (leere Karte erklären) */
+.sq-map-lockchip {
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top) + 58px); max-width: 90vw; text-align: center;
+  padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  color: #d7c8ff; background: rgba(14,12,34,0.8);
+  border: 1px solid rgba(150,120,255,0.5); box-shadow: 0 0 14px rgba(120,80,255,0.35);
+  backdrop-filter: blur(6px); pointer-events: none;
+}
+
 /* POI-Karte unten mittig */
 .sq-map-poicard {
   position: absolute; left: 50%; transform: translateX(-50%);
