@@ -94,6 +94,7 @@ export default function AppShell() {
         <aside className="sq-sidebar">
           <span className="sq-brand">
             <span aria-hidden>🚴</span> Saddlequest
+            <span className="sq-brand-tag">cyber cycling</span>
           </span>
           <nav className="sq-nav">{links}</nav>
           <div className="sq-sidebar-foot">
