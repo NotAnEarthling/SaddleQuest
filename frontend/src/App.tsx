@@ -67,6 +67,12 @@ export default function App() {
                   Fahrten — die Prüfung besteht man ja gerade durch Fahren, also
                   muss man aufzeichnen können UND sehen, was gezählt hat (z. B. die
                   Dauer, an der die Aufnahme hängt). */}
+              {/* Die Karte IST das Zuhause — immer erreichbar, auch WÄHREND der
+                  Aufnahmeprüfung (§7). Sie zeigt dann Charakter + Aufnahme, aber
+                  noch keine POIs (die schaltet die bestandene Prüfung frei). Die
+                  Prüfung selbst erreicht man über die Quests. */}
+              <Route path="/map" element={<MapHome />} />
+              <Route path="/quests" element={<Quests />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/einstellungen" element={<Einstellungen />} />
               <Route path="/aufzeichnen" element={<Aufzeichnen />} />
@@ -80,8 +86,6 @@ export default function App() {
               <Route path="/door" element={<Door />} />
 
               <Route element={<RequireOnboarding />}>
-                <Route path="/map" element={<MapHome />} />
-                <Route path="/quests" element={<Quests />} />
                 <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/entdecken" element={<Entdecken />} />
                 <Route path="/abzeichen" element={<Abzeichen />} />

@@ -19,14 +19,14 @@ import * as api from "../api";
 import type { ActiveCampaign } from "../types";
 import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/RadwetterLeiste";
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
-import { useDash } from "../hooks/useDash";
+import { ONBOARDING_RIDES, isOnboardingDone, isQualifyingRide, useDash } from "../hooks/useDash";
 import { useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
 import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
 import type { DailyQuest, ForecastDay, Quests as QuestsData } from "../types";
 
 export default function Quests() {
-  const { quests: dashQuests, status } = useDash();
+  const { quests: dashQuests, status, rides } = useDash();
   const t = useT();
   const u = useUnits();
   // Aktueller Standort: automatisch beim Laden (gecacht + GPS), damit Vorhersage
@@ -91,12 +91,34 @@ export default function Quests() {
   const bestIndex = bestDay ? forecast.indexOf(bestDay) : -1;
   const nurUnfreieBrauchbar = freieTage.length === 0 && forecast.length > 0;
 
+  // Aufnahmeprüfung (§7): läuft sie noch, führt von hier ein Band zur Prüfung —
+  // die Quests SIND der Weg dorthin (die Karte zeigt bis dahin keine Punkte).
+  const imOnboarding = isOnboardingDone(status) === false;
+  const onbQualifiziert = rides.filter((r) => isQualifyingRide(r, status?.is_ebike ?? false)).length;
+  const onbDone = Math.min(onbQualifiziert, ONBOARDING_RIDES);
+  const onbPct = Math.round((onbDone / ONBOARDING_RIDES) * 100);
+
   return (
     <>
       <div>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("quests.title")}</div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>{t("quests.subtitle")}</div>
       </div>
+
+      {imOnboarding && (
+        <Link to="/onboarding" className="sq-camp-band" style={{ borderColor: "var(--color-accent)" }}>
+          <div className="sq-camp-band-head">
+            <span>
+              🎯 <b>{t("nav.onboarding")}</b> ·{" "}
+              {t("onboarding.progressCount", { done: onbDone, total: ONBOARDING_RIDES })}
+            </span>
+            <span style={{ color: "var(--color-neutral-600)", fontSize: 13 }}>→</span>
+          </div>
+          <div className="sq-bar-track" style={{ height: 7, marginTop: 8 }}>
+            <div className="sq-bar-fill" style={{ width: `${onbPct}%`, background: "var(--color-accent)" }} />
+          </div>
+        </Link>
+      )}
 
       {quests.campaign && <KampagnenBand campaign={quests.campaign} />}
 
