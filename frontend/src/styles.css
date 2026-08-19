@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
   /* ════════════════════════════════════════════════════════════════════
      DESIGN-SYSTEM — uebernommen aus Claude Design (Projekt "organic",
@@ -16,41 +16,44 @@
      Wichtig fuer 1:1-Uebernahme: Design-Markup schreibt `background:var(--color-bg)`
      fuer Karten. Waeren bg und page vertauscht, saessen alle Karten auf der
      dunkleren Creme-Flaeche statt auf der hellen. */
-  --color-page: #e9dcc6;
-  --color-bg: #f5ead8;
-  --color-surface: #ebddc5;
-  --color-text: #201e1d;
-  --color-accent: #6d92a3;
-  --color-accent-2: #7a8a5e;
-  --color-divider: color-mix(in srgb, #201e1d 16%, transparent);
+  /* Cyberpunk „cyber cycling": ein einziges dunkles Neon-Design (kein helles mehr).
+     Fast-schwarzes Indigo als Grund, Neon-Lila als Hauptakzent, Neon-Cyan als
+     Zweitakzent. Der Neutral- und Akzent-Verlauf geht dunkel→hell (Text ist hell). */
+  --color-page: #070912;
+  --color-bg: #10132a;
+  --color-surface: #191d3a;
+  --color-text: #e9ecfb;
+  --color-accent: #b16bff;
+  --color-accent-2: #34d9ff;
+  --color-divider: color-mix(in srgb, #9b8cff 24%, transparent);
 
-  --color-neutral-100: #f9f4ed;
-  --color-neutral-200: #eee7db;
-  --color-neutral-300: #dcd3c4;
-  --color-neutral-400: #c0b6a5;
-  --color-neutral-500: #a19786;
-  --color-neutral-600: #82796a;
-  --color-neutral-700: #645c50;
-  --color-neutral-800: #474238;
-  --color-neutral-900: #2e2b25;
+  --color-neutral-100: #12152c;
+  --color-neutral-200: #1b1f3d;
+  --color-neutral-300: #272c54;
+  --color-neutral-400: #3a4074;
+  --color-neutral-500: #5a6099;
+  --color-neutral-600: #8890c4;
+  --color-neutral-700: #aab2e4;
+  --color-neutral-800: #d6dbf7;
+  --color-neutral-900: #eef0ff;
 
-  --color-accent-100: #ecf1f2;
-  --color-accent-200: #d9e3e5;
-  --color-accent-300: #bccdd1;
-  --color-accent-400: #9db4bc;
-  --color-accent-500: #84a1ac;
-  --color-accent-600: #5a7d8c;
-  --color-accent-700: #47636f;
-  --color-accent-800: #374d57;
-  --color-accent-900: #26363d;
+  --color-accent-100: #201a3d;
+  --color-accent-200: #2b2158;
+  --color-accent-300: #392b73;
+  --color-accent-400: #55409f;
+  --color-accent-500: #7856cc;
+  --color-accent-600: #9a67ee;
+  --color-accent-700: #b487ff;
+  --color-accent-800: #dac6ff;
+  --color-accent-900: #efe6ff;
 
-  --color-accent-2-100: #f0fae1;
-  --color-accent-2-200: #e1eecc;
-  --color-accent-2-300: #ccdbb2;
-  --color-accent-2-500: #8fa073;
-  --color-accent-2-600: #728157;
-  --color-accent-2-700: #56633f;
-  --color-accent-2-800: #3d472b;
+  --color-accent-2-100: #0d2a34;
+  --color-accent-2-200: #123a48;
+  --color-accent-2-300: #185565;
+  --color-accent-2-500: #3fb8da;
+  --color-accent-2-600: #5fcde8;
+  --color-accent-2-700: #a9e8f5;
+  --color-accent-2-800: #d8f6fc;
 
   /* Schriften: Stack aus den Entwuerfen. Die Webfonts werden NICHT von
      Google geladen (kein Dritter, vgl. §15/Kachel-Proxy) — bis die Dateien
@@ -58,9 +61,9 @@
   --font-heading: "Space Grotesk", "Figtree", system-ui, sans-serif;
   --font-body: "Figtree", system-ui, sans-serif;
 
-  --shadow-sm: 0 1px 2px color-mix(in srgb, #2e2b25 14%, transparent);
-  --shadow-md: 0 3px 10px color-mix(in srgb, #2e2b25 16%, transparent);
-  --shadow-lg: 0 12px 32px color-mix(in srgb, #2e2b25 22%, transparent);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
 
   /* --- Kompatibilitaets-Aliase: die bestehenden App-Klassen nutzen diese
      Namen. Sie zeigen jetzt auf die Design-System-Tokens, damit die ganze
@@ -112,33 +115,11 @@
    Provider liest die Systemeinstellung einmal als Startwert, danach gilt die
    Wahl des Nutzers aus dem localStorage. Zwei Mechanismen nebeneinander
    haetten sich sonst gegenseitig ueberstimmt. --- */
+/* „cyber cycling" ist durchgehend dunkel-neon: es gibt kein helles Design mehr.
+   Der Theme-Umschalter (useTheme) darf .sq-dark weiter setzen — die Farbwelt kommt
+   aber komplett aus :root oben, egal ob die Klasse an ist. */
 .sq-dark {
   color-scheme: dark;
-  --color-page: #171d21;
-  --color-bg: #232c31;
-  --color-surface: #2c363c;
-  --color-text: #e8edf0;
-  --color-divider: color-mix(in srgb, #e8edf0 18%, transparent);
-  --color-neutral-100: #2c363c;
-  --color-neutral-200: #38444b;
-  --color-neutral-300: #4a5860;
-  --color-neutral-400: #62727b;
-  --color-neutral-500: #829199;
-  --color-neutral-600: #a7b3ba;
-  --color-neutral-700: #c6ced3;
-  --color-neutral-800: #e2e7ea;
-  --color-accent-100: #2f3f47;
-  --color-accent-200: #3a4d57;
-  --color-accent-800: #cfe0e6;
-  --color-accent-2-100: #25332a;
-  --color-accent-2-200: #2f4238;
-  --color-accent-2-300: #3c5447;
-  --color-accent-2-500: #7fae8f;
-  --color-accent-2-600: #8fc0a0;
-  --color-accent-2-700: #c3ddca;
-  --color-accent-2-800: #dcebdf;
-  --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
 /* Die Seitenflaeche traegt `--color-page` (siehe Token-Block oben); das
@@ -2654,3 +2635,29 @@ th {
 .sq-map-avatar .sq-mirror-ring { width: 104px; height: 104px; }
 .sq-map-avatar .sq-mirror-ring-inner { inset: 8px; }
 .sq-map-avatar .sq-mirror-level { font-size: 10.5px; padding: 1px 7px; bottom: -6px; }
+
+/* ── „cyber cycling" — Neon-Glow-Akzente ─────────────────────────────────── */
+.btn-primary {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+.btn-primary:hover {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--color-accent) 70%, transparent);
+}
+.sq-nav-pill.active {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+.sq-brand {
+  text-shadow: 0 0 16px color-mix(in srgb, var(--color-accent) 70%, transparent);
+}
+/* „cyber cycling"-Tagline unter dem Markennamen */
+.sq-brand-tag {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--color-accent-2);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--color-accent-2) 65%, transparent);
+  margin-top: 1px;
+}
