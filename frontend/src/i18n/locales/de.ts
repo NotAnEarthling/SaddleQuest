@@ -3,6 +3,7 @@
 
 export const de = {
   nav: {
+    map: "Karte",
     dashboard: "Spiegel",
     quests: "Quests",
     campaign: "Kampagne",

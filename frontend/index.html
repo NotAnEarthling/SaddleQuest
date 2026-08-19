@@ -2,8 +2,22 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Saddlequest</title>
+    <meta name="theme-color" content="#070b12" />
+    <!-- iOS „Zum Home-Bildschirm": als eigenständige App (dunkel) starten, nicht
+         als weißer Web-Clip. Icon + Manifest sorgen für sauberen Standalone-Start. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Saddlequest" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
+    <link rel="icon" type="image/png" href="/icon-512.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Grundfarbe vor dem React-Mount: kein weißes Aufblitzen (v. a. Standalone). -->
+    <style>
+      html, body, #root { background: #070b12; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
