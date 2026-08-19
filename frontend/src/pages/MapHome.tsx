@@ -223,7 +223,7 @@ export default function MapHome() {
           <span>Quests</span>
         </button>
 
-        <Link to="/profil" className="sq-map-avatar" aria-label="Zum Spiegel">
+        <Link to="/dashboard" className="sq-map-avatar" aria-label="Zum Spiegel">
           <MirrorRing percent={levelPct} level={status?.level ?? null}>
             {status ? (
               <CharacterFigure status={status} bike={activeBike} />
