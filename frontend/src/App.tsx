@@ -21,7 +21,6 @@ import { ThemeProvider } from "./hooks/useTheme";
 import { I18nProvider } from "./i18n";
 import { UnitsProvider } from "./units";
 import Abzeichen from "./pages/Abzeichen";
-import Aufzeichnen from "./pages/Aufzeichnen";
 import CharacterCreator from "./pages/CharacterCreator";
 import Dashboard from "./pages/Dashboard";
 import Door from "./pages/Door";
@@ -63,19 +62,17 @@ export default function App() {
 
               {/* Schon WÄHREND der Aufnahmeprüfung offen (§7): der Spiegel (der
                   Held wächst ja ab Fahrt 1), die Einstellungen (u. a. der E-Bike-
-                  Schalter VOR der ersten Fahrt), das Aufzeichnen UND die eigenen
-                  Fahrten — die Prüfung besteht man ja gerade durch Fahren, also
-                  muss man aufzeichnen können UND sehen, was gezählt hat (z. B. die
-                  Dauer, an der die Aufnahme hängt). */}
-              {/* Die Karte IST das Zuhause — immer erreichbar, auch WÄHREND der
-                  Aufnahmeprüfung (§7). Sie zeigt dann Charakter + Aufnahme, aber
-                  noch keine POIs (die schaltet die bestandene Prüfung frei). Die
-                  Prüfung selbst erreicht man über die Quests. */}
+                  Schalter VOR der ersten Fahrt) UND die eigenen Fahrten — die
+                  Prüfung besteht man ja gerade durch Fahren, also muss man
+                  aufzeichnen (auf der Karte) UND sehen können, was gezählt hat.
+                  Die Karte IST das Zuhause — immer erreichbar, auch während der
+                  Prüfung. Sie zeigt dann Charakter + Aufnahme, aber noch keine
+                  POIs (die schaltet die bestandene Prüfung frei). Die Prüfung
+                  selbst erreicht man über die Quests. */}
               <Route path="/map" element={<MapHome />} />
               <Route path="/quests" element={<Quests />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/einstellungen" element={<Einstellungen />} />
-              <Route path="/aufzeichnen" element={<Aufzeichnen />} />
               <Route path="/rides" element={<Rides />} />
               <Route path="/rides/:id" element={<RideAnalysis />} />
 
