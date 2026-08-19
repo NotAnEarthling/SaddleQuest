@@ -2539,3 +2539,116 @@ th {
 .sq-character-asset-status { border: 1px solid color-mix(in srgb, #ff8a3d 38%, var(--color-neutral-200)); border-radius: 10px; padding: 8px 10px; background: color-mix(in srgb, #ff8a3d 6%, var(--color-neutral-100)); color: var(--color-neutral-600); }
 .sq-character-asset-status summary { cursor: pointer; font-size: 11px; font-weight: 800; }
 .sq-character-asset-status code { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+
+/* ── Pokémon-Go Map-Home (Cyberpunk) ─────────────────────────────────────── */
+.sq-map-home {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: #070b12;
+  color: #dbe9ef;
+  font-family: var(--font-body, sans-serif);
+}
+.sq-map-canvas { position: absolute; inset: 0; }
+.sq-map-canvas .leaflet-container { background: #070b12; }
+/* OSM-Kacheln → dunkles Neon-Nacht-Design */
+.sq-map-canvas .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(1.06) saturate(0.7);
+}
+/* dezente Scanlines/Grid über der Karte */
+.sq-map-scanlines {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background:
+    repeating-linear-gradient(0deg, rgba(0,255,255,0.035) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 50% 0%, transparent 60%, rgba(255,0,120,0.08) 100%);
+  mix-blend-mode: screen;
+}
+
+/* Charakter-Punkt (pulsierend, neon) */
+.sq-map-char {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #6ff6ff, #16b6e6 60%, #0b6ea0);
+  box-shadow: 0 0 0 4px rgba(24,196,230,0.25), 0 0 18px 4px rgba(60,220,255,0.8);
+  animation: sqMapPulse 1.8s ease-out infinite;
+}
+@keyframes sqMapPulse {
+  0% { box-shadow: 0 0 0 3px rgba(24,196,230,0.35), 0 0 14px 3px rgba(60,220,255,0.8); }
+  70% { box-shadow: 0 0 0 16px rgba(24,196,230,0.0), 0 0 20px 6px rgba(60,220,255,0.5); }
+  100% { box-shadow: 0 0 0 3px rgba(24,196,230,0.0), 0 0 14px 3px rgba(60,220,255,0.7); }
+}
+
+/* POI-Marker */
+.sq-map-poi-divicon { background: none; border: none; }
+.sq-map-poi {
+  display: grid; place-items: center;
+  width: 34px; height: 34px; font-size: 17px; border-radius: 9px;
+  background: rgba(10,20,32,0.82); color: #eafcff;
+  border: 1.5px solid rgba(90,230,255,0.55);
+  box-shadow: 0 0 10px rgba(60,220,255,0.45);
+  transform: translateZ(0);
+}
+.sq-map-poi.discovered {
+  border-color: rgba(255,120,200,0.7);
+  box-shadow: 0 0 12px rgba(255,90,180,0.55);
+}
+
+/* HUD-Chips oben */
+.sq-map-topbar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 12px 0;
+  pointer-events: none;
+}
+.sq-map-chip {
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 12px; border-radius: 12px; font-size: 15px; font-weight: 700;
+  color: #eafcff; background: rgba(10,18,30,0.72);
+  border: 1px solid rgba(90,230,255,0.4);
+  box-shadow: 0 0 12px rgba(40,180,230,0.35); backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.sq-map-gold { color: #ffe08a; border-color: rgba(255,210,120,0.5); box-shadow: 0 0 12px rgba(255,190,80,0.3); }
+
+/* POI-Karte unten mittig */
+.sq-map-poicard {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: 150px; z-index: 4; width: min(92vw, 420px);
+  background: rgba(9,16,26,0.9); border: 1px solid rgba(90,230,255,0.4);
+  border-radius: 16px; padding: 12px 14px; backdrop-filter: blur(8px);
+  box-shadow: 0 0 24px rgba(40,180,230,0.3);
+}
+.sq-map-poicard-head { display: flex; align-items: center; gap: 10px; }
+.sq-map-poicard-icon { font-size: 24px; }
+.sq-map-poicard-name { font-weight: 800; }
+.sq-map-poicard-meta { font-size: 12px; color: #9fc3d2; }
+.sq-map-poicard-close { margin-left: auto; background: none; border: none; color: #9fc3d2; font-size: 18px; cursor: pointer; }
+.sq-map-poicard-hint { margin-top: 8px; font-size: 12.5px; color: #b9d6e2; }
+
+/* HUD unten: Quests links, Avatar rechts */
+.sq-map-hud {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 0 14px max(16px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.sq-map-quests {
+  pointer-events: auto;
+  display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 12px 16px; border-radius: 16px; cursor: pointer;
+  color: #eafcff; font-weight: 800; font-size: 13px;
+  background: rgba(10,18,30,0.72); border: 1px solid rgba(255,120,200,0.5);
+  box-shadow: 0 0 16px rgba(255,90,180,0.4); backdrop-filter: blur(6px);
+}
+.sq-map-quests-icon { font-size: 22px; }
+.sq-map-avatar {
+  pointer-events: auto; display: block; width: 108px; text-decoration: none;
+  filter: drop-shadow(0 0 12px rgba(60,220,255,0.5));
+}
+.sq-map-avatar-load { display: grid; place-items: center; font-size: 30px; }
+
+/* HUD-Avatar: MirrorRing (fix 280px) auf HUD-Größe herunterskalieren */
+.sq-map-avatar .sq-mirror-ring { width: 104px; height: 104px; }
+.sq-map-avatar .sq-mirror-ring-inner { inset: 8px; }
+.sq-map-avatar .sq-mirror-level { font-size: 10.5px; padding: 1px 7px; bottom: -6px; }

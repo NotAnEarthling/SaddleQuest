@@ -29,6 +29,7 @@ import Einstellungen from "./pages/Einstellungen";
 import Entdecken from "./pages/Entdecken";
 import Kampagne from "./pages/Kampagne";
 import Landing from "./pages/Landing";
+import MapHome from "./pages/MapHome";
 import Onboarding from "./pages/Onboarding";
 import Profil from "./pages/Profil";
 import Progression from "./pages/Progression";
@@ -79,6 +80,7 @@ export default function App() {
               <Route path="/door" element={<Door />} />
 
               <Route element={<RequireOnboarding />}>
+                <Route path="/map" element={<MapHome />} />
                 <Route path="/quests" element={<Quests />} />
                 <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/entdecken" element={<Entdecken />} />
@@ -107,7 +109,7 @@ export default function App() {
 function PublicOnly() {
   const { user } = useAuth();
   if (user === undefined) return <Splash />;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to="/map" replace />;
   return <Outlet />;
 }
 
