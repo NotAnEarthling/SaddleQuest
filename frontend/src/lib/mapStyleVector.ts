@@ -21,12 +21,52 @@ export function ensurePmtilesProtocol(): void {
   registered = true;
 }
 
-/** Vollständiger dunkler Vektor-Stil mit 3D-Gebäuden, ohne Labels. */
+/** Vollständiger dunkler Vektor-Stil mit 3D-Gebäuden, ohne Labels.
+ *
+ * Cyberpunk-Neon: stockdunkler Grund, glühende Straßen (Casing = verwaschenes
+ * Neon-Halo, Kern = heller Strich), dunkle Neon-3D-Gebäude. Startpunkt Richtung
+ * des Ziel-Looks — Feinschliff am lebenden Bild.
+ */
 export function protomapsVectorStyle(pmtilesUrl: string): StyleSpecification {
-  const layers = noLabels("protomaps", "dark") as LayerSpecification[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const layers = noLabels("protomaps", "dark") as any[];
 
-  // Stilisierte 3D-Gebäude: Höhe aus den OSM-Daten, sonst einheitliche Blockhöhe
-  // (sieht bewusst „spielig" aus). Erst ab z14, sonst zu viele Polygone.
+  for (const l of layers) {
+    const id: string = l.id;
+    const srcLayer: string | undefined = l["source-layer"];
+    l.paint = { ...(l.paint ?? {}) };
+    if (l.type === "background") {
+      l.paint["background-color"] = "#05060f";
+    } else if (l.type === "fill") {
+      if (srcLayer === "water") l.paint["fill-color"] = "#0a1330";
+      else if (srcLayer === "buildings") {
+        l.paint["fill-color"] = "#140e2c";
+        l.paint["fill-opacity"] = 0.3;
+      } else {
+        // Land/Landcover/Landuse: fast schwarz, kein Grün-Grau.
+        l.paint["fill-color"] = "#080a16";
+      }
+    } else if (l.type === "line" && srcLayer === "roads") {
+      const isCasing = id.includes("casing");
+      // Kleinere Straßen/Wege → Cyan, Hauptstraßen → Magenta.
+      const cyan = /minor|service|link|path|pier/i.test(id);
+      const neon = cyan ? "#38e6ff" : "#e26bff";
+      if (isCasing) {
+        // Casing wird zum Glow-Halo: breit, verwaschen, halbtransparent.
+        l.paint["line-color"] = cyan ? "#1b8fd6" : "#a02ff0";
+        l.paint["line-blur"] = 3;
+        l.paint["line-opacity"] = 0.4;
+      } else {
+        l.paint["line-color"] = neon;
+        l.paint["line-blur"] = 0.6;
+      }
+    } else if (l.type === "line") {
+      // Grenzen u. Ä. sehr dezent.
+      l.paint["line-opacity"] = 0.12;
+    }
+  }
+
+  // Stilisierte 3D-Gebäude: Höhe aus den OSM-Daten, sonst einheitliche Blockhöhe.
   layers.push({
     id: "sq-buildings-3d",
     type: "fill-extrusion",
@@ -35,13 +75,22 @@ export function protomapsVectorStyle(pmtilesUrl: string): StyleSpecification {
     minzoom: 14,
     filter: ["in", "kind", "building", "building_part"],
     paint: {
-      "fill-extrusion-color": "#3f3577",
+      // Höher = etwas heller (Neon-Verlauf nach oben).
+      "fill-extrusion-color": [
+        "interpolate",
+        ["linear"],
+        ["coalesce", ["to-number", ["get", "height"]], 6],
+        0,
+        "#241a45",
+        60,
+        "#5a3aa8",
+      ],
       "fill-extrusion-height": ["coalesce", ["to-number", ["get", "height"]], 6],
       "fill-extrusion-base": ["coalesce", ["to-number", ["get", "min_height"]], 0],
-      "fill-extrusion-opacity": 0.9,
+      "fill-extrusion-opacity": 0.92,
       "fill-extrusion-vertical-gradient": true,
     },
-  } as LayerSpecification);
+  });
 
   return {
     version: 8,
@@ -49,6 +98,6 @@ export function protomapsVectorStyle(pmtilesUrl: string): StyleSpecification {
     sources: {
       protomaps: { type: "vector", url: pmtilesUrl },
     },
-    layers,
+    layers: layers as LayerSpecification[],
   };
 }
