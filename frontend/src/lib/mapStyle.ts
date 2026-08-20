@@ -36,11 +36,14 @@ export function rasterNightStyle(): StyleSpecification {
         type: "raster",
         source: "osm",
         paint: {
-          // CARTO dark_nolabels ist schon dunkel + label-frei — nur ein leichter
-          // Kontrast-/Cyber-Touch, nicht mehr kräftig umfärben.
-          "raster-contrast": 0.05,
-          "raster-saturation": 0.1,
-          "raster-hue-rotate": 340,
+          // CARTO dark_nolabels ist sehr dunkel (fast schwarz). Etwas anheben +
+          // ins Blau/Violett ziehen → „dunkles Neon" statt totes Schwarz. Nur ein
+          // Zwischenstand bis zur selbst gehosteten Vektorkarte (voller Look).
+          "raster-brightness-min": 0.08,
+          "raster-brightness-max": 0.95,
+          "raster-contrast": 0.12,
+          "raster-saturation": 0.28,
+          "raster-hue-rotate": 325,
         },
       },
     ],
