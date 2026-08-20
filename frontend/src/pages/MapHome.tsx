@@ -309,7 +309,9 @@ export default function MapHome() {
     map.on("load", () => {
       readyRef.current = true;
       // Quellen + Ebenen: Nebel (unten), Radius-Ring, Aufnahme-Spur.
-      map.addSource("fog", { type: "geojson", data: emptyFog() });
+      // tolerance: 0 → MapLibre vereinfacht die kleinen erkundeten „Löcher" im
+      // großen Nebel-Polygon NICHT weg (sonst bliebe der Nebel überall).
+      map.addSource("fog", { type: "geojson", data: emptyFog(), tolerance: 0 });
       map.addLayer({
         id: "fog",
         type: "fill",

@@ -24,7 +24,7 @@ export function rasterNightStyle(): StyleSpecification {
         tiles: ["/api/tiles/{z}/{x}/{y}.png"],
         tileSize: 256,
         maxzoom: 19,
-        attribution: "© OpenStreetMap",
+        attribution: "© OpenStreetMap © CARTO",
       },
     },
     layers: [
@@ -34,12 +34,11 @@ export function rasterNightStyle(): StyleSpecification {
         type: "raster",
         source: "osm",
         paint: {
-          // Abdunkeln + leicht ins Blau/Violett ziehen → Neon-Nacht-Anmutung.
-          "raster-brightness-min": 0,
-          "raster-brightness-max": 0.5,
-          "raster-saturation": -0.1,
+          // CARTO dark_nolabels ist schon dunkel + label-frei — nur ein leichter
+          // Kontrast-/Cyber-Touch, nicht mehr kräftig umfärben.
           "raster-contrast": 0.05,
-          "raster-hue-rotate": 205,
+          "raster-saturation": 0.1,
+          "raster-hue-rotate": 340,
         },
       },
     ],
