@@ -22,13 +22,13 @@ export function neonMapStyle(): StyleSpecification {
     // Nebliger Kartenrand: leicht neblig-dunkel, damit die Neon-Kanten tragen.
     // (Der Fog of War der App liegt zusätzlich als eigene Ebene darüber.)
     layers: [
-      { id: "bg", type: "background", paint: { "background-color": "#0a0e1f" } },
+      { id: "bg", type: "background", paint: { "background-color": "#131c38" } },
       {
         id: "water",
         type: "fill",
         source: "openmaptiles",
         "source-layer": "water",
-        paint: { "fill-color": "#0b1533" },
+        paint: { "fill-color": "#17356b" },
       },
       {
         id: "landuse-green",
@@ -36,7 +36,7 @@ export function neonMapStyle(): StyleSpecification {
         source: "openmaptiles",
         "source-layer": "landcover",
         filter: ["in", ["get", "class"], ["literal", ["wood", "grass", "park"]]],
-        paint: { "fill-color": "#0e1a24", "fill-opacity": 0.5 },
+        paint: { "fill-color": "#1c3a2b", "fill-opacity": 0.55 },
       },
       // Straßen: minimal, nach Wichtigkeit gestaffelt.
       {
@@ -44,10 +44,10 @@ export function neonMapStyle(): StyleSpecification {
         type: "line",
         source: "openmaptiles",
         "source-layer": "transportation",
-        filter: ["in", ["get", "class"], ["literal", ["minor", "service", "tertiary"]]],
+        filter: ["in", ["get", "class"], ["literal", ["minor", "service", "tertiary", "residential"]]],
         paint: {
-          "line-color": "#242c4d",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.6, 16, 2, 19, 6],
+          "line-color": "#48507e",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.8, 16, 2.4, 19, 7],
         },
       },
       {
@@ -57,8 +57,8 @@ export function neonMapStyle(): StyleSpecification {
         "source-layer": "transportation",
         filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary"]]],
         paint: {
-          "line-color": "#37406e",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 16, 3.5, 19, 9],
+          "line-color": "#7686c4",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 16, 4, 19, 10],
         },
       },
       // Rad-/Fußwege hervorheben — es ist ein Radspiel.
@@ -69,10 +69,10 @@ export function neonMapStyle(): StyleSpecification {
         "source-layer": "transportation",
         filter: ["in", ["get", "class"], ["literal", ["path", "track", "cycleway", "footway"]]],
         paint: {
-          "line-color": "#34d9ff",
-          "line-opacity": 0.55,
+          "line-color": "#45e0ff",
+          "line-opacity": 0.7,
           "line-dasharray": [2, 2],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 16, 1.6, 19, 4],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.8, 16, 2, 19, 5],
         },
       },
       // Stilisierte 3D-Gebäude (extrudiert). Ohne Höhe eine einheitliche Blockhöhe.
@@ -87,12 +87,12 @@ export function neonMapStyle(): StyleSpecification {
             "interpolate",
             ["linear"],
             ["coalesce", ["get", "render_height"], 6],
-            0, "#221b45",
-            40, "#3a2f6b",
+            0, "#3a2f6b",
+            40, "#5a49a0",
           ],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.9,
+          "fill-extrusion-opacity": 0.92,
           "fill-extrusion-vertical-gradient": true,
         },
       },

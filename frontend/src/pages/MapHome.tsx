@@ -265,7 +265,9 @@ export default function MapHome() {
         id: "fog",
         type: "fill",
         source: "fog",
-        paint: { "fill-color": "#05070f", "fill-opacity": 0.72 },
+        // Dimmen statt auslöschen: unerkundetes Gebiet bleibt sichtbar (nur
+        // gedämpft), erkundete Löcher stechen mit voller Helligkeit heraus.
+        paint: { "fill-color": "#0a1330", "fill-opacity": 0.5 },
       });
       map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
       map.addLayer({
