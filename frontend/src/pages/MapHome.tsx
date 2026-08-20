@@ -22,7 +22,7 @@ import { useRideRecorder } from "../hooks/useRideRecorder";
 import { useT } from "../i18n";
 import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
-import { neonMapStyle } from "../lib/mapStyle";
+import { OFM_STYLE_URL, applyNeonDark } from "../lib/mapStyle";
 import { circleFeature, emptyFog, fogFeature } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
@@ -148,7 +148,7 @@ export default function MapHome() {
     if (!mapDivRef.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: mapDivRef.current,
-      style: neonMapStyle(),
+      style: OFM_STYLE_URL,
       center: [FALLBACK_CENTER[1], FALLBACK_CENTER[0]], // [lng, lat]
       zoom: 15.5,
       pitch: 52, // Schrägblick wie bei Pokémon Go
@@ -308,6 +308,8 @@ export default function MapHome() {
 
     map.on("load", () => {
       readyRef.current = true;
+      // OpenFreeMap-Stil dunkel-neon umfärben + Labels aus + 3D-Gebäude.
+      applyNeonDark(map);
       // Quellen + Ebenen: Nebel (unten), Radius-Ring, Aufnahme-Spur.
       map.addSource("fog", { type: "geojson", data: emptyFog() });
       map.addLayer({
