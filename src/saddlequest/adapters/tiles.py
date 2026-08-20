@@ -16,13 +16,17 @@ Netz/Platte; die Koordinaten-Prüfung ist rein und ohne Netz testbar.
 
 from __future__ import annotations
 
+import hashlib
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-#: OSM-Standard-Kachelserver. Policy: gültiger User-Agent, kein Massenabruf,
-#: Ergebnisse cachen. Der Proxy hält sich an alle drei.
-DEFAULT_TILE_URL_TEMPLATE = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+#: Dunkle, LABEL-FREIE Rasterkacheln von CARTO (gratis, kein API-Key). Bewusst
+#: ohne Beschriftung — die Home-Karte soll „nur Wege", die Namen stören den
+#: Spiel-Look. Same-origin über unseren Proxy (der Browser sieht nur den Pi).
+#: Attribution © OpenStreetMap © CARTO. Ein fester Subdomain-Host reicht ({s}
+#: wäre im Template nicht auflösbar). Umstellbar über url_template.
+DEFAULT_TILE_URL_TEMPLATE = "https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png"
 
 #: OSM liefert Rasterkacheln bis Zoomstufe 19.
 MAX_TILE_ZOOM = 19
@@ -69,7 +73,10 @@ def fetch_tile(
         raise TileError(f"Ungültige Kachel-Koordinaten z={z} x={x} y={y}")
 
     cache_dir = Path(cache_dir)
-    cache_file = cache_dir / str(z) / str(x) / f"{y}.png"
+    # Cache pro Quelle/Stil getrennt: ein Wechsel des url_template (z. B. von
+    # beschriftet auf label-frei) vermischt so nicht alte mit neuen Kacheln.
+    tag = hashlib.sha1(url_template.encode("utf-8")).hexdigest()[:12]
+    cache_file = cache_dir / tag / str(z) / str(x) / f"{y}.png"
     if cache_file.exists():
         return cache_file.read_bytes()
 

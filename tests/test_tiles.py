@@ -47,7 +47,8 @@ def test_fetch_tile_holt_einmal_und_cacht(tmp_path, monkeypatch) -> None:
 
     data = fetch_tile(14, 8800, 5370, tmp_path)
     assert data == b"PNGDATA"
-    assert (tmp_path / "14" / "8800" / "5370.png").exists()
+    # Unter einem quellen-abhängigen Cache-Unterordner (Tag) abgelegt.
+    assert list(tmp_path.rglob("14/8800/5370.png"))
 
     # Zweiter Abruf kommt aus dem Cache — kein weiterer Netz-Call.
     again = fetch_tile(14, 8800, 5370, tmp_path)
