@@ -113,8 +113,14 @@ export default function MapHome() {
   const charMarkerRef = useRef<maplibregl.Marker | null>(null);
   const charPosRef = useRef<[number, number] | null>(null); // [lat, lon]
   const loadPoisRef = useRef<(() => void) | null>(null);
+  const locateRef = useRef<(() => void) | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<Poi | null>(null);
+
+  // Standort: iOS fragt NUR nach echter Nutzer-Geste (Button), nie beim Autoload.
+  const [locating, setLocating] = useState(false);
+  const [located, setLocated] = useState(false);
+  const [geoHint, setGeoHint] = useState<string | null>(null);
 
   // Entdecken-Flow (Foto-Check-in am „?"-Punkt).
   const [discovering, setDiscovering] = useState(false);
@@ -257,6 +263,49 @@ export default function MapHome() {
     }
     loadPoisRef.current = loadPois;
 
+    // Ortung — NUR per Button (iOS zeigt den Dialog sonst nicht). Zentriert die
+    // Karte, setzt den Charakter-Punkt und lädt POIs/Nebel um dich herum.
+    function locate() {
+      if (!("geolocation" in navigator)) {
+        setGeoHint("Dieses Gerät unterstützt keine Standortbestimmung.");
+        return;
+      }
+      setLocating(true);
+      setGeoHint(null);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const m = mapRef.current;
+          const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+          charPosRef.current = here;
+          setLocated(true);
+          setLocating(false);
+          if (!m) return;
+          m.easeTo({ center: [here[1], here[0]], zoom: 17, duration: 800 });
+          if (!charMarkerRef.current) {
+            charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
+              .setLngLat([here[1], here[0]])
+              .addTo(m);
+          } else {
+            charMarkerRef.current.setLngLat([here[1], here[0]]);
+          }
+          void loadPois();
+        },
+        (err) => {
+          setLocating(false);
+          const code = (err as GeolocationPositionError).code;
+          setGeoHint(
+            code === 1
+              ? "Standort ist blockiert — in den iPhone-Einstellungen für Safari/die App freigeben."
+              : code === 3
+                ? "Standort hat zu lange gebraucht — nochmal versuchen."
+                : "Standort nicht ermittelbar — nochmal versuchen.",
+          );
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 },
+      );
+    }
+    locateRef.current = locate;
+
     map.on("load", () => {
       readyRef.current = true;
       // Quellen + Ebenen: Nebel (unten), Radius-Ring, Aufnahme-Spur.
@@ -285,24 +334,10 @@ export default function MapHome() {
         paint: { "line-color": "#34d9ff", "line-width": 5, "line-opacity": 0.95 },
       });
 
-      // Standort → Charakter. Fallback bleibt die Mitte.
-      if ("geolocation" in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-            charPosRef.current = here;
-            map.jumpTo({ center: [here[1], here[0]], zoom: 17 });
-            charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
-              .setLngLat([here[1], here[0]])
-              .addTo(map);
-            void loadPois();
-          },
-          () => void loadPois(),
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
-        );
-      } else {
-        void loadPois();
-      }
+      // KEINE automatische Ortung (iOS würde die Freigabe still verweigern) —
+      // erst der „Mein Standort"-Button löst sie per Nutzer-Geste aus. Bis dahin
+      // die Fallback-Sicht laden.
+      void loadPois();
       map.on("moveend", onMove);
     });
 
@@ -312,6 +347,7 @@ export default function MapHome() {
       poiMarkersRef.current = [];
       charMarkerRef.current = null;
       loadPoisRef.current = null;
+      locateRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -467,13 +503,36 @@ export default function MapHome() {
       <div className="sq-map-scanlines" aria-hidden="true" />
       <div className="sq-map-vignette" aria-hidden="true" />
 
-      {/* Kopfzeile: Menü + Gold */}
+      {/* Kopfzeile: Menü + (Standort) + Gold */}
       <div className="sq-map-topbar">
         <button type="button" className="sq-map-chip" onClick={() => navigate("/dashboard")} aria-label="Menü">
           ☰
         </button>
-        <div className="sq-map-chip sq-map-gold">🪙 {user.gold ?? 0}</div>
+        <div className="sq-map-topbar-right">
+          <button
+            type="button"
+            className="sq-map-chip"
+            onClick={() => locateRef.current?.()}
+            aria-label="Mein Standort"
+          >
+            {locating ? "…" : "📍"}
+          </button>
+          <div className="sq-map-chip sq-map-gold">🪙 {user.gold ?? 0}</div>
+        </div>
       </div>
+
+      {/* Standort-Aufruf (iOS fragt nur per Tipp) — bis man sich verortet hat. */}
+      {onboardingDone && !located && !recording && (
+        <button
+          type="button"
+          className="sq-map-locatecta"
+          onClick={() => locateRef.current?.()}
+          disabled={locating}
+        >
+          {locating ? "📍 Suche deinen Standort …" : "📍 Tippe für deinen Standort"}
+        </button>
+      )}
+      {geoHint && <div className="sq-map-geohint">{geoHint}</div>}
 
       {/* Solange die Aufnahmeprüfung läuft: erklären, warum die Karte leer ist. */}
       {!onboardingDone && !recording && (
