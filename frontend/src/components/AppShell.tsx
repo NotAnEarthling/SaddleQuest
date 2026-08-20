@@ -29,7 +29,6 @@ const NAV: NavItem[] = [
   { to: "/dashboard", key: "dashboard" },
   { to: "/quests", key: "quests" },
   { to: "/kampagne", key: "campaign" },
-  { to: "/entdecken", key: "explore" },
   { to: "/abzeichen", key: "badges" },
   { to: "/progression", key: "analysis" },
   { to: "/rides", key: "rides" },
