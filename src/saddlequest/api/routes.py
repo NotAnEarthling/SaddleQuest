@@ -24,7 +24,7 @@ from .. import character, cosmetics
 from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
-from ..core.areas import tiles_in_bbox
+from ..core.areas import tiles_from_coords, tiles_in_bbox
 from ..core.constants import AREA_TILE_ZOOM
 from ..core.history import HistorySpan
 from ..db.models import AuthSession, Bike, Poi, PoiDiscovery, Ride, User
@@ -947,6 +947,7 @@ def list_areas(
     north: float,
     east: float,
     user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> AreasOut:
     """Aufgedeckte Felder im Kartenausschnitt (§10.1) — auf die Box eingegrenzt,
     damit nicht die ganze Historie mitkommt. Das Frontend legt Grau über den
@@ -955,6 +956,18 @@ def list_areas(
         raise _api_error(
             422, "invalid_bbox", "Ungültiger Kartenausschnitt (Nord<Süd oder Ost<West)."
         )
+    # Rückwirkende Erst-Befüllung: Fahrten von VOR §10.1 haben explored_areas nie
+    # gefüllt (der Upload-Pfad kannte das Feld noch nicht). Einmalig aus den
+    # gespeicherten Tracks nachziehen, damit die eigene Historie den Nebel lüftet.
+    if not user.explored_areas:
+        coords: list[tuple[float, float]] = []
+        for ride in user.rides:
+            data = ride.track.data if ride.track else None
+            if data:
+                coords.extend(zip(data.get("lat") or [], data.get("lon") or []))
+        if coords:
+            user.explored_areas = sorted(list(t) for t in tiles_from_coords(coords))
+            session.commit()
     x_min, y_min, x_max, y_max = tiles_in_bbox(south, west, north, east)
     tiles = [
         (x, y)
