@@ -23,6 +23,7 @@ import { useT } from "../i18n";
 import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
 import { rasterNightStyle } from "../lib/mapStyle";
+import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
 import { circleFeature, emptyFog, fogFeature } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
@@ -50,10 +51,15 @@ const MAX_POI_MARKERS = 8;
 // zum Hinfahren+Foto. Gedeckelt, damit dichte Städte die Karte nicht zupflastern.
 const MAX_UNKNOWN_MARKERS = 12;
 
-// Fog of War vorerst AUS: Auf der dunklen (CARTO) Basiskarte ist ein dunkler
-// Nebel kaum vom Untergrund zu unterscheiden — das verwirrt mehr als es hilft.
-// Kommt sauber mit der Vektorkarte zurück (dann dark-taugliches Fog-of-War).
-const SHOW_FOG = false;
+// Auf true stellen, sobald basemap.pmtiles auf dem Pi liegt (/tiles/): dann kommt
+// die selbst gehostete Vektor-Weltkarte mit echten 3D-Gebäuden statt der flachen
+// CARTO-Raster-Zwischenlösung. Bis dahin false = Raster.
+const USE_VECTOR_TILES = false;
+
+// Fog of War nur auf der Vektorkarte: dort ist der Untergrund kontrolliert dunkel,
+// ein (fast deckender) Nebel hebt sich sauber ab. Auf dem CARTO-Raster war dunkler
+// Nebel auf dunkler Karte kaum unterscheidbar → dort aus.
+const SHOW_FOG = USE_VECTOR_TILES;
 
 function characterEl(): HTMLElement {
   const el = document.createElement("div");
@@ -151,9 +157,12 @@ export default function MapHome() {
   // Karte initialisieren (einmal) — MapLibre GL: 3D-Tilt, Vektor, detailarm.
   useEffect(() => {
     if (!mapDivRef.current || mapRef.current) return;
+    if (USE_VECTOR_TILES) ensurePmtilesProtocol();
     const map = new maplibregl.Map({
       container: mapDivRef.current,
-      style: rasterNightStyle(),
+      style: USE_VECTOR_TILES
+        ? protomapsVectorStyle(`pmtiles://${window.location.origin}/tiles/basemap.pmtiles`)
+        : rasterNightStyle(),
       center: [FALLBACK_CENTER[1], FALLBACK_CENTER[0]], // [lng, lat]
       zoom: 15.5,
       pitch: 48, // Schrägblick wie bei Pokémon Go
@@ -325,7 +334,9 @@ export default function MapHome() {
           id: "fog",
           type: "fill",
           source: "fog",
-          paint: { "fill-color": "#0a1330", "fill-opacity": 0.5 },
+          // Auf der dunklen Vektorkarte fast deckend schwarz: unerkundet = dunkel,
+          // erkundete Löcher zeigen die Karte klar. (Deckkraft justierbar.)
+          paint: { "fill-color": "#05070f", "fill-opacity": 0.82 },
         });
       }
       map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
