@@ -1033,8 +1033,13 @@ def _campaign_view(campaign, state: CampaignState, stats: ChapterStats, stufe, n
     """API-Sicht der aktiven Kampagne: Kapitel, Ziele, Fortschritt (nachprüfbar, §3)."""
     chapter = campaign.chapters[state.chapter_index]
     if chapter.kind is ChapterKind.RECOVERY:
+        # Zeitbasiert (§9): das Kapitel schaltet nach RECOVERY_CHAPTER_DAYS weiter,
+        # egal ob gefahren oder geruht — Rast lässt sich nicht „erarbeiten". Der
+        # Balken zählt deshalb die verstrichenen TAGE der Erholungswoche. Bewusst
+        # NICHT „Rasttage": das behauptete sonst, man habe an den Tagen geruht,
+        # auch wenn man gefahren ist (§3 ehrlicher Spiegel).
         tage = max(0, (now - state.chapter_started_at).days)
-        goals = [{"label": "Rasttage", "current": float(tage), "target": float(RECOVERY_CHAPTER_DAYS), "done": tage >= RECOVERY_CHAPTER_DAYS}]
+        goals = [{"label": "Erholungswoche", "current": float(tage), "target": float(RECOVERY_CHAPTER_DAYS), "done": tage >= RECOVERY_CHAPTER_DAYS}]
         fraction = min(1.0, tage / RECOVERY_CHAPTER_DAYS)
     elif stufe is None:
         goals, fraction = [], 0.0

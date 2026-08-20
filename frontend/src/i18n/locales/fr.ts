@@ -804,6 +804,7 @@ export const fr = {
     longestKm: "Sortie la plus longue (km)",
     mostAscent: "Plus de dénivelé (m)",
     topSpeed: "Pointe (km/h)",
+      recoveryWeek: "Semaine de récupération",
   },
   campaigns: {
     bergkoenigreich: {

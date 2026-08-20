@@ -188,6 +188,7 @@ const CAMPAIGN_GOAL_KEY: Record<string, string> = {
   "Längste Fahrt (km)": "longestKm",
   "Höchste Fahrt (hm)": "mostAscent",
   "Spitze (km/h)": "topSpeed",
+  Erholungswoche: "recoveryWeek",
 };
 
 export function campaignGoalLabel(t: TFunc, label: string): string {
