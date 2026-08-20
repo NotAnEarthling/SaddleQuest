@@ -2538,8 +2538,10 @@ th {
    Leaflets interne Panes (z-index bis ~700) und verdecken das HUD. */
 .sq-map-canvas { position: absolute; inset: 0; z-index: 0; }
 .sq-map-canvas .leaflet-container { background: #070b12; }
-/* OSM-Kacheln → dunkles Neon-Nacht-Design */
-.sq-map-canvas .leaflet-tile {
+/* OSM-Kacheln → dunkles Neon-Nacht-Design. Nur die BILD-Kacheln (img) — die
+   Fog-of-War-Ebene rendert ebenfalls .leaflet-tile (canvas) und darf NICHT
+   invertiert werden, sonst würde der dunkle Nebel aufgehellt. */
+.sq-map-canvas img.leaflet-tile {
   filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(1.06) saturate(0.7);
 }
 /* dezente Scanlines/Grid über der Karte */
@@ -2577,6 +2579,18 @@ th {
 .sq-map-poi.discovered {
   border-color: rgba(255,120,200,0.7);
   box-shadow: 0 0 12px rgba(255,90,180,0.55);
+}
+/* Unbekannter „?"-Punkt im Entdecken-Radius — auffälliger, pulsierend. */
+.sq-map-poi.unknown {
+  font-weight: 900; color: #fff;
+  border-color: rgba(180,120,255,0.8);
+  box-shadow: 0 0 14px rgba(150,90,255,0.6);
+  animation: sqPoiPulse 2s ease-out infinite;
+}
+@keyframes sqPoiPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(150,90,255,0.5), 0 0 14px rgba(150,90,255,0.6); }
+  70%  { box-shadow: 0 0 0 10px rgba(150,90,255,0.0), 0 0 14px rgba(150,90,255,0.4); }
+  100% { box-shadow: 0 0 0 0 rgba(150,90,255,0.0), 0 0 14px rgba(150,90,255,0.55); }
 }
 
 /* HUD-Chips oben */
@@ -2621,6 +2635,17 @@ th {
 .sq-map-poicard-meta { font-size: 12px; color: #9fc3d2; }
 .sq-map-poicard-close { margin-left: auto; background: none; border: none; color: #9fc3d2; font-size: 18px; cursor: pointer; }
 .sq-map-poicard-hint { margin-top: 8px; font-size: 12.5px; color: #b9d6e2; }
+.sq-map-poicard-photo {
+  display: block; width: 100%; margin-top: 10px; border-radius: 12px;
+  max-height: 190px; object-fit: cover; border: 1px solid rgba(90,230,255,0.35);
+}
+.sq-map-poicard-btn { width: 100%; margin-top: 10px; }
+.sq-map-poicard-flash {
+  margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+}
+.sq-map-poicard-flash.ok { color: #b6ffd8; background: rgba(20,90,60,0.5); border: 1px solid rgba(90,255,180,0.5); }
+.sq-map-poicard-flash.info { color: #d7c8ff; background: rgba(40,30,80,0.5); border: 1px solid rgba(150,120,255,0.45); }
+.sq-map-poicard-flash.error { color: #ffc9d2; background: rgba(120,20,40,0.5); border: 1px solid rgba(255,120,140,0.5); }
 
 /* HUD unten: Quests links, Avatar rechts */
 .sq-map-hud {

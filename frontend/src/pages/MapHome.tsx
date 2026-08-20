@@ -9,7 +9,7 @@
 // V1 pragmatisch: Charakter-Punkt + Karte + POIs + HUD. Die Belohnungs-Mechanik
 // (Gold/EXP beim Hinfahren) und Quests-als-Punkte/Touren kommen als Nächstes.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -22,6 +22,7 @@ import { useRideRecorder } from "../hooks/useRideRecorder";
 import { useT } from "../i18n";
 import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
+import { createFogLayer, type FogLayer } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
 
@@ -33,10 +34,14 @@ const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591];
 // Rad trivial. Bewusst eine Konstante (leicht justierbar, 1500–3000 sinnvoll).
 const MIN_POI_DISTANCE_M = 2000;
 
-// Höchstens so viele Punkte gleichzeitig auf der Karte (Performance + Übersicht).
-// Es werden die NÄCHSTGELEGENEN jenseits des Radius gezeigt; beim Bewegen/Zoomen
-// erscheinen dadurch von selbst wieder andere.
+// Höchstens so viele BEKANNTE (entdeckte) Punkte gleichzeitig — die fernen
+// „Hinfahr"-Ziele. Es werden die NÄCHSTGELEGENEN jenseits des Radius gezeigt;
+// beim Bewegen/Zoomen erscheinen dadurch von selbst wieder andere.
 const MAX_POI_MARKERS = 8;
+
+// Höchstens so viele UNBEKANNTE „?"-Punkte im Entdecken-Radius — die nahen Ziele
+// zum Hinfahren+Foto. Gedeckelt, damit dichte Städte die Karte nicht zupflastern.
+const MAX_UNKNOWN_MARKERS = 12;
 
 function characterIcon(): L.DivIcon {
   return L.divIcon({
@@ -49,10 +54,11 @@ function characterIcon(): L.DivIcon {
 
 function poiIcon(poi: Poi): L.DivIcon {
   const revealed = poi.discovered || poi.source === "custom";
-  const glyph = revealed ? poiCategoryIcon(poi.category) : "◈";
+  const glyph = revealed ? poiCategoryIcon(poi.category) : "?";
+  const cls = revealed ? (poi.discovered ? "sq-map-poi discovered" : "sq-map-poi") : "sq-map-poi unknown";
   return L.divIcon({
     className: "sq-map-poi-divicon",
-    html: `<div class="sq-map-poi${poi.discovered ? " discovered" : ""}">${glyph}</div>`,
+    html: `<div class="${cls}">${glyph}</div>`,
     iconSize: [34, 34],
     iconAnchor: [17, 17],
   });
@@ -105,9 +111,15 @@ export default function MapHome() {
   const charMarkerRef = useRef<L.Marker | null>(null);
   const radiusRef = useRef<L.Circle | null>(null);
   const trackRef = useRef<L.Polyline | null>(null);
+  const fogRef = useRef<FogLayer | null>(null);
   const charPosRef = useRef<[number, number] | null>(null);
   const loadPoisRef = useRef<(() => void) | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<Poi | null>(null);
+
+  // Entdecken-Flow (Foto-Check-in am „?"-Punkt).
+  const [discovering, setDiscovering] = useState(false);
+  const [flash, setFlash] = useState<{ kind: "ok" | "info" | "error"; text: string } | null>(null);
 
   // Aufnahme-Zustand als Ref, damit die (einmal aufgesetzte) moveend-Callback den
   // aktuellen Zustand sieht, ohne die Karte neu zu initialisieren.
@@ -137,6 +149,9 @@ export default function MapHome() {
     });
     mapRef.current = map;
     L.tileLayer("/api/tiles/{z}/{x}/{y}.png", { maxZoom: 19, minZoom: 3 }).addTo(map);
+    // Fog of War: über der Basiskarte (overlayPane), unter Markern + Spur.
+    fogRef.current = createFogLayer({ pane: "overlayPane" });
+    fogRef.current.addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
     // Neon-Spur der laufenden Aufnahme (leer, bis Punkte kommen).
     trackRef.current = L.polyline([], { color: "#34d9ff", weight: 5, opacity: 0.9 }).addTo(map);
@@ -166,20 +181,46 @@ export default function MapHome() {
     };
     map.on("moveend", onMove);
 
+    // Fog of War: erkundete Felder des Ausschnitts holen und der Nebel-Ebene geben.
+    async function loadAreas() {
+      const m = mapRef.current;
+      const fog = fogRef.current;
+      if (!m || !fog) return;
+      if (!onboardingDoneRef.current) {
+        fog.setExplored(new Set());
+        return;
+      }
+      const b = m.getBounds();
+      try {
+        const res = await api.listAreas({
+          south: b.getSouth(),
+          west: b.getWest(),
+          north: b.getNorth(),
+          east: b.getEast(),
+        });
+        fog.setExplored(new Set(res.tiles.map(([x, y]) => `${x},${y}`)));
+      } catch {
+        /* Grau behalten — kein Flackern */
+      }
+    }
+
     async function loadPois() {
       const m = mapRef.current;
       const layer = poiLayerRef.current;
       if (!m || !layer) return;
-      // Vor bestandener Aufnahmeprüfung: keine Punkte, kein Ring (§7).
+      // Vor bestandener Aufnahmeprüfung: keine Punkte, kein Ring, kein Nebel (§7).
       if (!onboardingDoneRef.current) {
         layer.clearLayers();
+        fogRef.current?.setExplored(new Set());
         if (radiusRef.current) {
           radiusRef.current.remove();
           radiusRef.current = null;
         }
         return;
       }
-      // Neon-Ring am Spieler (Mindestabstand) — einmalig, sobald Position bekannt.
+      void loadAreas();
+      // Neon-Ring am Spieler = Entdecken-Zone (≤2 km): drinnen die „?", draußen
+      // die fernen „Hinfahr"-Ziele. Einmalig, sobald die Position bekannt ist.
       const cp0 = charPosRef.current;
       if (cp0 && !radiusRef.current) {
         radiusRef.current = L.circle(cp0, {
@@ -205,18 +246,29 @@ export default function MapHome() {
         const cp = charPosRef.current;
         const center = b.getCenter();
         const ref: [number, number] = cp ?? [center.lat, center.lng];
-        const eligible = pois
-          // Zu nah am Spieler? Raus — das soll man nicht zu Fuß ablaufen.
+        const withDist = pois.map((p) => ({
+          p,
+          d: distanceKm(ref, [p.latitude_deg, p.longitude_deg]),
+        }));
+        // Bekannt (entdeckt/eigener Punkt): wie bisher — die fernen Ziele jenseits
+        // des Radius, nächste MAX_POI_MARKERS.
+        const known = withDist
           .filter(
-            (p) => !cp || distanceKm(cp, [p.latitude_deg, p.longitude_deg]) * 1000 >= MIN_POI_DISTANCE_M,
+            ({ p, d }) => (p.discovered || p.source === "custom") && (!cp || d * 1000 >= MIN_POI_DISTANCE_M),
           )
-          // Nur die nächstgelegenen paar zeigen (Performance + Übersicht).
-          .map((p) => ({ p, d: distanceKm(ref, [p.latitude_deg, p.longitude_deg]) }))
           .sort((a, b2) => a.d - b2.d)
           .slice(0, MAX_POI_MARKERS);
-        for (const { p: poi } of eligible) {
+        // Unbekannt: die NAHEN „?" im Entdecken-Radius (≤2 km), nächste paar.
+        const unknown = withDist
+          .filter(({ p, d }) => !(p.discovered || p.source === "custom") && cp !== null && d * 1000 <= MIN_POI_DISTANCE_M)
+          .sort((a, b2) => a.d - b2.d)
+          .slice(0, MAX_UNKNOWN_MARKERS);
+        for (const { p: poi } of [...known, ...unknown]) {
           const marker = L.marker([poi.latitude_deg, poi.longitude_deg], { icon: poiIcon(poi) });
-          marker.on("click", () => setSelected(poi));
+          marker.on("click", () => {
+            setFlash(null);
+            setSelected(poi);
+          });
           layer.addLayer(marker);
         }
       } catch {
@@ -233,17 +285,19 @@ export default function MapHome() {
       charMarkerRef.current = null;
       radiusRef.current = null;
       trackRef.current = null;
+      fogRef.current = null;
       loadPoisRef.current = null;
     };
   }, []);
 
-  // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann die Punkte
-  // nachladen; frisch verloren (theoretisch) → Layer + Ring leeren.
+  // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann Punkte + Nebel
+  // nachladen; frisch verloren (theoretisch) → Layer + Ring + Nebel leeren.
   useEffect(() => {
     if (onboardingDone) {
       loadPoisRef.current?.();
     } else {
       poiLayerRef.current?.clearLayers();
+      fogRef.current?.setExplored(new Set());
       radiusRef.current?.remove();
       radiusRef.current = null;
     }
@@ -314,6 +368,67 @@ export default function MapHome() {
     }
   }
 
+  // Entdecken: Kamera öffnen (auf dem Handy direkt), Foto → Position → Server
+  // prüft die Nähe selbst (core/pois.check_presence). Kein Import nötig.
+  function beginDiscover() {
+    setFlash(null);
+    fileRef.current?.click();
+  }
+
+  async function onPhotoPicked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = ""; // dasselbe Foto darf erneut gewählt werden
+    if (!file || !selected) return;
+    const target = selected;
+    setDiscovering(true);
+    setFlash({ kind: "info", text: "Prüfe deinen Standort …" });
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 5000,
+        }),
+      );
+      const result = await api.discoverPoi(target.id, {
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+        photo: file,
+      });
+      if (result.reason === "ok" || result.reason === "already") {
+        setSelected(result.poi);
+        loadPoisRef.current?.();
+        setFlash({
+          kind: "ok",
+          text:
+            result.reason === "already"
+              ? "Schon entdeckt ✓"
+              : `Entdeckt: ${result.poi.name ?? "unbekannter Ort"} 🎉`,
+        });
+      } else if (result.reason === "too_far") {
+        setFlash({ kind: "info", text: `Noch zu weit weg (${u.elevation(result.distance_m)}). Fahr näher ran.` });
+      } else {
+        setFlash({ kind: "info", text: "Standort zu ungenau — im Freien nochmal versuchen." });
+      }
+    } catch (err) {
+      const code = (err as GeolocationPositionError | undefined)?.code;
+      setFlash({
+        kind: "error",
+        text:
+          code === 1
+            ? "Standortfreigabe nötig, um zu entdecken."
+            : code === 2 || code === 3
+              ? "Standort nicht ermittelbar — nochmal versuchen."
+              : "Entdecken fehlgeschlagen — nochmal versuchen.",
+      });
+    } finally {
+      setDiscovering(false);
+    }
+  }
+
+  const selectedRevealed = selected ? selected.discovered || selected.source === "custom" : false;
+
   return (
     <div className="sq-map-home">
       <div ref={mapDivRef} className="sq-map-canvas" />
@@ -336,10 +451,14 @@ export default function MapHome() {
       {selected && (
         <div className="sq-map-poicard">
           <div className="sq-map-poicard-head">
-            <span className="sq-map-poicard-icon">{poiCategoryIcon(selected.category)}</span>
+            <span className="sq-map-poicard-icon">
+              {selectedRevealed ? poiCategoryIcon(selected.category) : "❓"}
+            </span>
             <div>
               <div className="sq-map-poicard-name">
-                {selected.name ?? (selected.discovered ? poiCategoryLabel(t, selected.category) : "Unentdeckter Punkt")}
+                {selectedRevealed
+                  ? (selected.name ?? poiCategoryLabel(t, selected.category))
+                  : "Unentdeckter Punkt"}
               </div>
               <div className="sq-map-poicard-meta">
                 {poiCategoryLabel(t, selected.category)}
@@ -350,9 +469,36 @@ export default function MapHome() {
               ✕
             </button>
           </div>
+
+          {selected.discovered && selected.has_photo && (
+            <img
+              src={api.poiPhotoUrl(selected.id)}
+              alt="Trophäenfoto"
+              className="sq-map-poicard-photo"
+              loading="lazy"
+            />
+          )}
+
           <div className="sq-map-poicard-hint">
-            Fahr aus eigener Kraft dorthin — künftig gibt's Gold &amp; EXP je nach Distanz und Trainingsfaktoren.
+            {selectedRevealed
+              ? "Fahr aus eigener Kraft dorthin — künftig gibt's Gold & EXP je nach Distanz und Trainingsfaktoren."
+              : "Fahr hin und mach vor Ort ein Foto, um ihn zu entdecken."}
           </div>
+
+          {flash && (
+            <div className={`sq-map-poicard-flash ${flash.kind}`}>{flash.text}</div>
+          )}
+
+          {!selectedRevealed && (
+            <button
+              type="button"
+              className="btn btn-primary sq-map-poicard-btn"
+              disabled={discovering}
+              onClick={beginDiscover}
+            >
+              {discovering ? "Prüfe …" : "📷 Entdecken"}
+            </button>
+          )}
         </div>
       )}
 
@@ -493,6 +639,16 @@ export default function MapHome() {
           </div>
         </div>
       )}
+
+      {/* Öffnet auf dem Handy direkt die Kamera; am Desktop den Dateidialog. */}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => void onPhotoPicked(e)}
+        style={{ display: "none" }}
+      />
     </div>
   );
 }
