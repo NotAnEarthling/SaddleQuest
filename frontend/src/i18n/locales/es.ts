@@ -802,6 +802,7 @@ export const es = {
     longestKm: "Salida más larga (km)",
     mostAscent: "Mayor desnivel (m)",
     topSpeed: "Pico (km/h)",
+      recoveryWeek: "Semana de recuperación",
   },
   campaigns: {
     bergkoenigreich: {

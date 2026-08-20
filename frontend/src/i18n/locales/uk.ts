@@ -803,6 +803,7 @@ export const uk = {
     longestKm: "Найдовша поїздка (км)",
     mostAscent: "Найбільший набір (м)",
     topSpeed: "Пік (км/год)",
+      recoveryWeek: "Тиждень відновлення",
   },
   campaigns: {
     bergkoenigreich: {

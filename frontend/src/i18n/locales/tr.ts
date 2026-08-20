@@ -802,6 +802,7 @@ export const tr = {
     longestKm: "En uzun sürüş (km)",
     mostAscent: "En çok tırmanış (m)",
     topSpeed: "Zirve (km/s)",
+      recoveryWeek: "Toparlanma haftası",
   },
   campaigns: {
     bergkoenigreich: {
