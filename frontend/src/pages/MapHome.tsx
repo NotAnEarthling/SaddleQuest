@@ -50,6 +50,11 @@ const MAX_POI_MARKERS = 8;
 // zum Hinfahren+Foto. Gedeckelt, damit dichte Städte die Karte nicht zupflastern.
 const MAX_UNKNOWN_MARKERS = 12;
 
+// Fog of War vorerst AUS: Auf der dunklen (CARTO) Basiskarte ist ein dunkler
+// Nebel kaum vom Untergrund zu unterscheiden — das verwirrt mehr als es hilft.
+// Kommt sauber mit der Vektorkarte zurück (dann dark-taugliches Fog-of-War).
+const SHOW_FOG = false;
+
 function characterEl(): HTMLElement {
   const el = document.createElement("div");
   el.className = "sq-map-char";
@@ -212,7 +217,7 @@ export default function MapHome() {
         src("radius")?.setData(EMPTY_LINE);
         return;
       }
-      void loadAreas();
+      if (SHOW_FOG) void loadAreas();
       const cp = charPosRef.current;
       // Neon-Ring am Spieler = Entdecken-Zone (≤2 km): drinnen die „?", draußen
       // die fernen „Hinfahr"-Ziele.
@@ -308,18 +313,18 @@ export default function MapHome() {
 
     map.on("load", () => {
       readyRef.current = true;
-      // Quellen + Ebenen: Nebel (unten), Radius-Ring, Aufnahme-Spur.
-      // tolerance: 0 → MapLibre vereinfacht die kleinen erkundeten „Löcher" im
-      // großen Nebel-Polygon NICHT weg (sonst bliebe der Nebel überall).
-      map.addSource("fog", { type: "geojson", data: emptyFog(), tolerance: 0 });
-      map.addLayer({
-        id: "fog",
-        type: "fill",
-        source: "fog",
-        // Dimmen statt auslöschen: unerkundetes Gebiet bleibt sichtbar (nur
-        // gedämpft), erkundete Löcher stechen mit voller Helligkeit heraus.
-        paint: { "fill-color": "#0a1330", "fill-opacity": 0.5 },
-      });
+      // Quellen + Ebenen: (Nebel optional), Radius-Ring, Aufnahme-Spur.
+      if (SHOW_FOG) {
+        // tolerance: 0 → MapLibre vereinfacht die kleinen erkundeten „Löcher" im
+        // großen Nebel-Polygon NICHT weg (sonst bliebe der Nebel überall).
+        map.addSource("fog", { type: "geojson", data: emptyFog(), tolerance: 0 });
+        map.addLayer({
+          id: "fog",
+          type: "fill",
+          source: "fog",
+          paint: { "fill-color": "#0a1330", "fill-opacity": 0.5 },
+        });
+      }
       map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
       map.addLayer({
         id: "radius",
