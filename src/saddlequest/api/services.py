@@ -9,7 +9,7 @@ import secrets
 import tempfile
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1112,6 +1112,25 @@ def sync_campaign(
     # Vor der Einstufung (§7) wird nicht fortgeschrieben — nur angezeigt.
     if stufe is None:
         return _campaign_view(campaign, state, ChapterStats(), stufe, now)
+
+    # Erholungs-Kapitel: ein harter Reiz (Bossfight) BRICHT die Rast — die Woche
+    # beginnt an diesem Tag neu, statt stur die Kalendertage weiterzuzählen. Sonst
+    # zeigte der Balken „Erholungswoche 6/7", obwohl man mittendrin hart gefahren
+    # ist (§3 ehrlicher Spiegel; §9: Rast = KEIN harter Reiz). Lockere/kurze
+    # Fahrten (unter HARD_DAY_SCORE) sind aktive Erholung und setzen NICHT zurück.
+    chapter = campaign.chapters[state.chapter_index]
+    if chapter.kind is ChapterKind.RECOVERY:
+        harte_reize = [
+            r.start_time
+            for r in rides
+            if r.start_time >= state.chapter_started_at and _ride_is_hard(r, calibration)
+        ]
+        if harte_reize:
+            neuer_start = max(harte_reize)
+            if neuer_start > state.chapter_started_at:
+                state = replace(state, chapter_started_at=neuer_start)
+                user.active_campaign = _campaign_state_to_json(state)
+                session.commit()
 
     stats = _chapter_stats(rides, state.chapter_started_at, calibration)
     result = step_campaign(campaign, state, stats, stufe, now)
