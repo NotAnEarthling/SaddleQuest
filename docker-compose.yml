@@ -82,6 +82,12 @@ services:
     restart: unless-stopped
     ports:
       - "8080:80"
+    volumes:
+      # Selbst gehostete Vektor-Kacheln (PMTiles) — als eine Datei per Range-
+      # Request ausgeliefert (same-origin, kein CORS). Der Ordner wird auf dem Pi
+      # angelegt und die .pmtiles per scp reingelegt; fehlt sie, liefert /tiles/
+      # nur 404 (harmlos). Pfad über .env (TILES_DIR) überschreibbar.
+      - ${TILES_DIR:-/home/pi/saddlequest-tiles}:/usr/share/nginx/tiles:ro
     depends_on:
       - backend
 
