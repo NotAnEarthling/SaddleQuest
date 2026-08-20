@@ -2542,7 +2542,9 @@ th {
    Fog-of-War-Ebene rendert ebenfalls .leaflet-tile (canvas) und darf NICHT
    invertiert werden, sonst würde der dunkle Nebel aufgehellt. */
 .sq-map-canvas img.leaflet-tile {
-  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(1.06) saturate(0.7);
+  /* Weicher + entsättigt + ein Hauch Unschärfe → wirkt aufgeräumter/spieliger
+     (die eingebrannten Straßen/Labels treten zurück, „weniger Details"-Look). */
+  filter: invert(1) hue-rotate(190deg) brightness(0.9) contrast(0.88) saturate(0.5) blur(0.4px);
 }
 /* dezente Scanlines/Grid über der Karte */
 .sq-map-scanlines {
@@ -2551,6 +2553,12 @@ th {
     repeating-linear-gradient(0deg, rgba(0,255,255,0.035) 0 1px, transparent 1px 3px),
     radial-gradient(120% 90% at 50% 0%, transparent 60%, rgba(255,0,120,0.08) 100%);
   mix-blend-mode: screen;
+}
+/* Tiefen-Vignette: Ränder abdunkeln, Fokus in der Mitte (beim Spieler) — gibt der
+   flachen 2D-Karte einen leichten „Guck-nach-unten"-Tiefeneindruck. */
+.sq-map-vignette {
+  position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: radial-gradient(130% 100% at 50% 42%, transparent 48%, rgba(4,6,16,0.55) 100%);
 }
 
 /* Charakter-Punkt (pulsierend, neon) */

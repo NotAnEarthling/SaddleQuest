@@ -143,7 +143,8 @@ export default function MapHome() {
     if (!mapDivRef.current || mapRef.current) return;
     const map = L.map(mapDivRef.current, {
       center: FALLBACK_CENTER,
-      zoom: 14,
+      // Standardmäßig eng dran (Pokémon-Go-Gefühl); Standort zoomt gleich auf 17.
+      zoom: 16,
       zoomControl: false,
       attributionControl: false,
     });
@@ -162,7 +163,7 @@ export default function MapHome() {
         (pos) => {
           const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
           charPosRef.current = here;
-          map.setView(here, 15);
+          map.setView(here, 17);
           charMarkerRef.current = L.marker(here, { icon: characterIcon(), zIndexOffset: 1000 }).addTo(map);
           void loadPois();
         },
@@ -433,6 +434,7 @@ export default function MapHome() {
     <div className="sq-map-home">
       <div ref={mapDivRef} className="sq-map-canvas" />
       <div className="sq-map-scanlines" aria-hidden="true" />
+      <div className="sq-map-vignette" aria-hidden="true" />
 
       {/* Kopfzeile: Menü + Gold */}
       <div className="sq-map-topbar">
