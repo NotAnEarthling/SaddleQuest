@@ -21,7 +21,9 @@ export function rasterNightStyle(): StyleSpecification {
     sources: {
       osm: {
         type: "raster",
-        tiles: ["/api/tiles/{z}/{x}/{y}.png"],
+        // ?v bricht den BROWSER-Cache, wenn die Quelle wechselt (sonst zeigt das
+        // Handy noch die alten, beschrifteten OSM-Kacheln unter derselben URL).
+        tiles: ["/api/tiles/{z}/{x}/{y}.png?v=cartodark"],
         tileSize: 256,
         maxzoom: 19,
         attribution: "© OpenStreetMap © CARTO",
