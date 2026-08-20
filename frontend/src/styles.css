@@ -2535,17 +2535,15 @@ th {
   font-family: var(--font-body, sans-serif);
 }
 /* z-index: 0 macht die Karte zu einem eigenen Stacking-Context — sonst „entkommen"
-   Leaflets interne Panes (z-index bis ~700) und verdecken das HUD. */
-.sq-map-canvas { position: absolute; inset: 0; z-index: 0; }
-.sq-map-canvas .leaflet-container { background: #070b12; }
-/* OSM-Kacheln → dunkles Neon-Nacht-Design. Nur die BILD-Kacheln (img) — die
-   Fog-of-War-Ebene rendert ebenfalls .leaflet-tile (canvas) und darf NICHT
-   invertiert werden, sonst würde der dunkle Nebel aufgehellt. */
-.sq-map-canvas img.leaflet-tile {
-  /* Weicher + entsättigt + ein Hauch Unschärfe → wirkt aufgeräumter/spieliger
-     (die eingebrannten Straßen/Labels treten zurück, „weniger Details"-Look). */
-  filter: invert(1) hue-rotate(190deg) brightness(0.9) contrast(0.88) saturate(0.5) blur(0.4px);
+   die internen Karten-Ebenen und verdecken das HUD. Dunkler Grund = kein weißes
+   Aufblitzen, bis der MapLibre-Vektorstil geladen hat. */
+.sq-map-canvas { position: absolute; inset: 0; z-index: 0; background: #0a0e1f; }
+.sq-map-canvas .maplibregl-canvas { outline: none; }
+/* Attribution dezent (kein grelles Weiß auf der Neon-Karte). */
+.sq-map-canvas .maplibregl-ctrl-attrib {
+  background: rgba(10,14,31,0.7); color: #9fb0d0;
 }
+.sq-map-canvas .maplibregl-ctrl-attrib a { color: #9fb0d0; }
 /* dezente Scanlines/Grid über der Karte */
 .sq-map-scanlines {
   position: absolute; inset: 0; pointer-events: none; z-index: 1;
@@ -2582,7 +2580,7 @@ th {
   background: rgba(10,20,32,0.82); color: #eafcff;
   border: 1.5px solid rgba(90,230,255,0.55);
   box-shadow: 0 0 10px rgba(60,220,255,0.45);
-  transform: translateZ(0);
+  transform: translateZ(0); cursor: pointer;
 }
 .sq-map-poi.discovered {
   border-color: rgba(255,120,200,0.7);

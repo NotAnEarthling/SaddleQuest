@@ -1,71 +1,83 @@
-// Fog of War als Canvas-GridLayer (§10.1): JEDE Kartenkachel wird zunächst
-// komplett gefüllt (Nebel), dann werden die erkundeten Felder wieder ausgestanzt
-// (die Karte scheint durch). Der Clou gegenüber Einzel-Rechtecken: die Kosten
-// hängen nur an der (kleinen) Zahl ERKUNDETER Felder, nicht an den vielen
-// verdeckten — darum bleibt der Nebel auf JEDER Zoomstufe stehen, auch ganz
-// rausgezoomt. Leaflet kümmert sich um Kachel-Positionierung und Zoom.
+// Fog of War für MapLibre (§10.1): ein großes Deck-Polygon über dem Ausschnitt,
+// aus dem die ERKUNDETEN Felder als Löcher ausgestanzt werden — die Karte scheint
+// dort durch, der Rest bleibt vernebelt. Vektor-nativ (fill-Layer), kippt mit der
+// 3D-Kamera flach auf dem Boden mit.
 //
-// Als wiederverwendbare Fabrik ausgelegt (Home-Karte). `fill` bestimmt die
-// Nebelfarbe — auf der dunklen Neon-Karte ein tiefer, fast schwarzer Schleier,
-// damit die erkundeten (helleren) Felder klar herausstechen.
+// Erkundete Felder kommen vom Server (listAreas) als (x,y)-Slippy-Kacheln bei
+// AREA_ZOOM (=14, muss zum Backend passen).
 
-import L from "leaflet";
-
-// Feldraster — muss zum Backend AREA_TILE_ZOOM (=14) passen.
 const AREA_ZOOM = 14;
 
-export interface FogLayer extends L.GridLayer {
-  setExplored(explored: Set<string>): void;
+function tileLon(x: number, z: number): number {
+  return (x / 2 ** z) * 360 - 180;
+}
+function tileLat(y: number, z: number): number {
+  const n = Math.PI - (2 * Math.PI * y) / 2 ** z;
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const FogGridLayer = (L.GridLayer as any).extend({
-  _explored: new Set<string>(),
-  _fill: "rgba(6, 8, 18, 0.72)",
-  setExplored(this: any, explored: Set<string>) {
-    this._explored = explored;
-    this.redraw();
-  },
-  createTile(this: any, coords: { x: number; y: number; z: number }) {
-    const size = this.getTileSize();
-    const canvas = document.createElement("canvas");
-    canvas.width = size.x;
-    canvas.height = size.y;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return canvas;
-    ctx.fillStyle = this._fill;
-    ctx.fillRect(0, 0, size.x, size.y);
-    const explored: Set<string> = this._explored;
-    ctx.globalCompositeOperation = "destination-out"; // ab hier: „wegradieren"
-    if (coords.z <= AREA_ZOOM) {
-      // Eine Kartenkachel deckt mehrere Felder ab → nur die erkundeten ausstanzen.
-      const factor = 2 ** (AREA_ZOOM - coords.z);
-      const baseX = coords.x * factor;
-      const baseY = coords.y * factor;
-      const px = size.x / factor;
-      for (const key of explored) {
-        const comma = key.indexOf(",");
-        const ex = +key.slice(0, comma);
-        const ey = +key.slice(comma + 1);
-        if (ex >= baseX && ex < baseX + factor && ey >= baseY && ey < baseY + factor) {
-          // Math.ceil, damit ein winziges Feld beim Rauszoomen sichtbar bleibt.
-          ctx.fillRect((ex - baseX) * px, (ey - baseY) * px, Math.ceil(px), Math.ceil(px));
-        }
-      }
-    } else {
-      // Reingezoomt: die Kachel liegt ganz in EINEM Feld → ganz Nebel oder ganz frei.
-      const factor = 2 ** (coords.z - AREA_ZOOM);
-      const ax = Math.floor(coords.x / factor);
-      const ay = Math.floor(coords.y / factor);
-      if (explored.has(`${ax},${ay}`)) ctx.fillRect(0, 0, size.x, size.y);
-    }
-    ctx.globalCompositeOperation = "source-over";
-    return canvas;
-  },
-});
+/**
+ * Deck-Polygon mit Löchern für die erkundeten Felder.
+ * @param explored Menge "x,y" (Slippy-Kacheln bei AREA_ZOOM)
+ * @param cover [west, süd, ost, nord] — der abzudeckende Bereich (großzügig)
+ */
+export function fogFeature(
+  explored: Set<string>,
+  cover: [number, number, number, number],
+): GeoJSON.Feature<GeoJSON.Polygon> {
+  const [w, s, e, n] = cover;
+  // Außenring im Uhrzeigersinn.
+  const outer: number[][] = [
+    [w, s],
+    [e, s],
+    [e, n],
+    [w, n],
+    [w, s],
+  ];
+  const holes: number[][][] = [];
+  for (const key of explored) {
+    const comma = key.indexOf(",");
+    const tx = +key.slice(0, comma);
+    const ty = +key.slice(comma + 1);
+    const lonW = tileLon(tx, AREA_ZOOM);
+    const lonE = tileLon(tx + 1, AREA_ZOOM);
+    const latN = tileLat(ty, AREA_ZOOM);
+    const latS = tileLat(ty + 1, AREA_ZOOM);
+    // Loch gegen den Uhrzeigersinn (GeoJSON-Konvention für innere Ringe).
+    holes.push([
+      [lonW, latS],
+      [lonW, latN],
+      [lonE, latN],
+      [lonE, latS],
+      [lonW, latS],
+    ]);
+  }
+  return {
+    type: "Feature",
+    properties: {},
+    geometry: { type: "Polygon", coordinates: [outer, ...holes] },
+  };
+}
 
-export function createFogLayer(opts?: L.GridLayerOptions & { fill?: string }): FogLayer {
-  const layer = new FogGridLayer(opts) as FogLayer & { _fill: string };
-  if (opts?.fill) layer._fill = opts.fill;
-  return layer;
+/** Leerer Nebel (nichts abgedeckt) — zum Ausblenden vor der Aufnahmeprüfung. */
+export function emptyFog(): GeoJSON.Feature<GeoJSON.Polygon> {
+  return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [] } };
+}
+
+/** Geodätischer Kreis als Linien-GeoJSON (für den Entdecken-Radius). */
+export function circleFeature(
+  center: [number, number], // [lon, lat]
+  radiusM: number,
+  points = 64,
+): GeoJSON.Feature<GeoJSON.LineString> {
+  const [lon, lat] = center;
+  const coords: number[][] = [];
+  const latR = (lat * Math.PI) / 180;
+  const dLat = (radiusM / 6378137) * (180 / Math.PI);
+  const dLon = dLat / Math.cos(latR);
+  for (let i = 0; i <= points; i++) {
+    const a = (i / points) * 2 * Math.PI;
+    coords.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
+  }
+  return { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } };
 }

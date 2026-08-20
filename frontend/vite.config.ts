@@ -24,6 +24,9 @@ export default defineConfig({
         // eigener Chunk, damit er den Rest nicht aufbläht.
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
+          // MapLibre GL (Vektor-3D-Karte) ist der dickste Brocken und steckt nur
+          // in der Home-Karte — eigener Chunk, damit er den Rest nicht aufbläht.
+          if (id.includes("maplibre-gl")) return "maplibre";
           if (id.includes("leaflet")) return "leaflet";
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {
             return "react-vendor";
