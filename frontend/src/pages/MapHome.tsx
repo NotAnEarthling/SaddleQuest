@@ -160,6 +160,9 @@ export default function MapHome() {
       bearing: 0,
       attributionControl: false,
       maxZoom: 19,
+      // Nicht bis zur ganzen (fast schwarzen) Welt rauszoomen lassen — es ist eine
+      // Standort-Karte, kein Atlas. z4 ≈ Länder-/Regionsebene reicht als Weitwinkel.
+      minZoom: 4,
     });
     mapRef.current = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
