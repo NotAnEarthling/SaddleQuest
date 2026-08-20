@@ -11,8 +11,8 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import * as maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import * as api from "../api";
 import CharacterFigure from "../components/CharacterFigure";
 import MirrorRing from "../components/MirrorRing";
@@ -22,9 +22,16 @@ import { useRideRecorder } from "../hooks/useRideRecorder";
 import { useT } from "../i18n";
 import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
-import { createFogLayer, type FogLayer } from "../lib/fog";
+import { neonMapStyle } from "../lib/mapStyle";
+import { circleFeature, emptyFog, fogFeature } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
+
+const EMPTY_LINE: GeoJSON.Feature<GeoJSON.LineString> = {
+  type: "Feature",
+  properties: {},
+  geometry: { type: "LineString", coordinates: [] },
+};
 
 // Fallback-Mitte (Potsdam), falls kein Standort verfügbar ist.
 const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591];
@@ -43,25 +50,19 @@ const MAX_POI_MARKERS = 8;
 // zum Hinfahren+Foto. Gedeckelt, damit dichte Städte die Karte nicht zupflastern.
 const MAX_UNKNOWN_MARKERS = 12;
 
-function characterIcon(): L.DivIcon {
-  return L.divIcon({
-    className: "sq-map-charicon",
-    html: '<div class="sq-map-char"></div>',
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-  });
+function characterEl(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "sq-map-char";
+  return el;
 }
 
-function poiIcon(poi: Poi): L.DivIcon {
+function poiEl(poi: Poi): HTMLElement {
   const revealed = poi.discovered || poi.source === "custom";
   const glyph = revealed ? poiCategoryIcon(poi.category) : "?";
-  const cls = revealed ? (poi.discovered ? "sq-map-poi discovered" : "sq-map-poi") : "sq-map-poi unknown";
-  return L.divIcon({
-    className: "sq-map-poi-divicon",
-    html: `<div class="${cls}">${glyph}</div>`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-  });
+  const el = document.createElement("div");
+  el.className = revealed ? (poi.discovered ? "sq-map-poi discovered" : "sq-map-poi") : "sq-map-poi unknown";
+  el.textContent = glyph;
+  return el;
 }
 
 // mm:ss bzw. h:mm:ss für die Fahrzeit-Anzeige im Aufnahme-HUD.
@@ -106,13 +107,11 @@ export default function MapHome() {
   const u = useUnits();
   const rec = useRideRecorder();
   const mapDivRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const poiLayerRef = useRef<L.LayerGroup | null>(null);
-  const charMarkerRef = useRef<L.Marker | null>(null);
-  const radiusRef = useRef<L.Circle | null>(null);
-  const trackRef = useRef<L.Polyline | null>(null);
-  const fogRef = useRef<FogLayer | null>(null);
-  const charPosRef = useRef<[number, number] | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const readyRef = useRef(false);
+  const poiMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const charMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const charPosRef = useRef<[number, number] | null>(null); // [lat, lon]
   const loadPoisRef = useRef<(() => void) | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<Poi | null>(null);
@@ -138,57 +137,39 @@ export default function MapHome() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Karte initialisieren (einmal).
+  // Karte initialisieren (einmal) — MapLibre GL: 3D-Tilt, Vektor, detailarm.
   useEffect(() => {
     if (!mapDivRef.current || mapRef.current) return;
-    const map = L.map(mapDivRef.current, {
-      center: FALLBACK_CENTER,
-      // Standardmäßig eng dran (Pokémon-Go-Gefühl); Standort zoomt gleich auf 17.
-      zoom: 16,
-      zoomControl: false,
+    const map = new maplibregl.Map({
+      container: mapDivRef.current,
+      style: neonMapStyle(),
+      center: [FALLBACK_CENTER[1], FALLBACK_CENTER[0]], // [lng, lat]
+      zoom: 15.5,
+      pitch: 52, // Schrägblick wie bei Pokémon Go
+      bearing: 0,
       attributionControl: false,
+      maxZoom: 19,
     });
     mapRef.current = map;
-    L.tileLayer("/api/tiles/{z}/{x}/{y}.png", { maxZoom: 19, minZoom: 3 }).addTo(map);
-    // Fog of War: über der Basiskarte (overlayPane), unter Markern + Spur.
-    fogRef.current = createFogLayer({ pane: "overlayPane" });
-    fogRef.current.addTo(map);
-    poiLayerRef.current = L.layerGroup().addTo(map);
-    // Neon-Spur der laufenden Aufnahme (leer, bis Punkte kommen).
-    trackRef.current = L.polyline([], { color: "#34d9ff", weight: 5, opacity: 0.9 }).addTo(map);
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
-    // Standort → Charakter-Punkt. Fallback bleibt die Mitte.
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-          charPosRef.current = here;
-          map.setView(here, 17);
-          charMarkerRef.current = L.marker(here, { icon: characterIcon(), zIndexOffset: 1000 }).addTo(map);
-          void loadPois();
-        },
-        () => void loadPois(),
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
-      );
-    } else {
-      void loadPois();
-    }
-
-    // Während der Aufnahme folgt die Karte dem Fahrer (viele panTo) — dann NICHT
-    // bei jedem Schwenk die POIs neu laden (spart Requests und Neuaufbau).
+    // Während der Aufnahme folgt die Karte dem Fahrer — dann NICHT bei jedem
+    // Schwenk die POIs neu laden (spart Requests und Neuaufbau).
     const onMove = () => {
       if (recStateRef.current === "recording") return;
       void loadPois();
     };
-    map.on("moveend", onMove);
 
-    // Fog of War: erkundete Felder des Ausschnitts holen und der Nebel-Ebene geben.
+    function src(id: string): maplibregl.GeoJSONSource | undefined {
+      return mapRef.current?.getSource(id) as maplibregl.GeoJSONSource | undefined;
+    }
+
+    // Fog of War: erkundete Felder holen, als Löcher im Deck-Polygon ausstanzen.
     async function loadAreas() {
       const m = mapRef.current;
-      const fog = fogRef.current;
-      if (!m || !fog) return;
+      if (!m || !readyRef.current) return;
       if (!onboardingDoneRef.current) {
-        fog.setExplored(new Set());
+        src("fog")?.setData(emptyFog());
         return;
       }
       const b = m.getBounds();
@@ -199,42 +180,37 @@ export default function MapHome() {
           north: b.getNorth(),
           east: b.getEast(),
         });
-        fog.setExplored(new Set(res.tiles.map(([x, y]) => `${x},${y}`)));
+        const explored = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
+        // Großzügig gepolstert: bei starkem Tilt reicht die Sicht weit über den
+        // normalen Ausschnitt hinaus (Horizont), sonst zeigte sich dort Un-Nebel.
+        const cover: [number, number, number, number] = [
+          b.getWest() - 0.4,
+          b.getSouth() - 0.4,
+          b.getEast() + 0.4,
+          b.getNorth() + 0.4,
+        ];
+        src("fog")?.setData(fogFeature(explored, cover));
       } catch {
-        /* Grau behalten — kein Flackern */
+        /* Nebel behalten — kein Flackern */
       }
     }
 
     async function loadPois() {
       const m = mapRef.current;
-      const layer = poiLayerRef.current;
-      if (!m || !layer) return;
+      if (!m || !readyRef.current) return;
       // Vor bestandener Aufnahmeprüfung: keine Punkte, kein Ring, kein Nebel (§7).
       if (!onboardingDoneRef.current) {
-        layer.clearLayers();
-        fogRef.current?.setExplored(new Set());
-        if (radiusRef.current) {
-          radiusRef.current.remove();
-          radiusRef.current = null;
-        }
+        poiMarkersRef.current.forEach((mk) => mk.remove());
+        poiMarkersRef.current = [];
+        src("fog")?.setData(emptyFog());
+        src("radius")?.setData(EMPTY_LINE);
         return;
       }
       void loadAreas();
+      const cp = charPosRef.current;
       // Neon-Ring am Spieler = Entdecken-Zone (≤2 km): drinnen die „?", draußen
-      // die fernen „Hinfahr"-Ziele. Einmalig, sobald die Position bekannt ist.
-      const cp0 = charPosRef.current;
-      if (cp0 && !radiusRef.current) {
-        radiusRef.current = L.circle(cp0, {
-          radius: MIN_POI_DISTANCE_M,
-          color: "#3cdcff",
-          weight: 1.5,
-          dashArray: "6 8",
-          fill: true,
-          fillColor: "#3cdcff",
-          fillOpacity: 0.05,
-          interactive: false,
-        }).addTo(m);
-      }
+      // die fernen „Hinfahr"-Ziele.
+      if (cp) src("radius")?.setData(circleFeature([cp[1], cp[0]], MIN_POI_DISTANCE_M));
       const b = m.getBounds();
       try {
         const pois = await api.listPois({
@@ -243,34 +219,37 @@ export default function MapHome() {
           north: b.getNorth(),
           east: b.getEast(),
         });
-        layer.clearLayers();
-        const cp = charPosRef.current;
+        poiMarkersRef.current.forEach((mk) => mk.remove());
+        poiMarkersRef.current = [];
         const center = b.getCenter();
         const ref: [number, number] = cp ?? [center.lat, center.lng];
         const withDist = pois.map((p) => ({
           p,
           d: distanceKm(ref, [p.latitude_deg, p.longitude_deg]),
         }));
-        // Bekannt (entdeckt/eigener Punkt): wie bisher — die fernen Ziele jenseits
-        // des Radius, nächste MAX_POI_MARKERS.
+        // Bekannt (entdeckt/eigener Punkt): die fernen Ziele jenseits des Radius.
         const known = withDist
           .filter(
             ({ p, d }) => (p.discovered || p.source === "custom") && (!cp || d * 1000 >= MIN_POI_DISTANCE_M),
           )
           .sort((a, b2) => a.d - b2.d)
           .slice(0, MAX_POI_MARKERS);
-        // Unbekannt: die NAHEN „?" im Entdecken-Radius (≤2 km), nächste paar.
+        // Unbekannt: die NAHEN „?" im Entdecken-Radius (≤2 km).
         const unknown = withDist
           .filter(({ p, d }) => !(p.discovered || p.source === "custom") && cp !== null && d * 1000 <= MIN_POI_DISTANCE_M)
           .sort((a, b2) => a.d - b2.d)
           .slice(0, MAX_UNKNOWN_MARKERS);
         for (const { p: poi } of [...known, ...unknown]) {
-          const marker = L.marker([poi.latitude_deg, poi.longitude_deg], { icon: poiIcon(poi) });
-          marker.on("click", () => {
+          const el = poiEl(poi);
+          el.addEventListener("click", (ev) => {
+            ev.stopPropagation();
             setFlash(null);
             setSelected(poi);
           });
-          layer.addLayer(marker);
+          const marker = new maplibregl.Marker({ element: el })
+            .setLngLat([poi.longitude_deg, poi.latitude_deg])
+            .addTo(m);
+          poiMarkersRef.current.push(marker);
         }
       } catch {
         /* stiller Fehler — Karte bleibt nutzbar */
@@ -278,58 +257,108 @@ export default function MapHome() {
     }
     loadPoisRef.current = loadPois;
 
+    map.on("load", () => {
+      readyRef.current = true;
+      // Quellen + Ebenen: Nebel (unten), Radius-Ring, Aufnahme-Spur.
+      map.addSource("fog", { type: "geojson", data: emptyFog() });
+      map.addLayer({
+        id: "fog",
+        type: "fill",
+        source: "fog",
+        paint: { "fill-color": "#05070f", "fill-opacity": 0.72 },
+      });
+      map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
+      map.addLayer({
+        id: "radius",
+        type: "line",
+        source: "radius",
+        paint: { "line-color": "#3cdcff", "line-width": 1.6, "line-dasharray": [3, 3], "line-opacity": 0.75 },
+      });
+      map.addSource("track", { type: "geojson", data: EMPTY_LINE });
+      map.addLayer({
+        id: "track",
+        type: "line",
+        source: "track",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#34d9ff", "line-width": 5, "line-opacity": 0.95 },
+      });
+
+      // Standort → Charakter. Fallback bleibt die Mitte.
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+            charPosRef.current = here;
+            map.jumpTo({ center: [here[1], here[0]], zoom: 17 });
+            charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
+              .setLngLat([here[1], here[0]])
+              .addTo(map);
+            void loadPois();
+          },
+          () => void loadPois(),
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+        );
+      } else {
+        void loadPois();
+      }
+      map.on("moveend", onMove);
+    });
+
     return () => {
-      map.off("moveend", onMove);
+      readyRef.current = false;
+      poiMarkersRef.current.forEach((mk) => mk.remove());
+      poiMarkersRef.current = [];
+      charMarkerRef.current = null;
+      loadPoisRef.current = null;
       map.remove();
       mapRef.current = null;
-      poiLayerRef.current = null;
-      charMarkerRef.current = null;
-      radiusRef.current = null;
-      trackRef.current = null;
-      fogRef.current = null;
-      loadPoisRef.current = null;
     };
   }, []);
 
   // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann Punkte + Nebel
   // nachladen; frisch verloren (theoretisch) → Layer + Ring + Nebel leeren.
   useEffect(() => {
+    const map = mapRef.current;
     if (onboardingDone) {
       loadPoisRef.current?.();
-    } else {
-      poiLayerRef.current?.clearLayers();
-      fogRef.current?.setExplored(new Set());
-      radiusRef.current?.remove();
-      radiusRef.current = null;
+    } else if (map && readyRef.current) {
+      poiMarkersRef.current.forEach((mk) => mk.remove());
+      poiMarkersRef.current = [];
+      (map.getSource("fog") as maplibregl.GeoJSONSource | undefined)?.setData(emptyFog());
+      (map.getSource("radius") as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_LINE);
     }
   }, [onboardingDone]);
 
-  // Aufnahme-Spur zeichnen: bei jedem neuen Fix die Polylinie verlängern, den
+  // Aufnahme-Spur zeichnen: bei jedem neuen Fix die Linie verlängern, den
   // Charakter-Punkt mitnehmen und (während aufgenommen wird) der Karte folgen.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || !readyRef.current) return;
+    const trackSrc = map.getSource("track") as maplibregl.GeoJSONSource | undefined;
     if (rec.points.length === 0) {
-      trackRef.current?.setLatLngs([]);
+      trackSrc?.setData(EMPTY_LINE);
       return;
     }
-    const latlngs = rec.points.map((p) => [p.lat, p.lon] as [number, number]);
-    trackRef.current?.setLatLngs(latlngs);
-    const last = latlngs[latlngs.length - 1];
-    charPosRef.current = last;
+    const coords = rec.points.map((p) => [p.lon, p.lat] as [number, number]);
+    trackSrc?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } });
+    const last = rec.points[rec.points.length - 1];
+    charPosRef.current = [last.lat, last.lon];
     if (!charMarkerRef.current) {
-      charMarkerRef.current = L.marker(last, { icon: characterIcon(), zIndexOffset: 1000 }).addTo(map);
+      charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
+        .setLngLat([last.lon, last.lat])
+        .addTo(map);
     } else {
-      charMarkerRef.current.setLatLng(last);
+      charMarkerRef.current.setLngLat([last.lon, last.lat]);
     }
-    if (rec.state === "recording") map.panTo(last, { animate: true });
+    if (rec.state === "recording") map.easeTo({ center: [last.lon, last.lat], duration: 800 });
   }, [rec.points, rec.state]);
 
   // Beim Start der Aufnahme näher heranzoomen (auf den Fahrer).
   useEffect(() => {
     const map = mapRef.current;
-    if (map && rec.state === "recording" && charPosRef.current) {
-      map.setView(charPosRef.current, Math.max(map.getZoom(), 16));
+    if (map && readyRef.current && rec.state === "recording" && charPosRef.current) {
+      const [lat, lon] = charPosRef.current;
+      map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 16) });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec.state]);
