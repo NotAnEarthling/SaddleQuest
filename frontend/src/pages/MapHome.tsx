@@ -24,7 +24,7 @@ import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
 import { rasterNightStyle } from "../lib/mapStyle";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
-import { circleFeature, emptyFog, fogTilesFeature, lonLatToTile } from "../lib/fog";
+import { circleFeature, emptyFog, fogTilesFeature } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
 
@@ -210,10 +210,10 @@ export default function MapHome() {
       try {
         const res = await api.listAreas({ south, west, north, east });
         const explored = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
-        // Kachelbereich aus demselben Kasten (y wächst nach Süden → yMin aus Nord).
-        const [xMin, yMin] = lonLatToTile(west, north);
-        const [xMax, yMax] = lonLatToTile(east, south);
-        src("fog")?.setData(fogTilesFeature(explored, { xMin, yMin, xMax, yMax }));
+        // fogTilesFeature vergröbert die Nebelkacheln automatisch beim Rauszoomen
+        // (anhand des Karten-Zooms), damit der Nebel bei jeder Zoomstufe sichtbar
+        // bleibt und die Quadrat-Zahl beschränkt.
+        src("fog")?.setData(fogTilesFeature(explored, { west, south, east, north }, m.getZoom()));
       } catch {
         /* Nebel behalten — kein Flackern */
       }
