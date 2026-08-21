@@ -138,6 +138,7 @@ export default function MapHome() {
   const [flash, setFlash] = useState<{ kind: "ok" | "info" | "error"; text: string } | null>(null);
   // Temporär: MapLibre-Fehler sichtbar machen (Diagnose der schwarzen Vektorkarte).
   const [mapError, setMapError] = useState<string | null>(null);
+  const [mapDiag, setMapDiag] = useState<string | null>(null);
 
   // Aufnahme-Zustand als Ref, damit die (einmal aufgesetzte) moveend-Callback den
   // aktuellen Zustand sieht, ohne die Karte neu zu initialisieren.
@@ -182,6 +183,19 @@ export default function MapHome() {
       const msg = err instanceof Error ? err.message : String(err ?? e);
       setMapError(msg.slice(0, 300));
     });
+    // Diagnose: kommen Features in der Quelle an und werden sie gerendert?
+    if (USE_VECTOR_TILES) {
+      map.on("idle", () => {
+        try {
+          const roads = map.querySourceFeatures("protomaps", { sourceLayer: "roads" }).length;
+          const bld = map.querySourceFeatures("protomaps", { sourceLayer: "buildings" }).length;
+          const rendered = map.queryRenderedFeatures().length;
+          setMapDiag(`z${map.getZoom().toFixed(1)} · Quelle roads:${roads} bld:${bld} · gerendert:${rendered}`);
+        } catch (err) {
+          setMapDiag("diag: " + String(err).slice(0, 120));
+        }
+      });
+    }
     mapRef.current = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
@@ -544,6 +558,17 @@ export default function MapHome() {
           onClick={() => setMapError(null)}
         >
           🐞 MapLibre: {mapError}
+        </div>
+      )}
+      {mapDiag && (
+        <div
+          style={{
+            position: "absolute", zIndex: 20, left: 8, right: 8, top: "calc(env(safe-area-inset-top) + 150px)",
+            background: "rgba(20,20,60,0.92)", color: "#cfe8ff", border: "1px solid rgba(120,160,255,0.6)",
+            borderRadius: 10, padding: "8px 12px", fontSize: 12, fontFamily: "monospace", wordBreak: "break-word",
+          }}
+        >
+          📊 {mapDiag}
         </div>
       )}
 
