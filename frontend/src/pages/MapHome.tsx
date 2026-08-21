@@ -205,20 +205,30 @@ export default function MapHome() {
           east: b.getEast(),
         });
         const explored = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
-        // Deckel = sichtbarer Bereich, großzügig um EINE Viewport-Breite/-Höhe je
-        // Seite gepolstert (also 3× so groß). Zwei Fliegen mit einer Klappe:
-        //   * skaliert mit dem Zoom → beim Rein-/Rauszoomen bleibt der Rand weit
-        //     außerhalb des Bildes (kein „Faxen" mehr, wie es die feste 0,4°-
-        //     Polsterung beim Rauszoomen verursachte),
-        //   * bleibt klein genug → keine welt­weiten Triangulierungs-Brücken, die
-        //     bei 3D-Kippung als helle Diagonal-Streifen sichtbar wurden.
-        const padX = b.getEast() - b.getWest();
-        const padY = b.getNorth() - b.getSouth();
+        // Deckel = QUADRAT um den Bildschirm-Mittelpunkt (nicht um die Box-Mitte!).
+        // Bei starkem 3D-Kippwinkel liegt die geografische Mitte des sichtbaren
+        // Bereichs weit oben Richtung Horizont — eine an der Box ausgerichtete
+        // Polsterung war dadurch nach oben verschoben und deckte das untere Bild
+        // (nah am Spieler) nicht ab; man sah die Deckel-Kante als schräge Linie.
+        // Ein Quadrat um die echte Bildmitte, dessen Halbkante die WEITESTE
+        // sichtbare Kante (den Horizont) um die Hälfte überragt, deckt den ganzen
+        // Kegel — egal wie gekippt/gedreht — und bleibt klein genug für saubere
+        // Triangulierung (keine Streifen).
+        const c = m.getCenter();
+        const half =
+          Math.max(
+            b.getNorth() - c.lat,
+            c.lat - b.getSouth(),
+            b.getEast() - c.lng,
+            c.lng - b.getWest(),
+          ) *
+            1.5 +
+          0.2;
         const cover: [number, number, number, number] = [
-          b.getWest() - padX,
-          b.getSouth() - padY,
-          b.getEast() + padX,
-          b.getNorth() + padY,
+          c.lng - half,
+          c.lat - half,
+          c.lng + half,
+          c.lat + half,
         ];
         src("fog")?.setData(fogFeature(explored, cover));
       } catch {
