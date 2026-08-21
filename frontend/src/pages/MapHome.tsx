@@ -339,7 +339,7 @@ export default function MapHome() {
           // erkundete Löcher zeigen die Karte klar. (Deckkraft justierbar.)
           // Neon-lila getönter Nebel: unerkundetes Gebiet schimmert schwach
           // durch (atmosphärisch), erkundete Löcher bleiben kristallklar.
-          paint: { "fill-color": "#1a0b33", "fill-opacity": 0.72 },
+          paint: { "fill-color": "#1a0b33", "fill-opacity": 0.6 },
         });
       }
       map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
