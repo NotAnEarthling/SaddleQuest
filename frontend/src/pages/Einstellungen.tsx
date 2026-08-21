@@ -9,7 +9,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import * as api from "../api";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import UnitsSwitcher from "../components/UnitsSwitcher";
-import ThemeToggle from "../components/ThemeToggle";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT } from "../i18n";
@@ -43,7 +42,6 @@ export default function Einstellungen() {
       <KalenderKarte />
       <EinstufungKarte onReload={reload} />
       <KontoKarte email={user.email ?? null} username={user.username ?? null} onReload={reload} />
-      <DarstellungKarte />
       <GefahrenzoneKarte onDelete={deleteAccount} />
       <VersionKarte />
     </>
@@ -417,20 +415,10 @@ function KontoKarte({
   );
 }
 
-// --- Darstellung: Hell/Dunkel ---------------------------------------------------
-
-function DarstellungKarte() {
-  const t = useT();
-  return (
-    <div className="card sq-settings">
-      <h2>{t("settings.appearance.title")}</h2>
-      <p className="reason">{t("settings.appearance.reason")}</p>
-      <div style={{ alignSelf: "flex-start" }}>
-        <ThemeToggle />
-      </div>
-    </div>
-  );
-}
+// Darstellung (Hell/Dunkel) ist vorerst deaktiviert: Das Hell-Design ist noch
+// nicht fertig (die Neon-Karte ignoriert es), darum bleibt die App fest dunkel
+// (useTheme). Die Karte, der Umschalter und die i18n-Keys bleiben im Code, damit
+// sich das Feature später mit einem Flag wieder einschalten lässt.
 
 // --- Version: welcher Commit + Build läuft hier? (§21) --------------------------
 // Beim Deploy-Debugging fehlte genau das. Zeigt, was /api/version liefert;
