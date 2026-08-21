@@ -74,6 +74,11 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    volumes:
+      # Selbst gehostete Vektor-Kacheln (PMTiles) — wie in der Stable-Instanz,
+      # damit /tiles/basemap.pmtiles auch auf 8090 same-origin ausgeliefert wird.
+      # Fehlt die Datei, gibt /tiles/ nur 404 (harmlos).
+      - ${TILES_DIR:-/home/pi/saddlequest-tiles}:/usr/share/nginx/tiles:ro
     ports:
       # Anderer Host-Port als die Stable-Instanz (8080). Intern lauscht nginx
       # weiter auf 80 und proxyt /api an backend:8000 — das gebaute Frontend
