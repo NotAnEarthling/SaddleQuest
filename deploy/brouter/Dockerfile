@@ -18,8 +18,14 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends curl unzip; \
     rm -rf /var/lib/apt/lists/*; \
-    curl -fSL -o brouter.zip \
-      "https://github.com/abrensch/brouter/releases/download/v${BROUTER_VERSION}/brouter-${BROUTER_VERSION}.zip"; \
+    # Die von brouter.de geladenen Segmente (.rd5) haben ein Format (lookups v11),
+    # das nur eine AKTUELLE BRouter-Version mitbringt — 1.7.3 (v10) passt nicht.
+    # Darum die NEUESTE Release-Zip automatisch auflösen (GitHub-API), mit der
+    # gepinnten Version als Fallback.
+    ZIP_URL="$(curl -fsSL https://api.github.com/repos/abrensch/brouter/releases/latest 2>/dev/null | grep -o 'https://[^"]*\.zip' | head -n1 || true)"; \
+    [ -n "$ZIP_URL" ] || ZIP_URL="https://github.com/abrensch/brouter/releases/download/v${BROUTER_VERSION}/brouter-${BROUTER_VERSION}.zip"; \
+    echo "BRouter-Download: $ZIP_URL"; \
+    curl -fSL -o brouter.zip "$ZIP_URL"; \
     unzip -q brouter.zip -d dist; \
     rm brouter.zip; \
     # Das GitHub-Asset ist DOPPELT gezippt (im Zip steckt nochmal ein Zip). So
