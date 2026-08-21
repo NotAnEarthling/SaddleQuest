@@ -54,7 +54,7 @@ const MAX_UNKNOWN_MARKERS = 12;
 // Auf true stellen, sobald basemap.pmtiles auf dem Pi liegt (/tiles/): dann kommt
 // die selbst gehostete Vektor-Weltkarte mit echten 3D-Gebäuden statt der flachen
 // CARTO-Raster-Zwischenlösung. Bis dahin false = Raster.
-const USE_VECTOR_TILES = false;
+const USE_VECTOR_TILES = true;
 
 // Fog of War nur auf der Vektorkarte: dort ist der Untergrund kontrolliert dunkel,
 // ein (fast deckender) Nebel hebt sich sauber ab. Auf dem CARTO-Raster war dunkler
