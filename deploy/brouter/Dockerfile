@@ -31,9 +31,15 @@ RUN set -eux; \
       rm "$INNER"; \
     done; \
     echo '=== BRouter-Archiv-Inhalt ==='; find dist -maxdepth 4 | sort; echo '============================='; \
-    JAR="$(find dist -type f -name '*.jar' | head -n1)"; \
+    # NICHT „erste beste .jar" — die Distribution enthält mehrere. Die richtige ist
+    # die, die die Server-Klasse btools.server.RouteServer wirklich enthält.
+    JAR=""; \
+    for j in $(find dist -type f -name '*.jar'); do \
+      if unzip -l "$j" 2>/dev/null | grep -q 'btools/server/RouteServer.class'; then JAR="$j"; break; fi; \
+    done; \
+    echo '=== gefundene .jar ==='; find dist -type f -name '*.jar'; echo "gewählt: ${JAR:-<keine mit RouteServer>}"; \
     PROF="$(find dist -type d -name profiles2 | head -n1)"; \
-    test -n "$JAR" || { echo 'FEHLER: keine .jar im BRouter-Archiv gefunden (Layout/Version prüfen)'; exit 1; }; \
+    test -n "$JAR" || { echo 'FEHLER: keine .jar mit btools.server.RouteServer gefunden (Layout/Version prüfen)'; exit 1; }; \
     test -n "$PROF" || { echo 'FEHLER: kein profiles2-Ordner im BRouter-Archiv gefunden'; exit 1; }; \
     cp "$JAR" /brouter/brouter.jar; \
     cp -r "$PROF" /brouter/profiles2; \
