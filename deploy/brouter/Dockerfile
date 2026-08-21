@@ -22,7 +22,15 @@ RUN set -eux; \
       "https://github.com/abrensch/brouter/releases/download/v${BROUTER_VERSION}/brouter-${BROUTER_VERSION}.zip"; \
     unzip -q brouter.zip -d dist; \
     rm brouter.zip; \
-    echo '=== BRouter-Archiv-Inhalt ==='; find dist -maxdepth 3 | sort; echo '============================='; \
+    # Das GitHub-Asset ist DOPPELT gezippt (im Zip steckt nochmal ein Zip). So
+    # lange auspacken, bis kein .zip mehr übrig ist (max. 3 Ebenen, gegen Endlos).
+    for _ in 1 2 3; do \
+      INNER="$(find dist -type f -name '*.zip' | head -n1)"; \
+      [ -n "$INNER" ] || break; \
+      unzip -q "$INNER" -d "${INNER%.zip}__x"; \
+      rm "$INNER"; \
+    done; \
+    echo '=== BRouter-Archiv-Inhalt ==='; find dist -maxdepth 4 | sort; echo '============================='; \
     JAR="$(find dist -type f -name '*.jar' | head -n1)"; \
     PROF="$(find dist -type d -name profiles2 | head -n1)"; \
     test -n "$JAR" || { echo 'FEHLER: keine .jar im BRouter-Archiv gefunden (Layout/Version prüfen)'; exit 1; }; \
