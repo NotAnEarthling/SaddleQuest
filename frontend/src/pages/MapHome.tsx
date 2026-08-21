@@ -183,18 +183,20 @@ export default function MapHome() {
       const msg = err instanceof Error ? err.message : String(err ?? e);
       setMapError(msg.slice(0, 300));
     });
-    // Diagnose: kommen Features in der Quelle an und werden sie gerendert?
+    // Diagnose: Zustand alle 2 s anzeigen (unabhängig vom idle-Event, das bei
+    // hängenden Kachel-Anfragen nie feuert).
+    let diagTimer = 0;
     if (USE_VECTOR_TILES) {
-      map.on("idle", () => {
-        try {
-          const roads = map.querySourceFeatures("protomaps", { sourceLayer: "roads" }).length;
-          const bld = map.querySourceFeatures("protomaps", { sourceLayer: "buildings" }).length;
-          const rendered = map.queryRenderedFeatures().length;
-          setMapDiag(`z${map.getZoom().toFixed(1)} · Quelle roads:${roads} bld:${bld} · gerendert:${rendered}`);
-        } catch (err) {
-          setMapDiag("diag: " + String(err).slice(0, 120));
-        }
-      });
+      diagTimer = window.setInterval(() => {
+        const m = mapRef.current;
+        if (!m) return;
+        let style = false, srcExists = false, srcLoaded = false, roads = -1;
+        try { style = m.isStyleLoaded() ?? false; } catch { /* noch nicht */ }
+        try { srcExists = !!m.getSource("protomaps"); } catch { /* — */ }
+        try { srcLoaded = (m.isSourceLoaded("protomaps") as boolean | undefined) ?? false; } catch { /* — */ }
+        try { roads = m.querySourceFeatures("protomaps", { sourceLayer: "roads" }).length; } catch { /* — */ }
+        setMapDiag(`style:${style} src:${srcExists} srcLoaded:${srcLoaded} roads:${roads} z${m.getZoom().toFixed(1)}`);
+      }, 2000);
     }
     mapRef.current = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
@@ -386,6 +388,7 @@ export default function MapHome() {
     });
 
     return () => {
+      if (diagTimer) window.clearInterval(diagTimer);
       readyRef.current = false;
       poiMarkersRef.current.forEach((mk) => mk.remove());
       poiMarkersRef.current = [];
