@@ -11,11 +11,15 @@
 // teilen, verschluckt der Tessellierer (earcut) gelegentlich einzelne Löcher — die
 // blieben dann als Nebel-Fragment mitten in einer voll erkundeten Fläche stehen.
 // Umgekehrt gedacht gibt es das Problem nicht: Wir zeichnen NUR die unerkundeten
-// Kacheln, jede als eigenes, unabhängiges Quadrat. Erkundete Kacheln bekommen gar
-// kein Quadrat — es kann also nichts „verschluckt" werden. Benachbarte Nebel-
-// Quadrate kacheln die Fläche sauber, ohne Löcher, ohne earcut-Brücken.
+// Kacheln, jede als eigenes, unabhängiges Quadrat.
+//
+// GRÖBER BEIM RAUSZOOMEN: Bei AREA_ZOOM (14) ist eine Kachel ~1,5 km. Weit
+// draußen umfasst der Ausschnitt zu viele davon, um sie einzeln zu vernebeln —
+// dann fasst fogTilesFeature sie zu gröberen Kacheln zusammen (eine grobe Kachel
+// gilt als erkundet, sobald IRGENDEINE ihrer feinen Kacheln erkundet ist). So
+// bleibt der Nebel bei jedem Zoom sichtbar und die Quadrat-Zahl beschränkt.
 
-const AREA_ZOOM = 14;
+export const AREA_ZOOM = 14;
 
 function tileLon(x: number, z: number): number {
   return (x / 2 ** z) * 360 - 180;
@@ -25,9 +29,9 @@ function tileLat(y: number, z: number): number {
   return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
 }
 
-/** (x,y)-Slippy-Kachel einer Koordinate bei AREA_ZOOM — passend zum Backend. */
-export function lonLatToTile(lon: number, lat: number): [number, number] {
-  const n = 2 ** AREA_ZOOM;
+/** (x,y)-Slippy-Kachel einer Koordinate bei Zoom z (Standard-OSM-Formel). */
+export function lonLatToTile(lon: number, lat: number, z: number = AREA_ZOOM): [number, number] {
+  const n = 2 ** z;
   const x = Math.floor(((lon + 180) / 360) * n);
   const latR = (lat * Math.PI) / 180;
   const y = Math.floor(((1 - Math.asinh(Math.tan(latR)) / Math.PI) / 2) * n);
@@ -35,38 +39,59 @@ export function lonLatToTile(lon: number, lat: number): [number, number] {
   return [clamp(x), clamp(y)];
 }
 
-/** Obergrenze an Nebel-Quadraten: Beim starken Rauszoomen umfasst der sichtbare
- * Bereich zu viele AREA-Kacheln, um sie einzeln zu vernebeln. Dann lieber gar
- * kein Nebel (der Spieler ist eh weit draußen) als das Gerät lahmlegen. */
-const MAX_FOG_TILES = 12000;
+/** Obergrenze an Nebel-Quadraten je Bild — darunter drückt fogTilesFeature die
+ * Zoomstufe der Nebelkacheln so weit herunter, bis es passt. */
+const MAX_FOG_TILES = 6000;
 
-export interface TileRange {
-  xMin: number;
-  yMin: number;
-  xMax: number;
-  yMax: number;
+export interface LngLatBox {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
 }
 
 /**
- * Nebel als ein Quadrat je UNERKUNDETER Kachel im sichtbaren Kachelbereich.
- * @param explored Menge "x,y" (erkundete Slippy-Kacheln bei AREA_ZOOM)
- * @param range sichtbarer Kachelbereich (inkl. Rand-Puffer), aus den Kartengrenzen
+ * Nebel als ein Quadrat je UNERKUNDETER Kachel im sichtbaren Bereich, mit
+ * automatisch gröberen Kacheln beim Rauszoomen.
+ * @param explored Menge "x,y" ERKUNDETER Slippy-Kacheln bei AREA_ZOOM (vom Server)
+ * @param box sichtbarer Bereich (bereits gepuffert) in Längen-/Breitengrad
+ * @param mapZoom aktueller Karten-Zoom — bestimmt die Nebel-Kachel-Zoomstufe
  */
 export function fogTilesFeature(
   explored: Set<string>,
-  range: TileRange,
+  box: LngLatBox,
+  mapZoom: number,
 ): GeoJSON.Feature<GeoJSON.MultiPolygon> {
-  const width = range.xMax - range.xMin + 1;
-  const height = range.yMax - range.yMin + 1;
+  // Startzoom für die Nebelkacheln: nah an der Kartenzoomstufe, aber nie feiner
+  // als die Datengrundlage (AREA_ZOOM). Danach so lange vergröbern, bis die Zahl
+  // der Quadrate unter dem Deckel liegt.
+  let fogZoom = Math.min(AREA_ZOOM, Math.max(1, Math.floor(mapZoom) + 1));
+  let range = tileRange(box, fogZoom);
+  while (fogZoom > 1 && tileCount(range) > MAX_FOG_TILES) {
+    fogZoom -= 1;
+    range = tileRange(box, fogZoom);
+  }
+
+  // Erkundete Felder auf die (evtl. gröbere) Nebel-Zoomstufe herunterrechnen:
+  // eine grobe Kachel ist erkundet, sobald eine ihrer feinen Kacheln erkundet ist.
+  const shift = AREA_ZOOM - fogZoom; // ≥ 0
+  const exploredAtFog = new Set<string>();
+  for (const key of explored) {
+    const comma = key.indexOf(",");
+    const x = +key.slice(0, comma) >> shift;
+    const y = +key.slice(comma + 1) >> shift;
+    exploredAtFog.add(`${x},${y}`);
+  }
+
   const polys: number[][][][] = [];
-  if (width > 0 && height > 0 && width * height <= MAX_FOG_TILES) {
+  if (tileCount(range) <= MAX_FOG_TILES) {
     for (let x = range.xMin; x <= range.xMax; x++) {
-      const lonW = tileLon(x, AREA_ZOOM);
-      const lonE = tileLon(x + 1, AREA_ZOOM);
+      const lonW = tileLon(x, fogZoom);
+      const lonE = tileLon(x + 1, fogZoom);
       for (let y = range.yMin; y <= range.yMax; y++) {
-        if (explored.has(`${x},${y}`)) continue; // erkundet → kein Nebel
-        const latN = tileLat(y, AREA_ZOOM);
-        const latS = tileLat(y + 1, AREA_ZOOM);
+        if (exploredAtFog.has(`${x},${y}`)) continue; // erkundet → kein Nebel
+        const latN = tileLat(y, fogZoom);
+        const latS = tileLat(y + 1, fogZoom);
         polys.push([
           [
             [lonW, latS],
@@ -80,6 +105,23 @@ export function fogTilesFeature(
     }
   }
   return { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: polys } };
+}
+
+interface TileRange {
+  xMin: number;
+  yMin: number;
+  xMax: number;
+  yMax: number;
+}
+
+function tileRange(box: LngLatBox, z: number): TileRange {
+  const [xMin, yMin] = lonLatToTile(box.west, box.north, z); // y wächst nach Süden
+  const [xMax, yMax] = lonLatToTile(box.east, box.south, z);
+  return { xMin, yMin, xMax, yMax };
+}
+
+function tileCount(r: TileRange): number {
+  return Math.max(0, r.xMax - r.xMin + 1) * Math.max(0, r.yMax - r.yMin + 1);
 }
 
 /** Leerer Nebel (nichts vernebelt) — zum Ausblenden vor der Aufnahmeprüfung. */
