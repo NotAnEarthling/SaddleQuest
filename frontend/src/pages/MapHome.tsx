@@ -136,6 +136,8 @@ export default function MapHome() {
   // Entdecken-Flow (Foto-Check-in am „?"-Punkt).
   const [discovering, setDiscovering] = useState(false);
   const [flash, setFlash] = useState<{ kind: "ok" | "info" | "error"; text: string } | null>(null);
+  // Temporär: MapLibre-Fehler sichtbar machen (Diagnose der schwarzen Vektorkarte).
+  const [mapError, setMapError] = useState<string | null>(null);
 
   // Aufnahme-Zustand als Ref, damit die (einmal aufgesetzte) moveend-Callback den
   // aktuellen Zustand sieht, ohne die Karte neu zu initialisieren.
@@ -172,6 +174,13 @@ export default function MapHome() {
       // Nicht bis zur ganzen (fast schwarzen) Welt rauszoomen lassen — es ist eine
       // Standort-Karte, kein Atlas. z4 ≈ Länder-/Regionsebene reicht als Weitwinkel.
       minZoom: 4,
+    });
+
+    // Diagnose: MapLibre-Fehler (Quelle/Kachel/Worker) oben einblenden.
+    map.on("error", (e: unknown) => {
+      const err = (e as { error?: unknown })?.error;
+      const msg = err instanceof Error ? err.message : String(err ?? e);
+      setMapError(msg.slice(0, 300));
     });
     mapRef.current = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
@@ -523,6 +532,20 @@ export default function MapHome() {
       <div ref={mapDivRef} className="sq-map-canvas" />
       <div className="sq-map-scanlines" aria-hidden="true" />
       <div className="sq-map-vignette" aria-hidden="true" />
+
+      {/* Temporärer Fehler-Melder für die schwarze Vektorkarte (Diagnose). */}
+      {mapError && (
+        <div
+          style={{
+            position: "absolute", zIndex: 20, left: 8, right: 8, top: "calc(env(safe-area-inset-top) + 96px)",
+            background: "rgba(120,10,30,0.92)", color: "#ffe0e0", border: "1px solid rgba(255,120,140,0.7)",
+            borderRadius: 10, padding: "8px 12px", fontSize: 12, fontFamily: "monospace", wordBreak: "break-word",
+          }}
+          onClick={() => setMapError(null)}
+        >
+          🐞 MapLibre: {mapError}
+        </div>
+      )}
 
       {/* Kopfzeile: Menü + (Standort) + Gold */}
       <div className="sq-map-topbar">
