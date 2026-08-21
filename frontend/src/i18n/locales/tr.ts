@@ -17,6 +17,7 @@ export const tr = {
     logout: "Çıkış",
     imprint: "Künye ve gizlilik",
     menu: "Menü",
+    close: "Kapat",
     lockedHint: "Değerlendirmeden sonra tüm ahırın açılır.",
   },
   common: {

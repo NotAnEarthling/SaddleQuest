@@ -11,7 +11,7 @@
 // ohne in leere Screens zu laufen, deren Zahlen es noch nicht gibt.
 
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useT } from "../i18n";
@@ -24,11 +24,13 @@ interface NavItem {
 
 // Reihenfolge wie in der Sidebar der Entwuerfe. „Analyse" fuehrt auf die
 // Progression — das ist der Screen, der die Formkurve traegt.
+//
+// Spiegel, Quests und Kampagne stehen BEWUSST nicht mehr im Menü: Die Karte ist
+// das Zuhause, von dort erreicht man den Spiegel (Avatar) und die Quests
+// (Quests-Knopf), die Kampagne wiederum aus den Quests. Diese drei Seiten tragen
+// darum ein Schließen-X statt des Menüs (CLOSE_ROUTES).
 const NAV: NavItem[] = [
   { to: "/map", key: "map" },
-  { to: "/dashboard", key: "dashboard" },
-  { to: "/quests", key: "quests" },
-  { to: "/kampagne", key: "campaign" },
   { to: "/abzeichen", key: "badges" },
   { to: "/progression", key: "analysis" },
   { to: "/rides", key: "rides" },
@@ -36,13 +38,26 @@ const NAV: NavItem[] = [
   { to: "/einstellungen", key: "settings" },
 ];
 
+// Seiten, die statt des Menüs ein Schließen-X zeigen, samt Ziel des X: Spiegel und
+// Quests schließen zur Karte (Zuhause), die Kampagne zurück zu den Quests, aus
+// denen man sie geöffnet hat.
+const CLOSE_ROUTES: Record<string, string> = {
+  "/dashboard": "/map",
+  "/quests": "/map",
+  "/kampagne": "/quests",
+};
+
 export default function AppShell() {
   const user = useCurrentUser();
   const { logout } = useAuth();
   const { status } = useDash();
   const location = useLocation();
+  const navigate = useNavigate();
   const t = useT();
   const [navOpen, setNavOpen] = useState(false);
+  // Auf diesen Seiten zeigt die Kopfleiste ein Schließen-X (Ziel s. CLOSE_ROUTES)
+  // statt des Menüs.
+  const closeTo = CLOSE_ROUTES[location.pathname];
 
   // Nach jedem Seitenwechsel das Overlay schliessen — sonst verdeckt es die
   // Seite, auf die man gerade gesprungen ist.
@@ -108,19 +123,31 @@ export default function AppShell() {
         </aside>
 
         <div className="sq-content">
-          {/* Handy: Kopfleiste mit Hamburger. Am Desktop per CSS ausgeblendet. */}
+          {/* Handy: Kopfleiste mit Hamburger. Am Desktop per CSS ausgeblendet.
+              Auf Spiegel/Quests/Kampagne stattdessen ein Schließen-X (closeTo). */}
           <div className="sq-topbar">
-            <button
-              type="button"
-              className="sq-hamburger"
-              aria-label={t("nav.menu")}
-              aria-expanded={navOpen}
-              onClick={() => setNavOpen((open) => !open)}
-            >
-              {navOpen ? "✕" : "☰"}
-            </button>
+            {closeTo ? (
+              <button
+                type="button"
+                className="sq-hamburger"
+                aria-label={t("nav.close")}
+                onClick={() => navigate(closeTo)}
+              >
+                ✕
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sq-hamburger"
+                aria-label={t("nav.menu")}
+                aria-expanded={navOpen}
+                onClick={() => setNavOpen((open) => !open)}
+              >
+                {navOpen ? "✕" : "☰"}
+              </button>
+            )}
             <span className="sq-topbar-brand">🚴 Saddlequest</span>
-            {navOpen && (
+            {!closeTo && navOpen && (
               <nav className="sq-navdrop" style={{ display: "flex" }}>
                 {links}
                 <button type="button" className="sq-nav-pill" onClick={() => void logout()}>

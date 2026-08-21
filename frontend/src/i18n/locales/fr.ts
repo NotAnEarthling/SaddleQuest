@@ -17,6 +17,7 @@ export const fr = {
     logout: "Se déconnecter",
     imprint: "Mentions légales & confidentialité",
     menu: "Menu",
+    close: "Fermer",
     lockedHint: "Après l'évaluation, toute ton écurie se débloque.",
   },
   common: {
