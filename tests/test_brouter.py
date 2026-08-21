@@ -1,0 +1,123 @@
+"""Tests für den BRouter-Adapter (adapters/brouter.py, §10.2) — ohne echtes Netz.
+
+URL-Bau und Parsing sind rein; fetch_route/plan_loop_route bekommen ihren
+Netz-/Router-Zugriff injiziert, sodass die gesamte Logik ohne laufenden BRouter
+prüfbar ist.
+"""
+
+import json
+
+import pytest
+
+from saddlequest.adapters.brouter import (
+    BrouterError,
+    build_brouter_url,
+    fetch_route,
+    parse_brouter_geojson,
+    plan_loop_route,
+    RoutedTrack,
+)
+from saddlequest.core.physics import haversine_m
+
+START = (52.40, 13.06)
+
+
+def _geojson(coords_latlon, length_m, time_s) -> dict:
+    """BRouter-artige Antwort bauen (GeoJSON: [lon, lat], Eckdaten als Strings)."""
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"track-length": str(length_m), "total-time": str(time_s)},
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[lon, lat] for lat, lon in coords_latlon],
+                },
+            }
+        ],
+    }
+
+
+# --- URL-Bau -----------------------------------------------------------------
+
+
+def test_url_lon_vor_lat_und_profil():
+    url = build_brouter_url([(52.40, 13.06), (52.41, 13.07)], base_url="http://b/brouter")
+    # lonlats: LÄNGE zuerst.
+    assert "lonlats=13.060000%2C52.400000%7C13.070000%2C52.410000" in url
+    assert "profile=trekking" in url
+    assert "format=geojson" in url
+
+
+def test_url_braucht_mindestens_zwei_punkte():
+    with pytest.raises(BrouterError):
+        build_brouter_url([(52.40, 13.06)])
+
+
+# --- Parsing -----------------------------------------------------------------
+
+
+def test_parse_geojson_dreht_lonlat_und_liest_eckdaten():
+    data = _geojson([(52.40, 13.06), (52.41, 13.07)], 12345.0, 2400)
+    track = parse_brouter_geojson(data)
+    assert track.coords == [(52.40, 13.06), (52.41, 13.07)]
+    assert track.length_m == 12345.0
+    assert track.duration_s == 2400.0
+
+
+def test_parse_geojson_fehlstruktur_ist_fehler():
+    with pytest.raises(BrouterError):
+        parse_brouter_geojson({"error": "no segment for E10_N50"})
+
+
+# --- fetch_route (Netz injiziert) --------------------------------------------
+
+
+def test_fetch_route_parst_injizierte_antwort():
+    payload = json.dumps(_geojson([(52.40, 13.06), (52.41, 13.07)], 999.0, 120)).encode()
+    track = fetch_route([(52.40, 13.06), (52.41, 13.07)], http_get=lambda url, t: payload)
+    assert track.length_m == 999.0
+    assert len(track.coords) == 2
+
+
+def test_fetch_route_nichtjson_wird_broutererror():
+    # BRouter meldet fehlende Segmente oft als Klartext.
+    with pytest.raises(BrouterError):
+        fetch_route(
+            [(52.40, 13.06), (52.41, 13.07)],
+            http_get=lambda url, t: b"operation killed: no segment loaded",
+        )
+
+
+def test_fetch_route_ohne_url_ist_fehler():
+    with pytest.raises(BrouterError):
+        fetch_route([(52.40, 13.06), (52.41, 13.07)], base_url="")
+
+
+# --- Feinschliff-Schleife ----------------------------------------------------
+
+
+def _fake_router(road_factor: float):
+    """Simuliert BRouter: Länge = Luftlinien-Umfang der Punkte × Straßen-Faktor."""
+
+    def route(points):
+        perim = sum(
+            haversine_m(*points[i], *points[i + 1]) for i in range(len(points) - 1)
+        )
+        length = perim * road_factor
+        return RoutedTrack(coords=list(points), length_m=length, duration_s=length / 5.0)
+
+    return route
+
+def test_plan_loop_konvergiert_auf_ziellaenge():
+    plan = plan_loop_route(*START, 20.0, [], router=_fake_router(1.35))
+    # Nach dem Feinschliff liegt die echte Länge nah an 20 km.
+    assert plan.length_m / 1000 == pytest.approx(20.0, abs=20.0 * 0.12)
+    assert 1 <= plan.iterations <= 4
+    assert len(plan.coords) >= 5  # Start + 4 Vias (+ Rückweg) als Linie
+
+
+def test_plan_loop_ohne_ziel_ist_fehler():
+    with pytest.raises(BrouterError):
+        plan_loop_route(*START, 0.0, [], router=_fake_router(1.3))
