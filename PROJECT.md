@@ -71,9 +71,14 @@ Diese Prinzipien überschreiben im Zweifel jede Feature-Idee.
 5. **Ehrlichkeit über Grenzen.** GPS-only ist eine *Schätzung* (±15–20 %). Die App coacht und
    motiviert; sie ersetzt keine Leistungsdiagnostik und keinen Sportmediziner. Das gehört auch in
    die Außenkommunikation.
-6. **Anti-Features (bewusst NICHT bauen):** kein Live-3D-Multiplayer (Zwifts Feld), keine eigene
-   Routenplanung (Komoot/RWGPS anbinden statt nachbauen), kein KOM-Wettkampf (widerspricht dem
-   ganzen Pitch).
+6. **Anti-Features (bewusst NICHT bauen):** kein Live-3D-Multiplayer (Zwifts Feld), kein
+   KOM-Wettkampf (widerspricht dem ganzen Pitch), keine allgemeine **Routen-Planungs-UI** à la
+   Komoot (Karten-Editor, Points-of-Interest-Suche, Turn-by-Turn-Navigation — das bleibt Import,
+   §15). **Revidiert am 21.08.2026:** Eine eng umrissene **automatische Quest-Routen-Generierung**
+   IST ab jetzt gewollt (§10.2) — kein Konkurrenz-Routenplaner, sondern das Coaching-Gegenstück:
+   Die App schlägt zur Quest die passende Rundtour vor (Ziel-Dauer aus dem Nutzer-Tempo, an POIs
+   vorbei, ins unerkundete Terrain) und exportiert sie als GPX. Das verstärkt den Coaching-Moat,
+   statt einen General-Planer nachzubauen.
 
 ---
 
@@ -370,6 +375,45 @@ Entdecker-/Sammel-Strang (Badges/Kosmetik, ggf. moderates XP), **nie** als Fitne
 **Technische Voraussetzung:** Kamera (`getUserMedia`) und Standort (`Geolocation`) laufen im Browser
 nur im **sicheren Kontext (HTTPS)**. Produktiv über **Tailscale `serve`** gelöst (echtes
 Let's-Encrypt-Zertifikat je Instanz), nicht über die Plain-HTTP-Ports.
+
+### 10.2 Automatische Quest-Routen — *entschieden am 21.08.2026*
+
+Zu einer Quest erzeugt die App eine **Rundtour ab dem Standort**, fährt sie zu erfüllen, exportiert
+sie als **GPX** für den Radcomputer. Das ist das Coaching-Gegenstück zum Import (§15), **kein**
+allgemeiner Routenplaner (§3.6). Bewusst eng umrissen.
+
+**Ziel-Distanz aus dem eigenen Tempo (ehrlich, §3).** Die Quest gibt Dauer + Intensität vor
+(„60 min entspannt"). Die Zieldistanz ist `Dauer × Ø-Geschwindigkeit des Nutzers bei DIESER
+Intensität`. Das Tempo kommt aus den eigenen Fahrten (nicht geraten); fehlt Historie, greift ein
+konservativer Startwert je Intensität (`core/constants.py`, justierbar wie Crr/CdA — §8/§21). Reine
+Funktion: `(Minuten, Intensität, Ø-Tempo) → Ziel-km`.
+
+**Wegewahl — zwei Schichten, sauber getrennt (§17-Architektur):**
+1. **Kern (rein, `core/routes.py`, das Moat):** wählt aus Kandidaten (nahe **POIs** und Mittelpunkte
+   **unerkundeter Felder**, §10.1) eine Reihenfolge von **Via-Punkten**, die eine Schleife der
+   Ziellänge ergibt. Priorität: erst noch nicht entdeckte POIs, dann unerkundetes Terrain
+   (Fog-of-War-Neuland), Rundkurs (Start = Ende), grobe Längen-Steuerung über die Via-Anzahl/Radius.
+   Koordinaten rein → geordnete Via-Liste raus, voll unit-getestet, **kein** Netz/DB.
+2. **Adapter (`adapters/brouter.py`, I/O):** schickt die Via-Punkte an eine **selbst gehostete
+   BRouter-Instanz** (Fahrrad-Profil, offline, ARM-tauglich) und bekommt die **wege-folgende**
+   Geometrie + Länge/Fahrzeit zurück. BRouter statt OSRM/GraphHopper, weil es auf dem Pi 3 B+
+   (1 GB RAM) mit **regionsweisen `.rd5`-Segmentdaten** läuft (nicht der ganze Graph im RAM). Global
+   später über Nachladen weiterer Regionen; Start: Brandenburg/Berlin.
+
+**Feinschliff-Schleife:** BRouter liefert die echte Länge; weicht sie zu stark von der Ziellänge ab,
+justiert der Kern den Schleifen-Radius/die Via-Zahl und fragt erneut (wenige Iterationen).
+
+**Anzeige & Export:** Die Route wird auf der Home-Karte gezeichnet (eigener Layer, neon), mit
+Eckdaten (km, geschätzte Dauer, #POIs, #Neuland-Felder). Ein **GPX-Download** (aus der wege-folgenden
+Geometrie) geht auf den Radcomputer. Erfüllt wird die Quest weiterhin durch die **tatsächlich
+gefahrene** Fahrt (§3, kein Cheese) — die Route ist Vorschlag, nicht Nachweis.
+
+**Bau-Reihenfolge (Staging):** (V1) Kern `Ziel-km` + Via-Wahl + GPX-Serialisierung, alles rein +
+getestet; BRouter-Adapter; Karten-Layer + GPX-Download. (V2) POI-Vorbei-Bias schärfen. (V3)
+Fog-of-War-Neuland-Bias schärfen. (V4) mehrere Regionen / global.
+
+**Ehrlichkeit über Grenzen (§3, §16):** GPX ist ein Vorschlag ohne Gewähr für Befahrbarkeit/Verkehr;
+das gehört in die UI. Die Route erzwingt nichts und ersetzt keine eigene Streckenkenntnis.
 
 ---
 

@@ -1,0 +1,118 @@
+"""Tests für die reine Quest-Routen-Wegewahl (core/routes.py, §10.2)."""
+
+import math
+
+import pytest
+
+from saddlequest.core.constants import DEFAULT_ROUTE_SPEED_KMH
+from saddlequest.core.physics import haversine_m
+from saddlequest.core.routes import (
+    Candidate,
+    loop_radius_m,
+    select_loop_waypoints,
+    speed_for_intensity,
+    target_distance_km,
+    to_gpx,
+)
+
+START = (52.40, 13.06)  # Potsdam-nah
+
+
+# --- Ziel-Distanz & Tempo ----------------------------------------------------
+
+
+def test_target_distance_dauer_mal_tempo():
+    assert target_distance_km(60, 18.0) == pytest.approx(18.0)
+    assert target_distance_km(30, 24.0) == pytest.approx(12.0)
+
+
+def test_target_distance_nicht_positiv_ist_null():
+    assert target_distance_km(0, 18.0) == 0.0
+    assert target_distance_km(60, 0) == 0.0
+    assert target_distance_km(-10, 18.0) == 0.0
+
+
+def test_speed_for_intensity_nimmt_nutzer_tempo_wenn_da():
+    assert speed_for_intensity("easy", 21.5) == 21.5
+    # Ohne Historie → Fallback der Intensität.
+    assert speed_for_intensity("easy", None) == DEFAULT_ROUTE_SPEED_KMH["easy"]
+    assert speed_for_intensity("hard", 0) == DEFAULT_ROUTE_SPEED_KMH["hard"]
+    # Unbekannte Intensität → easy-Fallback.
+    assert speed_for_intensity("unbekannt", None) == DEFAULT_ROUTE_SPEED_KMH["easy"]
+
+
+# --- Schleifen-Geometrie -----------------------------------------------------
+
+
+def _loop_perimeter_m(start, waypoints):
+    pts = [start, *waypoints, start]
+    return sum(haversine_m(*pts[i], *pts[i + 1]) for i in range(len(pts) - 1))
+
+
+def test_loop_radius_ergibt_zielumfang():
+    # Ein regelmäßiges n-Eck mit diesem Radius muss (Luftlinie) target×detour lang sein.
+    target_km, vias, detour = 20.0, 5, 0.78
+    r = loop_radius_m(target_km, vias, detour)
+    perimeter = vias * 2 * r * math.sin(math.pi / vias)
+    assert perimeter == pytest.approx(target_km * 1000 * detour, rel=1e-6)
+
+
+def test_leere_kandidaten_ergeben_synthetische_schleife():
+    wps = select_loop_waypoints(*START, 20.0, [], vias=4)
+    assert len(wps) == 4
+    # Schleife grob in der Zielgrößenordnung (Luftlinie ≈ target×detour).
+    perim_km = _loop_perimeter_m(START, wps) / 1000
+    assert 12.0 < perim_km < 20.0
+
+
+def test_nicht_positive_ziellaenge_leer():
+    assert select_loop_waypoints(*START, 0.0, []) == []
+
+
+def test_bevorzugt_hohe_prioritaet_nahe_dem_ring():
+    # Zwei Kandidaten dicht beieinander in einer Richtung, einer attraktiver.
+    r = loop_radius_m(20.0, 4)
+    from saddlequest.core.routes import _destination
+
+    ideal = _destination(*START, 0.0, r)  # Richtung Norden
+    near_low = Candidate(ideal[0] + 0.001, ideal[1], priority=1)
+    near_high = Candidate(ideal[0] - 0.001, ideal[1], priority=9)
+    wps = select_loop_waypoints(*START, 20.0, [near_low, near_high], vias=4)
+    # Der attraktivere (priority 9) muss als Via auftauchen.
+    assert (near_high.lat, near_high.lon) in wps
+    assert (near_low.lat, near_low.lon) not in wps
+
+
+def test_jeder_kandidat_hoechstens_einmal():
+    # Ein einzelner Kandidat darf nicht mehrere Richtungen belegen.
+    r = loop_radius_m(20.0, 4)
+    from saddlequest.core.routes import _destination
+
+    ideal = _destination(*START, 0.0, r)
+    only = Candidate(ideal[0], ideal[1], priority=5)
+    wps = select_loop_waypoints(*START, 20.0, [only], vias=4)
+    assert wps.count((only.lat, only.lon)) == 1
+    assert len(wps) == 4  # die übrigen Richtungen synthetisch aufgefüllt
+
+
+# --- GPX ---------------------------------------------------------------------
+
+
+def test_gpx_enthaelt_alle_punkte_und_ist_wohlgeformt():
+    import xml.etree.ElementTree as ET
+
+    coords = [(52.40, 13.06), (52.41, 13.07), (52.40, 13.06)]
+    gpx = to_gpx(coords, "Test & Tour")
+    root = ET.fromstring(gpx)  # wirft bei ungültigem XML
+    ns = {"g": "http://www.topografix.com/GPX/1/1"}
+    trkpts = root.findall(".//g:trkpt", ns)
+    assert len(trkpts) == 3
+    assert root.find(".//g:name", ns).text == "Test & Tour"  # Escaping korrekt entpackt
+
+
+def test_gpx_leere_route_bleibt_gueltig():
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring(to_gpx([], "leer"))
+    ns = {"g": "http://www.topografix.com/GPX/1/1"}
+    assert root.findall(".//g:trkpt", ns) == []
