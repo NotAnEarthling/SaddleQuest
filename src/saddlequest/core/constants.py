@@ -568,3 +568,21 @@ REVIER_WINDOW_RIDES = 10
 #: echte Bergdaten da sind, lässt sich HÜGELIG mit ihnen in wellig/bergig teilen
 #: — heute wäre die zweite Grenze eine Behauptung ohne Datenbasis (§3).
 TERRAIN_FLAT_MAX_M_PER_KM = 10.0
+
+
+# --- Automatische Quest-Routen (PROJECT.md §10.2) ------------------------------
+# Ø-Fahrtgeschwindigkeiten je Intensität als FALLBACK, solange keine eigene
+# Fahrt-Historie vorliegt. Sobald genug eigene Fahrten da sind, ersetzt das
+# gemessene Nutzer-Tempo diese Werte (§3: ehrlich, nicht geraten). Startwerte
+# grob nach Freizeit-/Tourenrad in Brandenburg, klar justierbar (§21).
+DEFAULT_ROUTE_SPEED_KMH: dict[str, float] = {
+    "easy": 18.0,  # entspannt/locker
+    "moderate": 24.0,  # zügig/moderat
+    "hard": 28.0,  # hart/Intervalle
+}
+
+#: Detour-Faktor: Straßen sind länger als die gerade Verbindung zwischen den
+#: Via-Punkten. Der reine Kern legt die Via-Schleife darum auf ~78 % der
+#: Ziellänge aus; die echte, wege-folgende Länge liefert erst BRouter, und die
+#: Feinschliff-Schleife (§10.2) justiert nach. STARTWERT (§21).
+ROUTE_DETOUR_FACTOR = 0.78
