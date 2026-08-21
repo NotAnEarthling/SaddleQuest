@@ -1,0 +1,31 @@
+# BRouter-Routing-Server für die automatischen Quest-Routen (PROJECT.md §10.2).
+#
+# Baut aus der offiziellen BRouter-Distribution (Java, läuft auf ARM64). Die
+# Segmentdaten (.rd5) kommen NICHT ins Image, sondern als Read-only-Volume unter
+# /segments4 — so bleibt das Image klein und die ~18 GB Weltdaten liegen einmal
+# auf der Platte (deploy/brouter/download-segments.sh).
+#
+# Falls die Version/URL beim ersten Build nicht zieht: BROUTER_VERSION anpassen
+# (neueste Releases: https://github.com/abrensch/brouter/releases).
+ARG BROUTER_VERSION=1.7.3
+FROM eclipse-temurin:21-jre
+
+ARG BROUTER_VERSION
+WORKDIR /brouter
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl unzip \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL -o brouter.zip \
+      "https://github.com/abrensch/brouter/releases/download/v${BROUTER_VERSION}/brouter-${BROUTER_VERSION}.zip" \
+ && unzip -q brouter.zip -d dist && rm brouter.zip \
+ && cp "$(find dist -name 'brouter*.jar' | head -n1)" /brouter/brouter.jar \
+ && cp -r "$(find dist -type d -name profiles2 | head -n1)" /brouter/profiles2 \
+ && mkdir -p /brouter/customprofiles \
+ && rm -rf dist
+
+VOLUME ["/segments4"]
+EXPOSE 17777
+# RouteServer: <segmentsdir> <profilesdir> <customprofilesdir> <port> <maxthreads>.
+# -Xmx256m reicht dick — BRouter memory-mapped die Segmente, hält NICHT den ganzen
+# Graphen im RAM (der Grund, warum das auf dem Pi 3 B+ trägt, §10.2).
+CMD ["sh", "-c", "java -Xmx256m -cp /brouter/brouter.jar btools.server.RouteServer /segments4 /brouter/profiles2 /brouter/customprofiles 17777 1"]
