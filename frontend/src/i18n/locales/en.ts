@@ -17,6 +17,7 @@ export const en = {
     logout: "Log out",
     imprint: "Imprint & Privacy",
     menu: "Menu",
+    close: "Close",
     lockedHint: "Once the assessment is done, your whole stable unlocks.",
   },
   common: {

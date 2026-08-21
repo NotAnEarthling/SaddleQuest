@@ -17,6 +17,7 @@ export const es = {
     logout: "Cerrar sesión",
     imprint: "Aviso legal y privacidad",
     menu: "Menú",
+    close: "Cerrar",
     lockedHint: "Tras la evaluación se desbloquea todo tu establo.",
   },
   common: {

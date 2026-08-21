@@ -18,6 +18,7 @@ export const de = {
     logout: "Abmelden",
     imprint: "Impressum & Datenschutz",
     menu: "Menü",
+    close: "Schließen",
     lockedHint: "Nach der Prüfung schaltet sich dein ganzer Sattelhof frei.",
   },
   common: {
