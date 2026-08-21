@@ -79,12 +79,18 @@ export function protomapsVectorStyle(pmtilesUrl: string): StyleSpecification {
   //   * Standardhöhe 9 m für Gebäude ohne Höhen-Tag — kleine Häuser lesen sich so
   //     klar als Block, nicht als flacher Fleck.
   //
-  // WICHTIG (der eigentliche „alles flach"-Bug): NICHT coalesce(to-number(get
-  // height), default) benutzen. `to-number` eines FEHLENDEN Tags liefert 0 (nicht
-  // null), und coalesce nimmt dann die 0 — der Default griff nie, jedes Gebäude
-  // ohne Höhen-Tag wurde 0 m hoch (flach). Darum `case`+`has`: nur wenn das Tag
-  // wirklich existiert, dessen Wert nehmen, sonst den Default.
-  const buildingHeight = ["case", ["has", "height"], ["to-number", ["get", "height"]], 9];
+  // WICHTIG (der „alles flach"-Bug): Der Test ist NICHT „hat es ein height-Tag",
+  // sondern „ist die Höhe > 0". Protomaps speichert für Gebäude OHNE OSM-Höhe
+  // `height = 0` (nicht etwa gar keinen Schlüssel) — `has "height"` wäre also
+  // true, der Wert aber 0, und das Gebäude bliebe flach. In Städten tragen viele
+  // Gebäude echte Höhen (→ 3D), in Dörfern wie Bornim fast keine (→ waren alle
+  // flach). Nur bei einer echten Höhe > 0 diese nehmen, sonst den 9-m-Default.
+  const buildingHeight = [
+    "case",
+    [">", ["to-number", ["get", "height"]], 0],
+    ["to-number", ["get", "height"]],
+    9,
+  ];
   layers.push({
     id: "sq-buildings-3d",
     type: "fill-extrusion",
