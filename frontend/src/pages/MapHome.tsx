@@ -14,9 +14,10 @@ import { Link, useNavigate } from "react-router-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as api from "../api";
+import { NAV } from "../components/AppShell";
 import CharacterFigure from "../components/CharacterFigure";
 import MirrorRing from "../components/MirrorRing";
-import { useCurrentUser } from "../hooks/useAuth";
+import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useRideRecorder } from "../hooks/useRideRecorder";
 import { useT } from "../i18n";
@@ -113,6 +114,7 @@ function distanceKm(a: [number, number], b: [number, number]): number {
 export default function MapHome() {
   const user = useCurrentUser();
   const { status, refresh } = useDash();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const t = useT();
   const u = useUnits();
@@ -127,6 +129,8 @@ export default function MapHome() {
   const locateRef = useRef<(() => void) | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<Poi | null>(null);
+  // Karten-Menü (das ☰ öffnet ein echtes Dropdown, kein Direktsprung mehr).
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Standort: iOS fragt NUR nach echter Nutzer-Geste (Button), nie beim Autoload.
   const [locating, setLocating] = useState(false);
@@ -534,8 +538,14 @@ export default function MapHome() {
 
       {/* Kopfzeile: Menü + (Standort) + Gold */}
       <div className="sq-map-topbar">
-        <button type="button" className="sq-map-chip" onClick={() => navigate("/dashboard")} aria-label="Menü">
-          ☰
+        <button
+          type="button"
+          className="sq-map-chip"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label={t("nav.menu")}
+          aria-expanded={menuOpen}
+        >
+          {menuOpen ? "✕" : "☰"}
         </button>
         <div className="sq-map-topbar-right">
           <button
@@ -549,6 +559,36 @@ export default function MapHome() {
           <div className="sq-map-chip sq-map-gold">🪙 {user.gold ?? 0}</div>
         </div>
       </div>
+
+      {/* Echtes Dropdown-Menü (das ☰ öffnete früher fälschlich direkt den Spiegel).
+          Spiegel/Quests/Kampagne stehen bewusst NICHT drin — die erreicht man über
+          Avatar bzw. Quests-Knopf (siehe AppShell). */}
+      {menuOpen && (
+        <>
+          <div className="sq-map-menu-backdrop" onClick={() => setMenuOpen(false)} />
+          <nav className="sq-map-menu">
+            {NAV.map((item) => (
+              <button
+                key={item.to}
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate(item.to);
+                }}
+              >
+                {t(`nav.${item.key}`)}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="sq-map-menu-logout"
+              onClick={() => void logout()}
+            >
+              {t("nav.logout")}
+            </button>
+          </nav>
+        </>
+      )}
 
       {/* Standort-Aufruf (iOS fragt nur per Tipp) — bis man sich verortet hat. */}
       {onboardingDone && !located && !recording && (

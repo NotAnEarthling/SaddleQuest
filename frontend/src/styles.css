@@ -2618,6 +2618,28 @@ th {
 .sq-map-gold { color: #ffe08a; border-color: rgba(255,210,120,0.5); box-shadow: 0 0 12px rgba(255,190,80,0.3); }
 .sq-map-topbar-right { display: flex; align-items: center; gap: 8px; pointer-events: none; }
 
+/* Dropdown-Menü der Karte (öffnet unter dem ☰): dieselbe Neon-Chip-Optik. */
+.sq-map-menu {
+  position: absolute; z-index: 6;
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px); left: 12px;
+  display: flex; flex-direction: column; min-width: 200px;
+  padding: 8px; gap: 4px; border-radius: 14px;
+  background: rgba(10,18,30,0.92); border: 1px solid rgba(90,230,255,0.4);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.55), 0 0 16px rgba(40,180,230,0.3);
+  backdrop-filter: blur(8px);
+}
+.sq-map-menu button {
+  text-align: left; padding: 11px 14px; border-radius: 10px;
+  font-size: 15px; font-weight: 700; color: #eafcff;
+  background: transparent; border: none; cursor: pointer;
+}
+.sq-map-menu button:hover, .sq-map-menu button:focus-visible {
+  background: rgba(90,230,255,0.14);
+}
+.sq-map-menu .sq-map-menu-logout { color: #ff9db0; margin-top: 4px; }
+/* Klick außerhalb schließt das Menü. */
+.sq-map-menu-backdrop { position: fixed; inset: 0; z-index: 5; }
+
 /* Standort-Aufruf (mittig oben) — bis man sich einmal verortet hat. */
 .sq-map-locatecta {
   position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);

@@ -17,7 +17,7 @@ import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useT } from "../i18n";
 import ThemeToggle from "./ThemeToggle";
 
-interface NavItem {
+export interface NavItem {
   to: string;
   key: string; // i18n-Schlüssel unter nav.*
 }
@@ -29,7 +29,7 @@ interface NavItem {
 // das Zuhause, von dort erreicht man den Spiegel (Avatar) und die Quests
 // (Quests-Knopf), die Kampagne wiederum aus den Quests. Diese drei Seiten tragen
 // darum ein Schließen-X statt des Menüs (CLOSE_ROUTES).
-const NAV: NavItem[] = [
+export const NAV: NavItem[] = [
   { to: "/map", key: "map" },
   { to: "/abzeichen", key: "badges" },
   { to: "/progression", key: "analysis" },
