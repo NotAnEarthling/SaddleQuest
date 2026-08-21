@@ -1,0 +1,45 @@
+# Opt-in BRouter-Service (PROJECT.md §10.2) — BEWUSST getrennt vom Haupt-Stack.
+#
+# Warum getrennt: Der Auto-Deploy fährt `docker compose up -d --build` bei jeder
+# Änderung. Läge BRouter dort und sein Build/Download schlüge fehl, risse es den
+# ganzen Stack. Darum wird BRouter EINMAL von Hand gestartet und läuft dann
+# eigenständig weiter; der Haupt-Stack spricht es nur über SADDLEQUEST_BROUTER_URL
+# an (leer = Feature aus).
+#
+# Start (auf dem Pi, im Repo):
+#   1) Segmente laden (einmalig, ~18 GB):
+#        sh deploy/brouter/download-segments.sh /home/pi/brouter-segments
+#   2) Netzname des Ziel-Stacks finden (docker network ls) und setzen, z. B. die
+#      Dev-Instanz: BROUTER_NETWORK=saddlequest-dev_default
+#   3) BROUTER_SEGMENTS_DIR + BROUTER_NETWORK exportieren und hochfahren:
+#        BROUTER_SEGMENTS_DIR=/home/pi/brouter-segments \
+#        BROUTER_NETWORK=saddlequest-dev_default \
+#        docker compose -f deploy/brouter/docker-compose.brouter.yml up -d --build
+#   4) In der .env des Ziel-Stacks setzen und Backend neu starten:
+#        SADDLEQUEST_BROUTER_URL=http://brouter:17777/brouter
+services:
+  brouter:
+    build:
+      context: .
+      args:
+        BROUTER_VERSION: ${BROUTER_VERSION:-1.7.3}
+    image: saddlequest-brouter
+    restart: unless-stopped
+    volumes:
+      # Weltweite .rd5-Segmente, read-only. Pfad über BROUTER_SEGMENTS_DIR.
+      - ${BROUTER_SEGMENTS_DIR:-/home/pi/brouter-segments}:/segments4:ro
+    ports:
+      # Nur lokal/Tailnet gebunden (zum Debuggen: curl 127.0.0.1:17777/brouter?…).
+      - "127.0.0.1:17777:17777"
+    networks:
+      - stack
+
+networks:
+  # Das Netz des Haupt-Stacks (extern beitreten), damit das Backend den Dienst
+  # unter dem Namen „brouter" erreicht. Compose vergibt den Service-Namen als
+  # Netzwerk-Alias — daher passt http://brouter:17777/brouter. Name des Netzes =
+  # <COMPOSE_PROJECT_NAME>_default (Stable: saddlequest_default, Dev:
+  # saddlequest-dev_default). Über BROUTER_NETWORK setzen.
+  stack:
+    external: true
+    name: ${BROUTER_NETWORK:-saddlequest-dev_default}

@@ -58,6 +58,12 @@ services:
       # ist Admin (die /door-API antwortet dann für alle mit 404). In der .env
       # dieser Instanz setzen (~/Saddlequest-dev/.env), nicht im Repo.
       SADDLEQUEST_ADMIN_EMAILS: ${SADDLEQUEST_ADMIN_EMAILS:-}
+      # Selbst gehostetes BRouter für automatische Quest-Routen (§10.2). LEER =
+      # Feature aus. Zum Aktivieren in der .env dieser Instanz setzen (z. B.
+      # SADDLEQUEST_BROUTER_URL=http://brouter:17777/brouter) und den opt-in
+      # BRouter-Service starten (deploy/brouter/). Kein Build-Schritt → Auto-Deploy
+      # bleibt unberührt, solange die Variable leer ist.
+      SADDLEQUEST_BROUTER_URL: ${SADDLEQUEST_BROUTER_URL:-}
     volumes:
       # OSM-/Overpass-Cache überlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache
