@@ -12,16 +12,25 @@ FROM eclipse-temurin:21-jre
 
 ARG BROUTER_VERSION
 WORKDIR /brouter
-RUN apt-get update \
- && apt-get install -y --no-install-recommends curl unzip \
- && rm -rf /var/lib/apt/lists/* \
- && curl -fsSL -o brouter.zip \
-      "https://github.com/abrensch/brouter/releases/download/v${BROUTER_VERSION}/brouter-${BROUTER_VERSION}.zip" \
- && unzip -q brouter.zip -d dist && rm brouter.zip \
- && cp "$(find dist -name 'brouter*.jar' | head -n1)" /brouter/brouter.jar \
- && cp -r "$(find dist -type d -name profiles2 | head -n1)" /brouter/profiles2 \
- && mkdir -p /brouter/customprofiles \
- && rm -rf dist
+# set -x macht die aufgelösten Pfade sichtbar; der find-Baum druckt die echte
+# Archiv-Struktur ins Build-Log (nützlich, falls sich das Layout je Version ändert).
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl unzip; \
+    rm -rf /var/lib/apt/lists/*; \
+    curl -fSL -o brouter.zip \
+      "https://github.com/abrensch/brouter/releases/download/v${BROUTER_VERSION}/brouter-${BROUTER_VERSION}.zip"; \
+    unzip -q brouter.zip -d dist; \
+    rm brouter.zip; \
+    echo '=== BRouter-Archiv-Inhalt ==='; find dist -maxdepth 3 | sort; echo '============================='; \
+    JAR="$(find dist -type f -name '*.jar' | head -n1)"; \
+    PROF="$(find dist -type d -name profiles2 | head -n1)"; \
+    test -n "$JAR" || { echo 'FEHLER: keine .jar im BRouter-Archiv gefunden (Layout/Version prüfen)'; exit 1; }; \
+    test -n "$PROF" || { echo 'FEHLER: kein profiles2-Ordner im BRouter-Archiv gefunden'; exit 1; }; \
+    cp "$JAR" /brouter/brouter.jar; \
+    cp -r "$PROF" /brouter/profiles2; \
+    mkdir -p /brouter/customprofiles; \
+    rm -rf dist
 
 VOLUME ["/segments4"]
 EXPOSE 17777
