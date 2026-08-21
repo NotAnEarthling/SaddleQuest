@@ -136,9 +136,6 @@ export default function MapHome() {
   // Entdecken-Flow (Foto-Check-in am „?"-Punkt).
   const [discovering, setDiscovering] = useState(false);
   const [flash, setFlash] = useState<{ kind: "ok" | "info" | "error"; text: string } | null>(null);
-  // Temporär: MapLibre-Fehler sichtbar machen (Diagnose der schwarzen Vektorkarte).
-  const [mapError, setMapError] = useState<string | null>(null);
-  const [mapDiag, setMapDiag] = useState<string | null>(null);
 
   // Aufnahme-Zustand als Ref, damit die (einmal aufgesetzte) moveend-Callback den
   // aktuellen Zustand sieht, ohne die Karte neu zu initialisieren.
@@ -177,27 +174,6 @@ export default function MapHome() {
       minZoom: 4,
     });
 
-    // Diagnose: MapLibre-Fehler (Quelle/Kachel/Worker) oben einblenden.
-    map.on("error", (e: unknown) => {
-      const err = (e as { error?: unknown })?.error;
-      const msg = err instanceof Error ? err.message : String(err ?? e);
-      setMapError(msg.slice(0, 300));
-    });
-    // Diagnose: Zustand alle 2 s anzeigen (unabhängig vom idle-Event, das bei
-    // hängenden Kachel-Anfragen nie feuert).
-    let diagTimer = 0;
-    if (USE_VECTOR_TILES) {
-      diagTimer = window.setInterval(() => {
-        const m = mapRef.current;
-        if (!m) return;
-        let style = false, srcExists = false, srcLoaded = false, roads = -1;
-        try { style = m.isStyleLoaded() ?? false; } catch { /* noch nicht */ }
-        try { srcExists = !!m.getSource("protomaps"); } catch { /* — */ }
-        try { srcLoaded = (m.isSourceLoaded("protomaps") as boolean | undefined) ?? false; } catch { /* — */ }
-        try { roads = m.querySourceFeatures("protomaps", { sourceLayer: "roads" }).length; } catch { /* — */ }
-        setMapDiag(`style:${style} src:${srcExists} srcLoaded:${srcLoaded} roads:${roads} z${m.getZoom().toFixed(1)}`);
-      }, 2000);
-    }
     mapRef.current = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
@@ -361,7 +337,9 @@ export default function MapHome() {
           source: "fog",
           // Auf der dunklen Vektorkarte fast deckend schwarz: unerkundet = dunkel,
           // erkundete Löcher zeigen die Karte klar. (Deckkraft justierbar.)
-          paint: { "fill-color": "#05070f", "fill-opacity": 0.82 },
+          // Neon-lila getönter Nebel: unerkundetes Gebiet schimmert schwach
+          // durch (atmosphärisch), erkundete Löcher bleiben kristallklar.
+          paint: { "fill-color": "#1a0b33", "fill-opacity": 0.72 },
         });
       }
       map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
@@ -388,7 +366,6 @@ export default function MapHome() {
     });
 
     return () => {
-      if (diagTimer) window.clearInterval(diagTimer);
       readyRef.current = false;
       poiMarkersRef.current.forEach((mk) => mk.remove());
       poiMarkersRef.current = [];
@@ -549,31 +526,6 @@ export default function MapHome() {
       <div ref={mapDivRef} className="sq-map-canvas" />
       <div className="sq-map-scanlines" aria-hidden="true" />
       <div className="sq-map-vignette" aria-hidden="true" />
-
-      {/* Temporärer Fehler-Melder für die schwarze Vektorkarte (Diagnose). */}
-      {mapError && (
-        <div
-          style={{
-            position: "absolute", zIndex: 20, left: 8, right: 8, top: "calc(env(safe-area-inset-top) + 96px)",
-            background: "rgba(120,10,30,0.92)", color: "#ffe0e0", border: "1px solid rgba(255,120,140,0.7)",
-            borderRadius: 10, padding: "8px 12px", fontSize: 12, fontFamily: "monospace", wordBreak: "break-word",
-          }}
-          onClick={() => setMapError(null)}
-        >
-          🐞 MapLibre: {mapError}
-        </div>
-      )}
-      {mapDiag && (
-        <div
-          style={{
-            position: "absolute", zIndex: 20, left: 8, right: 8, top: "calc(env(safe-area-inset-top) + 150px)",
-            background: "rgba(20,20,60,0.92)", color: "#cfe8ff", border: "1px solid rgba(120,160,255,0.6)",
-            borderRadius: 10, padding: "8px 12px", fontSize: 12, fontFamily: "monospace", wordBreak: "break-word",
-          }}
-        >
-          📊 {mapDiag}
-        </div>
-      )}
 
       {/* Kopfzeile: Menü + (Standort) + Gold */}
       <div className="sq-map-topbar">
