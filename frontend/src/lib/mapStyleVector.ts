@@ -36,15 +36,16 @@ export function protomapsVectorStyle(pmtilesUrl: string): StyleSpecification {
     const srcLayer: string | undefined = l["source-layer"];
     l.paint = { ...(l.paint ?? {}) };
     if (l.type === "background") {
-      l.paint["background-color"] = "#05060f";
+      l.paint["background-color"] = "#12142e";
     } else if (l.type === "fill") {
-      if (srcLayer === "water") l.paint["fill-color"] = "#0a1330";
+      if (srcLayer === "water") l.paint["fill-color"] = "#17244f";
       else if (srcLayer === "buildings") {
-        l.paint["fill-color"] = "#140e2c";
-        l.paint["fill-opacity"] = 0.3;
+        l.paint["fill-color"] = "#221a44";
+        l.paint["fill-opacity"] = 0.35;
       } else {
-        // Land/Landcover/Landuse: fast schwarz, kein Grün-Grau.
-        l.paint["fill-color"] = "#080a16";
+        // Land/Landcover/Landuse: dunkles Blau-Violett — nicht mehr fast schwarz,
+        // damit die Karte auch in erkundeten Bereichen atmet (nicht zu düster).
+        l.paint["fill-color"] = "#161a34";
       }
     } else if (l.type === "line" && srcLayer === "roads") {
       const isCasing = id.includes("casing");
