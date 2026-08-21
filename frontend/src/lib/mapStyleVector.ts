@@ -76,9 +76,15 @@ export function protomapsVectorStyle(pmtilesUrl: string): StyleSpecification {
   //   * KEIN kind-Filter mehr — die „buildings"-Ebene enthält ohnehin nur Gebäude;
   //     ein fehlendes/abweichendes `kind` (kommt bei OSM-Dorfhäusern vor) schloss
   //     sie sonst fälschlich von der 3D-Darstellung aus.
-  //   * Standardhöhe 9 m (statt 6) für Gebäude ohne Höhen-Tag — kleine Häuser
-  //     lesen sich so klar als Block, nicht als flacher Fleck.
-  const buildingHeight = ["coalesce", ["to-number", ["get", "height"]], 9];
+  //   * Standardhöhe 9 m für Gebäude ohne Höhen-Tag — kleine Häuser lesen sich so
+  //     klar als Block, nicht als flacher Fleck.
+  //
+  // WICHTIG (der eigentliche „alles flach"-Bug): NICHT coalesce(to-number(get
+  // height), default) benutzen. `to-number` eines FEHLENDEN Tags liefert 0 (nicht
+  // null), und coalesce nimmt dann die 0 — der Default griff nie, jedes Gebäude
+  // ohne Höhen-Tag wurde 0 m hoch (flach). Darum `case`+`has`: nur wenn das Tag
+  // wirklich existiert, dessen Wert nehmen, sonst den Default.
+  const buildingHeight = ["case", ["has", "height"], ["to-number", ["get", "height"]], 9];
   layers.push({
     id: "sq-buildings-3d",
     type: "fill-extrusion",
