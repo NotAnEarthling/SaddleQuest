@@ -24,7 +24,7 @@ import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
 import { rasterNightStyle } from "../lib/mapStyle";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
-import { circleFeature, emptyFog, fogFeature } from "../lib/fog";
+import { circleFeature, emptyFog, fogTilesFeature, lonLatToTile } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
 
@@ -188,7 +188,7 @@ export default function MapHome() {
       return mapRef.current?.getSource(id) as maplibregl.GeoJSONSource | undefined;
     }
 
-    // Fog of War: erkundete Felder holen, als Löcher im Deck-Polygon ausstanzen.
+    // Fog of War: unerkundete Felder im sichtbaren Bereich vernebeln.
     async function loadAreas() {
       const m = mapRef.current;
       if (!m || !readyRef.current) return;
@@ -197,40 +197,23 @@ export default function MapHome() {
         return;
       }
       const b = m.getBounds();
+      // Großzügig gepuffert (1 Viewport je Seite), damit beim Kippen/Drehen/Panen
+      // auch der Rand sauber vernebelt bleibt. Sowohl die erkundeten Felder als
+      // auch der Nebel-Bereich nutzen DENSELBEN gepufferten Kasten — sonst würden
+      // erkundete Kacheln im Randpuffer nicht geladen und fälschlich vernebelt.
+      const padX = b.getEast() - b.getWest();
+      const padY = b.getNorth() - b.getSouth();
+      const south = b.getSouth() - padY;
+      const west = b.getWest() - padX;
+      const north = b.getNorth() + padY;
+      const east = b.getEast() + padX;
       try {
-        const res = await api.listAreas({
-          south: b.getSouth(),
-          west: b.getWest(),
-          north: b.getNorth(),
-          east: b.getEast(),
-        });
+        const res = await api.listAreas({ south, west, north, east });
         const explored = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
-        // Deckel = QUADRAT um den Bildschirm-Mittelpunkt (nicht um die Box-Mitte!).
-        // Bei starkem 3D-Kippwinkel liegt die geografische Mitte des sichtbaren
-        // Bereichs weit oben Richtung Horizont — eine an der Box ausgerichtete
-        // Polsterung war dadurch nach oben verschoben und deckte das untere Bild
-        // (nah am Spieler) nicht ab; man sah die Deckel-Kante als schräge Linie.
-        // Ein Quadrat um die echte Bildmitte, dessen Halbkante die WEITESTE
-        // sichtbare Kante (den Horizont) um die Hälfte überragt, deckt den ganzen
-        // Kegel — egal wie gekippt/gedreht — und bleibt klein genug für saubere
-        // Triangulierung (keine Streifen).
-        const c = m.getCenter();
-        const half =
-          Math.max(
-            b.getNorth() - c.lat,
-            c.lat - b.getSouth(),
-            b.getEast() - c.lng,
-            c.lng - b.getWest(),
-          ) *
-            1.5 +
-          0.2;
-        const cover: [number, number, number, number] = [
-          c.lng - half,
-          c.lat - half,
-          c.lng + half,
-          c.lat + half,
-        ];
-        src("fog")?.setData(fogFeature(explored, cover));
+        // Kachelbereich aus demselben Kasten (y wächst nach Süden → yMin aus Nord).
+        const [xMin, yMin] = lonLatToTile(west, north);
+        const [xMax, yMax] = lonLatToTile(east, south);
+        src("fog")?.setData(fogTilesFeature(explored, { xMin, yMin, xMax, yMax }));
       } catch {
         /* Nebel behalten — kein Flackern */
       }

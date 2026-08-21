@@ -1,18 +1,19 @@
-// Fog of War für MapLibre (§10.1): ein großes Deck-Polygon über dem Ausschnitt,
-// aus dem die ERKUNDETEN Felder als Löcher ausgestanzt werden — die Karte scheint
-// dort durch, der Rest bleibt vernebelt. Vektor-nativ (fill-Layer), kippt mit der
-// 3D-Kamera flach auf dem Boden mit.
+// Fog of War für MapLibre (§10.1): unerkundete Felder werden vernebelt, erkundete
+// zeigen die Karte klar. Vektor-nativ (fill-Layer), kippt mit der 3D-Kamera flach
+// auf dem Boden mit.
 //
 // Erkundete Felder kommen vom Server (listAreas) als (x,y)-Slippy-Kacheln bei
 // AREA_ZOOM (=14, muss zum Backend passen).
 //
-// Bewusst EIN Loch PRO Kachel (robuste Rechtecke), nicht zu Flächen vereint: Die
-// Vereinigung erzeugte an „Pinch"-Punkten (Kacheln, die sich nur über Eck
-// berühren) selbstüberschneidende Ringe, die der Tessellierer nicht füllen kann —
-// dann blieben ganze erkundete Bereiche vernebelt. Der Renderer setzt kantengleiche
-// Nachbar-Löcher ohnehin nahtlos aneinander (kein Streifen dazwischen); Lücken auf
-// Diagonalen verhindert bereits die Segment-Interpolation im Backend
-// (core/areas.tiles_covering_path). Deckung schlägt Cleverness (§3).
+// ENTSCHEIDEND — warum EIN Quadrat pro UNERKUNDETER Kachel statt „ein Deckel mit
+// Löchern": Früher war der Nebel ein großes Polygon, aus dem jede ERKUNDETE Kachel
+// als Loch gestanzt wurde. Bei hunderten benachbarten Löchern, die sich Kanten
+// teilen, verschluckt der Tessellierer (earcut) gelegentlich einzelne Löcher — die
+// blieben dann als Nebel-Fragment mitten in einer voll erkundeten Fläche stehen.
+// Umgekehrt gedacht gibt es das Problem nicht: Wir zeichnen NUR die unerkundeten
+// Kacheln, jede als eigenes, unabhängiges Quadrat. Erkundete Kacheln bekommen gar
+// kein Quadrat — es kann also nichts „verschluckt" werden. Benachbarte Nebel-
+// Quadrate kacheln die Fläche sauber, ohne Löcher, ohne earcut-Brücken.
 
 const AREA_ZOOM = 14;
 
@@ -24,52 +25,66 @@ function tileLat(y: number, z: number): number {
   return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
 }
 
-/**
- * Deck-Polygon mit einem rechteckigen Loch je erkundeter Kachel.
- * @param explored Menge "x,y" (Slippy-Kacheln bei AREA_ZOOM)
- * @param cover [west, süd, ost, nord] — der abzudeckende Bereich
- */
-export function fogFeature(
-  explored: Set<string>,
-  cover: [number, number, number, number],
-): GeoJSON.Feature<GeoJSON.Polygon> {
-  const [w, s, e, n] = cover;
-  // Außenring im Uhrzeigersinn.
-  const outer: number[][] = [
-    [w, s],
-    [e, s],
-    [e, n],
-    [w, n],
-    [w, s],
-  ];
-  const holes: number[][][] = [];
-  for (const key of explored) {
-    const comma = key.indexOf(",");
-    const tx = +key.slice(0, comma);
-    const ty = +key.slice(comma + 1);
-    const lonW = tileLon(tx, AREA_ZOOM);
-    const lonE = tileLon(tx + 1, AREA_ZOOM);
-    const latN = tileLat(ty, AREA_ZOOM);
-    const latS = tileLat(ty + 1, AREA_ZOOM);
-    // Loch gegen den Uhrzeigersinn (GeoJSON-Konvention für innere Ringe).
-    holes.push([
-      [lonW, latS],
-      [lonW, latN],
-      [lonE, latN],
-      [lonE, latS],
-      [lonW, latS],
-    ]);
-  }
-  return {
-    type: "Feature",
-    properties: {},
-    geometry: { type: "Polygon", coordinates: [outer, ...holes] },
-  };
+/** (x,y)-Slippy-Kachel einer Koordinate bei AREA_ZOOM — passend zum Backend. */
+export function lonLatToTile(lon: number, lat: number): [number, number] {
+  const n = 2 ** AREA_ZOOM;
+  const x = Math.floor(((lon + 180) / 360) * n);
+  const latR = (lat * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.asinh(Math.tan(latR)) / Math.PI) / 2) * n);
+  const clamp = (v: number) => Math.max(0, Math.min(n - 1, v));
+  return [clamp(x), clamp(y)];
 }
 
-/** Leerer Nebel (nichts abgedeckt) — zum Ausblenden vor der Aufnahmeprüfung. */
-export function emptyFog(): GeoJSON.Feature<GeoJSON.Polygon> {
-  return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [] } };
+/** Obergrenze an Nebel-Quadraten: Beim starken Rauszoomen umfasst der sichtbare
+ * Bereich zu viele AREA-Kacheln, um sie einzeln zu vernebeln. Dann lieber gar
+ * kein Nebel (der Spieler ist eh weit draußen) als das Gerät lahmlegen. */
+const MAX_FOG_TILES = 12000;
+
+export interface TileRange {
+  xMin: number;
+  yMin: number;
+  xMax: number;
+  yMax: number;
+}
+
+/**
+ * Nebel als ein Quadrat je UNERKUNDETER Kachel im sichtbaren Kachelbereich.
+ * @param explored Menge "x,y" (erkundete Slippy-Kacheln bei AREA_ZOOM)
+ * @param range sichtbarer Kachelbereich (inkl. Rand-Puffer), aus den Kartengrenzen
+ */
+export function fogTilesFeature(
+  explored: Set<string>,
+  range: TileRange,
+): GeoJSON.Feature<GeoJSON.MultiPolygon> {
+  const width = range.xMax - range.xMin + 1;
+  const height = range.yMax - range.yMin + 1;
+  const polys: number[][][][] = [];
+  if (width > 0 && height > 0 && width * height <= MAX_FOG_TILES) {
+    for (let x = range.xMin; x <= range.xMax; x++) {
+      const lonW = tileLon(x, AREA_ZOOM);
+      const lonE = tileLon(x + 1, AREA_ZOOM);
+      for (let y = range.yMin; y <= range.yMax; y++) {
+        if (explored.has(`${x},${y}`)) continue; // erkundet → kein Nebel
+        const latN = tileLat(y, AREA_ZOOM);
+        const latS = tileLat(y + 1, AREA_ZOOM);
+        polys.push([
+          [
+            [lonW, latS],
+            [lonE, latS],
+            [lonE, latN],
+            [lonW, latN],
+            [lonW, latS],
+          ],
+        ]);
+      }
+    }
+  }
+  return { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: polys } };
+}
+
+/** Leerer Nebel (nichts vernebelt) — zum Ausblenden vor der Aufnahmeprüfung. */
+export function emptyFog(): GeoJSON.Feature<GeoJSON.MultiPolygon> {
+  return { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: [] } };
 }
 
 /** Geodätischer Kreis als Linien-GeoJSON (für den Entdecken-Radius). */
