@@ -24,7 +24,7 @@ import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
 import { rasterNightStyle } from "../lib/mapStyle";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
-import { circleFeature, emptyFog, fogFeature } from "../lib/fog";
+import { circleFeature, emptyFog, fogFeature, WORLD_COVER } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
 
@@ -205,15 +205,11 @@ export default function MapHome() {
           east: b.getEast(),
         });
         const explored = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
-        // Großzügig gepolstert: bei starkem Tilt reicht die Sicht weit über den
-        // normalen Ausschnitt hinaus (Horizont), sonst zeigte sich dort Un-Nebel.
-        const cover: [number, number, number, number] = [
-          b.getWest() - 0.4,
-          b.getSouth() - 0.4,
-          b.getEast() + 0.4,
-          b.getNorth() + 0.4,
-        ];
-        src("fog")?.setData(fogFeature(explored, cover));
+        // Fester, weltgroßer Deckel: der Nebel wird beim Zoomen NICHT neu
+        // dimensioniert, seine Kante taucht also nie im Bild auf (früher wanderte
+        // sie während der Zoom-Animation übers Bild — „Faxen"). Nur die Löcher
+        // (erkundete Kacheln) werden bei jedem moveend aktualisiert.
+        src("fog")?.setData(fogFeature(explored, WORLD_COVER));
       } catch {
         /* Nebel behalten — kein Flackern */
       }
