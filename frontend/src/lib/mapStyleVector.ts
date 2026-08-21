@@ -68,25 +68,35 @@ export function protomapsVectorStyle(pmtilesUrl: string): StyleSpecification {
   }
 
   // Stilisierte 3D-Gebäude: Höhe aus den OSM-Daten, sonst einheitliche Blockhöhe.
+  //
+  // Global (die Planet-PMTiles decken die ganze Welt) — also KEINE Region-Sperre.
+  // Damit die Extrusion überall greift, auch in Dörfern wie Bornim:
+  //   * minzoom 13 statt 14 — Gebäude erscheinen schon bei etwas weiterem Blick,
+  //     nicht erst wenn man ganz nah dran ist.
+  //   * KEIN kind-Filter mehr — die „buildings"-Ebene enthält ohnehin nur Gebäude;
+  //     ein fehlendes/abweichendes `kind` (kommt bei OSM-Dorfhäusern vor) schloss
+  //     sie sonst fälschlich von der 3D-Darstellung aus.
+  //   * Standardhöhe 9 m (statt 6) für Gebäude ohne Höhen-Tag — kleine Häuser
+  //     lesen sich so klar als Block, nicht als flacher Fleck.
+  const buildingHeight = ["coalesce", ["to-number", ["get", "height"]], 9];
   layers.push({
     id: "sq-buildings-3d",
     type: "fill-extrusion",
     source: "protomaps",
     "source-layer": "buildings",
-    minzoom: 14,
-    filter: ["in", "kind", "building", "building_part"],
+    minzoom: 13,
     paint: {
       // Höher = etwas heller (Neon-Verlauf nach oben).
       "fill-extrusion-color": [
         "interpolate",
         ["linear"],
-        ["coalesce", ["to-number", ["get", "height"]], 6],
+        buildingHeight,
         0,
         "#241a45",
         60,
         "#5a3aa8",
       ],
-      "fill-extrusion-height": ["coalesce", ["to-number", ["get", "height"]], 6],
+      "fill-extrusion-height": buildingHeight,
       "fill-extrusion-base": ["coalesce", ["to-number", ["get", "min_height"]], 0],
       "fill-extrusion-opacity": 0.92,
       "fill-extrusion-vertical-gradient": true,
