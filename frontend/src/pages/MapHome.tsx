@@ -24,7 +24,7 @@ import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
 import { rasterNightStyle } from "../lib/mapStyle";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
-import { circleFeature, emptyFog, fogFeature, WORLD_COVER } from "../lib/fog";
+import { circleFeature, emptyFog, fogFeature } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
 
@@ -205,11 +205,22 @@ export default function MapHome() {
           east: b.getEast(),
         });
         const explored = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
-        // Fester, weltgroßer Deckel: der Nebel wird beim Zoomen NICHT neu
-        // dimensioniert, seine Kante taucht also nie im Bild auf (früher wanderte
-        // sie während der Zoom-Animation übers Bild — „Faxen"). Nur die Löcher
-        // (erkundete Kacheln) werden bei jedem moveend aktualisiert.
-        src("fog")?.setData(fogFeature(explored, WORLD_COVER));
+        // Deckel = sichtbarer Bereich, großzügig um EINE Viewport-Breite/-Höhe je
+        // Seite gepolstert (also 3× so groß). Zwei Fliegen mit einer Klappe:
+        //   * skaliert mit dem Zoom → beim Rein-/Rauszoomen bleibt der Rand weit
+        //     außerhalb des Bildes (kein „Faxen" mehr, wie es die feste 0,4°-
+        //     Polsterung beim Rauszoomen verursachte),
+        //   * bleibt klein genug → keine welt­weiten Triangulierungs-Brücken, die
+        //     bei 3D-Kippung als helle Diagonal-Streifen sichtbar wurden.
+        const padX = b.getEast() - b.getWest();
+        const padY = b.getNorth() - b.getSouth();
+        const cover: [number, number, number, number] = [
+          b.getWest() - padX,
+          b.getSouth() - padY,
+          b.getEast() + padX,
+          b.getNorth() + padY,
+        ];
+        src("fog")?.setData(fogFeature(explored, cover));
       } catch {
         /* Nebel behalten — kein Flackern */
       }
@@ -335,7 +346,12 @@ export default function MapHome() {
           // erkundete Löcher zeigen die Karte klar. (Deckkraft justierbar.)
           // Neon-lila getönter Nebel: unerkundetes Gebiet schimmert schwach
           // durch (atmosphärisch), erkundete Löcher bleiben kristallklar.
-          paint: { "fill-color": "#4a3580", "fill-opacity": 0.45 },
+          // Der Nebel DUNKELT ab (dunkles Violett, dunkler als die Karte selbst),
+          // statt aufzuhellen: unerkundete Straßen glühen schwächer, erkundete
+          // heben sich hell ab. Ein hellerer Nebel als die Karte kehrte den
+          // Kontrast um — Aufgedecktes sah dann „vernebelt" aus. Deckkraft eher
+          // niedrig, damit die Karte darunter atmosphärisch durchscheint.
+          paint: { "fill-color": "#0d0820", "fill-opacity": 0.55 },
         });
       }
       map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
