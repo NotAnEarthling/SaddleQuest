@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fogFeature, WORLD_COVER } from "./fog";
+import { fogFeature } from "./fog";
+
+const COVER: [number, number, number, number] = [-10, -10, 20, 20];
 
 function holesOf(explored: Set<string>) {
-  const f = fogFeature(explored, WORLD_COVER);
+  const f = fogFeature(explored, COVER);
   return f.geometry.coordinates.slice(1); // [0] ist der Außenring
 }
 
@@ -23,17 +25,6 @@ describe("fogFeature — ein robustes Rechteck-Loch je erkundeter Kachel", () =>
     // Genau der „Pinch"-Fall, an dem die Vereinigung Bereiche verlor.
     const holes = holesOf(new Set(["100,100", "101,101"]));
     expect(holes).toHaveLength(2);
-  });
-
-  it("der Deckel ist weltgroß (feste Kante, kein Zoom-Faxen)", () => {
-    const f = fogFeature(new Set(["100,100"]), WORLD_COVER);
-    const outer = f.geometry.coordinates[0];
-    const lons = outer.map((p) => p[0]);
-    const lats = outer.map((p) => p[1]);
-    expect(Math.min(...lons)).toBeLessThan(-179);
-    expect(Math.max(...lons)).toBeGreaterThan(179);
-    expect(Math.min(...lats)).toBeLessThan(-85);
-    expect(Math.max(...lats)).toBeGreaterThan(85);
   });
 
   it("leere Menge → keine Löcher", () => {

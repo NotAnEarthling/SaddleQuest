@@ -24,12 +24,6 @@ function tileLat(y: number, z: number): number {
   return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
 }
 
-/** Fester, weltgroßer Deckel (Web-Mercator-Grenzen), knapp innerhalb der
- * Datumsgrenze, damit das Polygon eindeutig „die ganze Welt" meint. Der Nebel
- * muss beim Zoomen NICHT neu dimensioniert werden — seine Kante taucht nie im
- * Bild auf, egal wie weit man raus- oder reinzoomt. */
-export const WORLD_COVER: [number, number, number, number] = [-179.999, -85.06, 179.999, 85.06];
-
 /**
  * Deck-Polygon mit einem rechteckigen Loch je erkundeter Kachel.
  * @param explored Menge "x,y" (Slippy-Kacheln bei AREA_ZOOM)
