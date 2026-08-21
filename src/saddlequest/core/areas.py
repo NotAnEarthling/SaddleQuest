@@ -46,6 +46,44 @@ def tiles_from_coords(
     return frozenset(tile_of(lat, lon, zoom) for lat, lon in coords)
 
 
+def _frac_tile(lat_deg: float, lon_deg: float, zoom: int) -> tuple[float, float]:
+    """Kachel-Koordinate als GLEITKOMMA (x, y) — für die Segment-Interpolation."""
+    n = 2**zoom
+    x = (lon_deg + 180.0) / 360.0 * n
+    lat_rad = math.radians(lat_deg)
+    y = (1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n
+    return x, y
+
+
+def tiles_covering_path(
+    coords: Sequence[tuple[float, float]], zoom: int = AREA_TILE_ZOOM
+) -> frozenset[Tile]:
+    """Alle Felder, die der Fahrweg BERÜHRT — inklusive der Felder ZWISCHEN zwei
+    Stützpunkten (Segment-Interpolation). Nötig für verdichtete Tracks: auf langen
+    Geraden liegen die Punkte weit auseinander, reines „Punkt-in-Feld" ließe sonst
+    Lücken (Treppen-Effekt an Diagonalen). Wird je Segment mit ~4 Proben pro
+    Feldbreite abgetastet — dicht genug, dass keine durchquerte Kachel fehlt."""
+    pts = list(coords)
+    if not pts:
+        return frozenset()
+    n = 2**zoom
+
+    def clamp(v: int) -> int:
+        return max(0, min(n - 1, v))
+
+    tiles: set[Tile] = set()
+    fx, fy = _frac_tile(pts[0][0], pts[0][1], zoom)
+    tiles.add((clamp(int(fx)), clamp(int(fy))))
+    for lat, lon in pts[1:]:
+        x2, y2 = _frac_tile(lat, lon, zoom)
+        steps = max(1, int(math.ceil(math.hypot(x2 - fx, y2 - fy) * 4)))
+        for s in range(1, steps + 1):
+            t = s / steps
+            tiles.add((clamp(int(fx + (x2 - fx) * t)), clamp(int(fy + (y2 - fy) * t))))
+        fx, fy = x2, y2
+    return frozenset(tiles)
+
+
 def tiles_from_track(
     points: Sequence[TrackPoint], zoom: int = AREA_TILE_ZOOM
 ) -> frozenset[Tile]:

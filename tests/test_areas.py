@@ -6,6 +6,7 @@ import pytest
 
 from saddlequest.core.areas import (
     tile_of,
+    tiles_covering_path,
     tiles_from_coords,
     tiles_from_track,
     tiles_in_bbox,
@@ -63,6 +64,52 @@ def test_tiles_from_coords_gleicht_track():
 
 def test_leerer_track_leere_menge():
     assert tiles_from_track([]) == frozenset()
+
+
+# --- tiles_covering_path: Segment-Interpolation, keine Lücken ----------------
+
+
+def _tile_chain_is_gapless(tiles: set) -> bool:
+    """Wahr, wenn man von jeder Kachel zu jeder anderen über 8er-Nachbarschaft
+    (inkl. Diagonale) kommt — d. h. der aufgedeckte Bereich hängt zusammen."""
+    if not tiles:
+        return True
+    start = next(iter(tiles))
+    stack = [start]
+    seen = {start}
+    while stack:
+        x, y = stack.pop()
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                nb = (x + dx, y + dy)
+                if nb in tiles and nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+    return seen == tiles
+
+
+def test_tiles_covering_path_fuellt_luecken_auf_diagonale():
+    # Zwei Punkte ~10 km diagonal auseinander (grob abgetastet wie ein
+    # verdichteter Track). Reines „Punkt-in-Feld" ergäbe nur zwei weit
+    # getrennte Kacheln; die Interpolation muss die dazwischen füllen.
+    coords = [(52.50, 13.30), (52.57, 13.42)]
+    sparse = tiles_from_coords(coords)
+    assert len(sparse) == 2
+    path = tiles_covering_path(coords)
+    # Deutlich mehr Kacheln als die beiden Endpunkte …
+    assert len(path) > len(sparse)
+    # … und die Kette hängt lückenlos zusammen (kein Nebel dazwischen).
+    assert _tile_chain_is_gapless(set(path))
+    # Die Endpunkt-Kacheln sind enthalten.
+    assert sparse <= path
+
+
+def test_tiles_covering_path_leerer_pfad():
+    assert tiles_covering_path([]) == frozenset()
+
+
+def test_tiles_covering_path_einzelpunkt():
+    assert tiles_covering_path([(52.52, 13.405)]) == {tile_of(52.52, 13.405)}
 
 
 # --- tiles_in_bbox -----------------------------------------------------------
