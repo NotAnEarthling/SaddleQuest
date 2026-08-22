@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session
 from .. import character, cosmetics
 from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
+from ..adapters.brouter import BrouterError
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_covering_path, tiles_in_bbox
 from ..core.constants import AREA_TILE_ZOOM
@@ -67,6 +69,8 @@ from .schemas import (
     RecapOut,
     RegisterIn,
     RideOut,
+    RouteSuggestIn,
+    RouteSuggestOut,
     RpeIn,
     StatusOut,
     TempPasswordOut,
@@ -986,6 +990,46 @@ def list_areas(
         if x_min <= x <= x_max and y_min <= y <= y_max
     ]
     return AreasOut(zoom=AREA_TILE_ZOOM, tiles=tiles)
+
+
+@router.post("/me/routes/suggest", response_model=RouteSuggestOut)
+def suggest_route(
+    payload: RouteSuggestIn,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> RouteSuggestOut:
+    """Automatische Quest-Route ab dem Standort vorschlagen (§10.2).
+
+    Feature ist aus, solange SADDLEQUEST_BROUTER_URL leer ist → 503 (das Frontend
+    blendet den Vorschlag dann aus). Sonst: Ziel-Distanz aus dem Ø-Tempo, POIs als
+    Zwischenziele, BRouter macht die wege-folgende Rundtour + GPX.
+    """
+    brouter_url = os.environ.get("SADDLEQUEST_BROUTER_URL", "").strip()
+    if not brouter_url:
+        raise _api_error(
+            503,
+            "route_engine_off",
+            "Routen-Vorschläge sind derzeit nicht verfügbar (Routing-Engine nicht konfiguriert).",
+        )
+    try:
+        result = services.suggest_quest_route(
+            session,
+            user,
+            start_lat=payload.start_lat,
+            start_lon=payload.start_lon,
+            minutes=payload.minutes,
+            intensity=payload.intensity,
+            osm_cache_dir=request.app.state.osm_cache_dir,
+            brouter_url=brouter_url,
+        )
+    except ValueError as err:
+        raise _api_error(422, "route_target_invalid", str(err))
+    except BrouterError as err:
+        raise _api_error(
+            502, "route_engine_error", f"Route konnte nicht berechnet werden: {err}"
+        )
+    return RouteSuggestOut(**result)
 
 
 # Kein Live-„Feld aufdecken" (mehr): Felder verdient man ausschließlich durch

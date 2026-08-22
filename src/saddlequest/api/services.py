@@ -67,8 +67,16 @@ from ..core.hr import (
 )
 from ..core.areas import tiles_from_track
 from ..core.parsers import parse_ride
-from ..core.physics import PhysicsParams, estimate_ride_power, track_distance_m
+from ..core.physics import PhysicsParams, estimate_ride_power, haversine_m, track_distance_m
 from ..core.pois import check_presence
+from ..core.routes import (
+    Candidate,
+    loop_radius_m,
+    speed_for_intensity,
+    target_distance_km,
+    to_gpx,
+)
+from ..adapters.brouter import fetch_route, plan_loop_route
 from ..core.pmc import current_fitness, mana_share
 from ..core.progression import character_progress
 from ..core.quests import (
@@ -2159,3 +2167,100 @@ def weather_forecast(
             }
         )
     return result
+
+
+# --- Automatische Quest-Routen (§10.2) ----------------------------------------
+
+
+def _user_avg_speed_kmh(user: UserRow) -> float | None:
+    """Gemessenes Ø-Fahrtempo des Nutzers [km/h] über alle Fahrten, sonst None.
+
+    Netto gerechnet (Strecke / Fahrzeit): die Bruttodauer enthält Pausen und
+    verzerrte das Tempo. Ohne verwertbare Fahrt → None (dann greift der
+    Intensitäts-Fallback, §10.2)."""
+    dist_m = 0.0
+    time_s = 0.0
+    for r in user.rides:
+        t = r.moving_time_s or r.duration_s
+        if r.distance_m and t and t > 0:
+            dist_m += r.distance_m
+            time_s += t
+    if time_s <= 0:
+        return None
+    return (dist_m / time_s) * 3.6
+
+
+def _poi_route_candidates(
+    session,
+    user: UserRow,
+    lat: float,
+    lon: float,
+    radius_km: float,
+    osm_cache_dir: Path,
+) -> list[Candidate]:
+    """POIs nahe dem geplanten Schleifen-Ring als Zwischenziele (§10.2).
+
+    Unentdeckte POIs werden bevorzugt (höhere Priorität) — an ihnen vorbeizufahren
+    lohnt doppelt (Entdeckung). Kür, kein Muss: fällt der OSM-Abgleich aus, gibt es
+    eben keine POI-Kandidaten, die Route entsteht trotzdem — darum defensiv."""
+    try:
+        dlat = radius_km / 111.0
+        dlon = radius_km / (111.0 * max(0.2, math.cos(math.radians(lat))))
+        pois, discovered = pois_in_bbox(
+            session, user, lat - dlat, lon - dlon, lat + dlat, lon + dlon, osm_cache_dir
+        )
+        session.commit()
+    except Exception:  # noqa: BLE001 — POIs sind Kür, Ausfall darf die Route nicht kosten
+        return []
+    out: list[Candidate] = []
+    for p in pois:
+        d_km = haversine_m(lat, lon, p.latitude_deg, p.longitude_deg) / 1000.0
+        if d_km > radius_km:
+            continue
+        priority = 3 if p.id not in discovered else 1
+        out.append(Candidate(p.latitude_deg, p.longitude_deg, priority))
+    return out
+
+
+def suggest_quest_route(
+    session,
+    user: UserRow,
+    *,
+    start_lat: float,
+    start_lon: float,
+    minutes: float,
+    intensity: str,
+    osm_cache_dir: Path,
+    brouter_url: str,
+) -> dict:
+    """Eine Quest-Route ab dem Standort vorschlagen (§10.2).
+
+    Ziel-Distanz = Dauer × Ø-Tempo (gemessen, sonst Fallback). POIs nahe dem Ring
+    kommen als Zwischenziele dazu; BRouter macht daraus eine wege-folgende
+    Rundtour, die Feinschliff-Schleife trifft die Ziellänge. Rückgabe als Dict
+    (Geometrie, Eckdaten, GPX). Wirft ValueError bei ungültiger Ziellänge und
+    BrouterError, wenn keine Route zustande kommt (der Endpoint mappt beides)."""
+    speed = speed_for_intensity(intensity, _user_avg_speed_kmh(user))
+    target_km = target_distance_km(minutes, speed)
+    if target_km <= 0:
+        raise ValueError("Keine Ziel-Distanz — Dauer oder Tempo ungültig.")
+
+    radius_km = loop_radius_m(target_km, 4) / 1000.0 * 1.6 + 0.5
+    candidates = _poi_route_candidates(session, user, start_lat, start_lon, radius_km, osm_cache_dir)
+
+    plan = plan_loop_route(
+        start_lat,
+        start_lon,
+        target_km,
+        candidates,
+        router=lambda pts: fetch_route(pts, base_url=brouter_url),
+    )
+    gpx = to_gpx(plan.coords, f"Saddlequest {int(round(minutes))}min {intensity}")
+    return {
+        "coords": plan.coords,
+        "length_km": round(plan.length_m / 1000.0, 2),
+        "duration_min": round(plan.duration_s / 60.0, 1),
+        "target_km": round(target_km, 2),
+        "poi_count": len(candidates),
+        "gpx": gpx,
+    }
