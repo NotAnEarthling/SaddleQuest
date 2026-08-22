@@ -9,8 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from saddlequest.api import create_app
+from saddlequest.api import routes as api_routes
 from saddlequest.api import services
 from saddlequest.adapters.brouter import RoutedTrack
+from saddlequest.adapters.nominatim import GeoResult
 from saddlequest.core.physics import haversine_m
 from saddlequest.db.migrate import upgrade_head
 
@@ -93,3 +95,53 @@ def test_poi_ausfall_kostet_die_route_nicht(client, monkeypatch):
     r = client.post("/me/routes/suggest", json=_REQ)
     assert r.status_code == 200, r.text
     assert r.json()["poi_count"] == 0
+
+
+# --- Navigation: Geocoding + Punkt-zu-Punkt (§10.2) --------------------------
+
+
+def test_geocode_liefert_treffer(client, monkeypatch):
+    monkeypatch.setattr(
+        api_routes,
+        "geocode",
+        lambda q, cache, **k: [GeoResult("Hbf", "Hauptbahnhof, Potsdam", 52.39, 13.07)],
+    )
+    _register(client)
+    r = client.get("/me/geocode", params={"q": "Hauptbahnhof", "lat": 52.4, "lon": 13.06})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body[0]["name"] == "Hbf"
+    assert body[0]["lat"] == 52.39
+
+
+def test_route_to_feature_aus_ist_503(client, monkeypatch):
+    monkeypatch.delenv("SADDLEQUEST_BROUTER_URL", raising=False)
+    _register(client)
+    r = client.post(
+        "/me/routes/to",
+        json={"start_lat": 52.40, "start_lon": 13.06, "dest_lat": 52.39, "dest_lon": 13.07},
+    )
+    assert r.status_code == 503
+    assert r.json()["detail"]["code"] == "route_engine_off"
+
+
+def test_route_to_liefert_route_und_gpx(client, monkeypatch):
+    monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
+    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    _register(client)
+    r = client.post(
+        "/me/routes/to",
+        json={
+            "start_lat": 52.40,
+            "start_lon": 13.06,
+            "dest_lat": 52.39,
+            "dest_lon": 13.07,
+            "dest_name": "Hauptbahnhof",
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["length_km"] > 0
+    assert body["dest_name"] == "Hauptbahnhof"
+    assert body["gpx"].startswith("<?xml")
+    assert len(body["coords"]) == 2  # Start + Ziel (der Fake gibt die Punkte zurück)

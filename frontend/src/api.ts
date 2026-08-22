@@ -406,6 +406,46 @@ export function suggestRoute(payload: RouteSuggestRequest): Promise<RouteSuggest
   });
 }
 
+export interface GeoResult {
+  name: string;
+  label: string;
+  lat: number;
+  lon: number;
+}
+
+/** Ortssuche (Navigation): Text → Kandidaten, optional in Standortnähe. */
+export function geocode(q: string, near?: { lat: number; lon: number }): Promise<GeoResult[]> {
+  const params = new URLSearchParams({ q });
+  if (near) {
+    params.set("lat", String(near.lat));
+    params.set("lon", String(near.lon));
+  }
+  return request<GeoResult[]>(`/me/geocode?${params.toString()}`);
+}
+
+export interface NavRoute {
+  coords: [number, number][]; // [lat, lon]
+  length_km: number;
+  duration_min: number;
+  dest_name: string;
+  gpx: string;
+}
+
+/** Navigations-Route von Start zu einem gewählten Ziel. */
+export function routeTo(payload: {
+  start_lat: number;
+  start_lon: number;
+  dest_lat: number;
+  dest_lon: number;
+  dest_name?: string;
+}): Promise<NavRoute> {
+  return request<NavRoute>("/me/routes/to", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
 // --- Achievements / Abzeichen (§11) -------------------------------------------
 
 export function listAchievements(): Promise<Achievement[]> {
