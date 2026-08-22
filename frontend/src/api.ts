@@ -450,6 +450,30 @@ export function routeTo(payload: {
   });
 }
 
+// --- In-App-Updater (Android-Stufe 3) -----------------------------------------
+
+/** Antwort des Update-Checks. `available` = neuere, installierbare APK vorhanden;
+ *  dann trägt `token` den kurzlebigen Download-Schlüssel (Download läuft über den
+ *  Pi, siehe appDownloadUrl). */
+export interface AppUpdate {
+  available: boolean;
+  latest?: string | null;
+  notes?: string | null;
+  token?: string | null;
+  apk_name?: string | null;
+}
+
+/** Prüft am Pi, ob es eine neuere App-Version gibt (nur nativ sinnvoll). */
+export function getAppUpdate(current: string): Promise<AppUpdate> {
+  return request<AppUpdate>(`/me/app/update?current=${encodeURIComponent(current)}`);
+}
+
+/** Absolute Download-URL der APK über den Pi — im SYSTEM-Browser zu öffnen
+ *  (window.open(url, "_system")), damit Android die Datei lädt und installiert. */
+export function appDownloadUrl(token: string): string {
+  return `${BASE}/app/download?t=${encodeURIComponent(token)}`;
+}
+
 // --- Achievements / Abzeichen (§11) -------------------------------------------
 
 export function listAchievements(): Promise<Achievement[]> {

@@ -72,6 +72,13 @@ services:
       # BRouter-Service starten (deploy/brouter/). Kein Build-Schritt hier → der
       # Auto-Deploy bleibt unberührt, solange die Variable leer ist.
       SADDLEQUEST_BROUTER_URL: ${SADDLEQUEST_BROUTER_URL:-}
+      # In-App-Updater der Android-App (Stufe 3): read-only GitHub-Token, mit dem
+      # der Pi Release-Info + APK des PRIVATEN Repos server-seitig holt (das Token
+      # bleibt hier, nie in der APK). LEER = Updater aus (die App bietet nichts an).
+      # Fine-grained PAT, nur Contents:Read auf dieses eine Repo. In der .env setzen.
+      SADDLEQUEST_GITHUB_TOKEN: ${SADDLEQUEST_GITHUB_TOKEN:-}
+      # owner/repo, aus dem die Releases kommen — Default passt, nur bei Fork ändern.
+      SADDLEQUEST_GITHUB_REPO: ${SADDLEQUEST_GITHUB_REPO:-NotAnEarthling/SaddleQuest}
     volumes:
       # OSM-/Overpass-Cache ueberlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache

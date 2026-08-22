@@ -37,6 +37,10 @@ def create_app(
     # Fürs Testen zugänglich (z. B. Prüfung auf verwaiste Zeilen nach dem
     # Löschen); der Request-Pfad nutzt weiter die get_session-Dependency.
     app.state.session_factory = session_factory
+    # Kurzlebige Download-Tokens des In-App-Updaters (Android-Stufe 3): der
+    # System-Browser lädt die APK darüber, ohne App-Session-Cookie. Nur im
+    # Prozessspeicher — ein Neustart verwirft sie folgenlos.
+    app.state.apk_tokens = {}
 
     def _session():
         with session_factory() as session:

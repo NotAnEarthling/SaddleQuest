@@ -2932,3 +2932,20 @@ th {
   text-shadow: 0 0 12px color-mix(in srgb, var(--color-accent-2) 65%, transparent);
   margin-top: 1px;
 }
+
+/* In-App-Updater-Band (Android-Stufe 3) — nur in der nativen App sichtbar. */
+.sq-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 10px 12px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--color-accent-100);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+.sq-update-text { font-size: 14px; }
+.sq-update-actions { display: flex; gap: 8px; }

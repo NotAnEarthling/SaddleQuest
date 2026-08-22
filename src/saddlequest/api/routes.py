@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -25,6 +27,13 @@ from .. import character, cosmetics
 from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
 from ..adapters.brouter import BrouterError
+from ..adapters.github_releases import (
+    DEFAULT_REPO,
+    GithubReleaseError,
+    fetch_asset_bytes,
+    fetch_latest_release,
+    is_newer,
+)
 from ..adapters.nominatim import NominatimError, geocode
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_covering_path, tiles_in_bbox
@@ -38,6 +47,7 @@ from .schemas import (
     AdminUserOut,
     AppearanceIn,
     AppearanceOut,
+    AppUpdateOut,
     AreasOut,
     AvailabilityIn,
     AvailabilityOut,
@@ -1089,6 +1099,92 @@ def route_to(
             502, "route_engine_error", f"Route konnte nicht berechnet werden: {err}"
         )
     return RouteToOut(**result)
+
+
+# --- In-App-Updater (Android-Stufe 3) ----------------------------------------
+# Das Repo ist privat → die App darf die GitHub-API nicht selbst abfragen (kein
+# Token in die APK). Also fragt die App hier den Pi; der Pi holt Release-Info und
+# APK server-seitig mit SADDLEQUEST_GITHUB_TOKEN. Der Download läuft über einen
+# kurzlebigen Token, weil ihn die App im SYSTEM-Browser öffnet (dort gibt es das
+# Session-Cookie der App nicht) — Android lädt die APK und bietet die Installation
+# an. Die Tokens liegen im Prozessspeicher (app.state.apk_tokens); ein Neustart
+# verwirft sie, was folgenlos ist (der Link wird binnen Sekunden benutzt).
+
+#: Lebensdauer eines Download-Tokens [s].
+_APK_TOKEN_TTL_S = 600
+
+
+def _prune_apk_tokens(store: dict[str, tuple[float, str]], now: float) -> None:
+    for tok in [t for t, (exp, _url) in store.items() if exp < now]:
+        store.pop(tok, None)
+
+
+@router.get("/me/app/update", response_model=AppUpdateOut)
+def app_update(
+    request: Request,
+    current: str = "0.0.0",
+    user: User = Depends(get_current_user),
+) -> AppUpdateOut:
+    """Gibt es eine neuere App-Version? (Android-Stufe 3)
+
+    ``current`` = die im APK gebündelte Version. Feature aus (kein
+    SADDLEQUEST_GITHUB_TOKEN) oder kein Release → ``available=false`` (die App
+    bietet nichts an). Sonst wird die neueste Release-Version verglichen; ist sie
+    höher UND hängt eine APK dran, kommt ein kurzlebiger Download-Token mit.
+    """
+    token = os.environ.get("SADDLEQUEST_GITHUB_TOKEN", "").strip()
+    if not token:
+        return AppUpdateOut(available=False)
+    repo = os.environ.get("SADDLEQUEST_GITHUB_REPO", DEFAULT_REPO)
+    try:
+        release = fetch_latest_release(repo, token)
+    except GithubReleaseError:
+        # Kein Release, Netzfehler o. Ä. — still nichts anbieten, nicht scheitern.
+        return AppUpdateOut(available=False)
+    if release.apk is None or not is_newer(release.version, current):
+        return AppUpdateOut(available=False, latest=release.version)
+
+    store: dict[str, tuple[float, str]] = request.app.state.apk_tokens
+    now = time.monotonic()
+    _prune_apk_tokens(store, now)
+    dl_token = secrets.token_urlsafe(24)
+    store[dl_token] = (now + _APK_TOKEN_TTL_S, release.apk.api_url)
+    return AppUpdateOut(
+        available=True,
+        latest=release.version,
+        notes=release.notes,
+        token=dl_token,
+        apk_name=release.apk.name,
+    )
+
+
+@router.get("/app/download")
+def app_download(request: Request, t: str) -> Response:
+    """Streamt die APK der neuesten Version über den Pi (Android-Stufe 3).
+
+    Token-authentifiziert (der System-Browser hat kein App-Cookie), nicht über das
+    Session-Cookie. Der Token stammt aus ``/me/app/update`` und ist kurzlebig.
+    """
+    token = os.environ.get("SADDLEQUEST_GITHUB_TOKEN", "").strip()
+    if not token:
+        raise _api_error(404, "not_found", "Nicht gefunden.")
+    store: dict[str, tuple[float, str]] = request.app.state.apk_tokens
+    now = time.monotonic()
+    entry = store.get(t)
+    if entry is None or entry[0] < now:
+        raise _api_error(
+            404, "download_expired", "Download-Link abgelaufen. Bitte erneut nach Updates suchen."
+        )
+    _asset_exp, asset_url = entry
+    try:
+        data = fetch_asset_bytes(asset_url, token)
+    except GithubReleaseError as err:
+        raise _api_error(502, "download_failed", f"APK-Download fehlgeschlagen: {err}") from err
+    return Response(
+        content=data,
+        media_type="application/vnd.android.package-archive",
+        headers={"Content-Disposition": 'attachment; filename="saddlequest.apk"'},
+    )
 
 
 # Kein Live-„Feld aufdecken" (mehr): Felder verdient man ausschließlich durch
