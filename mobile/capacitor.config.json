@@ -1,0 +1,6 @@
+{
+  "appId": "net.saddlequest.app",
+  "appName": "Saddlequest",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
