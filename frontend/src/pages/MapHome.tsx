@@ -131,6 +131,11 @@ export default function MapHome() {
   const [selected, setSelected] = useState<Poi | null>(null);
   // Karten-Menü (das ☰ öffnet ein echtes Dropdown, kein Direktsprung mehr).
   const [menuOpen, setMenuOpen] = useState(false);
+  // Automatische Quest-Route (§10.2): Vorschlag, Ladezustand, Fehlertext, Picker.
+  const [route, setRoute] = useState<api.RouteSuggestion | null>(null);
+  const [routeBusy, setRouteBusy] = useState(false);
+  const [routeErr, setRouteErr] = useState<string | null>(null);
+  const [routePickerOpen, setRoutePickerOpen] = useState(false);
 
   // Standort: iOS fragt NUR nach echter Nutzer-Geste (Button), nie beim Autoload.
   const [locating, setLocating] = useState(false);
@@ -358,6 +363,24 @@ export default function MapHome() {
         source: "radius",
         paint: { "line-color": "#3cdcff", "line-width": 1.6, "line-dasharray": [3, 3], "line-opacity": 0.75 },
       });
+      // Vorgeschlagene Quest-Route (§10.2): breites Neon-Band UNTER der
+      // Live-Aufzeichnung, mit weichem Glow-Casing darunter.
+      map.addSource("route", { type: "geojson", data: EMPTY_LINE });
+      map.addLayer({
+        id: "route-glow",
+        type: "line",
+        source: "route",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#ffb347", "line-width": 12, "line-opacity": 0.25, "line-blur": 6 },
+      });
+      map.addLayer({
+        id: "route",
+        type: "line",
+        source: "route",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#ffcf6b", "line-width": 4, "line-opacity": 0.95 },
+      });
+
       map.addSource("track", { type: "geojson", data: EMPTY_LINE });
       map.addLayer({
         id: "track",
@@ -469,6 +492,65 @@ export default function MapHome() {
     }
   }
 
+  // Automatische Quest-Route vorschlagen (§10.2): Start = Spieler-Standort (sonst
+  // Bildmitte), Ziel-Dauer aus dem Picker. Zeichnet die Route und zoomt darauf.
+  async function suggestTour(minutes: number) {
+    const map = mapRef.current;
+    if (!map) return;
+    const cp = charPosRef.current;
+    const c = map.getCenter();
+    const start: [number, number] = cp ?? [c.lat, c.lng];
+    setRoutePickerOpen(false);
+    setRouteBusy(true);
+    setRouteErr(null);
+    try {
+      const r = await api.suggestRoute({ start_lat: start[0], start_lon: start[1], minutes });
+      setRoute(r);
+      const line: GeoJSON.Feature<GeoJSON.LineString> = {
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: r.coords.map(([lat, lon]) => [lon, lat]) },
+      };
+      (map.getSource("route") as maplibregl.GeoJSONSource | undefined)?.setData(line);
+      // Auf die Route zoomen.
+      if (r.coords.length) {
+        const lons = r.coords.map(([, lon]) => lon);
+        const lats = r.coords.map(([lat]) => lat);
+        map.fitBounds(
+          [
+            [Math.min(...lons), Math.min(...lats)],
+            [Math.max(...lons), Math.max(...lats)],
+          ],
+          { padding: 70, duration: 800, maxZoom: 15 },
+        );
+      }
+    } catch (err) {
+      setRouteErr(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRouteBusy(false);
+    }
+  }
+
+  function clearRoute() {
+    setRoute(null);
+    setRouteErr(null);
+    const map = mapRef.current;
+    (map?.getSource("route") as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_LINE);
+  }
+
+  function downloadRouteGpx() {
+    if (!route) return;
+    const blob = new Blob([route.gpx], { type: "application/gpx+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `saddlequest-route-${Math.round(route.length_km)}km.gpx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   // Entdecken: Kamera öffnen (auf dem Handy direkt), Foto → Position → Server
   // prüft die Nähe selbst (core/pois.check_presence). Kein Import nötig.
   function beginDiscover() {
@@ -556,9 +638,67 @@ export default function MapHome() {
           >
             {locating ? "…" : "📍"}
           </button>
+          {onboardingDone && !recording && (
+            <button
+              type="button"
+              className="sq-map-chip"
+              onClick={() => {
+                setRouteErr(null);
+                setRoutePickerOpen((open) => !open);
+              }}
+              aria-label="Tour vorschlagen"
+              aria-expanded={routePickerOpen}
+            >
+              {routeBusy ? "…" : "🧭"}
+            </button>
+          )}
           <div className="sq-map-chip sq-map-gold">🪙 {user.gold ?? 0}</div>
         </div>
       </div>
+
+      {/* Tour-Picker: Ziel-Dauer wählen → Route vorschlagen (§10.2). */}
+      {routePickerOpen && (
+        <>
+          <div className="sq-map-menu-backdrop" onClick={() => setRoutePickerOpen(false)} />
+          <div className="sq-map-tourpicker">
+            <div className="sq-map-tourpicker-title">🧭 Tour für …</div>
+            <div className="sq-map-tourpicker-row">
+              {[30, 60, 90].map((m) => (
+                <button key={m} type="button" onClick={() => void suggestTour(m)}>
+                  {m} min
+                </button>
+              ))}
+            </div>
+            <div className="sq-map-tourpicker-hint">entspannt · ab deinem Standort</div>
+          </div>
+        </>
+      )}
+
+      {/* Fehler (z. B. Routing-Engine aus / keine Kachel für die Region). */}
+      {routeErr && !routeBusy && (
+        <div className="sq-map-geohint" onClick={() => setRouteErr(null)}>
+          🧭 {routeErr}
+        </div>
+      )}
+
+      {/* Info-Band der vorgeschlagenen Route + GPX-Download + Entfernen. */}
+      {route && (
+        <div className="sq-map-routecard">
+          <div className="sq-map-routecard-stats">
+            <span>🚴 {route.length_km.toFixed(1)} km</span>
+            <span>⏱ {Math.round(route.duration_min)} min</span>
+            {route.poi_count > 0 && <span>📍 {route.poi_count}</span>}
+          </div>
+          <div className="sq-map-routecard-actions">
+            <button type="button" className="sq-map-routecard-gpx" onClick={downloadRouteGpx}>
+              GPX
+            </button>
+            <button type="button" className="sq-map-routecard-clear" onClick={clearRoute} aria-label="Route entfernen">
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Echtes Dropdown-Menü (das ☰ öffnete früher fälschlich direkt den Spiegel).
           Spiegel/Quests/Kampagne stehen bewusst NICHT drin — die erreicht man über

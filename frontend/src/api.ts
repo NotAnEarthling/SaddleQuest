@@ -378,6 +378,34 @@ export function listAreas(bbox: Bbox): Promise<Areas> {
 // Felder deckt man ausschließlich übers Fahren auf (uploadRide) — es gibt
 // bewusst keinen Live-„Feld aufdecken"-Aufruf.
 
+// --- Automatische Quest-Routen (§10.2) ----------------------------------------
+
+export interface RouteSuggestRequest {
+  start_lat: number;
+  start_lon: number;
+  minutes: number;
+  intensity?: "easy" | "moderate" | "hard";
+}
+
+export interface RouteSuggestion {
+  coords: [number, number][]; // [lat, lon]
+  length_km: number;
+  duration_min: number;
+  target_km: number;
+  poi_count: number;
+  gpx: string;
+}
+
+/** Automatische Route zu einer Quest vorschlagen. Wirft mit Klartext, wenn die
+ * Routing-Engine aus ist (503) oder keine Route zustande kommt (502). */
+export function suggestRoute(payload: RouteSuggestRequest): Promise<RouteSuggestion> {
+  return request<RouteSuggestion>("/me/routes/suggest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ intensity: "easy", ...payload }),
+  });
+}
+
 // --- Achievements / Abzeichen (§11) -------------------------------------------
 
 export function listAchievements(): Promise<Achievement[]> {
