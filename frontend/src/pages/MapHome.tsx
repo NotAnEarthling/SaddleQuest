@@ -25,7 +25,7 @@ import { useUnits } from "../units";
 import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
 import { rasterNightStyle } from "../lib/mapStyle";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
-import { circleFeature, emptyFog, fogTilesFeature } from "../lib/fog";
+import { circleFeature } from "../lib/fog";
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
 
@@ -69,10 +69,9 @@ const MAX_UNKNOWN_MARKERS = 12;
 // CARTO-Raster-Zwischenlösung. Bis dahin false = Raster.
 const USE_VECTOR_TILES = true;
 
-// Fog of War nur auf der Vektorkarte: dort ist der Untergrund kontrolliert dunkel,
-// ein (fast deckender) Nebel hebt sich sauber ab. Auf dem CARTO-Raster war dunkler
-// Nebel auf dunkler Karte kaum unterscheidbar → dort aus.
-const SHOW_FOG = USE_VECTOR_TILES;
+// Fog of War lebt bewusst NICHT mehr auf der Home-Karte, sondern auf der eigenen
+// Erkundungs-Seite (/erkundung, pages/Erkundung.tsx). Die Home-Karte zeigt Karte +
+// Charakter + POIs + Route, ungetrübt.
 
 function characterEl(): HTMLElement {
   const el = document.createElement("div");
@@ -237,49 +236,16 @@ export default function MapHome() {
       return mapRef.current?.getSource(id) as maplibregl.GeoJSONSource | undefined;
     }
 
-    // Fog of War: unerkundete Felder im sichtbaren Bereich vernebeln.
-    async function loadAreas() {
-      const m = mapRef.current;
-      if (!m || !readyRef.current) return;
-      if (!onboardingDoneRef.current) {
-        src("fog")?.setData(emptyFog());
-        return;
-      }
-      const b = m.getBounds();
-      // Großzügig gepuffert (1 Viewport je Seite), damit beim Kippen/Drehen/Panen
-      // auch der Rand sauber vernebelt bleibt. Sowohl die erkundeten Felder als
-      // auch der Nebel-Bereich nutzen DENSELBEN gepufferten Kasten — sonst würden
-      // erkundete Kacheln im Randpuffer nicht geladen und fälschlich vernebelt.
-      const padX = b.getEast() - b.getWest();
-      const padY = b.getNorth() - b.getSouth();
-      const south = b.getSouth() - padY;
-      const west = b.getWest() - padX;
-      const north = b.getNorth() + padY;
-      const east = b.getEast() + padX;
-      try {
-        const res = await api.listAreas({ south, west, north, east });
-        const explored = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
-        // fogTilesFeature vergröbert die Nebelkacheln automatisch beim Rauszoomen
-        // (anhand des Karten-Zooms), damit der Nebel bei jeder Zoomstufe sichtbar
-        // bleibt und die Quadrat-Zahl beschränkt.
-        src("fog")?.setData(fogTilesFeature(explored, { west, south, east, north }, m.getZoom()));
-      } catch {
-        /* Nebel behalten — kein Flackern */
-      }
-    }
-
     async function loadPois() {
       const m = mapRef.current;
       if (!m || !readyRef.current) return;
-      // Vor bestandener Aufnahmeprüfung: keine Punkte, kein Ring, kein Nebel (§7).
+      // Vor bestandener Aufnahmeprüfung: keine Punkte, kein Ring (§7).
       if (!onboardingDoneRef.current) {
         poiMarkersRef.current.forEach((mk) => mk.remove());
         poiMarkersRef.current = [];
-        src("fog")?.setData(emptyFog());
         src("radius")?.setData(EMPTY_LINE);
         return;
       }
-      if (SHOW_FOG) void loadAreas();
       const cp = charPosRef.current;
       // Neon-Ring am Spieler = Entdecken-Zone (≤2 km): drinnen die „?", draußen
       // die fernen „Hinfahr"-Ziele.
@@ -378,27 +344,8 @@ export default function MapHome() {
 
     map.on("load", () => {
       readyRef.current = true;
-      // Quellen + Ebenen: (Nebel optional), Radius-Ring, Aufnahme-Spur.
-      if (SHOW_FOG) {
-        // tolerance: 0 → MapLibre vereinfacht die kleinen erkundeten „Löcher" im
-        // großen Nebel-Polygon NICHT weg (sonst bliebe der Nebel überall).
-        map.addSource("fog", { type: "geojson", data: emptyFog(), tolerance: 0 });
-        map.addLayer({
-          id: "fog",
-          type: "fill",
-          source: "fog",
-          // Auf der dunklen Vektorkarte fast deckend schwarz: unerkundet = dunkel,
-          // erkundete Löcher zeigen die Karte klar. (Deckkraft justierbar.)
-          // Neon-lila getönter Nebel: unerkundetes Gebiet schimmert schwach
-          // durch (atmosphärisch), erkundete Löcher bleiben kristallklar.
-          // Der Nebel DUNKELT ab (dunkles Violett, dunkler als die Karte selbst),
-          // statt aufzuhellen: unerkundete Straßen glühen schwächer, erkundete
-          // heben sich hell ab. Ein hellerer Nebel als die Karte kehrte den
-          // Kontrast um — Aufgedecktes sah dann „vernebelt" aus. Deckkraft eher
-          // niedrig, damit die Karte darunter atmosphärisch durchscheint.
-          paint: { "fill-color": "#0d0820", "fill-opacity": 0.55 },
-        });
-      }
+      // Quellen + Ebenen: Radius-Ring, Route, Aufnahme-Spur. (Der Fog of War lebt
+      // jetzt auf der eigenen Erkundungs-Seite, nicht hier.)
       map.addSource("radius", { type: "geojson", data: EMPTY_LINE });
       map.addLayer({
         id: "radius",
@@ -480,8 +427,8 @@ export default function MapHome() {
     };
   }, []);
 
-  // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann Punkte + Nebel
-  // nachladen; frisch verloren (theoretisch) → Layer + Ring + Nebel leeren.
+  // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann Punkte nachladen;
+  // frisch verloren (theoretisch) → Marker + Ring leeren.
   useEffect(() => {
     const map = mapRef.current;
     if (onboardingDone) {
@@ -489,7 +436,6 @@ export default function MapHome() {
     } else if (map && readyRef.current) {
       poiMarkersRef.current.forEach((mk) => mk.remove());
       poiMarkersRef.current = [];
-      (map.getSource("fog") as maplibregl.GeoJSONSource | undefined)?.setData(emptyFog());
       (map.getSource("radius") as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_LINE);
     }
   }, [onboardingDone]);

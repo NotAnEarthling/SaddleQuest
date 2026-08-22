@@ -25,6 +25,7 @@ import CharacterCreator from "./pages/CharacterCreator";
 import Dashboard from "./pages/Dashboard";
 import Door from "./pages/Door";
 import Einstellungen from "./pages/Einstellungen";
+import Erkundung from "./pages/Erkundung";
 import Kampagne from "./pages/Kampagne";
 import Landing from "./pages/Landing";
 import MapHome from "./pages/MapHome";
@@ -82,6 +83,7 @@ export default function App() {
               <Route path="/door" element={<Door />} />
 
               <Route element={<RequireOnboarding />}>
+                <Route path="/erkundung" element={<Erkundung />} />
                 <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/abzeichen" element={<Abzeichen />} />
                 <Route path="/progression" element={<Progression />} />
