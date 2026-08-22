@@ -123,6 +123,18 @@ function distanceKm(a: [number, number], b: [number, number]): number {
   return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
 }
 
+// Kurswinkel (0..360°, 0 = Nord, im Uhrzeigersinn) von a nach b — für „Fahr-/
+// Blickrichtung oben" beim Aufzeichnen.
+function bearingDeg(a: RecordedPoint, b: RecordedPoint): number {
+  const toRad = Math.PI / 180;
+  const phi1 = a.lat * toRad;
+  const phi2 = b.lat * toRad;
+  const dLon = (b.lon - a.lon) * toRad;
+  const y = Math.sin(dLon) * Math.cos(phi2);
+  const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
 export default function MapHome() {
   const user = useCurrentUser();
   const { status, refresh } = useDash();
@@ -137,6 +149,7 @@ export default function MapHome() {
   const poiMarkersRef = useRef<maplibregl.Marker[]>([]);
   const charMarkerRef = useRef<maplibregl.Marker | null>(null);
   const charPosRef = useRef<[number, number] | null>(null); // [lat, lon]
+  const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
   const loadPoisRef = useRef<(() => void) | null>(null);
   const locateRef = useRef<(() => void) | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -449,6 +462,7 @@ export default function MapHome() {
     const trackSrc = map.getSource("track") as maplibregl.GeoJSONSource | undefined;
     if (rec.points.length === 0) {
       trackSrc?.setData(EMPTY_LINE);
+      headingRef.current = null;
       return;
     }
     const coords = rec.points.map((p) => [p.lon, p.lat] as [number, number]);
@@ -462,15 +476,33 @@ export default function MapHome() {
     } else {
       charMarkerRef.current.setLngLat([last.lon, last.lat]);
     }
-    if (rec.state === "recording") map.easeTo({ center: [last.lon, last.lat], duration: 800 });
+    if (rec.state === "recording") {
+      // „Blickrichtung oben": Karte zur Fahrtrichtung drehen. Kurs aus den letzten
+      // zwei Fixes, aber nur bei echter Bewegung (≥ 4 m) neu bestimmen — sonst
+      // zappelt die Karte im Stand; dazwischen den zuletzt bekannten Kurs halten.
+      if (rec.points.length >= 2) {
+        const prev = rec.points[rec.points.length - 2];
+        if (haversineM(prev, last) >= 4) headingRef.current = bearingDeg(prev, last);
+      }
+      map.easeTo({
+        center: [last.lon, last.lat],
+        bearing: headingRef.current ?? map.getBearing(),
+        duration: 800,
+      });
+    }
   }, [rec.points, rec.state]);
 
-  // Beim Start der Aufnahme näher heranzoomen (auf den Fahrer).
+  // Beim Start der Aufnahme näher heranzoomen (auf den Fahrer); nach dem Ende
+  // wieder Nord oben (die Fahrtrichtungs-Drehung gilt nur während der Aufnahme).
   useEffect(() => {
     const map = mapRef.current;
-    if (map && readyRef.current && rec.state === "recording" && charPosRef.current) {
+    if (!map || !readyRef.current) return;
+    if (rec.state === "recording" && charPosRef.current) {
       const [lat, lon] = charPosRef.current;
       map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 16) });
+    } else if (rec.state === "idle") {
+      headingRef.current = null;
+      if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 500 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec.state]);
