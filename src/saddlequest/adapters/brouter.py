@@ -24,7 +24,7 @@ import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from ..core.routes import Candidate, select_loop_waypoints
+from ..core.routes import Candidate, densify_path, select_loop_waypoints
 
 #: Basis-URL der BRouter-Instanz. Default = Docker-Service-Name + Standard-Port.
 #: Über SADDLEQUEST_BROUTER_URL überschreibbar (leer = Feature aus).
@@ -191,7 +191,9 @@ def plan_loop_route(
     for i in range(1, max_iterations + 1):
         iterations = i
         wps = select_loop_waypoints(start_lat, start_lon, target_km * scale, candidates, vias=vias)
-        points = [(start_lat, start_lon), *wps, (start_lat, start_lon)]
+        # Auch lange Schleifen-Segmente teilen (große Ziel-Dauer) — sonst droht
+        # dasselbe BRouter-Zeitlimit wie bei Fernzielen.
+        points = densify_path([(start_lat, start_lon), *wps, (start_lat, start_lon)])
         track = route(points)
         best = track
         actual_km = track.length_m / 1000.0

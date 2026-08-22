@@ -8,6 +8,7 @@ from saddlequest.core.constants import DEFAULT_ROUTE_SPEED_KMH
 from saddlequest.core.physics import haversine_m
 from saddlequest.core.routes import (
     Candidate,
+    densify_path,
     loop_radius_m,
     select_loop_waypoints,
     speed_for_intensity,
@@ -116,3 +117,26 @@ def test_gpx_leere_route_bleibt_gueltig():
     root = ET.fromstring(to_gpx([], "leer"))
     ns = {"g": "http://www.topografix.com/GPX/1/1"}
     assert root.findall(".//g:trkpt", ns) == []
+
+
+# --- densify_path: lange Strecken in kurze Abschnitte teilen -----------------
+
+
+def test_densify_teilt_lange_strecke_unter_die_grenze():
+    # Potsdam → Hannover, ~250 km: muss in Abschnitte ≤ 35 km zerlegt werden.
+    pts = densify_path([(52.40, 13.06), (52.37, 9.73)], max_segment_km=35.0)
+    assert len(pts) > 2
+    assert pts[0] == (52.40, 13.06)
+    assert pts[-1] == (52.37, 9.73)
+    for (la1, lo1), (la2, lo2) in zip(pts, pts[1:]):
+        assert haversine_m(la1, lo1, la2, lo2) / 1000 <= 35.0 + 1e-6
+
+
+def test_densify_kurze_strecke_bleibt_unveraendert():
+    pts = [(52.40, 13.06), (52.41, 13.08)]  # ~1,7 km
+    assert densify_path(pts, max_segment_km=35.0) == pts
+
+
+def test_densify_einzelpunkt_und_leer():
+    assert densify_path([(52.4, 13.0)]) == [(52.4, 13.0)]
+    assert densify_path([]) == []
