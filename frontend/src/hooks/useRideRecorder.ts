@@ -13,6 +13,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RecordedPoint } from "../lib/recording";
 import { totalDistanceM } from "../lib/recording";
+import { watchPosition, isNative } from "../lib/geo";
+import type { GeoHandle, GeoFix, GeoErrorCode } from "../lib/geo";
 
 export type RecorderState = "idle" | "recording" | "paused" | "review";
 
@@ -85,7 +87,10 @@ export function useRideRecorder(): Recorder {
   // ohne den Watch bei jedem Punkt neu aufzusetzen.
   const stateRef = useRef(state);
   stateRef.current = state;
-  const watchId = useRef<number | null>(null);
+  const geoHandle = useRef<GeoHandle | null>(null);
+  // Hintergrund-Modus des laufenden Watchers (nur nativ relevant): true, solange
+  // aufgenommen wird (Vordergrund-Dienst), false wenn nur Position für die Karte.
+  const geoBg = useRef<boolean | null>(null);
   const wakeLock = useRef<WakeLockSentinel | null>(null);
   const lastPersist = useRef(0);
 
@@ -108,53 +113,63 @@ export function useRideRecorder(): Recorder {
     }
   }, []);
 
-  // --- GPS-Watch: läuft, solange aufgenommen ODER pausiert wird (Position für
-  //     die Karte), Punkte angehängt werden aber NUR im Zustand "recording". ---
-  const startWatch = useCallback(() => {
-    if (watchId.current !== null || !("geolocation" in navigator)) return;
-    watchId.current = navigator.geolocation.watchPosition(
-      (pos) => {
-        setGpsError(null);
-        setLastAccuracyM(pos.coords.accuracy ?? null);
-        lastFixAt.current = Date.now();
-        setGpsStale(false);
-        if (stateRef.current !== "recording") return;
-        const acc = pos.coords.accuracy;
-        setPoints((prev) => {
-          // Schlechte Fixes verwerfen — außer dem allerersten (Anspringen).
-          if (prev.length > 0 && acc != null && acc > MAX_ACCURACY_M) return prev;
-          const next = [
-            ...prev,
-            {
-              lat: pos.coords.latitude,
-              lon: pos.coords.longitude,
-              ele: pos.coords.altitude ?? null,
-              t: pos.timestamp,
-            },
-          ];
-          persist(next, true);
-          return next;
-        });
-      },
-      (err) => {
-        // Fehler-CODE (nicht Text): die Seite übersetzt via t(record.gps.<code>).
-        const code = (err as GeolocationPositionError).code;
-        setGpsError(code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable");
-      },
-      // maximumAge: 0 — nie einen zwischengespeicherten (oft WLAN-basierten,
-      // ungenauen) Fix wiederverwenden, immer den frischesten GNSS-Fix nehmen.
-      // Das ist der ehrliche Browser-Hebel gegen „etwas daneben angezeigt"; echtes
-      // Dauer-GNSS + Hintergrund bringt erst die native App.
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-    );
-  }, [persist]);
+  // --- GPS-Watch (plattform-neutral über lib/geo): läuft, solange aufgenommen
+  //     ODER pausiert wird (Position für die Karte). Punkte werden aber NUR im
+  //     Zustand "recording" angehängt. Nativ hält ein Vordergrund-Dienst das GPS
+  //     im Hintergrund wach; im Web drosselt das OS bei gesperrtem Schirm. ---
+  const handleFix = useCallback(
+    (f: GeoFix) => {
+      setGpsError(null);
+      setLastAccuracyM(f.accuracy);
+      lastFixAt.current = Date.now();
+      setGpsStale(false);
+      if (stateRef.current !== "recording") return;
+      setPoints((prev) => {
+        // Schlechte Fixes verwerfen — außer dem allerersten (Anspringen).
+        if (prev.length > 0 && f.accuracy != null && f.accuracy > MAX_ACCURACY_M) return prev;
+        const next = [...prev, { lat: f.lat, lon: f.lon, ele: f.ele, t: f.t }];
+        persist(next, true);
+        return next;
+      });
+    },
+    [persist],
+  );
+
+  const handleErr = useCallback((code: GeoErrorCode) => {
+    // Fehler-CODE (nicht Text): die Seite übersetzt via t(record.gps.<code>).
+    setGpsError(code);
+  }, []);
 
   const stopWatch = useCallback(() => {
-    if (watchId.current !== null) {
-      navigator.geolocation.clearWatch(watchId.current);
-      watchId.current = null;
-    }
+    geoHandle.current?.stop();
+    geoHandle.current = null;
+    geoBg.current = null;
   }, []);
+
+  // Watcher an den Zustand angleichen. Nativ unterscheidet sich recording (mit
+  // Vordergrund-Dienst) von paused (nur Karte) → bei Wechsel neu aufsetzen. Im Web
+  // ignoriert die Quelle das Hintergrund-Flag, ein Watcher genügt für beide
+  // Zustände (kein unnötiger Neustart, damit keine Lücke entsteht).
+  const syncWatch = useCallback(
+    (s: RecorderState) => {
+      const on = s === "recording" || s === "paused";
+      const bg = s === "recording";
+      if (!on) {
+        stopWatch();
+        return;
+      }
+      const needStart = geoHandle.current === null || (isNative() && geoBg.current !== bg);
+      if (!needStart) return;
+      stopWatch();
+      geoHandle.current = watchPosition(
+        { background: bg, backgroundText: "Zeichnet die Fahrt auf …" },
+        handleFix,
+        handleErr,
+      );
+      geoBg.current = bg;
+    },
+    [handleFix, handleErr, stopWatch],
+  );
 
   // --- Wake Lock: Bildschirm wach halten, solange aufgenommen wird. ---
   const requestWakeLock = useCallback(async () => {
@@ -200,16 +215,16 @@ export function useRideRecorder(): Recorder {
   // Watch/Lock am (aktuellen) Zustand ausrichten.
   useEffect(() => {
     if (state === "recording") {
-      startWatch();
+      syncWatch(state);
       void requestWakeLock();
     } else if (state === "paused") {
-      startWatch(); // Position für die Karte, aber ohne Anhängen
+      syncWatch(state); // Position für die Karte, aber ohne Anhängen
       releaseWakeLock();
     } else {
       stopWatch();
       releaseWakeLock();
     }
-  }, [state, startWatch, stopWatch, requestWakeLock, releaseWakeLock]);
+  }, [state, syncWatch, stopWatch, requestWakeLock, releaseWakeLock]);
 
   // GPS-Stille erkennen: kommt während der Aufnahme zu lange kein Fix, Warnung an.
   useEffect(() => {
