@@ -2670,7 +2670,43 @@ th {
   background: rgba(10,18,30,0.9); border: 1px solid rgba(255,190,120,0.5);
   box-shadow: 0 8px 24px rgba(0,0,0,0.5); backdrop-filter: blur(8px);
 }
-.sq-map-routecard-stats { display: flex; gap: 14px; font-weight: 800; color: #ffe0b0; font-size: 14px; }
+.sq-map-routecard-stats { display: flex; gap: 14px; align-items: center; font-weight: 800; color: #ffe0b0; font-size: 14px; flex-wrap: wrap; }
+.sq-map-routecard-dest { color: #eafcff; }
+
+/* Zielsuche (Navigation, §10.2): Panel oben, Eingabe + Trefferliste. */
+.sq-map-search {
+  position: absolute; z-index: 6;
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px); left: 12px; right: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border-radius: 14px;
+  background: rgba(10,18,30,0.94); border: 1px solid rgba(90,230,255,0.4);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.55), 0 0 16px rgba(40,180,230,0.25);
+  backdrop-filter: blur(8px);
+}
+.sq-map-search-row { display: flex; gap: 8px; }
+.sq-map-search-row input {
+  flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px;
+  font-size: 15px; color: #eafcff; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(90,230,255,0.35);
+}
+.sq-map-search-row input::placeholder { color: #8fa0b8; }
+.sq-map-search-row button {
+  padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 800; font-size: 14px;
+  color: #041018; background: linear-gradient(180deg, #7fe9ff, #34d9ff);
+  border: 1px solid rgba(90,230,255,0.7);
+}
+.sq-map-search-row button:disabled { opacity: 0.5; }
+.sq-map-search-results { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; }
+.sq-map-search-results button {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left;
+  padding: 10px 12px; border-radius: 10px; cursor: pointer;
+  background: transparent; border: none;
+}
+.sq-map-search-results button:hover, .sq-map-search-results button:focus-visible {
+  background: rgba(90,230,255,0.12);
+}
+.sq-map-search-name { color: #eafcff; font-weight: 700; font-size: 15px; }
+.sq-map-search-label { color: #9fb0c6; font-size: 12px; }
 .sq-map-routecard-actions { display: flex; gap: 8px; }
 .sq-map-routecard-gpx {
   padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 800; font-size: 14px;

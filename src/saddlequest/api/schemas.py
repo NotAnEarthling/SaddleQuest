@@ -741,6 +741,35 @@ class RouteSuggestOut(BaseModel):
     gpx: str
 
 
+class GeoResultOut(BaseModel):
+    """Ein Geocoding-Treffer (Navigation, §10.2): Name, volle Bezeichnung, Ort."""
+
+    name: str
+    label: str
+    lat: float
+    lon: float
+
+
+class RouteToIn(BaseModel):
+    """Navigations-Anfrage: von Start zu einem gewählten Ziel (§10.2)."""
+
+    start_lat: float
+    start_lon: float
+    dest_lat: float
+    dest_lon: float
+    dest_name: str = ""
+
+
+class RouteToOut(BaseModel):
+    """Fertige Navigations-Route (§10.2): Geometrie, Eckdaten, Zielname, GPX."""
+
+    coords: list[tuple[float, float]]
+    length_km: float
+    duration_min: float
+    dest_name: str
+    gpx: str
+
+
 class AchievementOut(BaseModel):
     """Ein Abzeichen aus Sicht des Nutzers (§11): Wert, erreichte Stufe, Fortschritt.
 

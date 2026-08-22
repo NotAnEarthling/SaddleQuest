@@ -2264,3 +2264,31 @@ def suggest_quest_route(
         "poi_count": len(candidates),
         "gpx": gpx,
     }
+
+
+def route_between(
+    *,
+    start_lat: float,
+    start_lon: float,
+    dest_lat: float,
+    dest_lon: float,
+    brouter_url: str,
+    dest_name: str = "",
+) -> dict:
+    """Wege-folgende Route von Start zu Ziel (Navigation, §10.2).
+
+    Punkt-zu-Punkt kann BRouter direkt — kein Schleifen-Feinschliff nötig. Rückgabe
+    als Dict (Geometrie, Eckdaten, GPX). Wirft BrouterError, wenn keine Route
+    zustande kommt (z. B. Region nicht geladen)."""
+    track = fetch_route(
+        [(start_lat, start_lon), (dest_lat, dest_lon)], base_url=brouter_url
+    )
+    label = dest_name.strip() or "Ziel"
+    gpx = to_gpx(track.coords, f"Saddlequest → {label}")
+    return {
+        "coords": track.coords,
+        "length_km": round(track.length_m / 1000.0, 2),
+        "duration_min": round(track.duration_s / 60.0, 1),
+        "dest_name": dest_name.strip(),
+        "gpx": gpx,
+    }

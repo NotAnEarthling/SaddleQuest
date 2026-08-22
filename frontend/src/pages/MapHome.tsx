@@ -35,6 +35,18 @@ const EMPTY_LINE: GeoJSON.Feature<GeoJSON.LineString> = {
   geometry: { type: "LineString", coordinates: [] },
 };
 
+// Eine aktive Route auf der Karte — egal ob Tour-Vorschlag (§10.2) oder
+// Navigation zu einem Ziel. Vereinheitlicht, damit Zeichnen/GPX/Info-Band beides
+// tragen. `destName` gesetzt = Navigation, `poiCount` gesetzt = Tour-Vorschlag.
+interface ActiveRoute {
+  coords: [number, number][]; // [lat, lon]
+  lengthKm: number;
+  durationMin: number;
+  gpx: string;
+  poiCount?: number;
+  destName?: string;
+}
+
 // Fallback-Mitte (Potsdam), falls kein Standort verfügbar ist.
 const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591];
 
@@ -131,11 +143,17 @@ export default function MapHome() {
   const [selected, setSelected] = useState<Poi | null>(null);
   // Karten-Menü (das ☰ öffnet ein echtes Dropdown, kein Direktsprung mehr).
   const [menuOpen, setMenuOpen] = useState(false);
-  // Automatische Quest-Route (§10.2): Vorschlag, Ladezustand, Fehlertext, Picker.
-  const [route, setRoute] = useState<api.RouteSuggestion | null>(null);
+  // Routen (§10.2): aktive Route (Tour-Vorschlag ODER Navigation zum Ziel),
+  // Ladezustand, Fehlertext, Tour-Picker.
+  const [route, setRoute] = useState<ActiveRoute | null>(null);
   const [routeBusy, setRouteBusy] = useState(false);
   const [routeErr, setRouteErr] = useState<string | null>(null);
   const [routePickerOpen, setRoutePickerOpen] = useState(false);
+  // Zielsuche (Navigation): Panel offen, Eingabe, Treffer, Suchlauf.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<api.GeoResult[]>([]);
+  const [searching, setSearching] = useState(false);
 
   // Standort: iOS fragt NUR nach echter Nutzer-Geste (Button), nie beim Autoload.
   const [locating, setLocating] = useState(false);
@@ -492,38 +510,102 @@ export default function MapHome() {
     }
   }
 
-  // Automatische Quest-Route vorschlagen (§10.2): Start = Spieler-Standort (sonst
-  // Bildmitte), Ziel-Dauer aus dem Picker. Zeichnet die Route und zoomt darauf.
-  async function suggestTour(minutes: number) {
+  // Route (lat,lon-Punkte) auf der Karte zeichnen und den Ausschnitt darauf zoomen.
+  function drawRoute(coords: [number, number][]) {
     const map = mapRef.current;
     if (!map) return;
+    const line: GeoJSON.Feature<GeoJSON.LineString> = {
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: coords.map(([lat, lon]) => [lon, lat]) },
+    };
+    (map.getSource("route") as maplibregl.GeoJSONSource | undefined)?.setData(line);
+    if (coords.length) {
+      const lons = coords.map(([, lon]) => lon);
+      const lats = coords.map(([lat]) => lat);
+      map.fitBounds(
+        [
+          [Math.min(...lons), Math.min(...lats)],
+          [Math.max(...lons), Math.max(...lats)],
+        ],
+        { padding: 70, duration: 800, maxZoom: 15 },
+      );
+    }
+  }
+
+  // Startpunkt: Spieler-Standort, sonst Bildmitte.
+  function routeStart(): [number, number] {
     const cp = charPosRef.current;
-    const c = map.getCenter();
-    const start: [number, number] = cp ?? [c.lat, c.lng];
+    if (cp) return cp;
+    const c = mapRef.current!.getCenter();
+    return [c.lat, c.lng];
+  }
+
+  // Automatische Quest-Route vorschlagen (§10.2): Rundtour der Ziel-Dauer.
+  async function suggestTour(minutes: number) {
+    if (!mapRef.current) return;
+    const [lat, lon] = routeStart();
     setRoutePickerOpen(false);
     setRouteBusy(true);
     setRouteErr(null);
     try {
-      const r = await api.suggestRoute({ start_lat: start[0], start_lon: start[1], minutes });
-      setRoute(r);
-      const line: GeoJSON.Feature<GeoJSON.LineString> = {
-        type: "Feature",
-        properties: {},
-        geometry: { type: "LineString", coordinates: r.coords.map(([lat, lon]) => [lon, lat]) },
-      };
-      (map.getSource("route") as maplibregl.GeoJSONSource | undefined)?.setData(line);
-      // Auf die Route zoomen.
-      if (r.coords.length) {
-        const lons = r.coords.map(([, lon]) => lon);
-        const lats = r.coords.map(([lat]) => lat);
-        map.fitBounds(
-          [
-            [Math.min(...lons), Math.min(...lats)],
-            [Math.max(...lons), Math.max(...lats)],
-          ],
-          { padding: 70, duration: 800, maxZoom: 15 },
-        );
-      }
+      const r = await api.suggestRoute({ start_lat: lat, start_lon: lon, minutes });
+      setRoute({
+        coords: r.coords,
+        lengthKm: r.length_km,
+        durationMin: r.duration_min,
+        gpx: r.gpx,
+        poiCount: r.poi_count,
+      });
+      drawRoute(r.coords);
+    } catch (err) {
+      setRouteErr(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRouteBusy(false);
+    }
+  }
+
+  // Zielsuche (Navigation): Text → Kandidaten, in Standortnähe biasen.
+  async function runSearch() {
+    const q = searchQuery.trim();
+    if (!q) return;
+    setSearching(true);
+    setRouteErr(null);
+    try {
+      const [lat, lon] = routeStart();
+      setSearchResults(await api.geocode(q, { lat, lon }));
+    } catch (err) {
+      setRouteErr(err instanceof Error ? err.message : String(err));
+      setSearchResults([]);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  // Navigation zum gewählten Treffer: BRouter routet Start → Ziel.
+  async function navigateTo(dest: api.GeoResult) {
+    if (!mapRef.current) return;
+    const [lat, lon] = routeStart();
+    setSearchOpen(false);
+    setSearchResults([]);
+    setRouteBusy(true);
+    setRouteErr(null);
+    try {
+      const r = await api.routeTo({
+        start_lat: lat,
+        start_lon: lon,
+        dest_lat: dest.lat,
+        dest_lon: dest.lon,
+        dest_name: dest.name,
+      });
+      setRoute({
+        coords: r.coords,
+        lengthKm: r.length_km,
+        durationMin: r.duration_min,
+        gpx: r.gpx,
+        destName: r.dest_name || dest.name,
+      });
+      drawRoute(r.coords);
     } catch (err) {
       setRouteErr(err instanceof Error ? err.message : String(err));
     } finally {
@@ -544,7 +626,7 @@ export default function MapHome() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `saddlequest-route-${Math.round(route.length_km)}km.gpx`;
+    a.download = `saddlequest-route-${Math.round(route.lengthKm)}km.gpx`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -639,22 +721,78 @@ export default function MapHome() {
             {locating ? "…" : "📍"}
           </button>
           {onboardingDone && !recording && (
-            <button
-              type="button"
-              className="sq-map-chip"
-              onClick={() => {
-                setRouteErr(null);
-                setRoutePickerOpen((open) => !open);
-              }}
-              aria-label="Tour vorschlagen"
-              aria-expanded={routePickerOpen}
-            >
-              {routeBusy ? "…" : "🧭"}
-            </button>
+            <>
+              <button
+                type="button"
+                className="sq-map-chip"
+                onClick={() => {
+                  setRouteErr(null);
+                  setSearchOpen((open) => !open);
+                }}
+                aria-label="Ziel suchen"
+                aria-expanded={searchOpen}
+              >
+                🔎
+              </button>
+              <button
+                type="button"
+                className="sq-map-chip"
+                onClick={() => {
+                  setRouteErr(null);
+                  setRoutePickerOpen((open) => !open);
+                }}
+                aria-label="Tour vorschlagen"
+                aria-expanded={routePickerOpen}
+              >
+                {routeBusy ? "…" : "🧭"}
+              </button>
+            </>
           )}
           <div className="sq-map-chip sq-map-gold">🪙 {user.gold ?? 0}</div>
         </div>
       </div>
+
+      {/* Zielsuche (Navigation): Eingabe + Trefferliste → Route dorthin. */}
+      {searchOpen && (
+        <>
+          <div className="sq-map-menu-backdrop" onClick={() => setSearchOpen(false)} />
+          <div className="sq-map-search">
+            <form
+              className="sq-map-search-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runSearch();
+              }}
+            >
+              <input
+                type="text"
+                inputMode="search"
+                placeholder="Ziel, z. B. Hauptbahnhof"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                autoFocus
+              />
+              <button type="submit" disabled={searching || !searchQuery.trim()}>
+                {searching ? "…" : "Suchen"}
+              </button>
+            </form>
+            {searchResults.length > 0 && (
+              <ul className="sq-map-search-results">
+                {searchResults.map((r, i) => (
+                  <li key={`${r.lat},${r.lon},${i}`}>
+                    <button type="button" onClick={() => void navigateTo(r)}>
+                      <span className="sq-map-search-name">{r.name || r.label}</span>
+                      {r.label && r.label !== r.name && (
+                        <span className="sq-map-search-label">{r.label}</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
 
       {/* Tour-Picker: Ziel-Dauer wählen → Route vorschlagen (§10.2). */}
       {routePickerOpen && (
@@ -681,13 +819,14 @@ export default function MapHome() {
         </div>
       )}
 
-      {/* Info-Band der vorgeschlagenen Route + GPX-Download + Entfernen. */}
+      {/* Info-Band der aktiven Route (Tour ODER Navigation) + GPX + Entfernen. */}
       {route && (
         <div className="sq-map-routecard">
           <div className="sq-map-routecard-stats">
-            <span>🚴 {route.length_km.toFixed(1)} km</span>
-            <span>⏱ {Math.round(route.duration_min)} min</span>
-            {route.poi_count > 0 && <span>📍 {route.poi_count}</span>}
+            {route.destName && <span className="sq-map-routecard-dest">→ {route.destName}</span>}
+            <span>🚴 {route.lengthKm.toFixed(1)} km</span>
+            <span>⏱ {Math.round(route.durationMin)} min</span>
+            {route.poiCount ? <span>📍 {route.poiCount}</span> : null}
           </div>
           <div className="sq-map-routecard-actions">
             <button type="button" className="sq-map-routecard-gpx" onClick={downloadRouteGpx}>

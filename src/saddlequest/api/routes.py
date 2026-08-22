@@ -25,6 +25,7 @@ from .. import character, cosmetics
 from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
 from ..adapters.brouter import BrouterError
+from ..adapters.nominatim import NominatimError, geocode
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_covering_path, tiles_in_bbox
 from ..core.constants import AREA_TILE_ZOOM
@@ -57,6 +58,7 @@ from .schemas import (
     EmailChangeIn,
     FocusIn,
     ForecastDayOut,
+    GeoResultOut,
     GoldGrantIn,
     HistoryOut,
     LoginIn,
@@ -71,6 +73,8 @@ from .schemas import (
     RideOut,
     RouteSuggestIn,
     RouteSuggestOut,
+    RouteToIn,
+    RouteToOut,
     RpeIn,
     StatusOut,
     TempPasswordOut,
@@ -1030,6 +1034,61 @@ def suggest_route(
             502, "route_engine_error", f"Route konnte nicht berechnet werden: {err}"
         )
     return RouteSuggestOut(**result)
+
+
+@router.get("/me/geocode", response_model=list[GeoResultOut])
+def geocode_search(
+    request: Request,
+    q: str,
+    lat: float | None = None,
+    lon: float | None = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[GeoResultOut]:
+    """Ortssuche für die Navigation (§10.2): Text → Kandidaten mit Koordinaten.
+
+    ``lat``/``lon`` (grob) biasen die Treffer in die Nähe. Leerer Text → leere
+    Liste. Anmeldepflichtig, damit die Suche nicht offen als Geocoding-Proxy dient.
+    """
+    near = (lat, lon) if lat is not None and lon is not None else None
+    try:
+        results = geocode(q, request.app.state.osm_cache_dir, near=near)
+    except NominatimError as err:
+        raise _api_error(502, "geocode_error", f"Ortssuche fehlgeschlagen: {err}")
+    return [GeoResultOut(name=r.name, label=r.label, lat=r.lat, lon=r.lon) for r in results]
+
+
+@router.post("/me/routes/to", response_model=RouteToOut)
+def route_to(
+    payload: RouteToIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> RouteToOut:
+    """Navigations-Route von Start zum gewählten Ziel (§10.2). BRouter macht A→B.
+
+    Feature aus (leere SADDLEQUEST_BROUTER_URL) → 503.
+    """
+    brouter_url = os.environ.get("SADDLEQUEST_BROUTER_URL", "").strip()
+    if not brouter_url:
+        raise _api_error(
+            503,
+            "route_engine_off",
+            "Routen sind derzeit nicht verfügbar (Routing-Engine nicht konfiguriert).",
+        )
+    try:
+        result = services.route_between(
+            start_lat=payload.start_lat,
+            start_lon=payload.start_lon,
+            dest_lat=payload.dest_lat,
+            dest_lon=payload.dest_lon,
+            brouter_url=brouter_url,
+            dest_name=payload.dest_name,
+        )
+    except BrouterError as err:
+        raise _api_error(
+            502, "route_engine_error", f"Route konnte nicht berechnet werden: {err}"
+        )
+    return RouteToOut(**result)
 
 
 # Kein Live-„Feld aufdecken" (mehr): Felder verdient man ausschließlich durch
