@@ -141,7 +141,11 @@ export function useRideRecorder(): Recorder {
         const code = (err as GeolocationPositionError).code;
         setGpsError(code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable");
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 2000 },
+      // maximumAge: 0 — nie einen zwischengespeicherten (oft WLAN-basierten,
+      // ungenauen) Fix wiederverwenden, immer den frischesten GNSS-Fix nehmen.
+      // Das ist der ehrliche Browser-Hebel gegen „etwas daneben angezeigt"; echtes
+      // Dauer-GNSS + Hintergrund bringt erst die native App.
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   }, [persist]);
 
