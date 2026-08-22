@@ -44,8 +44,10 @@ def _geojson(coords_latlon, length_m, time_s) -> dict:
 
 def test_url_lon_vor_lat_und_profil():
     url = build_brouter_url([(52.40, 13.06), (52.41, 13.07)], base_url="http://b/brouter")
-    # lonlats: LÄNGE zuerst.
-    assert "lonlats=13.060000%2C52.400000%7C13.070000%2C52.410000" in url
+    # lonlats: LÄNGE zuerst, Trennzeichen ROH (nicht URL-kodiert — BRouter-Server
+    # dekodiert die Query nicht zuverlässig, %7C/%2C → HTTP 400).
+    assert "lonlats=13.060000,52.400000|13.070000,52.410000" in url
+    assert "%7C" not in url and "%2C" not in url
     assert "profile=trekking" in url
     assert "format=geojson" in url
 

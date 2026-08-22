@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
-import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -67,10 +66,15 @@ def build_brouter_url(
     if len(points) < 2:
         raise BrouterError("Mindestens zwei Punkte nötig (Start + Ziel).")
     lonlats = "|".join(f"{lon:.6f},{lat:.6f}" for lat, lon in points)
-    query = urllib.parse.urlencode(
-        {"lonlats": lonlats, "profile": profile, "alternativeidx": 0, "format": "geojson"}
+    # WICHTIG: die Trennzeichen | und , NICHT URL-kodieren. BRouters Minimal-
+    # Server dekodiert die Query nicht zuverlässig; %7C/%2C führen zu HTTP 400.
+    # Der funktionierende manuelle curl nutzt ebenfalls rohe Zeichen. lon/lat sind
+    # reine Zahlen, `profile` ein schlichter Bezeichner — nichts davon braucht
+    # Kodierung.
+    return (
+        f"{base_url}?lonlats={lonlats}"
+        f"&profile={profile}&alternativeidx=0&format=geojson"
     )
-    return f"{base_url}?{query}"
 
 
 def parse_brouter_geojson(data: dict) -> RoutedTrack:
@@ -105,6 +109,16 @@ def _http_get(url: str, timeout_s: float) -> bytes:
     try:
         with urllib.request.urlopen(request, timeout=timeout_s) as response:
             return response.read()
+    except urllib.error.HTTPError as err:
+        # BRouter legt den EIGENTLICHEN Grund (z. B. „position not mapped",
+        # „lookup version mismatch") in den Antwortkörper des Fehlers — den
+        # durchreichen, statt nur „HTTP Error 400".
+        body = ""
+        try:
+            body = err.read().decode("utf-8", "replace").strip()[:200]
+        except Exception:  # noqa: BLE001
+            pass
+        raise BrouterError(f"BRouter {err.code}: {body or err.reason}") from err
     except urllib.error.URLError as err:
         raise BrouterError(str(err)) from err
 
