@@ -145,3 +145,61 @@ def test_route_to_liefert_route_und_gpx(client, monkeypatch):
     assert body["dest_name"] == "Hauptbahnhof"
     assert body["gpx"].startswith("<?xml")
     assert len(body["coords"]) == 2  # Start + Ziel (der Fake gibt die Punkte zurück)
+
+
+# --- In-App-Updater (Android-Stufe 3) ----------------------------------------
+
+
+from saddlequest.adapters.github_releases import LatestRelease, ReleaseAsset
+
+
+def _release(version, *, with_apk=True):
+    apk = ReleaseAsset("saddlequest.apk", "https://api/assets/1", 6_000_000) if with_apk else None
+    return LatestRelease(tag=f"v{version}", version=version, name=f"Release {version}",
+                         notes="Neu: dies und das.", apk=apk)
+
+
+def test_app_update_feature_aus_ohne_token(client, monkeypatch):
+    monkeypatch.delenv("SADDLEQUEST_GITHUB_TOKEN", raising=False)
+    _register(client)
+    r = client.get("/me/app/update", params={"current": "1.0.0"})
+    assert r.status_code == 200, r.text
+    assert r.json()["available"] is False
+
+
+def test_app_update_kein_update_wenn_aktuell(client, monkeypatch):
+    monkeypatch.setenv("SADDLEQUEST_GITHUB_TOKEN", "tok")
+    monkeypatch.setattr(api_routes, "fetch_latest_release", lambda *a, **k: _release("1.2.0"))
+    _register(client)
+    r = client.get("/me/app/update", params={"current": "1.2.0"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["available"] is False
+    assert body["latest"] == "1.2.0"
+
+
+def test_app_update_bietet_neueres_release_mit_token(client, monkeypatch):
+    monkeypatch.setenv("SADDLEQUEST_GITHUB_TOKEN", "tok")
+    monkeypatch.setattr(api_routes, "fetch_latest_release", lambda *a, **k: _release("1.3.0"))
+    _register(client)
+    r = client.get("/me/app/update", params={"current": "1.2.0"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["available"] is True
+    assert body["latest"] == "1.3.0"
+    assert body["apk_name"] == "saddlequest.apk"
+    assert body["token"]
+
+    # Der frische Token lädt die APK über den Pi (Asset-Bytes gemockt).
+    monkeypatch.setattr(api_routes, "fetch_asset_bytes", lambda url, token, **k: b"APKDATA")
+    d = client.get("/app/download", params={"t": body["token"]})
+    assert d.status_code == 200, d.text
+    assert d.content == b"APKDATA"
+    assert d.headers["content-type"] == "application/vnd.android.package-archive"
+
+
+def test_app_download_ungueltiger_token_ist_404(client, monkeypatch):
+    monkeypatch.setenv("SADDLEQUEST_GITHUB_TOKEN", "tok")
+    r = client.get("/app/download", params={"t": "gibtsnicht"})
+    assert r.status_code == 404
+    assert r.json()["detail"]["code"] == "download_expired"

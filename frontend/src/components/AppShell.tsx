@@ -16,6 +16,7 @@ import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useT } from "../i18n";
 import ThemeToggle from "./ThemeToggle";
+import UpdateBanner from "./UpdateBanner";
 
 export interface NavItem {
   to: string;
@@ -165,6 +166,9 @@ export default function AppShell() {
               {user.name.slice(0, 1).toUpperCase()}
             </span>
           </div>
+
+          {/* Nur in der nativen App sichtbar: Hinweis auf eine neuere Version. */}
+          <UpdateBanner />
 
           <main className="sq-main">
             <Outlet />

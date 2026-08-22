@@ -64,6 +64,10 @@ services:
       # BRouter-Service starten (deploy/brouter/). Kein Build-Schritt → Auto-Deploy
       # bleibt unberührt, solange die Variable leer ist.
       SADDLEQUEST_BROUTER_URL: ${SADDLEQUEST_BROUTER_URL:-}
+      # In-App-Updater (Android-Stufe 3): read-only GitHub-Token für Release+APK des
+      # privaten Repos, server-seitig. LEER = Updater aus. In der .env setzen.
+      SADDLEQUEST_GITHUB_TOKEN: ${SADDLEQUEST_GITHUB_TOKEN:-}
+      SADDLEQUEST_GITHUB_REPO: ${SADDLEQUEST_GITHUB_REPO:-NotAnEarthling/SaddleQuest}
     volumes:
       # OSM-/Overpass-Cache überlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache

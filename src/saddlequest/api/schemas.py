@@ -770,6 +770,22 @@ class RouteToOut(BaseModel):
     gpx: str
 
 
+class AppUpdateOut(BaseModel):
+    """Antwort des In-App-Updaters (Android-Stufe 3).
+
+    ``available`` = es gibt eine neuere, installierbare APK. Nur dann tragen
+    ``token`` (kurzlebig, für den Download über den Pi) und ``apk_name`` einen Wert.
+    ``latest`` steht auch mit, wenn kein Update nötig ist (zur Anzeige „aktuell").
+    Ist das Feature aus (kein Token auf dem Server) oder gibt es kein Release,
+    kommt schlicht ``available=false`` — die App bietet dann nichts an."""
+
+    available: bool
+    latest: str | None = None
+    notes: str | None = None
+    token: str | None = None
+    apk_name: str | None = None
+
+
 class AchievementOut(BaseModel):
     """Ein Abzeichen aus Sicht des Nutzers (§11): Wert, erreichte Stufe, Fortschritt.
 

@@ -69,9 +69,20 @@ bereits installierte App gespielt werden.
   `frontend/src/lib/geo.ts` gekapselt: nativ das Plugin (ortet auch bei gesperrtem
   Schirm weiter), im Web unverändert `navigator.geolocation`. Der Recorder-Hook
   kennt nur diese Schnittstelle.
-- **Stufe 3:** In-App-Updater — beim Start GitHub-Releases-API prüfen, neuere
-  Version → APK laden und Installations-Intent auslösen (Berechtigung
-  „Unbekannte Apps installieren").
+- **Stufe 3 (umgesetzt):** In-App-Updater — beim Start fragt die App den **Pi**
+  (`GET /api/me/app/update?current=<Version>`), nicht direkt GitHub. Das Repo ist
+  privat, ein Token gehört nie in die APK; darum holt der Pi Release-Info + APK
+  server-seitig mit `SADDLEQUEST_GITHUB_TOKEN` (read-only, Contents:Read auf dieses
+  Repo). Gibt es eine höhere `v*`-Release-Version mit APK, zeigt die App ein Band
+  „Neue Version … · Installieren". Der Download läuft über den Pi
+  (`/api/app/download?t=<kurzlebiger Token>`) und wird im System-Browser geöffnet,
+  der die APK lädt und installiert (einmalig „Unbekannte Apps installieren"
+  erlauben). Ist der Token leer, ist der Updater aus.
+  - **Release ausrollen:** einen Tag `vX.Y.Z` pushen → der Workflow baut die
+    signierte APK und hängt sie ans GitHub-Release. Die im APK gebündelte Version
+    kommt aus dem Tag (`VITE_APP_VERSION`); der Pi vergleicht numerisch.
+  - **Pi einrichten:** in der `.env` `SADDLEQUEST_GITHUB_TOKEN=<PAT>` setzen
+    (siehe `docker-compose.yml`), Stack neu hochziehen.
 - **Signierung:** vorerst Debug (installierbar zum Testen). Für stabile Updates
   ein Release-Keystore als Actions-Secret (sonst gilt jede neu signierte APK als
   „andere App" und lässt sich nicht drüber-installieren).
