@@ -150,6 +150,14 @@ export default function MapHome() {
   const charMarkerRef = useRef<maplibregl.Marker | null>(null);
   const charPosRef = useRef<[number, number] | null>(null); // [lat, lon]
   const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
+  // Echter Gerätekompass beim Aufzeichnen: aktuelle Blickrichtung, Pause-Flag
+  // (an, sobald man die Karte selbst bewegt), ob der Sensor läuft, Drossel-Zeit
+  // und der gebundene Handler (zum Abmelden).
+  const compassHeadingRef = useRef<number | null>(null);
+  const compassPausedRef = useRef(false);
+  const compassOnRef = useRef(false);
+  const compassApplyRef = useRef(0);
+  const onOrientRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
   const loadPoisRef = useRef<(() => void) | null>(null);
   const locateRef = useRef<(() => void) | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -426,10 +434,25 @@ export default function MapHome() {
       // die Fallback-Sicht laden.
       void loadPois();
       map.on("moveend", onMove);
+      // Fasst man die Karte SELBST an (Ziehen/Drehen/Pinch), den Kompass-Follow
+      // pausieren — nur bei nutzer-ausgelösten Bewegungen (originalEvent gesetzt),
+      // nicht bei unseren eigenen easeTo/setBearing. Reaktiviert wird er beim
+      // nächsten Eigen-Vorankommen (≥ 8 m, im Aufnahme-Effekt).
+      map.on("movestart", (e) => {
+        if ((e as unknown as { originalEvent?: unknown }).originalEvent) {
+          compassPausedRef.current = true;
+        }
+      });
     });
 
     return () => {
       readyRef.current = false;
+      if (onOrientRef.current) {
+        window.removeEventListener("deviceorientationabsolute", onOrientRef.current as EventListener);
+        window.removeEventListener("deviceorientation", onOrientRef.current as EventListener);
+        onOrientRef.current = null;
+        compassOnRef.current = false;
+      }
       poiMarkersRef.current.forEach((mk) => mk.remove());
       poiMarkersRef.current = [];
       charMarkerRef.current = null;
@@ -477,18 +500,26 @@ export default function MapHome() {
       charMarkerRef.current.setLngLat([last.lon, last.lat]);
     }
     if (rec.state === "recording") {
-      // „Blickrichtung oben": Karte zur Fahrtrichtung drehen. Kurs aus den letzten
-      // zwei Fixes, aber nur bei echter Bewegung (≥ 4 m) neu bestimmen — sonst
-      // zappelt die Karte im Stand; dazwischen den zuletzt bekannten Kurs halten.
       if (rec.points.length >= 2) {
         const prev = rec.points[rec.points.length - 2];
-        if (haversineM(prev, last) >= 4) headingRef.current = bearingDeg(prev, last);
+        const movedM = haversineM(prev, last);
+        // Wieder ≥ 8 m vorangekommen → eine etwaige Kompass-Pause (vom manuellen
+        // Karten-Bewegen) aufheben; der Kompass folgt dann erneut.
+        if (movedM >= 8) compassPausedRef.current = false;
+        // Fallback-Kurs aus der Fahrtrichtung (falls kein Kompass läuft).
+        if (movedM >= 4) headingRef.current = bearingDeg(prev, last);
       }
-      map.easeTo({
-        center: [last.lon, last.lat],
-        bearing: headingRef.current ?? map.getBearing(),
-        duration: 800,
-      });
+      if (compassOnRef.current) {
+        // Kamera steuert der Kompass-Handler (Blickrichtung oben). Ist er pausiert
+        // (man schaut sich um), die Karte bewusst in Ruhe lassen.
+      } else {
+        // Ohne Kompass: „Fahrtrichtung oben" aus GPS.
+        map.easeTo({
+          center: [last.lon, last.lat],
+          bearing: headingRef.current ?? map.getBearing(),
+          duration: 800,
+        });
+      }
     }
   }, [rec.points, rec.state]);
 
@@ -540,6 +571,54 @@ export default function MapHome() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // Echter Gerätekompass für „Blickrichtung oben" beim Aufzeichnen. iOS 13+
+  // verlangt die Sensor-Freigabe in einer Nutzer-Geste (Aufnahme-Start-Button).
+  // Fällt der Sensor aus/abgelehnt, bleibt die GPS-Fahrtrichtung als Fallback.
+  async function enableCompass() {
+    try {
+      const DOE = window.DeviceOrientationEvent as unknown as {
+        requestPermission?: () => Promise<string>;
+      };
+      if (DOE && typeof DOE.requestPermission === "function") {
+        const res = await DOE.requestPermission();
+        if (res !== "granted") return;
+      }
+    } catch {
+      return;
+    }
+    if (compassOnRef.current) return;
+    const handler = (e: DeviceOrientationEvent) => {
+      const ev = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
+      let heading: number | null = null;
+      if (typeof ev.webkitCompassHeading === "number") heading = ev.webkitCompassHeading; // iOS: echt Nord
+      else if (ev.absolute && typeof ev.alpha === "number") heading = (360 - ev.alpha) % 360; // Android absolut
+      if (heading == null || Number.isNaN(heading)) return;
+      compassHeadingRef.current = heading;
+      const map = mapRef.current;
+      if (!map || recStateRef.current !== "recording" || compassPausedRef.current) return;
+      const now = Date.now();
+      if (now - compassApplyRef.current < 120) return; // ~8×/s genügt, ruhig
+      compassApplyRef.current = now;
+      const cp = charPosRef.current;
+      map.easeTo({
+        center: cp ? [cp[1], cp[0]] : map.getCenter(),
+        bearing: heading,
+        duration: 200,
+      });
+    };
+    onOrientRef.current = handler;
+    compassOnRef.current = true;
+    window.addEventListener("deviceorientationabsolute", handler as EventListener);
+    window.addEventListener("deviceorientation", handler as EventListener);
+  }
+
+  // Aufnahme starten: in DERSELBEN Geste die Kompass-Freigabe anfordern.
+  function startRecording() {
+    compassPausedRef.current = false;
+    void enableCompass();
+    rec.start();
   }
 
   // Route (lat,lon-Punkte) auf der Karte zeichnen und den Ausschnitt darauf zoomen.
@@ -1044,7 +1123,7 @@ export default function MapHome() {
           <button
             type="button"
             className={`sq-map-recbtn${rec.state === "recording" ? " live" : ""}${rec.state === "paused" ? " paused" : ""}`}
-            onClick={recording ? rec.stop : rec.start}
+            onClick={recording ? rec.stop : startRecording}
             aria-label={recording ? "Aufnahme beenden" : "Aufnahme starten"}
           >
             <span className="sq-map-recbtn-glyph">{recording ? "■" : "●"}</span>
