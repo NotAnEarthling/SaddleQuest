@@ -12,6 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MANIFEST="$SCRIPT_DIR/../android/app/src/main/AndroidManifest.xml"
+GRADLE="$SCRIPT_DIR/../android/app/build.gradle"
 
 if [ ! -f "$MANIFEST" ]; then
   echo "AndroidManifest.xml nicht gefunden ($MANIFEST) — lief 'cap add android'?" >&2
@@ -58,5 +59,37 @@ with open(manifest_path, "w", encoding="utf-8") as fh:
 
 print("Eingesetzt:", ", ".join(missing))
 PY
+
+# versionCode / versionName setzen (§ Stufe 3, In-App-Updater).
+# `cap add` erzeugt immer versionCode 1 / versionName "1.0" — damit ließe sich
+# keine neue Version drüber-installieren (Android verlangt einen HÖHEREN
+# versionCode). Wir setzen darum bei jedem CI-Build:
+#   versionCode = SQ_VERSION_CODE  (monoton, z. B. github.run_number)
+#   versionName = SQ_VERSION_NAME  (Anzeige + Vergleich im Updater, aus dem Tag)
+# Ohne die Env (lokaler Bau ohne Werte) bleibt build.gradle unverändert.
+if [ -f "$GRADLE" ] && [ -n "${SQ_VERSION_CODE:-}" ]; then
+  NAME="${SQ_VERSION_NAME:-0.0.0}"
+  NAME="${NAME#v}"; NAME="${NAME#V}"   # führendes v/V vom Tag strippen
+  SQ_VERSION_CODE="$SQ_VERSION_CODE" SQ_VERSION_NAME="$NAME" python3 - "$GRADLE" <<'PY'
+import os, re, sys
+
+path = sys.argv[1]
+code = os.environ["SQ_VERSION_CODE"]
+name = os.environ["SQ_VERSION_NAME"]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+
+text, n_code = re.subn(r"versionCode\s+\d+", f"versionCode {code}", text, count=1)
+text, n_name = re.subn(r'versionName\s+"[^"]*"', f'versionName "{name}"', text, count=1)
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(text)
+
+if not (n_code and n_name):
+    print(f"WARN: versionCode/-Name nicht gefunden (code={n_code}, name={n_name}) — build.gradle unerwartet.", file=sys.stderr)
+print(f"versionCode={code}, versionName={name}")
+PY
+else
+  echo "versionCode/-Name: keine SQ_VERSION_CODE-Env → build.gradle unverändert."
+fi
 
 echo "patch-android.sh: fertig."

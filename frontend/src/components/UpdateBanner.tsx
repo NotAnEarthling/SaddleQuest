@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { getAppUpdate, appDownloadUrl } from "../api";
 import type { AppUpdate } from "../api";
 import { isNative } from "../lib/geo";
-import { APP_VERSION } from "../version";
+import { currentAppVersion } from "../version";
 
 // Merkt sich für die laufende Sitzung, dass der Nutzer das Band weggeklickt hat —
 // sonst käme es bei jedem Seitenwechsel zurück.
@@ -26,7 +26,10 @@ export default function UpdateBanner() {
   useEffect(() => {
     if (!isNative()) return; // nur native App
     let cancelled = false;
-    getAppUpdate(APP_VERSION)
+    // Die tatsächlich installierte APK-Version fragen (nicht die gebündelte
+    // Build-Konstante — die App lädt das Frontend same-origin vom Pi).
+    currentAppVersion()
+      .then((version) => getAppUpdate(version))
       .then((u) => {
         if (cancelled) return;
         // Nicht erneut zeigen, wenn genau diese Version schon weggeklickt wurde.
