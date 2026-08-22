@@ -59,6 +59,33 @@ jobs:
           rm -rf mobile/www
           cp -r frontend/dist mobile/www
 
+      - name: Capacitor server.url = Pi (same-origin, aus VITE_API_BASE)
+        working-directory: mobile
+        env:
+          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
+        run: |
+          # Die App lädt ihr Frontend vom Pi (server.url) statt aus lokalen Assets.
+          # Damit ist der WebView-Origin = die Pi-URL = der API-Origin → same-origin:
+          # kein CORS nötig, und das httponly-Session-Cookie kommt an. server.url ist
+          # der API-Origin OHNE das /api-Suffix, abgeleitet aus VITE_API_BASE (eine
+          # Quelle der Wahrheit, keine Doppelpflege).
+          python3 - <<'PY'
+          import json, os, re, sys
+          base = os.environ.get("VITE_API_BASE", "").strip()
+          if not base:
+              print("::warning::VITE_API_BASE leer → server.url NICHT gesetzt. Die App "
+                    "bliebe unter https://localhost und der Login schlüge cross-origin fehl.")
+              sys.exit(0)
+          origin = re.sub(r"/api/?$", "", base)
+          path = "capacitor.config.json"
+          cfg = json.load(open(path))
+          server = cfg.setdefault("server", {})
+          server["url"] = origin
+          server["androidScheme"] = "https"
+          json.dump(cfg, open(path, "w"), indent=2)
+          print("server.url =", origin)
+          PY
+
       - name: Capacitor + Android-Plattform
         working-directory: mobile
         run: |
@@ -66,7 +93,13 @@ jobs:
           npx cap add android || true   # idempotent: schon vorhanden → weiter
           npx cap sync android
 
-      - name: Android-Berechtigungen (Hintergrund-Ortung) einsetzen
+      - name: Manifest + Version patchen (Berechtigungen, versionCode/-Name)
+        env:
+          # versionCode MUSS bei jeder neuen Version steigen, sonst lässt sich das
+          # Update nicht drüber-installieren. run_number ist monoton über alle Läufe.
+          SQ_VERSION_CODE: ${{ github.run_number }}
+          # versionName = Anzeige + Vergleich im Updater (aus dem Tag, sonst 0.0.0).
+          SQ_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0' }}
         run: ./mobile/scripts/patch-android.sh
 
       - uses: actions/setup-java@v4

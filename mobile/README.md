@@ -19,6 +19,26 @@ Bewusst **getrennt** von `frontend/` (eigene `package.json`), damit der Pi-Build
 - Die APK entsteht in **GitHub Actions** (`.github/workflows/android-apk.yml`) —
   dort ist das Android-SDK vorhanden (lokal/auf dem Pi nicht).
 
+### Same-origin: die App lädt vom Pi (`server.url`)
+
+Wichtig fürs Login: Die App lädt ihr Frontend **live vom Pi** — nicht aus den
+gebündelten Assets. Der CI setzt dazu `server.url` in `capacitor.config.json` auf
+den **API-Origin ohne `/api`** (abgeleitet aus `VITE_API_BASE`).
+
+Warum: Ohne das läuft der WebView unter `https://localhost`, die API aber unter der
+Pi-URL → **cross-origin**. Das Backend schickt bewusst keine CORS-Header, und das
+`httponly`-Session-Cookie ist same-origin — der Login-`fetch` scheiterte („Failed to
+fetch"). Mit `server.url` ist der WebView-Origin = Pi-Origin = API-Origin →
+**same-origin**: kein CORS, das Cookie kommt an, das Sicherheitsmodell (§ single-origin)
+bleibt unangetastet. Nebeneffekt: Frontend-Änderungen erreichen die App sofort über
+den Pi-Deploy; eine **neue APK** braucht es nur für **native** Änderungen (Plugins,
+Berechtigungen, Version) — genau die trägt der In-App-Updater.
+
+Die gebündelten `www`-Assets sind dadurch nur noch Beiwerk (Capacitor braucht ein
+`webDir`), im Betrieb wird das Pi-Frontend geladen. Der Updater vergleicht deshalb
+nicht die gebündelte `VITE_APP_VERSION`, sondern die **native** APK-Version
+(`@capacitor/app`, `versionName`).
+
 ## Einmalig einrichten
 
 Repo → **Settings → Secrets and variables → Actions**.
@@ -79,10 +99,15 @@ bereits installierte App gespielt werden.
   der die APK lädt und installiert (einmalig „Unbekannte Apps installieren"
   erlauben). Ist der Token leer, ist der Updater aus.
   - **Release ausrollen:** einen Tag `vX.Y.Z` pushen → der Workflow baut die
-    signierte APK und hängt sie ans GitHub-Release. Die im APK gebündelte Version
-    kommt aus dem Tag (`VITE_APP_VERSION`); der Pi vergleicht numerisch.
+    signierte APK und hängt sie ans GitHub-Release. Der `versionName` (= Vergleich
+    im Updater) kommt aus dem Tag, der **`versionCode` aus `github.run_number`**
+    (monoton — sonst ließe sich das Update nicht drüber-installieren). Der Updater
+    liest die installierte Version via `@capacitor/app` und vergleicht sie mit dem
+    Release.
   - **Pi einrichten:** in der `.env` `SADDLEQUEST_GITHUB_TOKEN=<PAT>` setzen
     (siehe `docker-compose.yml`), Stack neu hochziehen.
+  - **Release-Upload-Recht:** der Workflow trägt `permissions: contents: write`,
+    damit der `GITHUB_TOKEN` die APK ans Release hängen darf.
 - **Signierung:** vorerst Debug (installierbar zum Testen). Für stabile Updates
   ein Release-Keystore als Actions-Secret (sonst gilt jede neu signierte APK als
   „andere App" und lässt sich nicht drüber-installieren).
@@ -95,3 +120,8 @@ cd ../mobile && rm -rf www && cp -r ../frontend/dist www
 npm install && npx cap add android && npx cap sync android
 npx cap open android      # Android Studio
 ```
+
+Für ein **lauffähiges natives Login** muss lokal auch `server.url` gesetzt sein
+(sonst localhost → cross-origin, „Failed to fetch"). Der CI macht das automatisch;
+lokal von Hand in `mobile/capacitor.config.json` unter `server` ergänzen:
+`"url": "https://…ts.net"` (die Pi-URL **ohne** `/api`).
