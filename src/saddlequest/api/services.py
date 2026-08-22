@@ -71,6 +71,7 @@ from ..core.physics import PhysicsParams, estimate_ride_power, haversine_m, trac
 from ..core.pois import check_presence
 from ..core.routes import (
     Candidate,
+    densify_path,
     loop_radius_m,
     speed_for_intensity,
     target_distance_km,
@@ -2280,9 +2281,10 @@ def route_between(
     Punkt-zu-Punkt kann BRouter direkt — kein Schleifen-Feinschliff nötig. Rückgabe
     als Dict (Geometrie, Eckdaten, GPX). Wirft BrouterError, wenn keine Route
     zustande kommt (z. B. Region nicht geladen)."""
-    track = fetch_route(
-        [(start_lat, start_lon), (dest_lat, dest_lon)], base_url=brouter_url
-    )
+    # Lange Fernziele in kurze Abschnitte teilen (§10.2) — sonst läuft BRouters
+    # Suche auf dem Pi ins 60-s-Limit („pass1 timeout") oder meldet „target island".
+    waypoints = densify_path([(start_lat, start_lon), (dest_lat, dest_lon)])
+    track = fetch_route(waypoints, base_url=brouter_url)
     label = dest_name.strip() or "Ziel"
     gpx = to_gpx(track.coords, f"Saddlequest → {label}")
     return {

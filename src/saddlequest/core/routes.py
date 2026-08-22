@@ -152,6 +152,35 @@ def select_loop_waypoints(
     return waypoints
 
 
+def densify_path(
+    coords: Sequence[tuple[float, float]], max_segment_km: float = 35.0
+) -> list[tuple[float, float]]:
+    """Lange Segmente mit Zwischenpunkten auffüllen (für langes Routing, §10.2).
+
+    BRouters bidirektionale Suche findet sich über sehr weite Strecken (weit über
+    100 km) am Stück nicht zusammen — auf dem Pi läuft sie in ein Zeitlimit oder
+    meldet „target island". Gegenmittel (BRouters eigene Empfehlung): den Weg in
+    kürzere Abschnitte teilen. Jedes Segment > ``max_segment_km`` wird linear mit
+    so vielen Zwischenpunkten unterteilt, dass kein Teilstück länger bleibt —
+    BRouter routet dann viele schnelle Kurzstrecken statt einer riesigen Suche.
+    Bei diesen Distanzen genügt lineare (lat, lon)-Interpolation; BRouter fängt
+    jeden Zwischenpunkt ohnehin auf die nächste Straße.
+    """
+    pts = list(coords)
+    if len(pts) < 2:
+        return pts
+    out: list[tuple[float, float]] = [pts[0]]
+    for (la1, lo1), (la2, lo2) in zip(pts, pts[1:]):
+        d_km = haversine_m(la1, lo1, la2, lo2) / 1000.0
+        if d_km > max_segment_km:
+            n = int(math.ceil(d_km / max_segment_km))
+            for i in range(1, n):
+                t = i / n
+                out.append((la1 + (la2 - la1) * t, lo1 + (lo2 - lo1) * t))
+        out.append((la2, lo2))
+    return out
+
+
 def to_gpx(coords: Sequence[tuple[float, float]], name: str = "Saddlequest-Route") -> str:
     """(lat, lon)-Punkte → GPX-1.1-Track (String) für den Radcomputer.
 
