@@ -158,6 +158,7 @@ export default function MapHome() {
   const compassOnRef = useRef(false);
   const compassApplyRef = useRef(0);
   const onOrientRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
+  const compassResumeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadPoisRef = useRef<(() => void) | null>(null);
   const locateRef = useRef<(() => void) | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -332,6 +333,9 @@ export default function MapHome() {
     // Ortung — NUR per Button (iOS zeigt den Dialog sonst nicht). Zentriert die
     // Karte, setzt den Charakter-Punkt und lädt POIs/Nebel um dich herum.
     function locate() {
+      // Der 📍-Tap ist eine Nutzer-Geste — die Gelegenheit, in DERSELBEN Geste die
+      // Kompass-Freigabe anzufragen, damit er auch außerhalb der Aufnahme greift.
+      void enableCompass();
       if (!("geolocation" in navigator)) {
         setGeoHint("Dieses Gerät unterstützt keine Standortbestimmung.");
         return;
@@ -441,7 +445,19 @@ export default function MapHome() {
       map.on("movestart", (e) => {
         if ((e as unknown as { originalEvent?: unknown }).originalEvent) {
           compassPausedRef.current = true;
+          if (compassResumeRef.current) clearTimeout(compassResumeRef.current);
         }
+      });
+      map.on("moveend", (e) => {
+        // Nur bei NUTZER-Bewegungen (originalEvent) und NUR außerhalb der Aufnahme
+        // den Kompass nach kurzer Ruhe wieder aufnehmen. Beim Aufzeichnen erwacht
+        // er stattdessen durch Eigen-Vorankommen (≥ 8 m, im Aufnahme-Effekt).
+        if (!(e as unknown as { originalEvent?: unknown }).originalEvent) return;
+        if (recStateRef.current === "recording") return;
+        if (compassResumeRef.current) clearTimeout(compassResumeRef.current);
+        compassResumeRef.current = setTimeout(() => {
+          compassPausedRef.current = false;
+        }, 4000);
       });
     });
 
@@ -453,6 +469,7 @@ export default function MapHome() {
         onOrientRef.current = null;
         compassOnRef.current = false;
       }
+      if (compassResumeRef.current) clearTimeout(compassResumeRef.current);
       poiMarkersRef.current.forEach((mk) => mk.remove());
       poiMarkersRef.current = [];
       charMarkerRef.current = null;
@@ -533,7 +550,11 @@ export default function MapHome() {
       map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 16) });
     } else if (rec.state === "idle") {
       headingRef.current = null;
-      if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 500 });
+      // Läuft der Kompass, dreht er außerhalb der Aufnahme weiter — nur ohne
+      // Kompass wieder Nord oben.
+      if (!compassOnRef.current && map.getBearing() !== 0) {
+        map.easeTo({ bearing: 0, duration: 500 });
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec.state]);
@@ -597,16 +618,21 @@ export default function MapHome() {
       if (heading == null || Number.isNaN(heading)) return;
       compassHeadingRef.current = heading;
       const map = mapRef.current;
-      if (!map || recStateRef.current !== "recording" || compassPausedRef.current) return;
+      // Kompass greift IMMER (auch außerhalb der Aufnahme) — außer der Spieler
+      // hat die Karte gerade selbst bewegt (Pause).
+      if (!map || compassPausedRef.current) return;
       const now = Date.now();
       if (now - compassApplyRef.current < 120) return; // ~8×/s genügt, ruhig
       compassApplyRef.current = now;
+      const recording = recStateRef.current === "recording";
       const cp = charPosRef.current;
-      map.easeTo({
-        center: cp ? [cp[1], cp[0]] : map.getCenter(),
-        bearing: heading,
-        duration: 200,
-      });
+      // Beim Aufzeichnen der Karte folgen (zentrieren + drehen); sonst nur drehen,
+      // damit man frei umherschauen kann, ohne an den Standort geheftet zu sein.
+      if (recording && cp) {
+        map.easeTo({ center: [cp[1], cp[0]], bearing: heading, duration: 200 });
+      } else {
+        map.easeTo({ bearing: heading, duration: 200 });
+      }
     };
     onOrientRef.current = handler;
     compassOnRef.current = true;
