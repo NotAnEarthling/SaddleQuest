@@ -4,10 +4,15 @@
 # Auslöser: manuell (workflow_dispatch) und bei einem Tag v* (dann wird die APK
 # an ein GitHub-Release gehängt — genau das, was der spätere In-App-Updater prüft).
 #
-# Voraussetzung: Repo-Variable VITE_API_BASE auf die absolute Pi-URL setzen
-# (Settings → Secrets and variables → Actions → Variables), z. B.
-#   https://saddlequest-pi.tailXXXX.ts.net/api
-# Ohne sie baut die App gegen "/api" (lädt, aber ohne Backend).
+# Voraussetzungen (Settings → Secrets and variables → Actions):
+#   Variable  VITE_API_BASE      absolute Pi-URL, z. B. https://…​.ts.net/api
+#   Secret    ANDROID_KEYSTORE_BASE64     Release-Keystore (base64, eine Zeile)
+#   Secret    ANDROID_KEYSTORE_PASSWORD   Store-/Key-Passwort (PKCS12: identisch)
+#   Secret    ANDROID_KEY_ALIAS           Alias im Keystore (hier: saddlequest)
+# Sind die drei Keystore-Secrets gesetzt, entsteht eine SIGNIERTE Release-APK
+# (nur die lässt sich per Selbst-Update drüber-installieren). Fehlen sie, fällt
+# der Build auf eine Debug-APK zurück (installierbar zum Testen, aber ohne
+# stabilen Schlüssel — kein Auto-Update).
 name: Android APK
 
 on:
@@ -19,6 +24,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # "true", sobald der Keystore als Secret hinterlegt ist → signierter Release.
+      SIGN_APK: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +54,9 @@ jobs:
           npx cap add android || true   # idempotent: schon vorhanden → weiter
           npx cap sync android
 
+      - name: Android-Berechtigungen (Hintergrund-Ortung) einsetzen
+        run: ./mobile/scripts/patch-android.sh
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -53,18 +64,54 @@ jobs:
 
       - uses: android-actions/setup-android@v3
 
-      - name: APK bauen (Debug)
+      - name: APK bauen
         working-directory: mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          if [ "$SIGN_APK" = "true" ]; then
+            echo "Keystore vorhanden → signierter Release-Build."
+            ./gradlew assembleRelease --no-daemon
+          else
+            echo "::warning::Keine Keystore-Secrets → Debug-APK (kein Auto-Update)."
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: Release-APK signieren
+        if: ${{ env.SIGN_APK == 'true' }}
+        working-directory: mobile/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          UNSIGNED=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BT/apksigner" sign \
+            --ks release.jks \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" \
+            --out app-release-signed.apk \
+            "$UNSIGNED"
+          "$BT/apksigner" verify --verbose app-release-signed.apk
+          rm -f release.jks
+
+      - name: APK einsammeln (einheitlicher Name)
+        run: |
+          if [ "$SIGN_APK" = "true" ]; then
+            cp mobile/android/app-release-signed.apk saddlequest.apk
+          else
+            cp mobile/android/app/build/outputs/apk/debug/app-debug.apk saddlequest.apk
+          fi
+          ls -l saddlequest.apk
 
       - name: APK als Artefakt hochladen
         uses: actions/upload-artifact@v4
         with:
-          name: saddlequest-debug-apk
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: saddlequest-apk
+          path: saddlequest.apk
 
       - name: APK ans Release hängen (nur bei Tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          files: saddlequest.apk

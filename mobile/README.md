@@ -21,8 +21,9 @@ Bewusst **getrennt** von `frontend/` (eigene `package.json`), damit der Pi-Build
 
 ## Einmalig einrichten
 
-Repo → **Settings → Secrets and variables → Actions → Variables** → neue Variable
-`VITE_API_BASE`, z. B.:
+Repo → **Settings → Secrets and variables → Actions**.
+
+**1. Variable** `VITE_API_BASE` (Reiter *Variables*), z. B.:
 
 ```
 https://saddlequest-pi.tailXXXX.ts.net/api
@@ -31,6 +32,22 @@ https://saddlequest-pi.tailXXXX.ts.net/api
 (Die App muss den Pi über HTTPS erreichen — die Tailscale-`serve`-URL mit
 Zertifikat, nicht der nackte :8080/:8090-Port. Kamera/Standort/Kompass verlangen
 ohnehin HTTPS.)
+
+**2. Keystore-Secrets** (Reiter *Secrets*) — nur damit entsteht eine **signierte**
+Release-APK, und nur eine solche lässt sich per Selbst-Update drüber-installieren
+(Android verlangt bei Updates denselben Signatur-Schlüssel). Fehlen die Secrets,
+fällt der Build auf eine Debug-APK zurück (installierbar, aber ohne Auto-Update):
+
+| Secret | Inhalt |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Release-Keystore als base64 (eine Zeile) |
+| `ANDROID_KEYSTORE_PASSWORD` | Store-/Key-Passwort (PKCS12: identisch) |
+| `ANDROID_KEY_ALIAS` | Alias im Keystore (hier: `saddlequest`) |
+
+Der Keystore ist ein fester, langlebiger Schlüssel (25 Jahre gültig) — **einmal
+erzeugt, nie wechseln**, sonst gilt jede neue APK als „andere App". Sicher
+verwahren (Passwort-Manager); geht er verloren, kann kein Update mehr über eine
+bereits installierte App gespielt werden.
 
 ## APK bauen & installieren
 
@@ -44,11 +61,14 @@ ohnehin HTTPS.)
 
 - **Stufe 1 (jetzt):** Fundament — Web-App in der Hülle, CI baut eine Debug-APK,
   API-Basis konfigurierbar. Ziel: APK installiert und lädt, spricht den Pi an.
-- **Stufe 2:** Hintergrund-Ortung — `@capacitor-community/background-geolocation`
-  (Vordergrund-Dienst + Benachrichtigung), Android-Berechtigungen
-  (`ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `FOREGROUND_SERVICE`).
-  Der Recorder-Hook nutzt dann das Plugin statt `navigator.geolocation`, wenn er
-  nativ läuft (Capacitor-Plattform-Erkennung).
+- **Stufe 2 (umgesetzt):** Hintergrund-Ortung —
+  `@capacitor-community/background-geolocation` (Vordergrund-Dienst +
+  Benachrichtigung). Die Berechtigungen (`ACCESS_FINE/COARSE/BACKGROUND_LOCATION`,
+  `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`) setzt `scripts/patch-android.sh`
+  nach `cap add android` ins generierte Manifest ein. Die GPS-Quelle ist in
+  `frontend/src/lib/geo.ts` gekapselt: nativ das Plugin (ortet auch bei gesperrtem
+  Schirm weiter), im Web unverändert `navigator.geolocation`. Der Recorder-Hook
+  kennt nur diese Schnittstelle.
 - **Stufe 3:** In-App-Updater — beim Start GitHub-Releases-API prüfen, neuere
   Version → APK laden und Installations-Intent auslösen (Berechtigung
   „Unbekannte Apps installieren").
