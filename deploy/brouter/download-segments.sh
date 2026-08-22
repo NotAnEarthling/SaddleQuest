@@ -22,7 +22,10 @@ BASE="https://brouter.de/brouter/segments4"
 if [ "$#" -eq 0 ]; then
   echo "Lade WELTWEITE BRouter-Segmente nach $DIR (~18 GB, dauert) …"
   # Ganzen segments4-Ordner spiegeln, nur .rd5, Verzeichnisebenen abschneiden.
-  wget -r -np -nH --cut-dirs=2 -c -A '*.rd5' "$BASE/"
+  # -e robots=off: brouter.de hat eine robots.txt, sonst verweigert wget das
+  # rekursive Crawlen und lädt nur das Listing. -R 'index.html*': Listing nicht
+  # behalten. -c: fortsetzbar.
+  wget -r -np -nH -e robots=off --cut-dirs=2 -c -A '*.rd5' -R 'index.html*' "$BASE/"
 else
   echo "Lade Kacheln nach $DIR: $*"
   for tile in "$@"; do
