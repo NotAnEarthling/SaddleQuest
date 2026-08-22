@@ -712,6 +712,35 @@ class AreasOut(BaseModel):
     tiles: list[tuple[int, int]]
 
 
+class RouteSuggestIn(BaseModel):
+    """Anfrage für eine automatische Quest-Route (§10.2).
+
+    `start_lat`/`start_lon` = Startpunkt (i. d. R. der Spieler-Standort);
+    `minutes` = Ziel-Fahrzeit der Quest; `intensity` = Härte (easy/moderate/hard),
+    bestimmt das angesetzte Ø-Tempo (sonst Fallback)."""
+
+    start_lat: float
+    start_lon: float
+    minutes: float
+    intensity: str = "easy"
+
+
+class RouteSuggestOut(BaseModel):
+    """Fertige Routen-Empfehlung (§10.2).
+
+    `coords` = wege-folgende Linie als (lat, lon) fürs Zeichnen; `gpx` = derselbe
+    Track als GPX-1.1 für den Radcomputer. Die Eckdaten kommen aus BRouter
+    (`length_km`, `duration_min`); `target_km` ist die aus dem Tempo abgeleitete
+    Ziellänge, `poi_count` die Zahl der eingebauten Zwischenziele."""
+
+    coords: list[tuple[float, float]]
+    length_km: float
+    duration_min: float
+    target_km: float
+    poi_count: int
+    gpx: str
+
+
 class AchievementOut(BaseModel):
     """Ein Abzeichen aus Sicht des Nutzers (§11): Wert, erreichte Stufe, Fortschritt.
 
