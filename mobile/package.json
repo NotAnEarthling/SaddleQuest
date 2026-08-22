@@ -1,0 +1,17 @@
+{
+  "name": "saddlequest-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Capacitor-Hülle der Saddlequest-Web-App (Android). Wickelt das gebaute frontend/dist in eine native App — für Hintergrund-Aufzeichnung (gesperrtes Handy) und den In-App-Updater. Bewusst getrennt von frontend/package.json, damit der Pi-Frontend-Build unberührt bleibt.",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/android": "^6.2.0"
+  }
+}
