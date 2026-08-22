@@ -31,6 +31,7 @@ export interface NavItem {
 // darum ein Schließen-X statt des Menüs (CLOSE_ROUTES).
 export const NAV: NavItem[] = [
   { to: "/map", key: "map" },
+  { to: "/erkundung", key: "explore" },
   { to: "/abzeichen", key: "badges" },
   { to: "/progression", key: "analysis" },
   { to: "/rides", key: "rides" },
