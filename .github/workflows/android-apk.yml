@@ -1,0 +1,70 @@
+# Baut die Saddlequest-Android-APK (Capacitor-Hülle um das Web-Frontend).
+# Hier läuft das, was lokal/auf dem Pi nicht geht: Android-SDK + Gradle-Build.
+#
+# Auslöser: manuell (workflow_dispatch) und bei einem Tag v* (dann wird die APK
+# an ein GitHub-Release gehängt — genau das, was der spätere In-App-Updater prüft).
+#
+# Voraussetzung: Repo-Variable VITE_API_BASE auf die absolute Pi-URL setzen
+# (Settings → Secrets and variables → Actions → Variables), z. B.
+#   https://saddlequest-pi.tailXXXX.ts.net/api
+# Ohne sie baut die App gegen "/api" (lädt, aber ohne Backend).
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Frontend bauen (API-Basis = Pi)
+        working-directory: frontend
+        env:
+          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Web-Assets in die Hülle kopieren
+        run: |
+          rm -rf mobile/www
+          cp -r frontend/dist mobile/www
+
+      - name: Capacitor + Android-Plattform
+        working-directory: mobile
+        run: |
+          npm install
+          npx cap add android || true   # idempotent: schon vorhanden → weiter
+          npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: APK bauen (Debug)
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: APK als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: saddlequest-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: APK ans Release hängen (nur bei Tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: mobile/android/app/build/outputs/apk/debug/app-debug.apk
