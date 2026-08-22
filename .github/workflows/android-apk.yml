@@ -21,6 +21,15 @@ on:
     tags:
       - "v*"
 
+# Der automatische GITHUB_TOKEN braucht Schreibrecht auf „contents", damit der
+# Release-Schritt (softprops/action-gh-release) die APK an das v*-Release hängen
+# darf. Ohne diese Zeile ist der Token je nach Repo-Einstellung nur lesend →
+# „Resource not accessible by integration" beim Anhängen. Explizit hier, damit es
+# unabhängig von der Repo-Standardeinstellung immer klappt (Least Privilege: nur
+# contents, sonst nichts).
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
