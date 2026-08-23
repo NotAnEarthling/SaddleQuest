@@ -397,6 +397,7 @@ export interface RouteSuggestion {
   duration_min: number;
   target_km: number;
   poi_count: number;
+  unexplored_count?: number; // angesteuerte Neuland-Felder (Bias unerkundetes Terrain)
   gpx: string;
 }
 

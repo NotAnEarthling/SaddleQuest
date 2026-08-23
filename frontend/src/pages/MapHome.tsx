@@ -44,6 +44,7 @@ interface ActiveRoute {
   durationMin: number;
   gpx: string;
   poiCount?: number;
+  unexploredCount?: number; // angesteuerte Neuland-Felder (Bias unerkundetes Terrain)
   destName?: string;
 }
 
@@ -639,6 +640,7 @@ export default function MapHome() {
         durationMin: r.duration_min,
         gpx: r.gpx,
         poiCount: r.poi_count,
+        unexploredCount: r.unexplored_count,
       });
       drawRoute(r.coords);
     } catch (err) {
@@ -910,6 +912,9 @@ export default function MapHome() {
             <span>🚴 {route.lengthKm.toFixed(1)} km</span>
             <span>⏱ {Math.round(route.durationMin)} min</span>
             {route.poiCount ? <span>📍 {route.poiCount}</span> : null}
+            {route.unexploredCount ? (
+              <span title="neue Gebiete auf der Route">🆕 {route.unexploredCount}</span>
+            ) : null}
           </div>
           <div className="sq-map-routecard-actions">
             <button type="button" className="sq-map-routecard-gpx" onClick={downloadRouteGpx}>
