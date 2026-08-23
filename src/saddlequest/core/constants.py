@@ -571,15 +571,13 @@ TERRAIN_FLAT_MAX_M_PER_KM = 10.0
 
 
 # --- Automatische Quest-Routen (PROJECT.md §10.2) ------------------------------
-# Ø-Fahrtgeschwindigkeiten je Intensität als FALLBACK, solange keine eigene
-# Fahrt-Historie vorliegt. Sobald genug eigene Fahrten da sind, ersetzt das
-# gemessene Nutzer-Tempo diese Werte (§3: ehrlich, nicht geraten). Startwerte
-# grob nach Freizeit-/Tourenrad in Brandenburg, klar justierbar (§21).
-DEFAULT_ROUTE_SPEED_KMH: dict[str, float] = {
-    "easy": 18.0,  # entspannt/locker
-    "moderate": 24.0,  # zügig/moderat
-    "hard": 28.0,  # hart/Intervalle
-}
+# Neutrales Ø-Fahrtempo [km/h] als FALLBACK für die Routenlänge, solange keine
+# eigene Fahrt-Historie vorliegt. Sobald genug eigene Fahrten da sind, ersetzt das
+# gemessene Nutzer-Tempo diesen Wert (§3: ehrlich, nicht geraten).
+# BEWUSST EIN Wert, nicht je Intensität: Die Distanz einer Zeit-Quest hängt nur an
+# Dauer × Tempo; die Intensität (entspannt/hart) ändert NICHT die Strecke, sondern
+# die Spiel-Wertung (XP/Mana, §8). Startwert grob nach Freizeit-/Tourenrad, §21.
+DEFAULT_ROUTE_SPEED_KMH = 20.0
 
 #: Detour-Faktor: Straßen sind länger als die gerade Verbindung zwischen den
 #: Via-Punkten. Der reine Kern legt die Via-Schleife darum auf ~78 % der

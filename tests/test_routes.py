@@ -12,8 +12,8 @@ from saddlequest.core.routes import (
     TERRAIN_PRIORITY,
     densify_path,
     loop_radius_m,
+    route_speed_kmh,
     select_loop_waypoints,
-    speed_for_intensity,
     target_distance_km,
     to_gpx,
     unexplored_terrain_candidates,
@@ -36,30 +36,15 @@ def test_target_distance_nicht_positiv_ist_null():
     assert target_distance_km(-10, 18.0) == 0.0
 
 
-def test_speed_for_intensity_ohne_historie_ist_fallback():
-    assert speed_for_intensity("easy", None) == DEFAULT_ROUTE_SPEED_KMH["easy"]
-    assert speed_for_intensity("hard", 0) == DEFAULT_ROUTE_SPEED_KMH["hard"]
-    # Unbekannte Intensität → easy-Fallback.
-    assert speed_for_intensity("unbekannt", None) == DEFAULT_ROUTE_SPEED_KMH["easy"]
+def test_route_speed_nimmt_nutzer_tempo_wenn_da():
+    # Mit Historie: das gemessene Ø — intensitäts-UNABHÄNGIG (keine Skalierung).
+    assert route_speed_kmh(21.5) == 21.5
 
 
-def test_speed_for_intensity_verankert_gemessenes_ans_moderate():
-    # Gemessenes Ø = 24 (= moderate-Anker) → easy/moderate/hard treffen die Tabelle.
-    avg = DEFAULT_ROUTE_SPEED_KMH["moderate"]  # 24
-    assert speed_for_intensity("moderate", avg) == pytest.approx(avg)
-    assert speed_for_intensity("easy", avg) == pytest.approx(DEFAULT_ROUTE_SPEED_KMH["easy"])
-    assert speed_for_intensity("hard", avg) == pytest.approx(DEFAULT_ROUTE_SPEED_KMH["hard"])
-
-
-def test_speed_for_intensity_respektiert_intensitaet_bei_historie():
-    # Ein schnellerer Fahrer (Ø 30): easy < moderate < hard, alle über der Tabelle,
-    # und die Intensität wird NICHT mehr ignoriert (früher: immer 30).
-    easy = speed_for_intensity("easy", 30.0)
-    moderate = speed_for_intensity("moderate", 30.0)
-    hard = speed_for_intensity("hard", 30.0)
-    assert easy < moderate < hard
-    assert moderate == pytest.approx(30.0)  # Ø verankert moderate
-    assert easy == pytest.approx(30.0 * DEFAULT_ROUTE_SPEED_KMH["easy"] / DEFAULT_ROUTE_SPEED_KMH["moderate"])
+def test_route_speed_ohne_historie_ist_default():
+    assert route_speed_kmh(None) == DEFAULT_ROUTE_SPEED_KMH
+    assert route_speed_kmh(0) == DEFAULT_ROUTE_SPEED_KMH
+    assert route_speed_kmh(-5) == DEFAULT_ROUTE_SPEED_KMH
 
 
 # --- Neuland-Bias (unerkundetes Terrain) -------------------------------------
