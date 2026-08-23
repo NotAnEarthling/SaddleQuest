@@ -4,16 +4,19 @@ import math
 
 import pytest
 
+from saddlequest.core.areas import tile_center, tile_of
 from saddlequest.core.constants import DEFAULT_ROUTE_SPEED_KMH
 from saddlequest.core.physics import haversine_m
 from saddlequest.core.routes import (
     Candidate,
+    TERRAIN_PRIORITY,
     densify_path,
     loop_radius_m,
     select_loop_waypoints,
     speed_for_intensity,
     target_distance_km,
     to_gpx,
+    unexplored_terrain_candidates,
 )
 
 START = (52.40, 13.06)  # Potsdam-nah
@@ -33,13 +36,62 @@ def test_target_distance_nicht_positiv_ist_null():
     assert target_distance_km(-10, 18.0) == 0.0
 
 
-def test_speed_for_intensity_nimmt_nutzer_tempo_wenn_da():
-    assert speed_for_intensity("easy", 21.5) == 21.5
-    # Ohne Historie → Fallback der Intensität.
+def test_speed_for_intensity_ohne_historie_ist_fallback():
     assert speed_for_intensity("easy", None) == DEFAULT_ROUTE_SPEED_KMH["easy"]
     assert speed_for_intensity("hard", 0) == DEFAULT_ROUTE_SPEED_KMH["hard"]
     # Unbekannte Intensität → easy-Fallback.
     assert speed_for_intensity("unbekannt", None) == DEFAULT_ROUTE_SPEED_KMH["easy"]
+
+
+def test_speed_for_intensity_verankert_gemessenes_ans_moderate():
+    # Gemessenes Ø = 24 (= moderate-Anker) → easy/moderate/hard treffen die Tabelle.
+    avg = DEFAULT_ROUTE_SPEED_KMH["moderate"]  # 24
+    assert speed_for_intensity("moderate", avg) == pytest.approx(avg)
+    assert speed_for_intensity("easy", avg) == pytest.approx(DEFAULT_ROUTE_SPEED_KMH["easy"])
+    assert speed_for_intensity("hard", avg) == pytest.approx(DEFAULT_ROUTE_SPEED_KMH["hard"])
+
+
+def test_speed_for_intensity_respektiert_intensitaet_bei_historie():
+    # Ein schnellerer Fahrer (Ø 30): easy < moderate < hard, alle über der Tabelle,
+    # und die Intensität wird NICHT mehr ignoriert (früher: immer 30).
+    easy = speed_for_intensity("easy", 30.0)
+    moderate = speed_for_intensity("moderate", 30.0)
+    hard = speed_for_intensity("hard", 30.0)
+    assert easy < moderate < hard
+    assert moderate == pytest.approx(30.0)  # Ø verankert moderate
+    assert easy == pytest.approx(30.0 * DEFAULT_ROUTE_SPEED_KMH["easy"] / DEFAULT_ROUTE_SPEED_KMH["moderate"])
+
+
+# --- Neuland-Bias (unerkundetes Terrain) -------------------------------------
+
+
+def test_tile_center_ist_umkehrung_von_tile_of():
+    ix, iy = tile_of(*START)
+    clat, clon = tile_center(ix, iy)
+    assert tile_of(clat, clon) == (ix, iy)
+
+
+def test_neuland_ohne_erkundung_je_richtung_einen_kandidaten():
+    cands = unexplored_terrain_candidates(*START, 20.0, [], vias=4)
+    assert len(cands) == 4
+    assert all(c.priority == TERRAIN_PRIORITY for c in cands)
+    # Jeder Kandidat liegt grob auf dem Schleifen-Ring (Abstand ~ Radius).
+    r_m = loop_radius_m(20.0, 4)
+    for c in cands:
+        d = haversine_m(START[0], START[1], c.lat, c.lon)
+        assert 0.3 * r_m < d < 1.8 * r_m
+    # Kacheln sind verschieden (jede höchstens einmal).
+    assert len({(round(c.lat, 4), round(c.lon, 4)) for c in cands}) == 4
+
+
+def test_neuland_alles_erkundet_ist_leer():
+    ix, iy = tile_of(*START)
+    explored = [(ix + dx, iy + dy) for dx in range(-12, 13) for dy in range(-12, 13)]
+    assert unexplored_terrain_candidates(*START, 20.0, explored, vias=4) == []
+
+
+def test_neuland_leer_bei_nicht_positiver_ziellaenge():
+    assert unexplored_terrain_candidates(*START, 0.0, []) == []
 
 
 # --- Schleifen-Geometrie -----------------------------------------------------

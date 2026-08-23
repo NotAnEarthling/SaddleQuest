@@ -731,13 +731,15 @@ class RouteSuggestOut(BaseModel):
     `coords` = wege-folgende Linie als (lat, lon) fürs Zeichnen; `gpx` = derselbe
     Track als GPX-1.1 für den Radcomputer. Die Eckdaten kommen aus BRouter
     (`length_km`, `duration_min`); `target_km` ist die aus dem Tempo abgeleitete
-    Ziellänge, `poi_count` die Zahl der eingebauten Zwischenziele."""
+    Ziellänge. `poi_count` = eingebaute POI-Zwischenziele, `unexplored_count` =
+    angesteuerte Neuland-Felder (Bias durch unerkundetes Terrain, §10.2)."""
 
     coords: list[tuple[float, float]]
     length_km: float
     duration_min: float
     target_km: float
     poi_count: int
+    unexplored_count: int = 0
     gpx: str
 
 

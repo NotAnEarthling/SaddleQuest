@@ -76,6 +76,7 @@ from ..core.routes import (
     speed_for_intensity,
     target_distance_km,
     to_gpx,
+    unexplored_terrain_candidates,
 )
 from ..adapters.brouter import fetch_route, plan_loop_route
 from ..core.pmc import current_fitness, mana_share
@@ -2247,7 +2248,16 @@ def suggest_quest_route(
         raise ValueError("Keine Ziel-Distanz — Dauer oder Tempo ungültig.")
 
     radius_km = loop_radius_m(target_km, 4) / 1000.0 * 1.6 + 0.5
-    candidates = _poi_route_candidates(session, user, start_lat, start_lon, radius_km, osm_cache_dir)
+    poi_candidates = _poi_route_candidates(
+        session, user, start_lat, start_lon, radius_km, osm_cache_dir
+    )
+    # Neuland-Bias (§10.2): unerkundete Felder nahe dem Schleifen-Ring als
+    # Zwischenziele. Prioritäten steuern die Auswahl in select_loop_waypoints:
+    # unentdeckter POI (3) > Neuland (2) > bereits Entdecktes (1).
+    terrain_candidates = unexplored_terrain_candidates(
+        start_lat, start_lon, target_km, user.explored_areas or []
+    )
+    candidates = [*poi_candidates, *terrain_candidates]
 
     plan = plan_loop_route(
         start_lat,
@@ -2262,7 +2272,8 @@ def suggest_quest_route(
         "length_km": round(plan.length_m / 1000.0, 2),
         "duration_min": round(plan.duration_s / 60.0, 1),
         "target_km": round(target_km, 2),
-        "poi_count": len(candidates),
+        "poi_count": len(poi_candidates),
+        "unexplored_count": len(terrain_candidates),
         "gpx": gpx,
     }
 

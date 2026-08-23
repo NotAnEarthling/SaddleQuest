@@ -19,7 +19,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .constants import DEFAULT_ROUTE_SPEED_KMH, ROUTE_DETOUR_FACTOR
+from .areas import tile_center, tile_of
+from .constants import AREA_TILE_ZOOM, DEFAULT_ROUTE_SPEED_KMH, ROUTE_DETOUR_FACTOR
 from .physics import haversine_m
 
 _EARTH_RADIUS_M = 6_371_000.0
@@ -38,15 +39,22 @@ def target_distance_km(minutes: float, avg_speed_kmh: float) -> float:
 
 
 def speed_for_intensity(intensity: str, user_avg_kmh: float | None) -> float:
-    """Ø-Tempo für die Intensität: gemessenes Nutzer-Tempo, sonst Fallback.
+    """Ø-Tempo für die gewählte Intensität — an der echten Fitness verankert. Rein.
 
     ``intensity`` ist einer der Schlüssel aus DEFAULT_ROUTE_SPEED_KMH
-    (``easy``/``moderate``/``hard``); unbekannt → ``easy``. ``user_avg_kmh`` ist
-    das aus den eigenen Fahrten gemessene Tempo (None/≤0, wenn zu wenig Historie).
-    """
-    if user_avg_kmh is not None and user_avg_kmh > 0:
-        return user_avg_kmh
-    return DEFAULT_ROUTE_SPEED_KMH.get(intensity, DEFAULT_ROUTE_SPEED_KMH["easy"])
+    (``easy``/``moderate``/``hard``); unbekannt → ``easy``. ``user_avg_kmh`` ist das
+    aus den eigenen Fahrten gemessene Gesamt-Ø (None/≤0, wenn zu wenig Historie).
+
+    Ohne Historie: der Fallback-Wert der Intensität. Mit Historie: das gemessene
+    Gesamt-Ø verankert die **moderate** Intensität, ``easy``/``hard`` skalieren mit
+    demselben Verhältnis wie die Fallback-Tabelle (z. B. ``easy = Ø · 18/24``). So
+    bleibt das Tempo am tatsächlichen Nutzer-Tempo, respektiert aber die gewählte
+    Intensität — vorher wurde die Intensität ignoriert, sobald Historie vorlag."""
+    fallback = DEFAULT_ROUTE_SPEED_KMH.get(intensity, DEFAULT_ROUTE_SPEED_KMH["easy"])
+    if user_avg_kmh is None or user_avg_kmh <= 0:
+        return fallback
+    anchor = DEFAULT_ROUTE_SPEED_KMH["moderate"]
+    return user_avg_kmh * (fallback / anchor)
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +158,74 @@ def select_loop_waypoints(
             waypoints.append((ideal_lat, ideal_lon))
 
     return waypoints
+
+
+#: Priorität eines Neuland-Kandidaten: zwischen unentdecktem POI (3, Entdeckung
+#: lohnt doppelt) und bereits Entdecktem (1). Ein neues Feld mitzunehmen ist
+#: attraktiv, aber ein unentdeckter POI geht vor (§10.1/§10.2).
+TERRAIN_PRIORITY = 2
+
+
+def unexplored_terrain_candidates(
+    start_lat: float,
+    start_lon: float,
+    target_km: float,
+    explored: Sequence[tuple[int, int]] = (),
+    *,
+    vias: int = 4,
+    start_bearing_deg: float = 0.0,
+    detour: float = ROUTE_DETOUR_FACTOR,
+    tile_zoom: int = AREA_TILE_ZOOM,
+    priority: int = TERRAIN_PRIORITY,
+) -> list[Candidate]:
+    """Neuland-Kandidaten: je Ring-Richtung die nächste UNERKUNDETE Kachel. Rein.
+
+    Verwirklicht den Wunsch „am besten unbekanntes Terrain" (§10.2): Für jede der
+    ``vias`` Schleifen-Richtungen wird um den Idealpunkt (auf dem Schleifen-Ring)
+    herum die **nächstgelegene noch nicht erkundete** Kachel gesucht und ihr
+    Mittelpunkt als Kandidat mit ``priority`` (Default 2) ausgegeben. So lenkt die
+    Route bevorzugt durch neue Felder, ohne die Ziel-Distanz zu sprengen (die
+    Kandidaten liegen im selben Fenster, in dem ``select_loop_waypoints`` sucht).
+
+    ``explored`` ist die Menge bereits erkundeter Kacheln ``(x, y)`` bei
+    ``tile_zoom``. Höchstens ``vias`` Kandidaten, jede Kachel höchstens einmal.
+    Leer bei nicht-positiver Ziellänge.
+    """
+    if target_km <= 0:
+        return []
+    n = max(3, vias)
+    r_m = loop_radius_m(target_km, n, detour)
+    window_m = r_m * 0.6  # dasselbe Fenster wie in select_loop_waypoints
+    explored_set = {(int(x), int(y)) for x, y in explored}
+    # Suchradius in Kacheln: window_m / (grobe Kachelbreite). Bei z14 ~1,5–2,4 km
+    # → wenige Kacheln; großzügig gedeckelt, damit der Scan klein bleibt.
+    span = max(1, min(4, int(math.ceil(window_m / 1200.0))))
+
+    out: list[Candidate] = []
+    used_tiles: set[tuple[int, int]] = set()
+    for k in range(n):
+        bearing = (start_bearing_deg + 360.0 * k / n) % 360.0
+        ideal_lat, ideal_lon = _destination(start_lat, start_lon, bearing, r_m)
+        ix, iy = tile_of(ideal_lat, ideal_lon, tile_zoom)
+
+        best: tuple[float, tuple[int, int], tuple[float, float]] | None = None
+        for dx in range(-span, span + 1):
+            for dy in range(-span, span + 1):
+                tile = (ix + dx, iy + dy)
+                if tile in explored_set or tile in used_tiles:
+                    continue
+                clat, clon = tile_center(tile[0], tile[1], tile_zoom)
+                d = haversine_m(ideal_lat, ideal_lon, clat, clon)
+                if d > window_m:
+                    continue
+                if best is None or d < best[0]:
+                    best = (d, tile, (clat, clon))
+
+        if best is not None:
+            used_tiles.add(best[1])
+            clat, clon = best[2]
+            out.append(Candidate(clat, clon, priority))
+    return out
 
 
 def densify_path(

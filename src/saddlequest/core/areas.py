@@ -46,6 +46,18 @@ def tiles_from_coords(
     return frozenset(tile_of(lat, lon, zoom) for lat, lon in coords)
 
 
+def tile_center(x: int, y: int, zoom: int = AREA_TILE_ZOOM) -> tuple[float, float]:
+    """Mittelpunkt (lat, lon) einer Kachel — die Umkehrung von ``tile_of``. Rein.
+
+    Nötig, um ein Feld wieder als anfahrbaren Punkt auszudrücken (z. B. der
+    Neuland-Bias der Quest-Routen zielt auf Mittelpunkte unerkundeter Felder).
+    """
+    n = 2**zoom
+    lon = (x + 0.5) / n * 360.0 - 180.0
+    lat_rad = math.atan(math.sinh(math.pi * (1.0 - 2.0 * (y + 0.5) / n)))
+    return (math.degrees(lat_rad), lon)
+
+
 def _frac_tile(lat_deg: float, lon_deg: float, zoom: int) -> tuple[float, float]:
     """Kachel-Koordinate als GLEITKOMMA (x, y) — für die Segment-Interpolation."""
     n = 2**zoom
