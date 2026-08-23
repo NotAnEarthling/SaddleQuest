@@ -26,13 +26,6 @@ import { gpxFile, haversineM, type RecordedPoint } from "../lib/recording";
 import { rasterNightStyle } from "../lib/mapStyle";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
 import { circleFeature } from "../lib/fog";
-import { drawFogCanvas } from "../lib/fogCanvas";
-
-// Nebel-Deckkraft auf der HomeMap: BEWUSST leichter als auf der reinen
-// Erkundungs-Seite (0,82). Hier liegen Route, eigene Position und die
-// Aufnahme-Linie mit unter dem Schleier — ein zu dichter Nebel würde sie
-// verdecken. Ein leichter Schleier lässt sie durchscheinen, der Reveal bleibt.
-const FOG_OPACITY_HOME = 0.5;
 import { poiCategoryIcon, poiCategoryLabel } from "../labels";
 import type { Poi } from "../types";
 
@@ -151,8 +144,6 @@ export default function MapHome() {
   const u = useUnits();
   const rec = useRideRecorder();
   const mapDivRef = useRef<HTMLDivElement | null>(null);
-  const fogCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const exploredRef = useRef<Set<string>>(new Set());
   const mapRef = useRef<maplibregl.Map | null>(null);
   const readyRef = useRef(false);
   const poiMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -236,42 +227,11 @@ export default function MapHome() {
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
     // Während der Aufnahme folgt die Karte dem Fahrer — dann NICHT bei jedem
-    // Schwenk die POIs/Felder neu laden (spart Requests und Neuaufbau). Der Nebel
-    // zieht trotzdem mit (drawFogNow, separat an jedem „move").
+    // Schwenk die POIs neu laden (spart Requests und Neuaufbau).
     const onMove = () => {
       if (recStateRef.current === "recording") return;
       void loadPois();
-      void loadAreas();
     };
-
-    // Nebel neu zeichnen (gemeinsame Mechanik, lib/fogCanvas). Leichter Schleier,
-    // damit Route/Position/Aufnahme darunter durchscheinen.
-    const drawFogNow = () => {
-      const m = mapRef.current;
-      const c = fogCanvasRef.current;
-      if (m && c) drawFogCanvas(m, c, exploredRef.current, FOG_OPACITY_HOME);
-    };
-
-    // Erkundete Felder des (gepolsterten) Ausschnitts holen → dem Nebel geben.
-    async function loadAreas() {
-      const m = mapRef.current;
-      if (!m || !readyRef.current) return;
-      const b = m.getBounds();
-      const padX = b.getEast() - b.getWest();
-      const padY = b.getNorth() - b.getSouth();
-      try {
-        const res = await api.listAreas({
-          south: b.getSouth() - padY,
-          west: b.getWest() - padX,
-          north: b.getNorth() + padY,
-          east: b.getEast() + padX,
-        });
-        exploredRef.current = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
-        drawFogNow();
-      } catch {
-        /* Nebel behalten — kein Flackern */
-      }
-    }
 
     function src(id: string): maplibregl.GeoJSONSource | undefined {
       return mapRef.current?.getSource(id) as maplibregl.GeoJSONSource | undefined;
@@ -425,11 +385,6 @@ export default function MapHome() {
       // erst der „Mein Standort"-Button löst sie per Nutzer-Geste aus. Bis dahin
       // die Fallback-Sicht laden.
       void loadPois();
-      void loadAreas();
-      drawFogNow();
-      // Nebel-Overlay bei JEDER Bewegung (Pan/Zoom/Rotation/Neigung) mitziehen —
-      // auch während der Aufnahme (onMove überspringt dann nur die Nachladungen).
-      map.on("move", drawFogNow);
       map.on("moveend", onMove);
       // Fasst man die Karte SELBST an (Ziehen/Drehen/Pinch), den Kompass-Follow
       // pausieren — nur bei nutzer-ausgelösten Bewegungen (originalEvent gesetzt),
@@ -827,7 +782,6 @@ export default function MapHome() {
   return (
     <div className="sq-map-home">
       <div ref={mapDivRef} className="sq-map-canvas" />
-      <canvas ref={fogCanvasRef} className="sq-fog-overlay" aria-hidden="true" />
       <div className="sq-map-scanlines" aria-hidden="true" />
       <div className="sq-map-vignette" aria-hidden="true" />
 
