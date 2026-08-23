@@ -1,21 +1,22 @@
 // Erkundungs-Karte (/erkundung) — die „graue Karte" (§10.1): zeigt NUR, welche
-// Felder schon aufgedeckt sind (bunt) und welche noch im Nebel liegen. Bewusst
-// OHNE POIs, ohne Aufzeichnung, ohne Routen — reine Übersicht der Erkundung.
+// Felder aufgedeckt sind (volle Karte sichtbar) und welche noch im Nebel liegen.
+// Bewusst OHNE POIs, ohne Aufzeichnung, ohne Routen — reine Erkundungs-Übersicht.
 //
-// Umsetzung wie die frühere, bewährte Entdecken-Seite: Leaflet mit dem eigenen
-// /api/tiles-Proxy als Basis (§15) und einem Canvas-Fog-GridLayer darüber. Der
-// Clou: JEDE Kartenkachel wird zuerst komplett grau gefüllt, dann werden die
-// ERKUNDETEN Felder ausgestanzt (die bunte Karte scheint durch). Die Kosten
-// hängen nur an der kleinen Zahl erkundeter Felder, nicht an der riesigen
-// Nebelfläche — darum steht das Grau flächendeckend auf JEDER Zoomstufe (Leaflet
-// positioniert die Kacheln selbst). Genau das, was die MapLibre-Polygon-Variante
-// über die Zoomstufen nie sauber hinbekam.
+// Karte: die schöne dunkle Vektorkarte (wie die Home-Karte), aber FLACH (kein 3D).
+// Fog: die bewährte Mechanik der alten Leaflet-Entdecken-Seite, hier als
+// Canvas-OVERLAY über MapLibre — der ganze Schirm wird dunkel gefüllt, dann werden
+// die ERKUNDETEN Felder pixelgenau ausgestanzt (destination-out). Kosten hängen nur
+// an der kleinen Zahl erkundeter Felder → der Nebel deckt FLÄCHENDECKEND auf jeder
+// Zoomstufe (anders als die frühere Polygon-Variante, die über die Zoomstufen
+// bockte). Kontrast trotz dunkler Basis: unter dem Nebel verschwinden die
+// Neon-Details, aufgedeckt zeigt sich die volle Karte.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import * as maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import * as api from "../api";
+import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
 
 // Fallback-Mitte (Potsdam), bis man sich verortet.
 const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591]; // [lat, lon]
@@ -23,121 +24,125 @@ const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591]; // [lat, lon]
 // Feldraster (§10.1) — muss zum Backend AREA_TILE_ZOOM (=14) passen.
 const AREA_ZOOM = 14;
 
-// Fog-of-War als Canvas-GridLayer (siehe Kopf-Kommentar).
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const FogGridLayer = (L.GridLayer as any).extend({
-  _explored: new Set<string>(),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  setExplored(this: any, explored: Set<string>) {
-    this._explored = explored;
-    this.redraw();
-  },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  createTile(this: any, coords: { x: number; y: number; z: number }) {
-    const size = this.getTileSize();
-    const canvas = document.createElement("canvas");
-    canvas.width = size.x;
-    canvas.height = size.y;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return canvas;
-    // Dunkles Indigo, damit die aufgedeckten (bunten) Felder klar herausstechen.
-    ctx.fillStyle = "rgba(9, 8, 22, 0.72)";
-    ctx.fillRect(0, 0, size.x, size.y);
-    const explored: Set<string> = this._explored;
-    ctx.globalCompositeOperation = "destination-out"; // ab hier: „wegradieren"
-    if (coords.z <= AREA_ZOOM) {
-      // Eine Kartenkachel deckt mehrere Felder ab → nur die erkundeten ausstanzen.
-      const factor = 2 ** (AREA_ZOOM - coords.z);
-      const baseX = coords.x * factor;
-      const baseY = coords.y * factor;
-      const px = size.x / factor;
-      for (const key of explored) {
-        const comma = key.indexOf(",");
-        const ex = +key.slice(0, comma);
-        const ey = +key.slice(comma + 1);
-        if (ex >= baseX && ex < baseX + factor && ey >= baseY && ey < baseY + factor) {
-          // Math.ceil, damit ein winziges Feld beim Rauszoomen sichtbar bleibt.
-          ctx.fillRect((ex - baseX) * px, (ey - baseY) * px, Math.ceil(px), Math.ceil(px));
-        }
-      }
-    } else {
-      // Reingezoomt: die Kachel liegt ganz in EINEM Feld → ganz grau oder ganz frei.
-      const factor = 2 ** (coords.z - AREA_ZOOM);
-      const ax = Math.floor(coords.x / factor);
-      const ay = Math.floor(coords.y / factor);
-      if (explored.has(`${ax},${ay}`)) ctx.fillRect(0, 0, size.x, size.y);
-    }
-    ctx.globalCompositeOperation = "source-over";
-    return canvas;
-  },
-});
+// Nordwest-Ecke (lon, lat) einer Slippy-Map-Kachel — Standard-OSM-Umkehrformel.
+function tileNW(x: number, y: number, z: number): [number, number] {
+  const n = 2 ** z;
+  const lon = (x / n) * 360 - 180;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
+  return [lon, lat];
+}
 
 export default function Erkundung() {
   const navigate = useNavigate();
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const fogLayerRef = useRef<L.GridLayer | null>(null);
-  const loadTimer = useRef<number | undefined>(undefined);
+  const mapDivRef = useRef<HTMLDivElement | null>(null);
+  const fogCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const exploredRef = useRef<Set<string>>(new Set());
+  const readyRef = useRef(false);
   const [locating, setLocating] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
 
-  // Erkundete Felder des Ausschnitts holen und der Fog-Ebene geben — die malt das
-  // Grau selbst (auf jeder Zoomstufe). Rausgezoomt ist die Box groß, liefert aber
-  // nur die (wenigen) erkundeten Felder.
-  const loadAreas = useCallback(async () => {
+  // Nebel neu zeichnen: ganzen Schirm dunkel füllen, erkundete Felder ausstanzen.
+  const drawFog = useCallback(() => {
     const map = mapRef.current;
-    const fog = fogLayerRef.current as
-      | (L.GridLayer & { setExplored?: (s: Set<string>) => void })
-      | null;
-    if (!map || !fog?.setExplored) return;
-    const b = map.getBounds();
-    try {
-      const res = await api.listAreas({
-        south: b.getSouth(),
-        west: b.getWest(),
-        north: b.getNorth(),
-        east: b.getEast(),
-      });
-      fog.setExplored(new Set(res.tiles.map(([x, y]) => `${x},${y}`)));
-    } catch {
-      // Bei einem Fehler das bisherige Grau behalten — kein Flackern.
+    const canvas = fogCanvasRef.current;
+    if (!map || !canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = map.getContainer().clientWidth;
+    const h = map.getContainer().clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
     }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // Dunkler Nebel-Schleier — deckt unter sich die Karten-Details ab.
+    ctx.fillStyle = "rgba(7, 9, 20, 0.82)";
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "destination-out"; // ab hier: „wegradieren"
+    for (const key of exploredRef.current) {
+      const comma = key.indexOf(",");
+      const tx = +key.slice(0, comma);
+      const ty = +key.slice(comma + 1);
+      const [lonW, latN] = tileNW(tx, ty, AREA_ZOOM);
+      const [lonE, latS] = tileNW(tx + 1, ty + 1, AREA_ZOOM);
+      const a = map.project([lonW, latN]);
+      const b = map.project([lonE, latS]);
+      const left = Math.min(a.x, b.x);
+      const top = Math.min(a.y, b.y);
+      const rw = Math.abs(b.x - a.x);
+      const rh = Math.abs(b.y - a.y);
+      // Ganz außerhalb des Schirms? Überspringen (spart Zeichenarbeit).
+      if (left > w || top > h || left + rw < 0 || top + rh < 0) continue;
+      // +1 Überlappung gegen Nähte zwischen benachbarten Feldern.
+      ctx.fillRect(left - 0.5, top - 0.5, rw + 1, rh + 1);
+    }
+    ctx.globalCompositeOperation = "source-over";
   }, []);
 
-  const scheduleLoad = useCallback(() => {
-    window.clearTimeout(loadTimer.current);
-    loadTimer.current = window.setTimeout(() => void loadAreas(), 300);
-  }, [loadAreas]);
+  const loadAreas = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    const b = map.getBounds();
+    const padX = b.getEast() - b.getWest();
+    const padY = b.getNorth() - b.getSouth();
+    try {
+      const res = await api.listAreas({
+        south: b.getSouth() - padY,
+        west: b.getWest() - padX,
+        north: b.getNorth() + padY,
+        east: b.getEast() + padX,
+      });
+      exploredRef.current = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
+      drawFog();
+    } catch {
+      /* Nebel behalten — kein Flackern */
+    }
+  }, [drawFog]);
 
   useEffect(() => {
-    if (!boxRef.current || mapRef.current) return;
-    const map = L.map(boxRef.current, {
-      attributionControl: true,
-      zoomControl: false, // oben links sitzt das ✕ — kein doppeltes Bedienelement
+    if (!mapDivRef.current || mapRef.current) return;
+    ensurePmtilesProtocol();
+    const map = new maplibregl.Map({
+      container: mapDivRef.current,
+      style: protomapsVectorStyle(`pmtiles://${window.location.origin}/tiles/basemap.pmtiles`),
+      center: [FALLBACK_CENTER[1], FALLBACK_CENTER[0]],
+      zoom: 12,
+      // Flach (kein 3D): bei der Erkundungs-Übersicht zählt „welche Kacheln".
+      pitch: 0,
+      bearing: 0,
+      dragRotate: false,
+      attributionControl: false,
+      maxZoom: 19,
       minZoom: 3,
-      maxZoom: 19,
     });
-    map.setView(FALLBACK_CENTER, 12);
-    L.tileLayer("/api/tiles/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      // §15: Attribution bleibt, aber die Kacheln kommen über die eigene Origin.
-      attribution: "&copy; OpenStreetMap",
-    }).addTo(map);
-
-    const fog = new FogGridLayer();
-    fog.addTo(map);
-    fogLayerRef.current = fog;
     mapRef.current = map;
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
-    // Leaflet braucht die Container-Größe; nach dem Mount sicherheitshalber neu messen.
-    setTimeout(() => map.invalidateSize(), 0);
-    void loadAreas();
-    map.on("moveend", scheduleLoad);
+    map.on("load", () => {
+      readyRef.current = true;
+      drawFog();
+      void loadAreas();
+    });
+    // Bei jeder Bewegung (Pan/Zoom) das Overlay mit der Karte mitziehen.
+    map.on("move", drawFog);
+    map.on("moveend", () => void loadAreas());
+
+    const onResize = () => {
+      map.resize();
+      drawFog();
+    };
+    window.addEventListener("resize", onResize);
 
     // Beim Start auf die eigene Position zentrieren (man erkundet, was um einen ist).
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
-        (pos) => map.setView([pos.coords.latitude, pos.coords.longitude], 14),
+        (pos) => map.easeTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 14 }),
         () => {
           /* keine Freigabe → Potsdam-Fallback bleibt */
         },
@@ -146,12 +151,12 @@ export default function Erkundung() {
     }
 
     return () => {
-      window.clearTimeout(loadTimer.current);
+      readyRef.current = false;
+      window.removeEventListener("resize", onResize);
       map.remove();
       mapRef.current = null;
-      fogLayerRef.current = null;
     };
-  }, [loadAreas, scheduleLoad]);
+  }, [drawFog, loadAreas]);
 
   function locate() {
     if (!("geolocation" in navigator)) {
@@ -163,10 +168,11 @@ export default function Erkundung() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocating(false);
-        mapRef.current?.setView(
-          [pos.coords.latitude, pos.coords.longitude],
-          Math.max(mapRef.current.getZoom(), 14),
-        );
+        mapRef.current?.easeTo({
+          center: [pos.coords.longitude, pos.coords.latitude],
+          zoom: 14,
+          duration: 800,
+        });
       },
       (err) => {
         setLocating(false);
@@ -182,7 +188,8 @@ export default function Erkundung() {
 
   return (
     <div className="sq-map-home">
-      <div ref={boxRef} className="sq-map-canvas" />
+      <div ref={mapDivRef} className="sq-map-canvas" />
+      <canvas ref={fogCanvasRef} className="sq-fog-overlay" />
       <div className="sq-map-topbar">
         <button
           type="button"

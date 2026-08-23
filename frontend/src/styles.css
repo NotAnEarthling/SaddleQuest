@@ -2538,6 +2538,9 @@ th {
    die internen Karten-Ebenen und verdecken das HUD. Dunkler Grund = kein weißes
    Aufblitzen, bis der MapLibre-Vektorstil geladen hat. */
 .sq-map-canvas { position: absolute; inset: 0; z-index: 0; background: #0a0e1f; }
+/* Fog-of-War-Overlay (Erkundungs-Seite): Canvas über der Karte, unter dem HUD.
+   pointer-events:none → die Karte bleibt bedienbar. */
+.sq-fog-overlay { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .sq-map-canvas .maplibregl-canvas { outline: none; }
 /* Attribution dezent (kein grelles Weiß auf der Neon-Karte). */
 .sq-map-canvas .maplibregl-ctrl-attrib {
