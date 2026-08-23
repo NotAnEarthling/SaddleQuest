@@ -73,9 +73,10 @@ def test_liefert_route_und_gpx(client, monkeypatch):
     r = client.post("/me/routes/suggest", json=_REQ)
     assert r.status_code == 200, r.text
     body = r.json()
-    # Ohne Historie greift der easy-Fallback (18 km/h) → ~18 km Ziel, ~18 km real.
-    assert 14.0 < body["length_km"] < 22.0
-    assert body["target_km"] == pytest.approx(18.0, abs=0.5)
+    # Ohne Historie greift der neutrale Default (20 km/h) → ~20 km Ziel; die
+    # Distanz ist intensitäts-unabhängig (intensity "easy" ändert sie nicht).
+    assert 16.0 < body["length_km"] < 24.0
+    assert body["target_km"] == pytest.approx(20.0, abs=0.5)
     assert body["duration_min"] > 0
     assert body["gpx"].startswith("<?xml")
     assert len(body["coords"]) >= 5  # Start + 4 Vias (+ Rückweg)

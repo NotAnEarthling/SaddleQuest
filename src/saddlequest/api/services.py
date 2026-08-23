@@ -73,7 +73,7 @@ from ..core.routes import (
     Candidate,
     densify_path,
     loop_radius_m,
-    speed_for_intensity,
+    route_speed_kmh,
     target_distance_km,
     to_gpx,
     unexplored_terrain_candidates,
@@ -2242,7 +2242,10 @@ def suggest_quest_route(
     Rundtour, die Feinschliff-Schleife trifft die Ziellänge. Rückgabe als Dict
     (Geometrie, Eckdaten, GPX). Wirft ValueError bei ungültiger Ziellänge und
     BrouterError, wenn keine Route zustande kommt (der Endpoint mappt beides)."""
-    speed = speed_for_intensity(intensity, _user_avg_speed_kmh(user))
+    # Distanz ist intensitäts-UNABHÄNGIG (Dauer × Tempo). Die Intensität fließt in
+    # die Spiel-Wertung (XP/Mana, §8), nicht in die Streckenlänge — und dient hier
+    # nur noch als Label im GPX-Namen.
+    speed = route_speed_kmh(_user_avg_speed_kmh(user))
     target_km = target_distance_km(minutes, speed)
     if target_km <= 0:
         raise ValueError("Keine Ziel-Distanz — Dauer oder Tempo ungültig.")

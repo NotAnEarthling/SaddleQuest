@@ -29,32 +29,26 @@ _EARTH_RADIUS_M = 6_371_000.0
 def target_distance_km(minutes: float, avg_speed_kmh: float) -> float:
     """Ziel-Distanz einer Zeit-Quest = Dauer × Ø-Geschwindigkeit. Rein.
 
-    ``avg_speed_kmh`` ist das gemessene Nutzer-Tempo bei der Quest-Intensität
-    (oder ein Fallback aus DEFAULT_ROUTE_SPEED_KMH). Nicht-positive Eingaben →
-    0 km (die aufrufende Schicht behandelt „keine Route möglich").
+    ``avg_speed_kmh`` ist das gemessene Nutzer-Tempo (oder der Default aus
+    DEFAULT_ROUTE_SPEED_KMH). Nicht-positive Eingaben → 0 km (die aufrufende
+    Schicht behandelt „keine Route möglich").
     """
     if minutes <= 0 or avg_speed_kmh <= 0:
         return 0.0
     return avg_speed_kmh * (minutes / 60.0)
 
 
-def speed_for_intensity(intensity: str, user_avg_kmh: float | None) -> float:
-    """Ø-Tempo für die gewählte Intensität — an der echten Fitness verankert. Rein.
+def route_speed_kmh(user_avg_kmh: float | None) -> float:
+    """Ø-Tempo für die Routenlänge: gemessenes Nutzer-Tempo, sonst neutraler Default.
 
-    ``intensity`` ist einer der Schlüssel aus DEFAULT_ROUTE_SPEED_KMH
-    (``easy``/``moderate``/``hard``); unbekannt → ``easy``. ``user_avg_kmh`` ist das
-    aus den eigenen Fahrten gemessene Gesamt-Ø (None/≤0, wenn zu wenig Historie).
-
-    Ohne Historie: der Fallback-Wert der Intensität. Mit Historie: das gemessene
-    Gesamt-Ø verankert die **moderate** Intensität, ``easy``/``hard`` skalieren mit
-    demselben Verhältnis wie die Fallback-Tabelle (z. B. ``easy = Ø · 18/24``). So
-    bleibt das Tempo am tatsächlichen Nutzer-Tempo, respektiert aber die gewählte
-    Intensität — vorher wurde die Intensität ignoriert, sobald Historie vorlag."""
-    fallback = DEFAULT_ROUTE_SPEED_KMH.get(intensity, DEFAULT_ROUTE_SPEED_KMH["easy"])
-    if user_avg_kmh is None or user_avg_kmh <= 0:
-        return fallback
-    anchor = DEFAULT_ROUTE_SPEED_KMH["moderate"]
-    return user_avg_kmh * (fallback / anchor)
+    BEWUSST intensitäts-UNABHÄNGIG (§10.2): Die Distanz einer Zeit-Quest hängt nur
+    an Dauer × Tempo; ob „entspannt" oder „hart" gefahren wird, ändert nicht die
+    Strecke, sondern die Spiel-Wertung (XP/Mana, §8). ``user_avg_kmh`` ist das aus
+    den eigenen Fahrten gemessene Gesamt-Ø (None/≤0 → zu wenig Historie → Default).
+    """
+    if user_avg_kmh is not None and user_avg_kmh > 0:
+        return user_avg_kmh
+    return DEFAULT_ROUTE_SPEED_KMH
 
 
 @dataclass(frozen=True, slots=True)
