@@ -17,20 +17,14 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as api from "../api";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
+import { drawFogCanvas } from "../lib/fogCanvas";
 
 // Fallback-Mitte (Potsdam), bis man sich verortet.
 const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591]; // [lat, lon]
 
-// Feldraster (§10.1) — muss zum Backend AREA_TILE_ZOOM (=14) passen.
-const AREA_ZOOM = 14;
-
-// Nordwest-Ecke (lon, lat) einer Slippy-Map-Kachel — Standard-OSM-Umkehrformel.
-function tileNW(x: number, y: number, z: number): [number, number] {
-  const n = 2 ** z;
-  const lon = (x / n) * 360 - 180;
-  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
-  return [lon, lat];
-}
+// Deckkraft des Nebels auf der reinen Übersichts-Seite: kräftig — hier zählt der
+// Kontrast aufgedeckt/vernebelt, es liegt keine Route/Position darunter.
+const FOG_OPACITY = 0.82;
 
 export default function Erkundung() {
   const navigate = useNavigate();
@@ -42,46 +36,11 @@ export default function Erkundung() {
   const [locating, setLocating] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
 
-  // Nebel neu zeichnen: ganzen Schirm dunkel füllen, erkundete Felder ausstanzen.
+  // Nebel neu zeichnen (gemeinsame Mechanik, siehe lib/fogCanvas).
   const drawFog = useCallback(() => {
     const map = mapRef.current;
     const canvas = fogCanvasRef.current;
-    if (!map || !canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    const w = map.getContainer().clientWidth;
-    const h = map.getContainer().clientHeight;
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    // Dunkler Nebel-Schleier — deckt unter sich die Karten-Details ab.
-    ctx.fillStyle = "rgba(7, 9, 20, 0.82)";
-    ctx.fillRect(0, 0, w, h);
-    ctx.globalCompositeOperation = "destination-out"; // ab hier: „wegradieren"
-    for (const key of exploredRef.current) {
-      const comma = key.indexOf(",");
-      const tx = +key.slice(0, comma);
-      const ty = +key.slice(comma + 1);
-      const [lonW, latN] = tileNW(tx, ty, AREA_ZOOM);
-      const [lonE, latS] = tileNW(tx + 1, ty + 1, AREA_ZOOM);
-      const a = map.project([lonW, latN]);
-      const b = map.project([lonE, latS]);
-      const left = Math.min(a.x, b.x);
-      const top = Math.min(a.y, b.y);
-      const rw = Math.abs(b.x - a.x);
-      const rh = Math.abs(b.y - a.y);
-      // Ganz außerhalb des Schirms? Überspringen (spart Zeichenarbeit).
-      if (left > w || top > h || left + rw < 0 || top + rh < 0) continue;
-      // +1 Überlappung gegen Nähte zwischen benachbarten Feldern.
-      ctx.fillRect(left - 0.5, top - 0.5, rw + 1, rh + 1);
-    }
-    ctx.globalCompositeOperation = "source-over";
+    if (map && canvas) drawFogCanvas(map, canvas, exploredRef.current, FOG_OPACITY);
   }, []);
 
   const loadAreas = useCallback(async () => {
