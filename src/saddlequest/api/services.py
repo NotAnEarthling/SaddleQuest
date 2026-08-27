@@ -923,6 +923,45 @@ def user_status(user: UserRow, today: date | None = None) -> dict:
     return status
 
 
+def ride_reward(user: UserRow, ride: RideRow, today: date | None = None) -> dict:
+    """Was diese eine Fahrt gebracht/gekostet hat (§8/§9) — für die Belohnungs-Karte.
+
+    Macht den ehrlichen Tradeoff sichtbar, OHNE das Scoring zu ändern: XP = der
+    marginale (cap-bewusste) Beitrag dieser Fahrt zur permanenten Achse; Mana =
+    Frische VOR vs. NACH der Fahrt (eine harte Fahrt spikt die Ermüdung → Mana
+    sinkt). Beide auf denselben Basen wie der Spiegel: XP über die ROHE Last (§5),
+    Mana über die RPE-kalibrierte (§8). „Ohne diese Fahrt" = dieselbe Rechnung mit
+    aus dem Tag herausgerechnetem Fahrt-Beitrag.
+    """
+    today = today or date.today()
+    rides = list(user.rides)
+    rides_without = [r for r in rides if r.id != ride.id]
+    bonus = user.campaign_bonus_xp or 0.0
+
+    # XP: rohe Last (§5), marginaler Beitrag — der Tages-Cap (§14) steckt bereits drin.
+    xp_with = character_progress(_daily_load(rides), bonus)
+    xp_without = character_progress(_daily_load(rides_without), bonus)
+    xp_earned = max(0.0, xp_with.total_xp - xp_without.total_xp)
+
+    # Mana: RPE-kalibrierte Last, exakt wie im Spiegel. Frische vor vs. nach.
+    load_with = _daily_load(rides, user_calibration(rides))
+    load_without = _daily_load(rides_without, user_calibration(rides_without))
+    mana_after = mana_share(current_fitness(load_with, today)) if load_with else 1.0
+    mana_before = mana_share(current_fitness(load_without, today)) if load_without else 1.0
+
+    effort = ride.effort_score
+    return {
+        "xp_earned": round(xp_earned, 1),
+        "effort_score": round(effort, 1) if effort is not None else None,
+        # Das Tages-Limit (§14) hat gebremst: roh hätte die Fahrt mehr gegeben.
+        "xp_capped": bool(effort is not None and effort - xp_earned > 0.5),
+        "mana_before": round(mana_before, 3),
+        "mana_after": round(mana_after, 3),
+        "level": xp_with.level,
+        "leveled_up": bool(xp_with.level > xp_without.level),
+    }
+
+
 def _location_terrain(location: tuple[float, float], cache_dir: Path) -> Terrain | None:
     """Revier aus dem Höhen-Relief am Ort (§9), best-effort.
 

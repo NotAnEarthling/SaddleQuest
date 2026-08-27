@@ -81,6 +81,7 @@ from .schemas import (
     RecapOut,
     RegisterIn,
     RideOut,
+    RideRewardOut,
     RouteSuggestIn,
     RouteSuggestOut,
     RouteToIn,
@@ -645,6 +646,23 @@ def set_ride_rpe(
 @router.get("/me/rides", response_model=list[RideOut])
 def list_rides(user: User = Depends(get_current_user)) -> list[Ride]:
     return sorted(user.rides, key=lambda r: r.start_time)
+
+
+@router.get("/me/rides/{ride_id}/reward", response_model=RideRewardOut)
+def get_ride_reward(
+    ride_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Belohnungs-Karte einer Fahrt (§8/§9): XP verdient + Mana verbraucht.
+
+    Macht den ehrlichen Tradeoff nach der Fahrt sichtbar (intensiver = mehr XP,
+    aber mehr Mana weg), ohne das Scoring zu ändern. Das Frontend ruft das direkt
+    nach dem Upload/der Aufzeichnung mit der frischen Fahrt-ID auf."""
+    ride = session.get(Ride, ride_id)
+    if ride is None or ride.user_id != user.id:
+        raise _api_error(404, "ride_not_found", f"Fahrt {ride_id} nicht gefunden", id=ride_id)
+    return services.ride_reward(user, ride)
 
 
 @router.get("/me/rides/{ride_id}/track", response_model=TrackOut)

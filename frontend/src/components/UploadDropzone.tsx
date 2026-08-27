@@ -38,6 +38,8 @@ export default function UploadDropzone({
   const [busy, setBusy] = useState(false);
   const [useOsm, setUseOsm] = useState(true);
   const [results, setResults] = useState<UploadResult[]>([]);
+  // Belohnungs-Karte der zuletzt importierten Fahrt (§8/§9): XP + Mana-Verbrauch.
+  const [reward, setReward] = useState<api.RideReward | null>(null);
 
   // Der Stall (§13): welches Rad wurde gefahren? Vorbelegt aufs Standard-Rad. Die
   // Wahl gilt für den ganzen Import-Stapel. Nur ein Rad → keine Auswahl nötig.
@@ -71,6 +73,7 @@ export default function UploadDropzone({
 
   async function handleImport() {
     setBusy(true);
+    setReward(null);
     const done: UploadResult[] = [];
     const rides: Ride[] = [];
     for (const file of queue) {
@@ -87,6 +90,15 @@ export default function UploadDropzone({
     const failed = new Set(done.filter((r) => r.error).map((r) => r.file));
     setQueue((current) => current.filter((f) => failed.has(f.name)));
     setBusy(false);
+    // Belohnungs-Karte der zuletzt erfolgreich importierten Fahrt holen (Kür —
+    // scheitert das, bleibt die Karte einfach aus).
+    if (rides.length > 0) {
+      try {
+        setReward(await api.getRideReward(rides[rides.length - 1].id));
+      } catch {
+        setReward(null);
+      }
+    }
     await onUploaded(rides);
   }
 
@@ -230,6 +242,30 @@ export default function UploadDropzone({
             </li>
           ))}
         </ul>
+      )}
+
+      {reward && (
+        <div className="sq-reward-card">
+          {reward.leveled_up && (
+            <div className="sq-reward-levelup">🎉 {t("reward.levelUp", { level: reward.level })}</div>
+          )}
+          <div className="sq-reward-title">{t("reward.title")}</div>
+          <div className="sq-reward-stats">
+            <span className="sq-reward-xp">
+              +{Math.round(reward.xp_earned)} XP
+              {reward.xp_capped ? ` · ${t("reward.capped")}` : ""}
+            </span>
+            <span className="sq-reward-mana">
+              ✦ Mana {Math.round(reward.mana_before * 100)}% → {Math.round(reward.mana_after * 100)}%
+              {reward.mana_after < reward.mana_before - 0.001 ? " ▾" : ""}
+            </span>
+            {reward.effort_score != null && (
+              <span className="sq-reward-effort">
+                ⚡ {t("reward.effort")}: {Math.round(reward.effort_score)}
+              </span>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

@@ -457,6 +457,12 @@ export const es = {
     importBtn: "Importar {{count}} {{rides}}",
     booked: "registrado",
   },
+  reward: {
+    title: "Esta ruta",
+    effort: "Esfuerzo",
+    capped: "Límite diario alcanzado",
+    levelUp: "¡Nivel {{level}} alcanzado!",
+  },
   mana: {
     full: "Maná lleno — te espera un jefe.",
     filled: "Maná cargado — estás listo.",

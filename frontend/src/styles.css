@@ -2541,6 +2541,33 @@ th {
 /* Fog-of-War-Overlay (Erkundungs-Seite): Canvas über der Karte, unter dem HUD.
    pointer-events:none → die Karte bleibt bedienbar. */
 .sq-fog-overlay { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+/* Fahrt-Belohnungs-Karte (§8/§9): XP verdient + Mana verbraucht nach dem Import. */
+.sq-reward-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-accent-100);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+.sq-reward-levelup {
+  font-weight: 800;
+  color: var(--color-accent-2);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--color-accent-2) 60%, transparent);
+}
+.sq-reward-title {
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--color-neutral-600);
+}
+.sq-reward-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; }
+.sq-reward-xp { font-weight: 800; color: var(--color-accent-2); }
+.sq-reward-mana { font-weight: 600; color: var(--color-neutral-800); }
+.sq-reward-effort { font-weight: 600; color: var(--color-neutral-700); }
 .sq-map-canvas .maplibregl-canvas { outline: none; }
 /* Attribution dezent (kein grelles Weiß auf der Neon-Karte). */
 .sq-map-canvas .maplibregl-ctrl-attrib {

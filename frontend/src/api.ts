@@ -154,6 +154,21 @@ export function getTrack(rideId: number): Promise<Track> {
   return request<Track>(`/me/rides/${rideId}/track`);
 }
 
+/** Belohnungs-Karte einer Fahrt (§8/§9): XP verdient + Mana verbraucht. */
+export interface RideReward {
+  xp_earned: number;
+  effort_score: number | null;
+  xp_capped: boolean;
+  mana_before: number; // 0..1
+  mana_after: number; // 0..1
+  level: number;
+  leveled_up: boolean;
+}
+
+export function getRideReward(rideId: number): Promise<RideReward> {
+  return request<RideReward>(`/me/rides/${rideId}/reward`);
+}
+
 export function getHistory(span: HistorySpan): Promise<History> {
   return request<History>(`/me/history?span=${span}`);
 }

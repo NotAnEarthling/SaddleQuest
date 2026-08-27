@@ -457,6 +457,12 @@ export const ru = {
     importBtn: "Импортировать {{count}} {{rides}}",
     booked: "засчитано",
   },
+  reward: {
+    title: "Эта поездка",
+    effort: "Усилие",
+    capped: "Достигнут дневной лимит",
+    levelUp: "Достигнут уровень {{level}}!",
+  },
   mana: {
     full: "Мана полна — босс ждёт.",
     filled: "Мана наполнена — ты готов.",

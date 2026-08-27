@@ -458,6 +458,12 @@ export const uk = {
     importBtn: "Імпортувати {{count}} {{rides}}",
     booked: "зараховано",
   },
+  reward: {
+    title: "Ця поїздка",
+    effort: "Зусилля",
+    capped: "Досягнуто денний ліміт",
+    levelUp: "Досягнуто рівень {{level}}!",
+  },
   mana: {
     full: "Мана повна — бос чекає.",
     filled: "Мана наповнена — ти готовий.",
