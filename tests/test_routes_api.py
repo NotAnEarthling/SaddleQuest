@@ -204,3 +204,41 @@ def test_app_download_ungueltiger_token_ist_404(client, monkeypatch):
     r = client.get("/app/download", params={"t": "gibtsnicht"})
     assert r.status_code == 404
     assert r.json()["detail"]["code"] == "download_expired"
+
+
+# --- Fahrt-Belohnungs-Karte (§8/§9) ------------------------------------------
+
+from datetime import date, datetime
+from types import SimpleNamespace
+
+
+def _ride_stub(rid, effort, when, rpe=None, dur=3600.0):
+    return SimpleNamespace(id=rid, effort_score=effort, start_time=when, rpe=rpe, duration_s=dur)
+
+
+def test_ride_reward_xp_und_mana():
+    # Vorgeschichte über mehrere Tage baut Form auf; die harte Fahrt HEUTE kostet
+    # dann sichtbar Mana (Ermüdung spikt schneller als die Form).
+    today = date(2026, 1, 20)
+    history = [_ride_stub(i, 45.0, datetime(2026, 1, 5 + i, 10, 0)) for i in range(10)]
+    fresh = _ride_stub(999, 90.0, datetime(2026, 1, 20, 10, 0))
+    user = SimpleNamespace(rides=[*history, fresh], campaign_bonus_xp=0.0)
+
+    rew = services.ride_reward(user, fresh, today=today)
+    assert rew["xp_earned"] > 0
+    assert rew["effort_score"] == 90.0
+    assert 0.0 <= rew["mana_after"] <= 1.0
+    assert 0.0 <= rew["mana_before"] <= 1.0
+    # Harte Fahrt → Mana sinkt (Verbrauch sichtbar).
+    assert rew["mana_after"] < rew["mana_before"]
+    assert isinstance(rew["leveled_up"], bool)
+
+
+def test_ride_reward_erste_fahrt_kein_verbrauch_davor():
+    # Allererste Fahrt: „davor" gibt es nichts zu verbrauchen → Mana_before = 1.0.
+    today = date(2026, 1, 20)
+    fresh = _ride_stub(1, 60.0, datetime(2026, 1, 20, 10, 0))
+    user = SimpleNamespace(rides=[fresh], campaign_bonus_xp=0.0)
+    rew = services.ride_reward(user, fresh, today=today)
+    assert rew["mana_before"] == 1.0
+    assert rew["xp_earned"] > 0

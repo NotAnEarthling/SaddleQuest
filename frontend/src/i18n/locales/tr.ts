@@ -457,6 +457,12 @@ export const tr = {
     importBtn: "{{count}} {{rides}} içe aktar",
     booked: "işlendi",
   },
+  reward: {
+    title: "Bu sürüş",
+    effort: "Efor",
+    capped: "Günlük limite ulaşıldı",
+    levelUp: "{{level}}. seviyeye ulaşıldı!",
+  },
   mana: {
     full: "Mana dolu — bir patron bekliyor.",
     filled: "Mana dolu — hazırsın.",

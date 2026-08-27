@@ -274,6 +274,23 @@ class RideOut(BaseModel):
         return aware.astimezone(timezone.utc).isoformat()
 
 
+class RideRewardOut(BaseModel):
+    """Belohnungs-Karte nach einer Fahrt (§8/§9): was sie gebracht/gekostet hat.
+
+    `xp_earned` = marginaler XP-Beitrag dieser Fahrt (Tages-Cap bereits drin);
+    `xp_capped` = das Tageslimit hat gebremst. `mana_before`/`mana_after` (0..1) =
+    Frische vor/nach der Fahrt — eine intensive Fahrt senkt das Mana. `leveled_up`
+    = diese Fahrt hat ein neues Charakter-Level ausgelöst."""
+
+    xp_earned: float
+    effort_score: float | None
+    xp_capped: bool
+    mana_before: float
+    mana_after: float
+    level: int
+    leveled_up: bool
+
+
 class TrackOut(BaseModel):
     """Verdichtete Zeitreihe einer Fahrt für die Detailansicht (Karte + Kurven, §3).
 

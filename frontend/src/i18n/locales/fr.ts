@@ -459,6 +459,12 @@ export const fr = {
     importBtn: "Importer {{count}} {{rides}}",
     booked: "enregistré",
   },
+  reward: {
+    title: "Cette sortie",
+    effort: "Effort",
+    capped: "Limite quotidienne atteinte",
+    levelUp: "Niveau {{level}} atteint !",
+  },
   mana: {
     full: "Mana plein — un boss t'attend.",
     filled: "Mana rempli — tu es prêt.",
