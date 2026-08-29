@@ -13,8 +13,8 @@
 //    es liest, was in der Datei steht (§15). Ein Knopf, der nichts koppeln
 //    kann, waere ein Versprechen ohne Grundlage.
 
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import * as api from "../api";
 import RideTrackView from "../components/RideTrackView";
 import SkillTree from "../components/SkillTree";
@@ -29,8 +29,31 @@ export default function RideAnalysis() {
   const { rides, refresh } = useDash();
   const navigate = useNavigate();
   const { id } = useParams();
+  const location = useLocation();
   const [error, setError] = useState<string | null>(null);
   const ride = rides.find((r) => String(r.id) === id);
+
+  // Belohnungs-Karte (§8/§9) nur direkt NACH dem Aufzeichnen zeigen — der
+  // Aufnahme-Abschluss navigiert hierher mit state.justRecorded. Beim späteren
+  // Durchblättern alter Fahrten bleibt sie aus (dort wäre der Mana-Vergleich mit
+  // dem heutigen Stand irreführend).
+  const justRecorded = Boolean((location.state as { justRecorded?: boolean } | null)?.justRecorded);
+  const [reward, setReward] = useState<api.RideReward | null>(null);
+  useEffect(() => {
+    if (!justRecorded || !id) return;
+    let cancelled = false;
+    api
+      .getRideReward(Number(id))
+      .then((r) => {
+        if (!cancelled) setReward(r);
+      })
+      .catch(() => {
+        /* Kür — bei Fehler bleibt die Karte aus */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [justRecorded, id]);
 
   async function setRpe(wert: number) {
     if (!ride) return;
@@ -71,6 +94,30 @@ export default function RideAnalysis() {
       <Link className="btn btn-ghost" to="/rides" style={{ alignSelf: "flex-start" }}>
         {t("rideAnalysis.backShort")}
       </Link>
+
+      {reward && (
+        <div className="sq-reward-card">
+          {reward.leveled_up && (
+            <div className="sq-reward-levelup">🎉 {t("reward.levelUp", { level: reward.level })}</div>
+          )}
+          <div className="sq-reward-title">{t("reward.title")}</div>
+          <div className="sq-reward-stats">
+            <span className="sq-reward-xp">
+              +{Math.round(reward.xp_earned)} XP
+              {reward.xp_capped ? ` · ${t("reward.capped")}` : ""}
+            </span>
+            <span className="sq-reward-mana">
+              ✦ Mana {Math.round(reward.mana_before * 100)}% → {Math.round(reward.mana_after * 100)}%
+              {reward.mana_after < reward.mana_before - 0.001 ? " ▾" : ""}
+            </span>
+            {reward.effort_score != null && (
+              <span className="sq-reward-effort">
+                ⚡ {t("reward.effort")}: {Math.round(reward.effort_score)}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       <div
         style={{

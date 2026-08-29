@@ -10,8 +10,10 @@ from saddlequest.core.physics import haversine_m
 from saddlequest.core.routes import (
     Candidate,
     TERRAIN_PRIORITY,
+    _destination,
     densify_path,
     loop_radius_m,
+    poi_candidate_priority,
     route_speed_kmh,
     select_loop_waypoints,
     target_distance_km,
@@ -45,6 +47,38 @@ def test_route_speed_ohne_historie_ist_default():
     assert route_speed_kmh(None) == DEFAULT_ROUTE_SPEED_KMH
     assert route_speed_kmh(0) == DEFAULT_ROUTE_SPEED_KMH
     assert route_speed_kmh(-5) == DEFAULT_ROUTE_SPEED_KMH
+
+
+# --- POI-Bias V2 (Marquee-Kategorien) ----------------------------------------
+
+
+def test_poi_prioritaet_marquee_und_entdeckung():
+    assert poi_candidate_priority(False, "viewpoint") == 4  # unentdeckt + marquee
+    assert poi_candidate_priority(False, "artwork") == 3  # unentdeckt, normal
+    assert poi_candidate_priority(True, "castle") == 2  # entdeckt + marquee (= Neuland)
+    assert poi_candidate_priority(True, "artwork") == 1  # entdeckt, normal
+    # Reihenfolge: neues Marquee-Ziel > neuer kleiner Punkt > entdecktes Marquee-Ziel.
+    assert (
+        poi_candidate_priority(False, "peak")
+        > poi_candidate_priority(False, "attraction")
+        > poi_candidate_priority(True, "peak")
+    )
+    assert poi_candidate_priority(True, "castle") == TERRAIN_PRIORITY  # gleichauf mit Neuland
+
+
+def test_select_loop_bevorzugt_marquee():
+    # Zwei POIs nahe DEMSELBEN Idealpunkt (Norden): das Marquee-Ziel gewinnt, auch
+    # wenn es etwas weiter weg liegt (Priorität schlägt Nähe).
+    r = loop_radius_m(20.0, 4)
+    ideal = _destination(START[0], START[1], 0.0, r)  # Ring-Punkt im Norden
+    normal = Candidate(ideal[0], ideal[1], poi_candidate_priority(False, "artwork"))  # 3, genau da
+    marquee = Candidate(
+        ideal[0] + 0.002, ideal[1], poi_candidate_priority(False, "viewpoint")
+    )  # 4, leicht daneben
+    wps = select_loop_waypoints(*START, 20.0, [normal, marquee], vias=4)
+    chosen = {(round(la, 5), round(lo, 5)) for la, lo in wps}
+    assert (round(marquee.lat, 5), round(marquee.lon, 5)) in chosen
+    assert (round(normal.lat, 5), round(normal.lon, 5)) not in chosen
 
 
 # --- Neuland-Bias (unerkundetes Terrain) -------------------------------------

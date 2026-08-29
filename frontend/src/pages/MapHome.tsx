@@ -533,7 +533,8 @@ export default function MapHome() {
       rec.discard();
       setRideName("");
       await refresh();
-      navigate(`/rides/${ride.id}`);
+      // justRecorded → die Ride-Detail-Seite zeigt die Belohnungs-Karte (§8/§9).
+      navigate(`/rides/${ride.id}`, { state: { justRecorded: true } });
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err));
     } finally {

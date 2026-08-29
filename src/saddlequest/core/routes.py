@@ -159,6 +159,31 @@ def select_loop_waypoints(
 #: attraktiv, aber ein unentdeckter POI geht vor (§10.1/§10.2).
 TERRAIN_PRIORITY = 2
 
+#: „Marquee"-POI-Kategorien (§10.2 POI-Bias V2): echte Ausflugsziele, die eine
+#: Route lieber mitnimmt als kleinere Punkte. Alle vom Projekt gemappten POIs sind
+#: schon kuratierte Highlights; diese hier sind die Ziele, für die sich ein Umweg
+#: besonders lohnt (Aussicht/Höhe/Bauwerk/Wasserfall).
+MARQUEE_POI_CATEGORIES = frozenset({"viewpoint", "peak", "castle", "waterfall", "tower"})
+
+
+def poi_candidate_priority(discovered: bool, category: str) -> int:
+    """Priorität eines POI-Kandidaten für die Via-Wahl (§10.2 POI-Bias V2). Rein.
+
+    Zwei Achsen kombiniert: unentdeckt schlägt entdeckt (Entdeckung lohnt doppelt),
+    und ein Marquee-Ziel schlägt einen kleineren Punkt. Ergebnis:
+
+        unentdeckt + marquee = 4   (z. B. neuer Aussichtspunkt — am liebsten)
+        unentdeckt           = 3
+        entdeckt   + marquee = 2   (gleichauf mit Neuland — per Nähe entschieden)
+        entdeckt             = 1
+
+    So ordnet ``select_loop_waypoints`` je Ring-Richtung: unentdecktes Marquee-Ziel
+    > unentdeckter Punkt > {Neuland, entdecktes Marquee-Ziel} > entdeckter Punkt.
+    """
+    base = 0 if discovered else 2
+    kind = 2 if category in MARQUEE_POI_CATEGORIES else 1
+    return base + kind
+
 
 def unexplored_terrain_candidates(
     start_lat: float,
