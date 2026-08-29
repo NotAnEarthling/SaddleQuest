@@ -73,6 +73,7 @@ from ..core.routes import (
     Candidate,
     densify_path,
     loop_radius_m,
+    poi_candidate_priority,
     route_speed_kmh,
     target_distance_km,
     to_gpx,
@@ -2258,7 +2259,7 @@ def _poi_route_candidates(
         d_km = haversine_m(lat, lon, p.latitude_deg, p.longitude_deg) / 1000.0
         if d_km > radius_km:
             continue
-        priority = 3 if p.id not in discovered else 1
+        priority = poi_candidate_priority(p.id in discovered, p.category)
         out.append(Candidate(p.latitude_deg, p.longitude_deg, priority))
     return out
 
