@@ -32,11 +32,19 @@ class User(Base):
     #: scrypt-Hash (nie Klartext), Format siehe api/security.hash_password.
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
     created_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    #: Teilbarer Freundes-Code (§20 Social-Layer, core/social.py) in kanonischer
+    #: Form „SQ-XXXX-XXXX". Der EINZIGE Weg, sich zu befreunden: kein durchsuchbares
+    #: Nutzer-Verzeichnis (Privacy, §3) — nur wer diesen Code hat (per Text/QR),
+    #: kann eine Anfrage stellen. NULLABLE + lazy: wird beim ersten Abruf erzeugt.
+    #: Rotierbar/widerrufbar (neuer Code → alter greift nicht mehr). Mehrere NULLs
+    #: sind unter einem UNIQUE-Index erlaubt (Postgres wie SQLite).
+    friend_code: Mapped[str | None] = mapped_column(String(24), nullable=True)
     # Benannte Unique-Constraints (wie Ride): SQLite-Batch-Migrationen verlangen
     # Namen — unbenanntes unique=True bricht dort ("Constraint must have a name").
     __table_args__ = (
         UniqueConstraint("email", name="uq_users_email"),
         UniqueConstraint("username", name="uq_users_username"),
+        UniqueConstraint("friend_code", name="uq_users_friend_code"),
     )
     name: Mapped[str] = mapped_column(String(80))
     rider_weight_kg: Mapped[float]  # Fahrer allein — für die W/kg-Einstufung (§6)
@@ -337,6 +345,54 @@ class AuthSession(Base):
     expires_at: Mapped[datetime]
 
     user: Mapped[User] = relationship()
+
+
+class Friendship(Base):
+    """Eine Freundschafts-Beziehung zwischen zwei Nutzern (§20 Social-Layer).
+
+    Eine EINZIGE Zeile je Paar, nicht zwei: `requester_id` hat die Anfrage
+    gestellt, `addressee_id` sie erhalten. `status` ist „pending" (angefragt,
+    noch nicht bestätigt) oder „accepted" (beidseitig — die Richtung ist dann
+    egal, beide sind befreundet). Ablehnen oder Zurückziehen LÖSCHT die Zeile
+    (kein „declined"-Zustand im ersten Wurf — hält es schlank; Blocken kommt
+    später). Freundschaft ist also immer beidseitig gewollt (§3/Privacy: niemand
+    landet ungefragt in fremden Listen).
+
+    Die „wer sind meine Freunde?"-Abfrage geht über beide Spalten (requester ODER
+    addressee = ich, status = accepted), darum ist jede indiziert. Der
+    UNIQUE-Constraint auf das geordnete Paar verhindert doppelte Anfragen in
+    dieselbe Richtung; die Gegenrichtung fängt die Service-Schicht ab (eine
+    offene Gegenanfrage wird zur Bestätigung, statt eine zweite Zeile zu legen).
+    """
+
+    __tablename__ = "friendships"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "requester_id", "addressee_id", name="uq_friendships_requester_addressee"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Wer die Anfrage gestellt hat. CASCADE: Löscht sich ein Nutzer, verschwinden
+    #: seine Freundschaften mit (die eigentliche Löschgarantie gibt _purge_user in
+    #: der API — SQLite kaskadiert ohne PRAGMA nicht, wie im ganzen Projekt).
+    requester_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: Wer die Anfrage erhalten hat.
+    addressee_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: "pending" (angefragt) oder "accepted" (bestätigt). Kein Enum-Typ in der DB
+    #: (Portabilität SQLite↔Postgres), die Gültigkeit erzwingt die Service-Schicht.
+    status: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime]
+    #: Wann bestätigt wurde; NULL, solange die Anfrage offen ist.
+    responded_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+    requester: Mapped[User] = relationship(foreign_keys=[requester_id])
+    addressee: Mapped[User] = relationship(foreign_keys=[addressee_id])
 
 
 class RideTrack(Base):

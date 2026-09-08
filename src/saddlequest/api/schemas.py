@@ -1065,3 +1065,79 @@ class CharacterCategoryOut(BaseModel):
 
     category: str
     params: list[CharacterParamOut]
+
+
+# --- Community: Freunde (§20 Social-Layer) ------------------------------------
+
+
+class FriendCodeOut(BaseModel):
+    """Der eigene teilbare Freundes-Code (§20). Kanonische Form „SQ-XXXX-XXXX".
+
+    Das Frontend zeigt ihn zum Vorlesen/Kopieren und rendert daraus den QR-Code
+    (die App scannt ihn per Kamera). Rotieren gibt einen neuen zurück; der alte
+    ist danach nicht mehr auflösbar (Widerruf)."""
+
+    code: str
+
+
+class FriendRequestIn(BaseModel):
+    """Eine Freundschaftsanfrage per Code (§20). Großzügig beim Lesen — Groß-/
+    Kleinschreibung, Leerzeichen, Bindestriche und fehlendes Präfix sind egal
+    (die inhaltliche Prüfung macht core/social.normalize_friend_code)."""
+
+    code: str = Field(min_length=1, max_length=40)
+
+
+class PublicRiderMixin(BaseModel):
+    """Gemeinsame öffentliche Fahrer-Felder (Beziehungs-ID + minimales Profil).
+
+    Bewusst SPARSAM im ersten Wurf (§3/Privacy): nur die Beziehungs-ID (für
+    Bestätigen/Entfernen), die Nutzer-ID und der Anzeigename. Keine E-Mail, kein
+    Nutzername, keine Statistiken — abgestufte Statistik-Freigabe kommt als
+    eigener Schritt (Sichtbarkeits-Einstellungen)."""
+
+    #: ID der Freundschafts-/Anfrage-Zeile — Adresse für Accept/Delete.
+    friendship_id: int
+    #: Nutzer-ID des ANDEREN Fahrers (nicht des Abrufenden).
+    id: int
+    #: Anzeigename des anderen Fahrers.
+    name: str
+
+
+class FriendItemOut(PublicRiderMixin):
+    """Ein bestätigter Freund in der Liste (§20)."""
+
+
+class FriendRequestItemOut(PublicRiderMixin):
+    """Eine offene Anfrage (§20) — eingehend (wartet auf mich) oder ausgehend."""
+
+    #: Wann die Anfrage gestellt wurde (UTC-markiert wie RideOut.start_time).
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def _ser_created_at(self, value: datetime) -> str:
+        aware = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+        return aware.astimezone(timezone.utc).isoformat()
+
+
+class FriendsOverviewOut(BaseModel):
+    """Die Freundes-Seite in einem Abruf (§20): bestätigte Freunde + offene
+    Anfragen in beide Richtungen. Mutationen geben dieselbe Sicht frisch zurück,
+    damit die UI mit einem Aufruf aktuell ist (wie die Kampagnen-Übersicht)."""
+
+    friends: list[FriendItemOut] = Field(default_factory=list)
+    #: Andere haben MIR eine Anfrage geschickt — wartet auf meine Bestätigung.
+    incoming: list[FriendRequestItemOut] = Field(default_factory=list)
+    #: ICH habe angefragt — wartet auf ihre Bestätigung.
+    outgoing: list[FriendRequestItemOut] = Field(default_factory=list)
+
+
+class SendFriendRequestOut(BaseModel):
+    """Ergebnis einer gestellten Anfrage (§20).
+
+    `status` = "requested" (Anfrage liegt jetzt vor) oder "accepted" (der andere
+    hatte MIR schon geschrieben → sofort befreundet). `name` ist der Anzeigename
+    des anderen Fahrers — für die Rückmeldung („Anfrage an … gesendet")."""
+
+    status: str
+    name: str

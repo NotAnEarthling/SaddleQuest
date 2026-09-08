@@ -20,7 +20,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .. import character, cosmetics
@@ -39,7 +39,7 @@ from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_covering_path, tiles_in_bbox
 from ..core.constants import AREA_TILE_ZOOM
 from ..core.history import HistorySpan
-from ..db.models import AuthSession, Bike, Poi, PoiDiscovery, Ride, User
+from ..db.models import AuthSession, Bike, Friendship, Poi, PoiDiscovery, Ride, User
 from ..db.session import get_session
 from . import services
 from .schemas import (
@@ -68,6 +68,11 @@ from .schemas import (
     EmailChangeIn,
     FocusIn,
     ForecastDayOut,
+    FriendCodeOut,
+    FriendItemOut,
+    FriendRequestIn,
+    FriendRequestItemOut,
+    FriendsOverviewOut,
     GeoResultOut,
     GoldGrantIn,
     HistoryOut,
@@ -87,6 +92,7 @@ from .schemas import (
     RouteToIn,
     RouteToOut,
     RpeIn,
+    SendFriendRequestOut,
     StatusOut,
     TempPasswordOut,
     TrackOut,
@@ -198,6 +204,13 @@ def _purge_user(session: Session, user: User) -> None:
         session.delete(ride)
     session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
     session.execute(delete(PoiDiscovery).where(PoiDiscovery.user_id == user.id))
+    # Freundschaften/Anfragen in BEIDE Richtungen (§20): der Nutzer kann requester
+    # oder addressee sein. Explizit, nicht per DB-Cascade (SQLite ohne PRAGMA).
+    session.execute(
+        delete(Friendship).where(
+            or_(Friendship.requester_id == user.id, Friendship.addressee_id == user.id)
+        )
+    )
     session.execute(
         update(Poi).where(Poi.created_by_user_id == user.id).values(created_by_user_id=None)
     )
@@ -1209,6 +1222,121 @@ def app_download(request: Request, t: str) -> Response:
 # echtes Fahren — beim Fahrt-Upload deckt process_upload alle vom Track
 # berührten Felder auf. Das hält den Erkundungs-Fortschritt ehrlich (§3, kein
 # Cheese), anders als die POIs, die man live vor Ort per Foto entdeckt.
+
+
+# --- Community: Freunde (§20 Social-Layer) ----------------------------------
+# Erster Community-Baustein. Privacy-first (§3): kein Nutzer-Verzeichnis — man
+# findet einander NUR über den teilbaren Freundes-Code, und Freundschaft ist
+# immer beidseitig gewollt (Anfrage → Bestätigung). Die Graph-Logik liegt in
+# services; hier nur HTTP + das Übersetzen der Domänen-Fehler in Statuscodes.
+
+
+def _friends_overview(session: Session, user: User) -> FriendsOverviewOut:
+    """Bestätigte Freunde + offene Anfragen (beide Richtungen) in einer Sicht."""
+    friends = [
+        FriendItemOut(friendship_id=fr.id, id=other.id, name=other.name)
+        for fr, other in services.list_friends(session, user)
+    ]
+    incoming_pairs, outgoing_pairs = services.pending_requests(session, user)
+    incoming = [
+        FriendRequestItemOut(
+            friendship_id=fr.id, id=other.id, name=other.name, created_at=fr.created_at
+        )
+        for fr, other in incoming_pairs
+    ]
+    outgoing = [
+        FriendRequestItemOut(
+            friendship_id=fr.id, id=other.id, name=other.name, created_at=fr.created_at
+        )
+        for fr, other in outgoing_pairs
+    ]
+    return FriendsOverviewOut(friends=friends, incoming=incoming, outgoing=outgoing)
+
+
+@router.get("/me/friend-code", response_model=FriendCodeOut)
+def get_friend_code(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FriendCodeOut:
+    """Der eigene teilbare Freundes-Code (§20) — beim ersten Abruf lazy erzeugt."""
+    return FriendCodeOut(code=services.ensure_friend_code(session, user))
+
+
+@router.post("/me/friend-code/rotate", response_model=FriendCodeOut)
+def rotate_friend_code(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FriendCodeOut:
+    """Neuen Freundes-Code vergeben (§20) — der alte greift danach nicht mehr.
+    Für den Fall, dass ein Code zu breit gestreut wurde (Widerruf)."""
+    return FriendCodeOut(code=services.rotate_friend_code(session, user))
+
+
+@router.get("/me/friends", response_model=FriendsOverviewOut)
+def get_friends(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FriendsOverviewOut:
+    """Die Freundes-Seite in einem Abruf (§20): Freunde + offene Anfragen."""
+    return _friends_overview(session, user)
+
+
+@router.post("/me/friends/requests", response_model=SendFriendRequestOut)
+def send_friend_request(
+    payload: FriendRequestIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> SendFriendRequestOut:
+    """Eine Freundschaftsanfrage per Code stellen (§20).
+
+    Freundliche Fehler statt Verräter: ungültiger Code → 422, unbekannter Code →
+    404, eigener Code → 400, schon befreundet / Anfrage läuft → 409. Hatte der
+    andere MIR schon geschrieben, wird sofort bestätigt (status="accepted")."""
+    try:
+        status, friendship = services.send_friend_request(session, user, payload.code)
+    except services.FriendCodeInvalidError as err:
+        raise _api_error(422, "friend_code_invalid", str(err)) from err
+    except services.FriendCodeUnknownError as err:
+        raise _api_error(404, "friend_code_unknown", str(err)) from err
+    except services.FriendSelfError as err:
+        raise _api_error(400, "friend_self", str(err)) from err
+    except services.AlreadyFriendsError as err:
+        raise _api_error(409, "already_friends", str(err)) from err
+    except services.FriendRequestExistsError as err:
+        raise _api_error(409, "friend_request_exists", str(err)) from err
+    # Der Name des anderen Fahrers für die Rückmeldung — je nach Richtung.
+    other = friendship.requester if friendship.requester_id != user.id else friendship.addressee
+    return SendFriendRequestOut(status=status, name=other.name)
+
+
+@router.post("/me/friends/requests/{friendship_id}/accept", response_model=FriendsOverviewOut)
+def accept_friend_request(
+    friendship_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FriendsOverviewOut:
+    """Eine eingehende Anfrage bestätigen (§20). Gibt die Seite frisch zurück."""
+    try:
+        services.accept_friend_request(session, user, friendship_id)
+    except services.FriendRequestNotFoundError as err:
+        raise _api_error(404, "friend_request_not_found", str(err), id=friendship_id) from err
+    return _friends_overview(session, user)
+
+
+@router.delete("/me/friends/{friendship_id}", response_model=FriendsOverviewOut)
+def remove_friendship(
+    friendship_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FriendsOverviewOut:
+    """Eine Beziehung entfernen (§20): Anfrage ablehnen, eigene zurückziehen oder
+    Freundschaft beenden — je nachdem, in welchem Zustand die Zeile ist. Gibt die
+    Seite frisch zurück."""
+    try:
+        services.remove_friendship(session, user, friendship_id)
+    except services.FriendRequestNotFoundError as err:
+        raise _api_error(404, "friend_request_not_found", str(err), id=friendship_id) from err
+    return _friends_overview(session, user)
 
 
 # --- Achievements / Abzeichen (§11) -----------------------------------------
