@@ -2979,3 +2979,77 @@ th {
 }
 .sq-update-text { font-size: 14px; }
 .sq-update-actions { display: flex; gap: 8px; }
+
+/* --- Community: Freunde (§20 Social-Layer) --------------------------------- */
+.sq-friends { display: flex; flex-direction: column; gap: 18px; }
+.sq-friends h3 { font-family: var(--font-heading); font-size: 16px; margin: 0 0 8px; }
+
+.sq-friend-code { align-items: flex-start; }
+.sq-friend-code-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sq-friend-code-value {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: clamp(20px, 6vw, 28px);
+  letter-spacing: 2px;
+  color: var(--color-accent-2);
+  background: var(--color-neutral-200);
+  padding: 8px 14px;
+  border-radius: 12px;
+  user-select: all;
+}
+.sq-qr {
+  align-self: center;
+  border-radius: 12px;
+  /* Der QR ist schwarz auf weiß und muss es bleiben (Scanbarkeit) — darum ein
+     fester weißer Rahmen, unabhängig vom Theme. */
+  background: #fff;
+  padding: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+}
+
+.sq-friend-add-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.sq-friend-add-row input {
+  flex: 1;
+  min-width: 180px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 1px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-neutral-400);
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+
+.sq-friend-toast {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-accent-2) 16%, transparent);
+  color: var(--color-accent-2-800);
+  font-weight: 500;
+}
+.sq-friend-error { color: #ff8a8a; }
+
+.sq-friend-group { margin-top: 4px; }
+.sq-friend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sq-friend-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--color-neutral-100);
+  border-radius: 14px;
+}
+.sq-friend-name { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.sq-friend-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--color-accent-300);
+  color: var(--color-accent-900);
+  font-weight: 700;
+}
+.sq-friend-actions { display: flex; gap: 8px; flex-shrink: 0; }

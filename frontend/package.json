@@ -19,12 +19,14 @@
     "maplibre-gl": "^5.24.0",
     "pmtiles": "^4.5.0",
     "protomaps-themes-base": "^4.5.0",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.18.1"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.12",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",

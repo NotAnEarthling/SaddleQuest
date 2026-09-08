@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from ..adapters.calendar import CalendarError, busy_days_from_ics, fetch_ics
@@ -108,6 +108,7 @@ from ..core.history import (
     span_window,
 )
 from ..core.skills import skill_points, skill_shares, suggested_focus, total_ascent_m
+from ..core.social import generate_friend_code, normalize_friend_code
 from ..core.speed import best_window_speed_mps, moving_time_s
 from ..core.terrain import (
     Terrain,
@@ -124,6 +125,7 @@ from ..core.weather import RideWeather, classify_weather, rideability
 from ..db.models import Bike as BikeRow
 from ..db.models import CampaignRecord as CampaignRecordRow
 from ..db.models import DailyQuest as DailyQuestRow
+from ..db.models import Friendship as FriendshipRow
 from ..db.models import Poi as PoiRow
 from ..db.models import PoiDiscovery as PoiDiscoveryRow
 from ..db.models import Ride as RideRow
@@ -2348,3 +2350,217 @@ def route_between(
         "dest_name": dest_name.strip(),
         "gpx": gpx,
     }
+
+
+# --- Community: Freundes-Code + Freundschafts-Graph (§20 Social-Layer) --------
+# Der erste Community-Baustein. Bewusst privacy-first (§3): Es gibt KEIN
+# durchsuchbares Verzeichnis — man findet einander nur über den teilbaren
+# Freundes-Code (core/social.py), und Freundschaft ist immer beidseitig gewollt
+# (Anfrage → Bestätigung). Die reine Code-Erzeugung liegt im Kern; hier sitzt
+# die Graph-Logik (Zustandsmaschine pending → accepted) samt DB.
+
+
+class FriendCodeInvalidError(Exception):
+    """Die Eingabe ist kein Freundes-Code (Format/Alphabet). API -> 422."""
+
+
+class FriendCodeUnknownError(Exception):
+    """Kein Nutzer trägt diesen Code (nie vergeben oder inzwischen rotiert). -> 404."""
+
+
+class FriendSelfError(Exception):
+    """Man kann sich nicht mit dem eigenen Code selbst adden. API -> 400."""
+
+
+class AlreadyFriendsError(Exception):
+    """Die beiden sind bereits befreundet. API -> 409."""
+
+
+class FriendRequestExistsError(Exception):
+    """Es läuft schon eine offene Anfrage in dieselbe Richtung. API -> 409."""
+
+
+class FriendRequestNotFoundError(Exception):
+    """Anfrage/Freundschaft gibt es nicht oder betrifft diesen Nutzer nicht. -> 404."""
+
+
+def _assign_new_friend_code(session: Session, user: UserRow) -> str:
+    """Würfelt einen eindeutigen Code und schreibt ihn dem Nutzer zu (committet).
+
+    Der UNIQUE-Index auf `friend_code` schließt Kollisionen aus; bei einer (extrem
+    unwahrscheinlichen) Doppelung wird einfach neu gewürfelt. Rotieren = einen
+    neuen vergeben, wodurch der alte automatisch nicht mehr auflösbar ist.
+    """
+    for _ in range(10):
+        code = generate_friend_code()
+        clash = session.scalar(select(UserRow.id).where(UserRow.friend_code == code))
+        if clash is None:
+            user.friend_code = code
+            session.commit()
+            return code
+    # 31^8 Möglichkeiten gegen eine Handvoll Nutzer — hierher kommt man realistisch nie.
+    raise RuntimeError("Konnte keinen eindeutigen Freundes-Code erzeugen.")
+
+
+def ensure_friend_code(session: Session, user: UserRow) -> str:
+    """Der Freundes-Code des Nutzers — beim ersten Abruf lazy erzeugt (§20)."""
+    if user.friend_code:
+        return user.friend_code
+    return _assign_new_friend_code(session, user)
+
+
+def rotate_friend_code(session: Session, user: UserRow) -> str:
+    """Neuen Code vergeben (Widerruf): Der alte greift danach nicht mehr (§20)."""
+    return _assign_new_friend_code(session, user)
+
+
+def _friendship_between(session: Session, a_id: int, b_id: int) -> FriendshipRow | None:
+    """Die (höchstens eine) Beziehungszeile zwischen zwei Nutzern, egal welche
+    Richtung — eine Freundschaft ist ungerichtet, nur die Anfrage hatte eine
+    Richtung."""
+    return session.scalar(
+        select(FriendshipRow).where(
+            or_(
+                and_(
+                    FriendshipRow.requester_id == a_id,
+                    FriendshipRow.addressee_id == b_id,
+                ),
+                and_(
+                    FriendshipRow.requester_id == b_id,
+                    FriendshipRow.addressee_id == a_id,
+                ),
+            )
+        )
+    )
+
+
+def send_friend_request(
+    session: Session, user: UserRow, raw_code: str
+) -> tuple[str, FriendshipRow]:
+    """Eine Freundschaftsanfrage per Freundes-Code stellen (§20).
+
+    Deutet den Code, findet den Zielnutzer und legt eine offene Anfrage an.
+    Zwei freundliche Sonderfälle: Hat der andere MIR schon eine Anfrage
+    geschickt, wird sie hier direkt bestätigt (kein Ping-Pong); sind wir schon
+    befreundet oder läuft meine Anfrage bereits, sagt das der jeweilige Fehler.
+
+    Rückgabe: ``("accepted", …)`` wenn eine Gegenanfrage sofort bestätigt wurde,
+    sonst ``("requested", …)`` für die frisch gestellte Anfrage.
+    """
+    code = normalize_friend_code(raw_code)
+    if code is None:
+        raise FriendCodeInvalidError("Das ist kein gültiger Freundes-Code.")
+    target = session.scalar(select(UserRow).where(UserRow.friend_code == code))
+    if target is None:
+        raise FriendCodeUnknownError("Zu diesem Code gibt es niemanden.")
+    if target.id == user.id:
+        raise FriendSelfError("Mit dem eigenen Code kann man sich nicht selbst hinzufügen.")
+
+    existing = _friendship_between(session, user.id, target.id)
+    if existing is not None:
+        if existing.status == "accepted":
+            raise AlreadyFriendsError("Ihr seid bereits befreundet.")
+        # Offen: entweder hat der andere MIR schon geschrieben (dann bestätige ich
+        # jetzt), oder meine eigene Anfrage läuft schon.
+        if existing.addressee_id == user.id:
+            existing.status = "accepted"
+            existing.responded_at = _naive_utc(datetime.now(timezone.utc))
+            session.commit()
+            return ("accepted", existing)
+        raise FriendRequestExistsError("Deine Anfrage läuft bereits.")
+
+    friendship = FriendshipRow(
+        requester_id=user.id,
+        addressee_id=target.id,
+        status="pending",
+        created_at=_naive_utc(datetime.now(timezone.utc)),
+    )
+    session.add(friendship)
+    session.commit()
+    session.refresh(friendship)
+    return ("requested", friendship)
+
+
+def accept_friend_request(
+    session: Session, user: UserRow, friendship_id: int
+) -> FriendshipRow:
+    """Eine EINGEHENDE offene Anfrage bestätigen (§20).
+
+    Nur der Empfänger (addressee) einer noch offenen Anfrage kann sie annehmen;
+    alles andere ist aus seiner Sicht „nicht gefunden" (verrät keine fremden
+    Anfragen, §15)."""
+    friendship = session.get(FriendshipRow, friendship_id)
+    if (
+        friendship is None
+        or friendship.addressee_id != user.id
+        or friendship.status != "pending"
+    ):
+        raise FriendRequestNotFoundError("Anfrage nicht gefunden.")
+    friendship.status = "accepted"
+    friendship.responded_at = _naive_utc(datetime.now(timezone.utc))
+    session.commit()
+    return friendship
+
+
+def remove_friendship(session: Session, user: UserRow, friendship_id: int) -> None:
+    """Eine Beziehung entfernen (§20) — deckt drei Fälle mit einer Geste ab:
+    eingehende Anfrage ablehnen, eigene Anfrage zurückziehen, Freundschaft
+    beenden. Erlaubt nur, wenn der Nutzer selbst beteiligt ist."""
+    friendship = session.get(FriendshipRow, friendship_id)
+    if friendship is None or user.id not in (
+        friendship.requester_id,
+        friendship.addressee_id,
+    ):
+        raise FriendRequestNotFoundError("Beziehung nicht gefunden.")
+    session.delete(friendship)
+    session.commit()
+
+
+def list_friends(
+    session: Session, user: UserRow
+) -> list[tuple[FriendshipRow, UserRow]]:
+    """Alle bestätigten Freunde als (Beziehung, der-andere-Nutzer), nach Name
+    sortiert. Die Beziehungs-ID braucht die UI zum Entfernen."""
+    rows = (
+        session.execute(
+            select(FriendshipRow).where(
+                FriendshipRow.status == "accepted",
+                or_(
+                    FriendshipRow.requester_id == user.id,
+                    FriendshipRow.addressee_id == user.id,
+                ),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    pairs = [
+        (fr, fr.addressee if fr.requester_id == user.id else fr.requester)
+        for fr in rows
+    ]
+    return sorted(pairs, key=lambda p: (p[1].name or "").lower())
+
+
+def pending_requests(
+    session: Session, user: UserRow
+) -> tuple[list[tuple[FriendshipRow, UserRow]], list[tuple[FriendshipRow, UserRow]]]:
+    """Offene Anfragen des Nutzers als (eingehend, ausgehend). Eingehend =
+    andere warten auf meine Bestätigung; ausgehend = ich warte auf ihre."""
+    rows = (
+        session.execute(
+            select(FriendshipRow).where(
+                FriendshipRow.status == "pending",
+                or_(
+                    FriendshipRow.requester_id == user.id,
+                    FriendshipRow.addressee_id == user.id,
+                ),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    incoming = [(fr, fr.requester) for fr in rows if fr.addressee_id == user.id]
+    outgoing = [(fr, fr.addressee) for fr in rows if fr.requester_id == user.id]
+    incoming.sort(key=lambda p: p[0].created_at, reverse=True)
+    outgoing.sort(key=lambda p: p[0].created_at, reverse=True)
+    return incoming, outgoing

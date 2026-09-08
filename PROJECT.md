@@ -667,6 +667,16 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
   Höhenmeter/Woche), wobei jeder Beitrag *relativ zum eigenen Level* skaliert (harte Einsteiger-
   Einheit zählt wie lockere Profi-Einheit) → verstärkt den Inklusions-Keil. Ligen-Leaderboards
   gleich-gegen-gleich statt absolut.
+  - **Schritt 1 gebaut (2026-09):** Freundes-Graph + teilbarer Freundes-Code. Privacy-first (§3):
+    KEIN durchsuchbares Nutzer-Verzeichnis — man findet einander nur über den eigenen, rotier-/
+    widerrufbaren Code (`SQ-XXXX-XXXX`, Text oder QR), und Freundschaft ist immer beidseitig gewollt
+    (Anfrage → Bestätigung). Kern `core/social.py` (Code erzeugen/deuten), Tabelle `friendships`
+    (eine Zeile je Paar, pending/accepted), `users.friend_code`; API unter `/me/friend-code` und
+    `/me/friends*`; Seite `/freunde`. Fremd-Statistiken zeigt die Freundesliste bewusst noch NICHT.
+  - **Nächste Schritte (offen):** (2) abgestufte, opt-in Sichtbarkeit + Fahrer-Statistiken (der
+    Nutzer kann bewusst mehr freigeben als nur das „Spiel-Ich"); (3) Rides — öffentlich auffindbar
+    über die aktuelle Region (grobe Kachel, nicht die exakte Position; Treffpunkt setzt der
+    Organisator) ODER privat per Einladung; (4) kooperative Ziele (Raid-Boss, relativ skaliert).
 - **Wind-Korrektur** (Open-Meteo) für präziseren Luftwiderstand.
 - **Volle Story-Kampagnen** mit saisonalen Inhalten, Regionen zum „Erobern" = echte Trainingsblöcke.
 - **Mehrere Bikes im Stall** + tiefere Bike-Individualisierung.
@@ -677,6 +687,20 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
 - **Strava-Anbindung** erneut prüfen, sobald API-Lage/Reichweite es rechtfertigt.
 - **HRV-/Erholungsdaten** für präziseres Bereitschafts-Gating (Gate 1).
 - **Rennrad-Welle-2-Erzählung** aktiv ausrollen, sobald der Gravel-Brückenkopf steht.
+- **Radreise-/Touring-Kartenebene (Skandinavien)** — *offen, noch nicht begonnen (2026-08)*.
+  Eigener Reise-Bereich, der bisher nirgends gebündelte Datenpunkte zusammenführt: **Radverbot**
+  (OSM `motorway`/`trunk` + `bicycle=no`, Mittelleitplanke), **Wildcamping/Allemansrätten** —
+  bewusst als **Restriktions-Layer** (Reservate mit Zeltverbot + bekannte Spots, NICHT „erlaubte
+  Punkte", weil Allemansrätten default-erlaubt-außer-Ausnahme ist), **Infrastruktur** (vindskydd,
+  dass, Feuerstellen, Parkplätze, Wasser, Nachschub, Fähren, Radläden, Bahnhöfe), **offizielle
+  Radfernwege** (OSM `route=bicycle`/`ncn`/`rcn`, z. B. Kattegattleden; später Trafikverket
+  „beslutade cykelleder"). Quelle **OSM/Overpass first** (nutzt den vorhandenen
+  `adapters/overpass.py` + Kachel-Primitive + MapLibre-Layer), NVDB/Naturvårdsverket als amtliches
+  Upgrade. **Einschätzung (Claude, zur Abnahme):** eigener „bounded context" (`touring/`) im selben
+  Repo/Deployment — NICHT ins Trainings-Spiel verweben (andere Nutzer-Absicht; Rechts-/Haftungs-
+  fläche kapseln, §3). Klar als **„Hinweis, keine Rechtsauskunft"** labeln. Einstieg: Testregion
+  Småland um das Naturreservat **Stora Fly**, nur der Radverbots-Layer (Pipeline → GeoJSON → ein
+  umschaltbarer Layer). Offene Fragen: eigener Bereich vs. separates Repo; Umfang der Datenebenen.
 
 ---
 

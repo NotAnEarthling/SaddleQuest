@@ -36,6 +36,7 @@ export const NAV: NavItem[] = [
   { to: "/abzeichen", key: "badges" },
   { to: "/progression", key: "analysis" },
   { to: "/rides", key: "rides" },
+  { to: "/freunde", key: "friends" },
   { to: "/profil", key: "profile" },
   { to: "/einstellungen", key: "settings" },
 ];

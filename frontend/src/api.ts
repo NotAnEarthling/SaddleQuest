@@ -173,6 +173,66 @@ export function getHistory(span: HistorySpan): Promise<History> {
   return request<History>(`/me/history?span=${span}`);
 }
 
+// --- Community: Freunde (§20 Social-Layer) ------------------------------------
+// Privacy-first: kein Nutzer-Verzeichnis — man findet einander NUR über den
+// teilbaren Freundes-Code, Freundschaft ist immer beidseitig gewollt (Anfrage →
+// Bestätigung). Alles an die Session gebunden, keine fremde id in der URL.
+
+/** Ein Fahrer in der Freundesliste — bewusst minimal (Beziehungs-ID + Name). */
+export interface FriendItem {
+  friendship_id: number; // Adresse für Bestätigen/Entfernen
+  id: number; // Nutzer-ID des ANDEREN
+  name: string;
+}
+
+/** Eine offene Anfrage (eingehend oder ausgehend). */
+export interface FriendRequestItem extends FriendItem {
+  created_at: string; // ISO, UTC-markiert
+}
+
+/** Die Freundes-Seite in einem Abruf: Freunde + offene Anfragen beidseitig. */
+export interface FriendsOverview {
+  friends: FriendItem[];
+  incoming: FriendRequestItem[]; // andere warten auf MEINE Bestätigung
+  outgoing: FriendRequestItem[]; // ich warte auf ihre
+}
+
+/** Ergebnis einer gestellten Anfrage: „requested" oder sofort „accepted". */
+export interface SendFriendRequestResult {
+  status: "requested" | "accepted";
+  name: string;
+}
+
+export function getFriendCode(): Promise<{ code: string }> {
+  return request<{ code: string }>("/me/friend-code");
+}
+
+export function rotateFriendCode(): Promise<{ code: string }> {
+  return request<{ code: string }>("/me/friend-code/rotate", { method: "POST" });
+}
+
+export function getFriends(): Promise<FriendsOverview> {
+  return request<FriendsOverview>("/me/friends");
+}
+
+export function sendFriendRequest(code: string): Promise<SendFriendRequestResult> {
+  return request<SendFriendRequestResult>("/me/friends/requests", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+}
+
+export function acceptFriendRequest(friendshipId: number): Promise<FriendsOverview> {
+  return request<FriendsOverview>(`/me/friends/requests/${friendshipId}/accept`, {
+    method: "POST",
+  });
+}
+
+export function removeFriendship(friendshipId: number): Promise<FriendsOverview> {
+  return request<FriendsOverview>(`/me/friends/${friendshipId}`, { method: "DELETE" });
+}
+
 // --- Profil & Konto aendern (§16) ---------------------------------------------
 
 export function updateProfile(payload: ProfileUpdate): Promise<User> {
