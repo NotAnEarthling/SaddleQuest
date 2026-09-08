@@ -667,6 +667,16 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
   Höhenmeter/Woche), wobei jeder Beitrag *relativ zum eigenen Level* skaliert (harte Einsteiger-
   Einheit zählt wie lockere Profi-Einheit) → verstärkt den Inklusions-Keil. Ligen-Leaderboards
   gleich-gegen-gleich statt absolut.
+  - **Schritt 1 gebaut (2026-09):** Freundes-Graph + teilbarer Freundes-Code. Privacy-first (§3):
+    KEIN durchsuchbares Nutzer-Verzeichnis — man findet einander nur über den eigenen, rotier-/
+    widerrufbaren Code (`SQ-XXXX-XXXX`, Text oder QR), und Freundschaft ist immer beidseitig gewollt
+    (Anfrage → Bestätigung). Kern `core/social.py` (Code erzeugen/deuten), Tabelle `friendships`
+    (eine Zeile je Paar, pending/accepted), `users.friend_code`; API unter `/me/friend-code` und
+    `/me/friends*`; Seite `/freunde`. Fremd-Statistiken zeigt die Freundesliste bewusst noch NICHT.
+  - **Nächste Schritte (offen):** (2) abgestufte, opt-in Sichtbarkeit + Fahrer-Statistiken (der
+    Nutzer kann bewusst mehr freigeben als nur das „Spiel-Ich"); (3) Rides — öffentlich auffindbar
+    über die aktuelle Region (grobe Kachel, nicht die exakte Position; Treffpunkt setzt der
+    Organisator) ODER privat per Einladung; (4) kooperative Ziele (Raid-Boss, relativ skaliert).
 - **Wind-Korrektur** (Open-Meteo) für präziseren Luftwiderstand.
 - **Volle Story-Kampagnen** mit saisonalen Inhalten, Regionen zum „Erobern" = echte Trainingsblöcke.
 - **Mehrere Bikes im Stall** + tiefere Bike-Individualisierung.
