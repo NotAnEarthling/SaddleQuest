@@ -677,6 +677,20 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
 - **Strava-Anbindung** erneut prüfen, sobald API-Lage/Reichweite es rechtfertigt.
 - **HRV-/Erholungsdaten** für präziseres Bereitschafts-Gating (Gate 1).
 - **Rennrad-Welle-2-Erzählung** aktiv ausrollen, sobald der Gravel-Brückenkopf steht.
+- **Radreise-/Touring-Kartenebene (Skandinavien)** — *offen, noch nicht begonnen (2026-08)*.
+  Eigener Reise-Bereich, der bisher nirgends gebündelte Datenpunkte zusammenführt: **Radverbot**
+  (OSM `motorway`/`trunk` + `bicycle=no`, Mittelleitplanke), **Wildcamping/Allemansrätten** —
+  bewusst als **Restriktions-Layer** (Reservate mit Zeltverbot + bekannte Spots, NICHT „erlaubte
+  Punkte", weil Allemansrätten default-erlaubt-außer-Ausnahme ist), **Infrastruktur** (vindskydd,
+  dass, Feuerstellen, Parkplätze, Wasser, Nachschub, Fähren, Radläden, Bahnhöfe), **offizielle
+  Radfernwege** (OSM `route=bicycle`/`ncn`/`rcn`, z. B. Kattegattleden; später Trafikverket
+  „beslutade cykelleder"). Quelle **OSM/Overpass first** (nutzt den vorhandenen
+  `adapters/overpass.py` + Kachel-Primitive + MapLibre-Layer), NVDB/Naturvårdsverket als amtliches
+  Upgrade. **Einschätzung (Claude, zur Abnahme):** eigener „bounded context" (`touring/`) im selben
+  Repo/Deployment — NICHT ins Trainings-Spiel verweben (andere Nutzer-Absicht; Rechts-/Haftungs-
+  fläche kapseln, §3). Klar als **„Hinweis, keine Rechtsauskunft"** labeln. Einstieg: Testregion
+  Småland um das Naturreservat **Stora Fly**, nur der Radverbots-Layer (Pipeline → GeoJSON → ein
+  umschaltbarer Layer). Offene Fragen: eigener Bereich vs. separates Repo; Umfang der Datenebenen.
 
 ---
 
