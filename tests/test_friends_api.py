@@ -202,3 +202,81 @@ def test_konto_loeschen_raeumt_freundschaften_ab(app):
     # Nils löscht sein Konto → Kais Freundesliste ist danach leer.
     assert nils.delete("/auth/me").status_code == 204
     assert kai.get("/me/friends").json()["friends"] == []
+
+
+# --- Schritt 2: Statistik-Sichtbarkeit + Freund-Statistiken -------------------
+
+
+def _befreundet(a: TestClient, b: TestClient) -> None:
+    """Macht a und b zu bestätigten Freunden (a fragt, b bestätigt)."""
+    a.post("/me/friends/requests", json={"code": _code(b)})
+    fid = b.get("/me/friends").json()["incoming"][0]["friendship_id"]
+    b.post(f"/me/friends/requests/{fid}/accept")
+
+
+def test_default_sichtbarkeit_endpoint(app):
+    nils = _register(app, "nils")
+    v = nils.get("/me/stats-visibility").json()["visibility"]
+    assert v == {
+        "profile": True,
+        "activity": True,
+        "exploration": True,
+        "badges": True,
+        "capacity": False,
+    }
+
+
+def test_sichtbarkeit_teil_update_und_persistenz(app):
+    nils = _register(app, "nils")
+    resp = nils.put("/me/stats-visibility", json={"visibility": {"capacity": True, "profile": False}})
+    v = resp.json()["visibility"]
+    assert v["capacity"] is True and v["profile"] is False
+    # Unberührte Kategorien bleiben auf Default.
+    assert v["activity"] is True
+    # Persistent über einen frischen Abruf.
+    assert nils.get("/me/stats-visibility").json()["visibility"] == v
+    # Unbekannte Schlüssel werden verworfen.
+    v2 = nils.put("/me/stats-visibility", json={"visibility": {"hack": True}}).json()["visibility"]
+    assert "hack" not in v2
+
+
+def test_freund_sieht_nur_freigegebene_kategorien(app):
+    nils = _register(app, "nils")
+    kai = _register(app, "kai")
+    _befreundet(nils, kai)
+
+    # Kais Default: Spiel-Ich an, Watt (capacity) aus.
+    kai_id = nils.get("/me/friends").json()["friends"][0]["id"]
+    stats = nils.get(f"/me/friends/{kai_id}/stats").json()
+    assert stats["name"] == "Kai"
+    assert stats["profile"] is not None
+    assert stats["activity"] is not None
+    assert stats["exploration"] is not None
+    assert stats["badges"] is not None
+    assert stats["capacity"] is None  # nicht freigegeben
+
+    # Kai gibt Watt frei, verbirgt aber sein Profil.
+    kai.put("/me/stats-visibility", json={"visibility": {"capacity": True, "profile": False}})
+    stats2 = nils.get(f"/me/friends/{kai_id}/stats").json()
+    assert stats2["capacity"] is not None
+    assert stats2["profile"] is None
+    # Aktivität hat die erwartete Form.
+    assert set(stats2["activity"]) == {
+        "week_distance_km",
+        "week_ascent_m",
+        "week_ride_count",
+        "streak_days",
+    }
+
+
+def test_statistik_nur_fuer_bestaetigte_freunde(app):
+    nils = _register(app, "nils")
+    kai = _register(app, "kai")
+    kai_uid = kai.get("/auth/me").json()["id"]
+    # Kein Freund → 404.
+    assert nils.get(f"/me/friends/{kai_uid}/stats").status_code == 404
+    # Offene Anfrage (noch nicht bestätigt) → weiterhin 404.
+    nils.post("/me/friends/requests", json={"code": _code(kai)})
+    assert nils.get(f"/me/friends/{kai_uid}/stats").status_code == 404
+    # Unbekannte Nutzer-ID → 404.
+    assert nils.get("/me/friends/999999/stats").status_code == 404

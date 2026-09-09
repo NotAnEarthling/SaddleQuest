@@ -73,6 +73,7 @@ from .schemas import (
     FriendRequestIn,
     FriendRequestItemOut,
     FriendsOverviewOut,
+    FriendStatsOut,
     GeoResultOut,
     GoldGrantIn,
     HistoryOut,
@@ -93,6 +94,8 @@ from .schemas import (
     RouteToOut,
     RpeIn,
     SendFriendRequestOut,
+    StatsVisibilityIn,
+    StatsVisibilityOut,
     StatusOut,
     TempPasswordOut,
     TrackOut,
@@ -1337,6 +1340,47 @@ def remove_friendship(
     except services.FriendRequestNotFoundError as err:
         raise _api_error(404, "friend_request_not_found", str(err), id=friendship_id) from err
     return _friends_overview(session, user)
+
+
+# --- Community Schritt 2: Statistik-Sichtbarkeit + Freund-Statistiken (§20) ---
+# Jeder steuert selbst, was bestätigte Freunde von ihm sehen (pro Kategorie).
+# Sichtbar wird immer nur, was der ANDERE freigegeben hat — nie, was der
+# Betrachter sehen will.
+
+
+@router.get("/me/stats-visibility", response_model=StatsVisibilityOut)
+def get_stats_visibility(
+    user: User = Depends(get_current_user),
+) -> StatsVisibilityOut:
+    """Was sehen meine Freunde? — die eigene Sichtbarkeit, vollständig aufgelöst (§20)."""
+    return StatsVisibilityOut(visibility=services.get_stats_visibility(user))
+
+
+@router.put("/me/stats-visibility", response_model=StatsVisibilityOut)
+def set_stats_visibility(
+    payload: StatsVisibilityIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> StatsVisibilityOut:
+    """Sichtbarkeit (teil-)ändern (§20). Nur bekannte Kategorien wirken."""
+    return StatsVisibilityOut(
+        visibility=services.set_stats_visibility(session, user, payload.visibility)
+    )
+
+
+@router.get("/me/friends/{user_id}/stats", response_model=FriendStatsOut)
+def get_friend_stats(
+    user_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FriendStatsOut:
+    """Die Statistik eines Freundes (§20) — nur die Kategorien, die ER freigegeben
+    hat. Kein Freund / unbekannt → 404 (verrät nichts, §15)."""
+    try:
+        data = services.friend_stats(session, user, user_id)
+    except services.FriendStatsForbiddenError as err:
+        raise _api_error(404, "friend_stats_forbidden", str(err), id=user_id) from err
+    return FriendStatsOut(**data)
 
 
 # --- Achievements / Abzeichen (§11) -----------------------------------------

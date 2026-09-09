@@ -1141,3 +1141,76 @@ class SendFriendRequestOut(BaseModel):
 
     status: str
     name: str
+
+
+# --- Community Schritt 2: Statistik-Sichtbarkeit + Freund-Statistiken (§20) ----
+
+
+class StatsVisibilityOut(BaseModel):
+    """Was bestätigte Freunde von mir sehen (§20) — je Kategorie ein Schalter,
+    vollständig aufgelöst (fehlende Kategorien auf Default). Kategorien:
+    profile, activity, exploration, badges, capacity."""
+
+    visibility: dict[str, bool]
+
+
+class StatsVisibilityIn(BaseModel):
+    """Sichtbarkeit (teil-)ändern. Nur bekannte Kategorien wirken; unbekannte
+    Schlüssel werden serverseitig verworfen (core/social)."""
+
+    visibility: dict[str, bool] = Field(default_factory=dict)
+
+
+class FriendProfileStatsOut(BaseModel):
+    """Profil-Basis eines Freundes (das „Spiel-Ich")."""
+
+    level: int
+    form_stufe: str | None = None
+    form_division: int | None = None
+    focus: str | None = None
+    is_ebike: bool = False
+
+
+class FriendActivityStatsOut(BaseModel):
+    """Aktivität eines Freundes: letzte 7 Tage + aktuelle Fahr-Serie."""
+
+    week_distance_km: float
+    week_ascent_m: float
+    week_ride_count: int
+    streak_days: int
+
+
+class FriendExplorationStatsOut(BaseModel):
+    """Erkundungs-Stand eines Freundes."""
+
+    explored_area_count: int
+    discovered_poi_count: int
+
+
+class FriendBadgeStatsOut(BaseModel):
+    """Abzeichen-Kurzfassung eines Freundes: Anzahl + höchste erreichte Stufe."""
+
+    earned_count: int
+    best_tier: str | None = None
+
+
+class FriendCapacityStatsOut(BaseModel):
+    """Form/Kapazität eines Freundes (die sensiblen Watt-Zahlen) — nur, wenn er
+    diese Kategorie bewusst freigegeben hat."""
+
+    ftp_w: float | None = None
+    wkg_age_graded: float | None = None
+
+
+class FriendStatsOut(BaseModel):
+    """Die Statistik eines Freundes (§20). Jede Kategorie ist ``null``, wenn der
+    Freund sie NICHT freigegeben hat — die UI zeigt sie dann gar nicht. Sichtbar
+    ist immer nur, was der andere teilt (seine Einstellung, nicht meine)."""
+
+    id: int
+    name: str
+    profile: FriendProfileStatsOut | None = None
+    activity: FriendActivityStatsOut | None = None
+    exploration: FriendExplorationStatsOut | None = None
+    badges: FriendBadgeStatsOut | None = None
+    capacity: FriendCapacityStatsOut | None = None
