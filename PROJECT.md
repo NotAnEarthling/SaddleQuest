@@ -679,9 +679,17 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
     (FTP/W-kg). Default „Spiel-Ich an, Watt aus". Sichtbar wird immer nur, was der ANDERE
     freigegeben hat (`GET /me/friends/{id}/stats`, nur bei bestätigter Freundschaft; sonst 404).
     UI: Freund anklickbar → Statistik-Karte; eigener Bereich „Was sehen meine Freunde?".
-  - **Nächste Schritte (offen):** (3) Rides — öffentlich auffindbar über die aktuelle Region
-    (grobe Kachel, nicht die exakte Position; Treffpunkt setzt der Organisator) ODER privat per
-    Einladung; (4) kooperative Ziele (Raid-Boss, relativ skaliert).
+  - **Schritt 3 gebaut (2026-09):** geplante gemeinsame Ausfahrten (Treffpunkt + Termin + Zusagen).
+    Zwei Sichtbarkeiten (§3): **öffentlich** = über die grobe Region auffindbar, in der ein Sucher
+    gerade ist (`planned_rides.region_x/y` bei core/social.REGION_ZOOM=11, 3×3-Umgebung; NIE über die
+    exakte Position, die eigene Position wird nie an andere gesendet); **privat** = nur eingeladene
+    Freunde (unsichtbar für alle anderen → 404). Treffpunkt setzt der Organisator (öffentlicher Ort);
+    eingeladen werden können nur bestätigte Freunde. Tabellen `planned_rides` + `ride_participants`
+    (invited/joined); API `/me/planned-rides*` (create, discover, join, leave, delete); Seite
+    `/ausfahrten` (In der Nähe / Einladungen / Meine + Anlege-Formular mit Ortssuche). Route/GPX am
+    Ride bewusst noch offen (Routen-Engine später einklinkbar).
+  - **Nächste Schritte (offen):** (4) kooperative Ziele (asynchroner Raid-Boss, relativ skaliert);
+    optionale Verfeinerungen an Rides (Route/GPX anhängen; exakter Treffpunkt erst nach Zusage).
 - **Wind-Korrektur** (Open-Meteo) für präziseren Luftwiderstand.
 - **Volle Story-Kampagnen** mit saisonalen Inhalten, Regionen zum „Erobern" = echte Trainingsblöcke.
 - **Mehrere Bikes im Stall** + tiefere Bike-Individualisierung.

@@ -402,6 +402,101 @@ class Friendship(Base):
     addressee: Mapped[User] = relationship(foreign_keys=[addressee_id])
 
 
+class PlannedRide(Base):
+    """Eine geplante gemeinsame Ausfahrt (§20 Schritt 3): Treffpunkt + Termin.
+
+    Zwei Sichtbarkeiten (§3, Privacy):
+    - ``public``: über die REGION auffindbar, in der ein Sucher gerade ist —
+      bewusst grob (``region_x``/``region_y`` bei core/social.REGION_ZOOM, eine
+      stadt-große Kachel), NIE über die exakte Position. So heißt es „Ausfahrt in
+      deiner Nähe", nicht „an dieser Adresse".
+    - ``private``: NUR für eingeladene Freunde (RideParticipant, invited/joined);
+      taucht in keiner öffentlichen Liste auf.
+
+    Der Treffpunkt (``meetup_*``) setzt der Organisator selbst — ein öffentlicher
+    Ort (Café, Bahnhof), NICHT aus jemandes Heimat/Routen abgeleitet. Der Termin
+    ``start_time`` ist naives UTC (Projekt-Konvention, wie rides.start_time).
+
+    Eine vollständige Route/GPX hängt bewusst noch NICHT dran (die Routen-Engine
+    lässt sich später einklinken) — Schritt 3 ist Treffpunkt + Termin + Zusagen.
+    """
+
+    __tablename__ = "planned_rides"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Wer die Ausfahrt angelegt hat. CASCADE: mit dem Organisator verschwindet
+    #: die Ausfahrt (Löschgarantie gibt _purge_user — SQLite ohne PRAGMA).
+    organizer_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(120))
+    #: Freitext-Notiz (Tempo, Strecke, „Regenjacke mit"). NULL = keine.
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    #: Treffpunkt — vom Organisator gewählter öffentlicher Ort.
+    meetup_lat: Mapped[float]
+    meetup_lon: Mapped[float]
+    #: Anzeigename des Treffpunkts (z. B. „Bahnhof Potsdam"). Frei wählbar.
+    meetup_name: Mapped[str] = mapped_column(String(160))
+    #: Grobe Regions-Kachel des Treffpunkts (core/social.REGION_ZOOM) — der
+    #: Discovery-Schlüssel für öffentliche Ausfahrten. Beim Anlegen aus dem
+    #: Treffpunkt berechnet und gespeichert, damit die Suche einfach nach
+    #: (region_x, region_y) filtern kann (statt jede Ausfahrt neu zu rechnen).
+    region_x: Mapped[int] = mapped_column(index=True)
+    region_y: Mapped[int] = mapped_column(index=True)
+    #: Wann die Ausfahrt startet (naives UTC).
+    start_time: Mapped[datetime] = mapped_column(index=True)
+    #: "public" (regional auffindbar) oder "private" (nur eingeladene Freunde).
+    visibility: Mapped[str] = mapped_column(String(8))
+    #: Optionale geplante Distanz [km]; NULL = nicht angegeben.
+    distance_km: Mapped[float | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime]
+
+    organizer: Mapped[User] = relationship()
+    #: Teilnehmer (eingeladen/zugesagt). Löschen kaskadiert (ORM, greift auch auf
+    #: SQLite ohne PRAGMA — wie rides/campaign_records).
+    participants: Mapped[list["RideParticipant"]] = relationship(
+        back_populates="planned_ride", cascade="all, delete-orphan"
+    )
+
+
+class RideParticipant(Base):
+    """Ein Teilnehmer einer geplanten Ausfahrt (§20 Schritt 3).
+
+    ``status``:
+    - ``invited``: vom Organisator zu einer PRIVATEN Ausfahrt eingeladen — wartet
+      auf Zu-/Absage. Absagen LÖSCHT die Zeile.
+    - ``joined``: hat zugesagt (öffentliche Ausfahrt: direkt; private: nach
+      Annahme der Einladung). Austreten LÖSCHT die Zeile.
+
+    Der Organisator ist KEINE Teilnehmer-Zeile — er hängt über ``organizer_id`` an
+    der Ausfahrt und ist immer dabei. Die UNIQUE-Regel (Ausfahrt, Nutzer) hält
+    jeden höchstens einmal je Ausfahrt.
+    """
+
+    __tablename__ = "ride_participants"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "planned_ride_id", "user_id", name="uq_ride_participants_ride_user"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    planned_ride_id: Mapped[int] = mapped_column(
+        ForeignKey("planned_rides.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    #: "invited" oder "joined" (siehe Klassen-Docstring). Kein DB-Enum
+    #: (Portabilität SQLite↔Postgres); die Gültigkeit erzwingt die Service-Schicht.
+    status: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime]
+
+    planned_ride: Mapped[PlannedRide] = relationship(back_populates="participants")
+    user: Mapped[User] = relationship()
+
+
 class RideTrack(Base):
     """Verdichtete Zeitreihe einer Fahrt für die Detailansicht (Karte + Kurven, §3).
 

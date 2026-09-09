@@ -280,6 +280,84 @@ export function getFriendStats(userId: number): Promise<FriendStats> {
   return request<FriendStats>(`/me/friends/${userId}/stats`);
 }
 
+// --- Geplante gemeinsame Ausfahrten (§20 Schritt 3) ---------------------------
+// Treffpunkt + Termin + Zusagen. Öffentlich = über die grobe Region auffindbar,
+// privat = nur eingeladene Freunde.
+
+export type RideVisibility = "public" | "private";
+export type RideRole = "organizer" | "joined" | "invited" | "none";
+
+export interface RideAttendee {
+  id: number;
+  name: string;
+}
+
+export interface PlannedRide {
+  id: number;
+  title: string;
+  note: string | null;
+  meetup_lat: number;
+  meetup_lon: number;
+  meetup_name: string;
+  start_time: string; // ISO, UTC-markiert
+  visibility: RideVisibility;
+  distance_km: number | null;
+  organizer: RideAttendee;
+  attendees: RideAttendee[]; // Organisator + Zusagen
+  attendee_count: number;
+  invited_count: number;
+  my_role: RideRole;
+}
+
+export interface MyPlannedRides {
+  organizing: PlannedRide[];
+  joined: PlannedRide[];
+  invited: PlannedRide[];
+}
+
+export interface PlannedRideCreate {
+  title: string;
+  note?: string | null;
+  meetup_lat: number;
+  meetup_lon: number;
+  meetup_name: string;
+  start_time: string; // ISO mit Zeitzone
+  visibility: RideVisibility;
+  distance_km?: number | null;
+  invite_user_ids?: number[];
+}
+
+export function createPlannedRide(payload: PlannedRideCreate): Promise<PlannedRide> {
+  return request<PlannedRide>("/me/planned-rides", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getMyPlannedRides(): Promise<MyPlannedRides> {
+  return request<MyPlannedRides>("/me/planned-rides");
+}
+
+export function discoverPlannedRides(lat: number, lon: number): Promise<PlannedRide[]> {
+  return request<PlannedRide[]>(`/me/planned-rides/discover?lat=${lat}&lon=${lon}`);
+}
+
+export function joinPlannedRide(rideId: number): Promise<PlannedRide> {
+  return request<PlannedRide>(`/me/planned-rides/${rideId}/join`, { method: "POST" });
+}
+
+// 204 ohne Body → nicht durch request() (das erwartet JSON).
+export async function leavePlannedRide(rideId: number): Promise<void> {
+  const r = await fetch(`${BASE}/me/planned-rides/${rideId}/leave`, { method: "POST" });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+}
+
+export async function deletePlannedRide(rideId: number): Promise<void> {
+  const r = await fetch(`${BASE}/me/planned-rides/${rideId}`, { method: "DELETE" });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+}
+
 // --- Profil & Konto aendern (§16) ---------------------------------------------
 
 export function updateProfile(payload: ProfileUpdate): Promise<User> {

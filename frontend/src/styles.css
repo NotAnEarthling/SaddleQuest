@@ -3099,3 +3099,71 @@ th {
 .sq-vis-row { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 0; }
 .sq-vis-row input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; }
 .sq-vis-note { color: var(--color-neutral-600); font-style: italic; font-size: 13px; }
+
+/* --- Community: Ausfahrten (§20 Schritt 3) --------------------------------- */
+.sq-rides { display: flex; flex-direction: column; gap: 18px; }
+.sq-rides h3 { font-family: var(--font-heading); font-size: 16px; margin: 0 0 10px; }
+
+.sq-ride-list { display: flex; flex-direction: column; gap: 10px; }
+.sq-ride-card {
+  background: var(--color-neutral-100);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sq-ride-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sq-ride-title { font-family: var(--font-heading); font-size: 17px; }
+.sq-ride-badge {
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.sq-ride-badge.public { background: color-mix(in srgb, var(--color-accent-2) 20%, transparent); color: var(--color-accent-2-800); }
+.sq-ride-badge.private { background: color-mix(in srgb, var(--color-accent) 22%, transparent); color: var(--color-accent-800); }
+.sq-ride-meta { display: flex; flex-wrap: wrap; gap: 12px; color: var(--color-neutral-700); font-size: 14px; }
+.sq-ride-note { margin: 0; color: var(--color-neutral-700); font-size: 14px; }
+.sq-ride-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.sq-ride-form { gap: 12px; }
+.sq-field { display: flex; flex-direction: column; gap: 4px; }
+.sq-field > span { font-size: 13px; color: var(--color-neutral-700); }
+.sq-field input {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-neutral-400);
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+.sq-ride-meetup { display: flex; flex-direction: column; gap: 8px; }
+.sq-ride-search { display: flex; gap: 8px; flex-wrap: wrap; }
+.sq-ride-search input {
+  flex: 1;
+  min-width: 160px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-neutral-400);
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+.sq-geo-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sq-geo-results button {
+  width: 100%;
+  text-align: left;
+  background: var(--color-neutral-200);
+  border: none;
+  color: var(--color-text);
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.sq-geo-results button:hover { background: var(--color-neutral-300); }
+.sq-ride-meetup-ok { margin: 0; color: var(--color-accent-2); font-size: 13px; font-weight: 500; }
+
+.sq-ride-vis { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sq-ride-vis legend { font-size: 13px; color: var(--color-neutral-700); padding: 0; margin-bottom: 4px; }
+.sq-ride-vis input[type="radio"] { width: 18px; height: 18px; flex-shrink: 0; }
+.sq-ride-invite { display: flex; flex-direction: column; gap: 6px; }

@@ -86,3 +86,25 @@ def test_sanitize_update_nimmt_nur_bekannte_kategorien():
     # Teil-Update erlaubt: fehlende Kategorien bleiben einfach weg.
     assert sanitize_stats_visibility_update({}) == {}
     assert sanitize_stats_visibility_update(None) == {}
+
+
+# --- Regions-Kachel für öffentliche Ausfahrten (§20 Schritt 3) ---------------
+
+
+def test_region_neighborhood_ist_3x3_um_die_eigene_kachel():
+    from saddlequest.core.social import region_neighborhood, region_of
+
+    lat, lon = 52.40, 13.06
+    rx, ry = region_of(lat, lon)
+    hood = region_neighborhood(lat, lon)
+    assert len(hood) == 9
+    assert (rx, ry) in hood
+    # Genau die 3×3-Umgebung, nichts darüber hinaus.
+    assert set(hood) == {(rx + dx, ry + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+
+def test_weit_entfernte_orte_liegen_in_verschiedenen_regionen():
+    from saddlequest.core.social import region_of
+
+    # Potsdam vs. München — klar verschiedene grobe Regionen.
+    assert region_of(52.40, 13.06) != region_of(48.14, 11.58)
