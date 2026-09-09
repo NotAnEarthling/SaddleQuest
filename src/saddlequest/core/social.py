@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import secrets
 
+from .areas import tile_of
+
 #: Zeichenvorrat des Codes — bewusst OHNE verwechselbare Zeichen (I, L, O sowie
 #: die Ziffern 0 und 1), damit man den Code fehlerfrei vorlesen/abtippen kann.
 #: Dieselbe Idee wie beim Admin-Einweg-Passwort (api/security), hier nur
@@ -114,3 +116,32 @@ def sanitize_stats_visibility_update(updates: dict | None) -> dict[str, bool]:
     fehlende bleiben unberührt (Teil-Update ist erlaubt)."""
     updates = updates or {}
     return {cat: bool(updates[cat]) for cat in STATS_CATEGORIES if cat in updates}
+
+
+# --- Regions-Kachel für öffentliche Ausfahrten (§20 Schritt 3) ---------------
+# Öffentliche Ausfahrten sind über die REGION auffindbar, in der man sich gerade
+# befindet — bewusst GROB (stadt-große Zelle), nicht über die exakte Position
+# (§3, Privacy): so heißt es „Ausfahrt in deiner Nähe", nicht „an dieser
+# Adresse". Die Region ist eine Slippy-Map-Kachel bei grober Zoomstufe; die
+# eigene Position wird nie an andere gesendet — die App fragt „welche Ausfahrten
+# in Region X", die Antwort sind Ausfahrten, keine Personen.
+
+#: Grobe Zoomstufe der Regions-Kachel. z11 ≈ 15–20 km je Kachel (breitenabhängig)
+#: — eine Stadt samt Umland, nicht ein exakter Ort (AREA_TILE_ZOOM=14 wäre viel
+#: zu fein und verriete den Treffpunkt fast metergenau).
+REGION_ZOOM = 11
+
+
+def region_of(lat_deg: float, lon_deg: float) -> tuple[int, int]:
+    """Die grobe Regions-Kachel (x, y) einer Position (§20 Schritt 3)."""
+    return tile_of(lat_deg, lon_deg, REGION_ZOOM)
+
+
+def region_neighborhood(lat_deg: float, lon_deg: float) -> list[tuple[int, int]]:
+    """Die eigene Regions-Kachel PLUS die acht angrenzenden (3×3-Umgebung).
+
+    Fängt den Randfall, dass Sucher und Treffpunkt knapp beiderseits einer
+    Kachelgrenze liegen: ohne die Nachbarn würde eine Ausfahrt „gleich um die
+    Ecke" nicht gefunden. Bleibt trotzdem regional (grobe Kacheln)."""
+    rx, ry = region_of(lat_deg, lon_deg)
+    return [(rx + dx, ry + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]

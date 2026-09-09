@@ -21,6 +21,7 @@ import { ThemeProvider } from "./hooks/useTheme";
 import { I18nProvider } from "./i18n";
 import { UnitsProvider } from "./units";
 import Abzeichen from "./pages/Abzeichen";
+import Ausfahrten from "./pages/Ausfahrten";
 import CharacterCreator from "./pages/CharacterCreator";
 import Dashboard from "./pages/Dashboard";
 import Door from "./pages/Door";
@@ -86,6 +87,7 @@ export default function App() {
               <Route element={<RequireOnboarding />}>
                 <Route path="/erkundung" element={<Erkundung />} />
                 <Route path="/freunde" element={<Freunde />} />
+                <Route path="/ausfahrten" element={<Ausfahrten />} />
                 <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/abzeichen" element={<Abzeichen />} />
                 <Route path="/progression" element={<Progression />} />

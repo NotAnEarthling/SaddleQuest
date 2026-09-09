@@ -1214,3 +1214,68 @@ class FriendStatsOut(BaseModel):
     exploration: FriendExplorationStatsOut | None = None
     badges: FriendBadgeStatsOut | None = None
     capacity: FriendCapacityStatsOut | None = None
+
+
+# --- Community Schritt 3: geplante gemeinsame Ausfahrten (§20) -----------------
+
+
+class PlannedRideCreateIn(BaseModel):
+    """Eine geplante Ausfahrt anlegen (§20). Der Treffpunkt (`meetup_*`) ist ein
+    vom Organisator gewählter öffentlicher Ort; er bestimmt die grobe Region, über
+    die eine öffentliche Ausfahrt auffindbar ist. `start_time` als ISO-Datum mit
+    Zeitzone. `invite_user_ids` lädt bestätigte Freunde ein (Fremde werden
+    serverseitig verworfen)."""
+
+    title: str = Field(min_length=1, max_length=120)
+    note: str | None = Field(default=None, max_length=500)
+    meetup_lat: float = Field(ge=-90, le=90)
+    meetup_lon: float = Field(ge=-180, le=180)
+    meetup_name: str = Field(min_length=1, max_length=160)
+    start_time: datetime
+    visibility: str = Field(pattern="^(public|private)$")
+    distance_km: float | None = Field(default=None, gt=0, le=1000)
+    invite_user_ids: list[int] = Field(default_factory=list, max_length=100)
+
+
+class RideAttendeeOut(BaseModel):
+    """Ein Teilnehmer/Organisator einer Ausfahrt — minimal (id + Name)."""
+
+    id: int
+    name: str
+
+
+class PlannedRideOut(BaseModel):
+    """Eine geplante Ausfahrt aus Sicht des Betrachters (§20).
+
+    `my_role` (organizer | joined | invited | none) steuert die Buttons in der UI.
+    `attendees` = Organisator + Zusagen; `invited_count` = noch offene Einladungen
+    (nur für den Organisator/Beteiligte interessant). Der Treffpunkt kommt mit —
+    für öffentliche Ausfahrten ist das der ganze Sinn (wo man sich trifft)."""
+
+    id: int
+    title: str
+    note: str | None = None
+    meetup_lat: float
+    meetup_lon: float
+    meetup_name: str
+    start_time: datetime
+    visibility: str
+    distance_km: float | None = None
+    organizer: RideAttendeeOut
+    attendees: list[RideAttendeeOut] = Field(default_factory=list)
+    attendee_count: int
+    invited_count: int = 0
+    my_role: str
+
+    @field_serializer("start_time")
+    def _ser_start(self, value: datetime) -> str:
+        aware = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+        return aware.astimezone(timezone.utc).isoformat()
+
+
+class MyPlannedRidesOut(BaseModel):
+    """Die eigene Ausfahrten-Übersicht (§20): organisiert, zugesagt, eingeladen."""
+
+    organizing: list[PlannedRideOut] = Field(default_factory=list)
+    joined: list[PlannedRideOut] = Field(default_factory=list)
+    invited: list[PlannedRideOut] = Field(default_factory=list)
