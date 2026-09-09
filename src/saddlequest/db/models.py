@@ -39,6 +39,13 @@ class User(Base):
     #: Rotierbar/widerrufbar (neuer Code → alter greift nicht mehr). Mehrere NULLs
     #: sind unter einem UNIQUE-Index erlaubt (Postgres wie SQLite).
     friend_code: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    #: Was bestätigte Freunde von diesem Nutzer sehen (§20 Schritt 2): pro
+    #: Statistik-Kategorie (core/social.STATS_CATEGORIES) ein Schalter. NULL/leer =
+    #: Standard (core/social.DEFAULT_STATS_VISIBILITY: „Spiel-Ich" an, Watt aus).
+    #: Nur die Abweichungen vom Default müssen hier stehen; das Deuten übernimmt
+    #: resolve_stats_visibility. Steuert ausschließlich die Freund-Sicht, nie die
+    #: eigenen Werte.
+    stats_visibility: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     # Benannte Unique-Constraints (wie Ride): SQLite-Batch-Migrationen verlangen
     # Namen — unbenanntes unique=True bricht dort ("Constraint must have a name").
     __table_args__ = (

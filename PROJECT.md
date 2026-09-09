@@ -673,10 +673,15 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
     (Anfrage → Bestätigung). Kern `core/social.py` (Code erzeugen/deuten), Tabelle `friendships`
     (eine Zeile je Paar, pending/accepted), `users.friend_code`; API unter `/me/friend-code` und
     `/me/friends*`; Seite `/freunde`. Fremd-Statistiken zeigt die Freundesliste bewusst noch NICHT.
-  - **Nächste Schritte (offen):** (2) abgestufte, opt-in Sichtbarkeit + Fahrer-Statistiken (der
-    Nutzer kann bewusst mehr freigeben als nur das „Spiel-Ich"); (3) Rides — öffentlich auffindbar
-    über die aktuelle Region (grobe Kachel, nicht die exakte Position; Treffpunkt setzt der
-    Organisator) ODER privat per Einladung; (4) kooperative Ziele (Raid-Boss, relativ skaliert).
+  - **Schritt 2 gebaut (2026-09):** abgestufte, opt-in Statistik-Sichtbarkeit unter bestätigten
+    Freunden. Pro Kategorie ein Schalter (`users.stats_visibility`, Kern `core/social`):
+    Profil (Level/Form-Stufe), Aktivität (Woche + Serie), Erkundung, Abzeichen, Form/Kapazität
+    (FTP/W-kg). Default „Spiel-Ich an, Watt aus". Sichtbar wird immer nur, was der ANDERE
+    freigegeben hat (`GET /me/friends/{id}/stats`, nur bei bestätigter Freundschaft; sonst 404).
+    UI: Freund anklickbar → Statistik-Karte; eigener Bereich „Was sehen meine Freunde?".
+  - **Nächste Schritte (offen):** (3) Rides — öffentlich auffindbar über die aktuelle Region
+    (grobe Kachel, nicht die exakte Position; Treffpunkt setzt der Organisator) ODER privat per
+    Einladung; (4) kooperative Ziele (Raid-Boss, relativ skaliert).
 - **Wind-Korrektur** (Open-Meteo) für präziseren Luftwiderstand.
 - **Volle Story-Kampagnen** mit saisonalen Inhalten, Regionen zum „Erobern" = echte Trainingsblöcke.
 - **Mehrere Bikes im Stall** + tiefere Bike-Individualisierung.

@@ -69,3 +69,48 @@ def _format_body(body: str) -> str:
     """Zufallsteil → kanonische Anzeigeform ``SQ-XXXX-XXXX`` (Vierergruppen)."""
     groups = [body[i : i + 4] for i in range(0, len(body), 4)]
     return "-".join([FRIEND_CODE_PREFIX, *groups])
+
+
+# --- Statistik-Sichtbarkeit unter Freunden (§20 Schritt 2) -------------------
+# Was ein Fahrer seinen bestätigten Freunden zeigt, steuert er selbst — pro
+# Kategorie an/aus. Sichtbar wird immer nur, was der ANDERE freigegeben hat.
+# Die reine Politik (welche Kategorien, welcher Default, wie deuten) lebt hier;
+# die Zahlen selbst rechnet die Service-Schicht aus den Fahrten.
+
+#: Die teilbaren Statistik-Kategorien (feste, geschlossene Menge).
+STATS_CATEGORIES: tuple[str, ...] = ("profile", "activity", "exploration", "badges", "capacity")
+
+#: Standard-Sichtbarkeit für neue/nicht gesetzte Nutzer: das „Spiel-Ich" (Profil,
+#: Aktivität, Erkundung, Abzeichen) ist unter bestätigten Freunden sichtbar, die
+#: sensiblen Form/Kapazitäts-Werte (FTP, W/kg) bleiben AUS, bis man sie bewusst
+#: freigibt. So fühlt sich die Freundesliste sofort lebendig an, ohne die harten
+#: Watt-Zahlen ungefragt zu teilen (§3, Nutzer entscheidet).
+DEFAULT_STATS_VISIBILITY: dict[str, bool] = {
+    "profile": True,
+    "activity": True,
+    "exploration": True,
+    "badges": True,
+    "capacity": False,
+}
+
+
+def resolve_stats_visibility(stored: dict | None) -> dict[str, bool]:
+    """Gespeicherte (Teil-)Einstellung → vollständige Sichtbarkeit je Kategorie.
+
+    Robust gegen Alt-/Müll-Daten: fehlende Kategorien fallen auf den Default
+    zurück, unbekannte Schlüssel werden ignoriert, Werte werden zu ``bool``
+    normalisiert. Ergebnis trägt IMMER genau die bekannten Kategorien."""
+    stored = stored or {}
+    return {
+        cat: bool(stored[cat]) if cat in stored else DEFAULT_STATS_VISIBILITY[cat]
+        for cat in STATS_CATEGORIES
+    }
+
+
+def sanitize_stats_visibility_update(updates: dict | None) -> dict[str, bool]:
+    """Eingehende Änderung säubern: nur bekannte Kategorien, Werte als ``bool``.
+
+    Unbekannte Schlüssel werden verworfen (der gespeicherte Blob wuchert nicht),
+    fehlende bleiben unberührt (Teil-Update ist erlaubt)."""
+    updates = updates or {}
+    return {cat: bool(updates[cat]) for cat in STATS_CATEGORIES if cat in updates}

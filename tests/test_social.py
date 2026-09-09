@@ -3,10 +3,14 @@
 import re
 
 from saddlequest.core.social import (
+    DEFAULT_STATS_VISIBILITY,
     FRIEND_CODE_ALPHABET,
     FRIEND_CODE_BODY_LEN,
+    STATS_CATEGORIES,
     generate_friend_code,
     normalize_friend_code,
+    resolve_stats_visibility,
+    sanitize_stats_visibility_update,
 )
 
 _CANONICAL = re.compile(r"^SQ-[A-Z2-9]{4}-[A-Z2-9]{4}$")
@@ -54,3 +58,31 @@ def test_generierte_codes_streuen():
     # sein — sonst wäre die Zufallsquelle kaputt.
     codes = {generate_friend_code() for _ in range(100)}
     assert len(codes) == 100
+
+
+# --- Statistik-Sichtbarkeit (§20 Schritt 2) ----------------------------------
+
+
+def test_default_sichtbarkeit_spiel_ich_an_watt_aus():
+    v = resolve_stats_visibility(None)
+    assert set(v) == set(STATS_CATEGORIES)
+    assert v["profile"] and v["activity"] and v["exploration"] and v["badges"]
+    assert v["capacity"] is False  # sensible Watt-Zahlen bleiben opt-in
+    assert v == DEFAULT_STATS_VISIBILITY
+
+
+def test_resolve_ist_robust_gegen_muell():
+    v = resolve_stats_visibility({"capacity": True, "unbekannt": True, "profile": 0})
+    assert v["capacity"] is True  # bewusst freigegeben
+    assert v["profile"] is False  # 0 → False (normalisiert)
+    assert "unbekannt" not in v  # unbekannte Schlüssel raus
+    # Nicht gesetzte Kategorien fallen auf den Default zurück.
+    assert v["activity"] is True
+
+
+def test_sanitize_update_nimmt_nur_bekannte_kategorien():
+    upd = sanitize_stats_visibility_update({"capacity": True, "hack": True})
+    assert upd == {"capacity": True}
+    # Teil-Update erlaubt: fehlende Kategorien bleiben einfach weg.
+    assert sanitize_stats_visibility_update({}) == {}
+    assert sanitize_stats_visibility_update(None) == {}

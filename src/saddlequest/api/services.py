@@ -108,7 +108,12 @@ from ..core.history import (
     span_window,
 )
 from ..core.skills import skill_points, skill_shares, suggested_focus, total_ascent_m
-from ..core.social import generate_friend_code, normalize_friend_code
+from ..core.social import (
+    generate_friend_code,
+    normalize_friend_code,
+    resolve_stats_visibility,
+    sanitize_stats_visibility_update,
+)
 from ..core.speed import best_window_speed_mps, moving_time_s
 from ..core.terrain import (
     Terrain,
@@ -2564,3 +2569,153 @@ def pending_requests(
     incoming.sort(key=lambda p: p[0].created_at, reverse=True)
     outgoing.sort(key=lambda p: p[0].created_at, reverse=True)
     return incoming, outgoing
+
+
+# --- Community Schritt 2: Statistik-Sichtbarkeit + Freund-Statistiken (§20) ----
+# Was ein Fahrer seinen bestätigten Freunden zeigt, steuert er selbst — pro
+# Kategorie. Sichtbar wird immer nur, was der ANDERE freigegeben hat (nie, was
+# der Betrachter sehen will). Die Politik (Kategorien/Default) liegt im Kern; die
+# Zahlen kommen aus denselben Rechnungen wie der eigene Spiegel (kein zweiter
+# Wahrheitsspeicher, §3).
+
+
+class FriendStatsForbiddenError(Exception):
+    """Statistik eines Nicht-Freundes (oder unbekannten Nutzers) angefragt. -> 404.
+
+    Bewusst „nicht gefunden" statt „verboten": verrät nicht, ob es den Nutzer
+    gibt oder ob eine (unbestätigte) Beziehung besteht (§15)."""
+
+
+def get_stats_visibility(user: UserRow) -> dict[str, bool]:
+    """Die eigene Sichtbarkeits-Einstellung, vollständig aufgelöst (§20)."""
+    return resolve_stats_visibility(user.stats_visibility)
+
+
+def set_stats_visibility(
+    session: Session, user: UserRow, updates: dict | None
+) -> dict[str, bool]:
+    """Sichtbarkeit (teil-)aktualisieren und den vollen, aufgelösten Stand geben.
+
+    Nur bekannte Kategorien wirken; gespeichert wird die zusammengeführte Karte,
+    damit spätere Default-Änderungen bewusste Entscheidungen nicht überschreiben."""
+    clean = sanitize_stats_visibility_update(updates)
+    merged = {**(user.stats_visibility or {}), **clean}
+    user.stats_visibility = merged
+    session.commit()
+    return resolve_stats_visibility(merged)
+
+
+def _are_friends(session: Session, a_id: int, b_id: int) -> bool:
+    """Sind die beiden BESTÄTIGT befreundet (§20)?"""
+    fr = _friendship_between(session, a_id, b_id)
+    return fr is not None and fr.status == "accepted"
+
+
+def _weekly_activity(rides: Sequence[RideRow], today: date) -> dict:
+    """Aktivität der letzten 7 Tage (inkl. heute) + aktuelle Fahr-Serie (§20).
+
+    Fenster = [today-6 … today]. Die Serie zählt aufeinanderfolgende Kalendertage
+    mit mindestens einer Fahrt, endend am jüngsten Fahrtag (0, wenn die letzte
+    Fahrt länger als „gestern" her ist — sie ist dann nicht mehr aktuell)."""
+    window_start = today - timedelta(days=6)
+    dist_m = 0.0
+    ascent = 0.0
+    count = 0
+    ride_days: set[date] = set()
+    for r in rides:
+        day = r.start_time.date()
+        ride_days.add(day)
+        if window_start <= day <= today:
+            dist_m += r.distance_m or 0.0
+            ascent += r.ascent_m or 0.0
+            count += 1
+    # Serie: nur „lebendig", wenn der jüngste Fahrtag heute oder gestern war.
+    streak = 0
+    if ride_days:
+        newest = max(ride_days)
+        if (today - newest).days <= 1:
+            cursor = newest
+            while cursor in ride_days:
+                streak += 1
+                cursor = cursor - timedelta(days=1)
+    return {
+        "week_distance_km": round(dist_m / 1000.0, 1),
+        "week_ascent_m": round(ascent),
+        "week_ride_count": count,
+        "streak_days": streak,
+    }
+
+
+#: Reihenfolge der Abzeichen-Stufen für „höchste erreichte Stufe" (core.achievements).
+_TIER_RANK = ("bronze", "silber", "gold", "platin", "diamant")
+
+
+def _badge_summary(achievements: Sequence[Mapping]) -> dict:
+    """Abzeichen-Kurzfassung für die Freund-Sicht: Anzahl erreichter + beste Stufe."""
+    earned = [a for a in achievements if a.get("tier")]
+    best = None
+    best_rank = -1
+    for a in earned:
+        tier = a["tier"]
+        rank = _TIER_RANK.index(tier) if tier in _TIER_RANK else -1
+        if rank > best_rank:
+            best_rank, best = rank, tier
+    return {"earned_count": len(earned), "best_tier": best}
+
+
+def friend_stats(session: Session, viewer: UserRow, target_id: int) -> dict:
+    """Die Statistik EINES Freundes — nur die Kategorien, die er freigegeben hat (§20).
+
+    Zwei Riegel: (1) es muss eine BESTÄTIGTE Freundschaft bestehen, sonst
+    „nicht gefunden"; (2) es kommen ausschließlich die Kategorien zurück, die der
+    ANDERE sichtbar geschaltet hat (seine Einstellung, nicht die des Betrachters).
+    Nicht freigegebene Kategorien sind schlicht ``None`` — die UI zeigt sie gar
+    nicht. Die Zahlen stammen aus denselben Rechnungen wie der eigene Spiegel."""
+    target = session.get(UserRow, target_id)
+    if target is None or not _are_friends(session, viewer.id, target.id):
+        raise FriendStatsForbiddenError("Statistik nicht verfügbar.")
+
+    vis = resolve_stats_visibility(target.stats_visibility)
+    rides = list(target.rides)
+    today = date.today()
+    result: dict = {
+        "id": target.id,
+        "name": target.name,
+        "profile": None,
+        "activity": None,
+        "exploration": None,
+        "badges": None,
+        "capacity": None,
+    }
+
+    # Status einmal rechnen (deckt Profil + Kapazität ab) — nur wenn gebraucht.
+    status = user_status(target, today) if (vis["profile"] or vis["capacity"]) else None
+
+    if vis["profile"] and status is not None:
+        result["profile"] = {
+            "level": status["level"],
+            "form_stufe": status["form_stufe"],
+            "form_division": status["form_division"],
+            "focus": status["focus"],
+            "is_ebike": status["is_ebike"],
+        }
+    if vis["activity"]:
+        result["activity"] = _weekly_activity(rides, today)
+    if vis["exploration"]:
+        poi_count = session.scalar(
+            select(func.count())
+            .select_from(PoiDiscoveryRow)
+            .where(PoiDiscoveryRow.user_id == target.id)
+        )
+        result["exploration"] = {
+            "explored_area_count": len(target.explored_areas or []),
+            "discovered_poi_count": int(poi_count or 0),
+        }
+    if vis["badges"]:
+        result["badges"] = _badge_summary(user_achievements(session, target))
+    if vis["capacity"] and status is not None:
+        result["capacity"] = {
+            "ftp_w": status["ftp_w"],
+            "wkg_age_graded": status["wkg_age_graded"],
+        }
+    return result

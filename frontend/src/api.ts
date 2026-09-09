@@ -233,6 +233,53 @@ export function removeFriendship(friendshipId: number): Promise<FriendsOverview>
   return request<FriendsOverview>(`/me/friends/${friendshipId}`, { method: "DELETE" });
 }
 
+// --- Statistik-Sichtbarkeit + Freund-Statistiken (§20 Schritt 2) --------------
+// Jeder steuert selbst, was bestätigte Freunde sehen — pro Kategorie. Sichtbar
+// wird immer nur, was der ANDERE freigegeben hat.
+
+/** Sichtbarkeit je Kategorie (profile/activity/exploration/badges/capacity). */
+export type StatsVisibility = Record<string, boolean>;
+
+/** Statistik eines Freundes: jede Kategorie ist null, wenn nicht freigegeben. */
+export interface FriendStats {
+  id: number;
+  name: string;
+  profile: {
+    level: number;
+    form_stufe: string | null;
+    form_division: number | null;
+    focus: string | null;
+    is_ebike: boolean;
+  } | null;
+  activity: {
+    week_distance_km: number;
+    week_ascent_m: number;
+    week_ride_count: number;
+    streak_days: number;
+  } | null;
+  exploration: { explored_area_count: number; discovered_poi_count: number } | null;
+  badges: { earned_count: number; best_tier: string | null } | null;
+  capacity: { ftp_w: number | null; wkg_age_graded: number | null } | null;
+}
+
+export function getStatsVisibility(): Promise<{ visibility: StatsVisibility }> {
+  return request<{ visibility: StatsVisibility }>("/me/stats-visibility");
+}
+
+export function setStatsVisibility(
+  visibility: StatsVisibility,
+): Promise<{ visibility: StatsVisibility }> {
+  return request<{ visibility: StatsVisibility }>("/me/stats-visibility", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ visibility }),
+  });
+}
+
+export function getFriendStats(userId: number): Promise<FriendStats> {
+  return request<FriendStats>(`/me/friends/${userId}/stats`);
+}
+
 // --- Profil & Konto aendern (§16) ---------------------------------------------
 
 export function updateProfile(payload: ProfileUpdate): Promise<User> {
