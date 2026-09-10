@@ -2649,23 +2649,6 @@ def _weekly_activity(rides: Sequence[RideRow], today: date) -> dict:
     }
 
 
-#: Reihenfolge der Abzeichen-Stufen für „höchste erreichte Stufe" (core.achievements).
-_TIER_RANK = ("bronze", "silber", "gold", "platin", "diamant")
-
-
-def _badge_summary(achievements: Sequence[Mapping]) -> dict:
-    """Abzeichen-Kurzfassung für die Freund-Sicht: Anzahl erreichter + beste Stufe."""
-    earned = [a for a in achievements if a.get("tier")]
-    best = None
-    best_rank = -1
-    for a in earned:
-        tier = a["tier"]
-        rank = _TIER_RANK.index(tier) if tier in _TIER_RANK else -1
-        if rank > best_rank:
-            best_rank, best = rank, tier
-    return {"earned_count": len(earned), "best_tier": best}
-
-
 def friend_stats(session: Session, viewer: UserRow, target_id: int) -> dict:
     """Die Statistik EINES Freundes — nur die Kategorien, die er freigegeben hat (§20).
 
@@ -2715,7 +2698,10 @@ def friend_stats(session: Session, viewer: UserRow, target_id: int) -> dict:
             "discovered_poi_count": int(poi_count or 0),
         }
     if vis["badges"]:
-        result["badges"] = _badge_summary(user_achievements(session, target))
+        # Die VOLLE Abzeichen-Liste (wie /me/achievements), damit die Profilseite
+        # sie 1:1 wie beim eigenen Spiegel rendern kann — alle Abzeichen, mit Stufe
+        # und Fortschritt, nicht nur eine Kurzfassung.
+        result["badges"] = user_achievements(session, target)
     if vis["capacity"] and status is not None:
         result["capacity"] = {
             "ftp_w": status["ftp_w"],

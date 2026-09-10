@@ -1187,13 +1187,6 @@ class FriendExplorationStatsOut(BaseModel):
     discovered_poi_count: int
 
 
-class FriendBadgeStatsOut(BaseModel):
-    """Abzeichen-Kurzfassung eines Freundes: Anzahl + höchste erreichte Stufe."""
-
-    earned_count: int
-    best_tier: str | None = None
-
-
 class FriendCapacityStatsOut(BaseModel):
     """Form/Kapazität eines Freundes (die sensiblen Watt-Zahlen) — nur, wenn er
     diese Kategorie bewusst freigegeben hat."""
@@ -1212,7 +1205,9 @@ class FriendStatsOut(BaseModel):
     profile: FriendProfileStatsOut | None = None
     activity: FriendActivityStatsOut | None = None
     exploration: FriendExplorationStatsOut | None = None
-    badges: FriendBadgeStatsOut | None = None
+    #: Die VOLLE Abzeichen-Liste (wie /me/achievements) — die Profilseite rendert
+    #: sie 1:1 wie beim eigenen Spiegel. None, wenn nicht freigegeben.
+    badges: list[AchievementOut] | None = None
     capacity: FriendCapacityStatsOut | None = None
 
 

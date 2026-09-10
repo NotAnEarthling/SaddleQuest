@@ -7,9 +7,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getFriendStats, type FriendStats } from "../api";
+import AchievementCard from "../components/AchievementCard";
 import { useT } from "../i18n";
-import { formStufeLabel, tierLabel } from "../labels";
+import { achievementGroupLabel, formStufeLabel } from "../labels";
 import type { TFunc } from "../i18n";
+import type { Achievement } from "../types";
 
 export default function FreundProfil() {
   const t = useT();
@@ -77,13 +79,8 @@ export default function FreundProfil() {
             </Section>
           )}
 
-          {stats.badges && (
-            <Section title={t("friends.secBadges")}>
-              <Tile icon="🎖️" label={t("friends.sBadges")} value={String(stats.badges.earned_count)} />
-              {stats.badges.best_tier && (
-                <Tile icon="🏆" label={t("friends.sBestTier")} value={tierLabel(t, stats.badges.best_tier)} />
-              )}
-            </Section>
+          {stats.badges && stats.badges.length > 0 && (
+            <BadgeSection t={t} badges={stats.badges} />
           )}
 
           {stats.capacity && (
@@ -118,6 +115,35 @@ function isEmpty(stats: FriendStats): boolean {
     !stats.exploration &&
     !stats.badges &&
     !stats.capacity
+  );
+}
+
+// Die Abzeichen 1:1 wie auf der eigenen Abzeichen-Seite: nach Gruppe, mit den
+// identischen Karten (geteilte AchievementCard).
+function BadgeSection({ t, badges }: { t: TFunc; badges: Achievement[] }) {
+  const groups: string[] = [];
+  const byGroup: Record<string, Achievement[]> = {};
+  for (const a of badges) {
+    if (!byGroup[a.group]) {
+      byGroup[a.group] = [];
+      groups.push(a.group);
+    }
+    byGroup[a.group].push(a);
+  }
+  return (
+    <div className="sq-fprofile-section">
+      <h3>{t("friends.secBadges")}</h3>
+      {groups.map((group) => (
+        <div key={group} className="sq-fprofile-badgegroup">
+          <div className="sq-fprofile-badgegroup-title">{achievementGroupLabel(t, group)}</div>
+          <div className="sq-quest-grid">
+            {byGroup[group].map((a) => (
+              <AchievementCard key={a.id} a={a} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
