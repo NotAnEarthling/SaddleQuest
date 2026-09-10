@@ -678,7 +678,8 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
     Profil (Level/Form-Stufe), Aktivität (Woche + Serie), Erkundung, Abzeichen, Form/Kapazität
     (FTP/W-kg). Default „Spiel-Ich an, Watt aus". Sichtbar wird immer nur, was der ANDERE
     freigegeben hat (`GET /me/friends/{id}/stats`, nur bei bestätigter Freundschaft; sonst 404).
-    UI: Freund anklickbar → Statistik-Karte; eigener Bereich „Was sehen meine Freunde?".
+    UI: Freundesliste oben, Klick auf einen Freund → eigene **Profilseite** (`/freunde/:id`,
+    Avatar + Werte in Symbol-Kacheln); eigener Bereich „Was sehen meine Freunde?" darunter.
   - **Schritt 3 gebaut (2026-09):** geplante gemeinsame Ausfahrten (Treffpunkt + Termin + Zusagen).
     Zwei Sichtbarkeiten (§3): **öffentlich** = über die grobe Region auffindbar, in der ein Sucher
     gerade ist (`planned_rides.region_x/y` bei core/social.REGION_ZOOM=11, 3×3-Umgebung; NIE über die

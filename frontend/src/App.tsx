@@ -28,6 +28,7 @@ import Door from "./pages/Door";
 import Einstellungen from "./pages/Einstellungen";
 import Erkundung from "./pages/Erkundung";
 import Freunde from "./pages/Freunde";
+import FreundProfil from "./pages/FreundProfil";
 import Kampagne from "./pages/Kampagne";
 import Landing from "./pages/Landing";
 import MapHome from "./pages/MapHome";
@@ -87,6 +88,7 @@ export default function App() {
               <Route element={<RequireOnboarding />}>
                 <Route path="/erkundung" element={<Erkundung />} />
                 <Route path="/freunde" element={<Freunde />} />
+                <Route path="/freunde/:id" element={<FreundProfil />} />
                 <Route path="/ausfahrten" element={<Ausfahrten />} />
                 <Route path="/kampagne" element={<Kampagne />} />
                 <Route path="/abzeichen" element={<Abzeichen />} />

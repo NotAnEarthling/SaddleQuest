@@ -973,6 +973,13 @@ export const uk = {
     },
   },
   friends: {
+    back: "Назад",
+    secProfile: "Профіль",
+    secActivity: "Активність",
+    secExploration: "Дослідження",
+    secBadges: "Значки",
+    secCapacity: "Форма й потужність",
+    profileHint: "Лише те, чим цей друг поділився.",
     statsView: "Показати статистику",
     statsHide: "Закрити",
     statsEmpty: "Цей друг зараз не ділиться статистикою.",

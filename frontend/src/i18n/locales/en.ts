@@ -970,6 +970,13 @@ export const en = {
     },
   },
   friends: {
+    back: "Back",
+    secProfile: "Profile",
+    secActivity: "Activity",
+    secExploration: "Exploration",
+    secBadges: "Badges",
+    secCapacity: "Form & capacity",
+    profileHint: "Only what this friend has shared.",
     statsView: "View stats",
     statsHide: "Close",
     statsEmpty: "This friend isn't sharing any stats right now.",

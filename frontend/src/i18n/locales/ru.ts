@@ -972,6 +972,13 @@ export const ru = {
     },
   },
   friends: {
+    back: "Назад",
+    secProfile: "Профиль",
+    secActivity: "Активность",
+    secExploration: "Исследование",
+    secBadges: "Значки",
+    secCapacity: "Форма и мощность",
+    profileHint: "Только то, чем этот друг поделился.",
     statsView: "Показать статистику",
     statsHide: "Закрыть",
     statsEmpty: "Этот друг сейчас не делится статистикой.",

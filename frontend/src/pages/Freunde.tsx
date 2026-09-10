@@ -5,28 +5,26 @@
 // Freundschaft ist immer beidseitig gewollt (Anfrage → Bestätigung). Der Code ist
 // rotierbar/widerrufbar.
 //
-// Schritt 2: Jeder Freund ist anklickbar und zeigt seine Statistik — aber nur die
-// Kategorien, die ER freigegeben hat. Was ICH zeige, steuere ich unten selbst.
+// Reihenfolge: die Freunde stehen OBEN (das will man beim Öffnen sehen), der
+// eigene Code darunter. Ein Klick auf einen Freund führt auf seine Profilseite
+// (/freunde/:id), statt die Zahlen inline aufzuklappen.
 
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   acceptFriendRequest,
   getFriendCode,
   getFriends,
-  getFriendStats,
   getStatsVisibility,
   removeFriendship,
   rotateFriendCode,
   sendFriendRequest,
   setStatsVisibility,
   type FriendsOverview,
-  type FriendStats,
   type StatsVisibility,
 } from "../api";
 import QrCode from "../components/QrCode";
 import { useT } from "../i18n";
-import { formStufeLabel, tierLabel } from "../labels";
-import type { TFunc } from "../i18n";
 
 const EMPTY: FriendsOverview = { friends: [], incoming: [], outgoing: [] };
 
@@ -49,10 +47,6 @@ export default function Freunde() {
   const [toast, setToast] = useState<string>("");
   const [error, setError] = useState<string>("");
   const [copied, setCopied] = useState(false);
-  // Aufgeklappte Freund-Statistik: user-id → geladene Statistik (oder undefined
-  // solange am Laden). openId steuert, welche Karte offen ist.
-  const [openId, setOpenId] = useState<number | null>(null);
-  const [stats, setStats] = useState<Record<number, FriendStats>>({});
 
   useEffect(() => {
     let alive = true;
@@ -122,23 +116,6 @@ export default function Freunde() {
     }
   }
 
-  async function toggleStats(userId: number) {
-    if (openId === userId) {
-      setOpenId(null);
-      return;
-    }
-    setOpenId(userId);
-    if (!stats[userId]) {
-      try {
-        const s = await getFriendStats(userId);
-        setStats((prev) => ({ ...prev, [userId]: s }));
-      } catch (err) {
-        setError((err as Error).message);
-        setOpenId(null);
-      }
-    }
-  }
-
   async function toggleVisibility(key: string) {
     if (!vis) return;
     const next = { ...vis, [key]: !vis[key] };
@@ -155,44 +132,45 @@ export default function Freunde() {
   return (
     <section className="card sq-friends">
       <h2>{t("friends.title")}</h2>
-
-      {/* Der eigene Code + QR zum Teilen. */}
-      <div className="sq-panel sq-friend-code">
-        <div className="sq-panel-title">{t("friends.codeTitle")}</div>
-        <div className="sq-friend-code-row">
-          <code className="sq-friend-code-value">{code || "…"}</code>
-          <button type="button" className="btn btn-ghost" onClick={() => void copyCode()}>
-            {copied ? t("friends.copied") : t("friends.copy")}
-          </button>
-        </div>
-        {code && <QrCode value={code} />}
-        <p className="sq-panel-sub">{t("friends.codeHint")}</p>
-        <button type="button" className="btn btn-ghost" onClick={() => void rotate()}>
-          {t("friends.rotate")}
-        </button>
-      </div>
-
-      {/* Jemanden per Code hinzufügen. */}
-      <form className="sq-panel sq-friend-add" onSubmit={(e) => void submitAdd(e)}>
-        <div className="sq-panel-title">{t("friends.addTitle")}</div>
-        <div className="sq-friend-add-row">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={t("friends.addPlaceholder")}
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-          <button type="submit" className="btn btn-primary" disabled={busy || !input.trim()}>
-            {t("friends.addSubmit")}
-          </button>
-        </div>
-      </form>
-
       {toast && <p className="sq-friend-toast">{toast}</p>}
       {error && <p className="reason sq-friend-error">{error}</p>}
+
+      {/* Bestätigte Freunde — ganz oben, jeder führt auf sein Profil. */}
+      <div className="sq-friend-group">
+        <h3>{t("friends.listTitle")}</h3>
+        {data.friends.length === 0 ? (
+          <p className="sq-panel-sub">{t("friends.emptyFriends")}</p>
+        ) : (
+          <ul className="sq-friend-list">
+            {data.friends.map((f) => (
+              <li key={f.friendship_id}>
+                <Link to={`/freunde/${f.id}`} className="sq-friend-name sq-friend-open">
+                  <span className="sq-friend-avatar" aria-hidden>
+                    {f.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  {f.name}
+                  <span className="sq-friend-chevron" aria-hidden>
+                    ›
+                  </span>
+                </Link>
+                <span className="sq-friend-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      if (window.confirm(t("friends.unfriendConfirm", { name: f.name }))) {
+                        void act(() => removeFriendship(f.friendship_id));
+                      }
+                    }}
+                  >
+                    {t("friends.remove")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {/* Eingehende Anfragen (warten auf meine Bestätigung). */}
       {data.incoming.length > 0 && (
@@ -247,49 +225,39 @@ export default function Freunde() {
         </div>
       )}
 
-      {/* Bestätigte Freunde — anklickbar für die Statistik. */}
-      <div className="sq-friend-group">
-        <h3>{t("friends.listTitle")}</h3>
-        {data.friends.length === 0 ? (
-          <p className="sq-panel-sub">{t("friends.emptyFriends")}</p>
-        ) : (
-          <ul className="sq-friend-list">
-            {data.friends.map((f) => (
-              <li key={f.friendship_id} className="sq-friend-item">
-                <div className="sq-friend-head">
-                  <button
-                    type="button"
-                    className="sq-friend-name sq-friend-open"
-                    aria-expanded={openId === f.id}
-                    onClick={() => void toggleStats(f.id)}
-                  >
-                    <span className="sq-friend-avatar" aria-hidden>
-                      {f.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    {f.name}
-                    <span className="sq-friend-chevron" aria-hidden>
-                      {openId === f.id ? "▾" : "▸"}
-                    </span>
-                  </button>
-                  <span className="sq-friend-actions">
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => {
-                        if (window.confirm(t("friends.unfriendConfirm", { name: f.name }))) {
-                          void act(() => removeFriendship(f.friendship_id));
-                        }
-                      }}
-                    >
-                      {t("friends.remove")}
-                    </button>
-                  </span>
-                </div>
-                {openId === f.id && <FriendStatsCard t={t} stats={stats[f.id]} />}
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* Jemanden per Code hinzufügen. */}
+      <form className="sq-panel sq-friend-add" onSubmit={(e) => void submitAdd(e)}>
+        <div className="sq-panel-title">{t("friends.addTitle")}</div>
+        <div className="sq-friend-add-row">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={t("friends.addPlaceholder")}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <button type="submit" className="btn btn-primary" disabled={busy || !input.trim()}>
+            {t("friends.addSubmit")}
+          </button>
+        </div>
+      </form>
+
+      {/* Der eigene Code + QR zum Teilen — unter den Freunden. */}
+      <div className="sq-panel sq-friend-code">
+        <div className="sq-panel-title">{t("friends.codeTitle")}</div>
+        <div className="sq-friend-code-row">
+          <code className="sq-friend-code-value">{code || "…"}</code>
+          <button type="button" className="btn btn-ghost" onClick={() => void copyCode()}>
+            {copied ? t("friends.copied") : t("friends.copy")}
+          </button>
+        </div>
+        {code && <QrCode value={code} />}
+        <p className="sq-panel-sub">{t("friends.codeHint")}</p>
+        <button type="button" className="btn btn-ghost" onClick={() => void rotate()}>
+          {t("friends.rotate")}
+        </button>
       </div>
 
       {/* Was sehen meine Freunde? — die eigenen Sichtbarkeits-Schalter. */}
@@ -317,76 +285,5 @@ export default function Freunde() {
         </div>
       )}
     </section>
-  );
-}
-
-// Die aufgeklappte Statistik eines Freundes — nur die freigegebenen Kategorien.
-function FriendStatsCard({ t, stats }: { t: TFunc; stats: FriendStats | undefined }) {
-  if (!stats) return <div className="sq-friend-stats sq-friend-stats-loading">…</div>;
-  const nichts =
-    !stats.profile && !stats.activity && !stats.exploration && !stats.badges && !stats.capacity;
-  if (nichts) return <div className="sq-friend-stats">{t("friends.statsEmpty")}</div>;
-
-  const p = stats.profile;
-  const stufe = p ? formStufeLabel(t, p.form_stufe, p.form_division) : null;
-
-  return (
-    <div className="sq-friend-stats">
-      {p && (
-        <div className="sq-stat-block">
-          <Stat label={t("friends.sLevel")} value={String(p.level)} />
-          {(stufe || p.is_ebike) && (
-            <Stat
-              label={t("friends.sForm")}
-              value={stufe ?? (p.is_ebike ? t("friends.sExplorer") : "—")}
-            />
-          )}
-        </div>
-      )}
-      {stats.activity && (
-        <div className="sq-stat-block">
-          <Stat label={t("friends.sWeekKm")} value={stats.activity.week_distance_km.toFixed(1)} />
-          <Stat label={t("friends.sWeekHm")} value={String(Math.round(stats.activity.week_ascent_m))} />
-          <Stat label={t("friends.sWeekRides")} value={String(stats.activity.week_ride_count)} />
-          <Stat
-            label={t("friends.sStreak")}
-            value={t("friends.sStreakDays", { count: stats.activity.streak_days })}
-          />
-        </div>
-      )}
-      {stats.exploration && (
-        <div className="sq-stat-block">
-          <Stat label={t("friends.sAreas")} value={String(stats.exploration.explored_area_count)} />
-          <Stat label={t("friends.sPois")} value={String(stats.exploration.discovered_poi_count)} />
-        </div>
-      )}
-      {stats.badges && (
-        <div className="sq-stat-block">
-          <Stat label={t("friends.sBadges")} value={String(stats.badges.earned_count)} />
-          {stats.badges.best_tier && (
-            <Stat label={t("friends.sBestTier")} value={tierLabel(t, stats.badges.best_tier)} />
-          )}
-        </div>
-      )}
-      {stats.capacity && (
-        <div className="sq-stat-block">
-          {stats.capacity.ftp_w != null && (
-            <Stat label={t("friends.sFtp")} value={`${Math.round(stats.capacity.ftp_w)} W`} />
-          )}
-          {stats.capacity.wkg_age_graded != null && (
-            <Stat label={t("friends.sWkg")} value={stats.capacity.wkg_age_graded.toFixed(2)} />
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="sq-stat">
-      <span className="sq-stat-value">{value}</span>
-      <span className="sq-stat-label">{label}</span>
-    </span>
   );
 }
