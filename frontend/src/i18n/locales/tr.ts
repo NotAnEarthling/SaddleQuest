@@ -972,6 +972,13 @@ export const tr = {
     },
   },
   friends: {
+    back: "Geri",
+    secProfile: "Profil",
+    secActivity: "Etkinlik",
+    secExploration: "Keşif",
+    secBadges: "Rozetler",
+    secCapacity: "Form ve kapasite",
+    profileHint: "Yalnızca bu arkadaşın paylaştıkları.",
     statsView: "İstatistikleri gör",
     statsHide: "Kapat",
     statsEmpty: "Bu arkadaş şu an istatistik paylaşmıyor.",

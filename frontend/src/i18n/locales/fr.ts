@@ -974,6 +974,13 @@ export const fr = {
     },
   },
   friends: {
+    back: "Retour",
+    secProfile: "Profil",
+    secActivity: "Activité",
+    secExploration: "Exploration",
+    secBadges: "Badges",
+    secCapacity: "Forme et capacité",
+    profileHint: "Uniquement ce que cet ami a partagé.",
     statsView: "Voir les stats",
     statsHide: "Fermer",
     statsEmpty: "Cet ami ne partage aucune statistique pour l'instant.",
