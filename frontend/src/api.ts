@@ -258,7 +258,8 @@ export interface FriendStats {
     streak_days: number;
   } | null;
   exploration: { explored_area_count: number; discovered_poi_count: number } | null;
-  badges: { earned_count: number; best_tier: string | null } | null;
+  // Die VOLLE Abzeichen-Liste (wie /me/achievements) — das Profil rendert sie 1:1.
+  badges: Achievement[] | null;
   capacity: { ftp_w: number | null; wkg_age_graded: number | null } | null;
 }
 

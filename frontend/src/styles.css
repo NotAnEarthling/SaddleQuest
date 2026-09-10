@@ -3218,3 +3218,7 @@ th {
 .sq-fprofile-tile-icon { font-size: 22px; line-height: 1; }
 .sq-fprofile-tile-value { font-family: var(--font-heading); font-size: 20px; color: var(--color-text); }
 .sq-fprofile-tile-label { font-size: 12px; color: var(--color-neutral-600); }
+
+/* Abzeichen-Block auf der Freund-Profilseite (1:1 wie die eigene Seite) */
+.sq-fprofile-badgegroup { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.sq-fprofile-badgegroup-title { font-weight: 700; font-size: 14px; color: var(--color-neutral-700); }
