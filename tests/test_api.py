@@ -1744,11 +1744,16 @@ def test_upload_deckt_felder_auf_und_bbox_grenzt_ein(client):
     assert nah.status_code == 200
     assert nah.json()["zoom"] == 14
     assert len(nah.json()["tiles"]) > 0
-    # Weit weg (Muenchen) → im Ausschnitt kein Feld.
+    # `total` = Gesamtzahl aufgedeckter Felder, mind. so viele wie im Ausschnitt.
+    gesamt = nah.json()["total"]
+    assert gesamt >= len(nah.json()["tiles"]) > 0
+    # Weit weg (Muenchen) → im Ausschnitt kein Feld, aber `total` bleibt gleich
+    # (es ist bbox-UNABHÄNGIG — genau das zeigt die Karte im Titel).
     weit = client.get(
         "/me/areas", params={"south": 48.0, "west": 11.0, "north": 48.1, "east": 11.1}
     )
     assert weit.json()["tiles"] == []
+    assert weit.json()["total"] == gesamt
 
 
 def test_ungueltiger_area_ausschnitt_422(client):
