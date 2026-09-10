@@ -35,6 +35,8 @@ export default function Erkundung() {
   const readyRef = useRef(false);
   const [locating, setLocating] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  // Gesamtzahl aufgedeckter Felder (für den Titel) — null, solange nicht geladen.
+  const [total, setTotal] = useState<number | null>(null);
 
   // Nebel neu zeichnen (gemeinsame Mechanik, siehe lib/fogCanvas).
   const drawFog = useCallback(() => {
@@ -57,6 +59,7 @@ export default function Erkundung() {
         east: b.getEast() + padX,
       });
       exploredRef.current = new Set(res.tiles.map(([x, y]) => `${x},${y}`));
+      setTotal(res.total);
       drawFog();
     } catch {
       /* Nebel behalten — kein Flackern */
@@ -164,7 +167,10 @@ export default function Erkundung() {
           </button>
         </div>
       </div>
-      <div className="sq-explore-legend">🗺️ Erkundung — aufgedeckte Felder</div>
+      <div className="sq-explore-legend">
+        🗺️ Erkundung — {total != null ? `${total.toLocaleString("de-DE")} ` : ""}aufgedeckte
+        Felder
+      </div>
       {hint && (
         <div className="sq-map-geohint" onClick={() => setHint(null)}>
           {hint}

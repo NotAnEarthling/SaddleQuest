@@ -1060,7 +1060,9 @@ def list_areas(
         for x, y in (tuple(t) for t in (user.explored_areas or []))
         if x_min <= x <= x_max and y_min <= y <= y_max
     ]
-    return AreasOut(zoom=AREA_TILE_ZOOM, tiles=tiles)
+    return AreasOut(
+        zoom=AREA_TILE_ZOOM, tiles=tiles, total=len(user.explored_areas or [])
+    )
 
 
 @router.post("/me/routes/suggest", response_model=RouteSuggestOut)

@@ -537,6 +537,8 @@ export interface Bbox {
 export interface Areas {
   zoom: number;
   tiles: [number, number][];
+  // Gesamtzahl aller aufgedeckten Felder (nicht nur im Ausschnitt).
+  total: number;
 }
 
 // Radwetter eines Tages (ForecastDayOut, §9/§11): Vorhersage + Fahrbarkeit.

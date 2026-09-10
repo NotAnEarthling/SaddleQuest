@@ -723,10 +723,13 @@ class AreasOut(BaseModel):
 
     `zoom` ist die Rasterstufe (AREA_TILE_ZOOM), `tiles` die (x, y)-Kacheln, die
     der Nutzer schon erkundet hat — das Frontend legt Grau über alle ANDEREN
-    Felder im Ausschnitt."""
+    Felder im Ausschnitt. `total` ist die GESAMTzahl aufgedeckter Felder (nicht nur
+    im Ausschnitt) — die zeigt die Karte im Titel."""
 
     zoom: int
     tiles: list[tuple[int, int]]
+    #: Gesamtzahl aller aufgedeckten Felder des Nutzers (unabhängig vom Ausschnitt).
+    total: int = 0
 
 
 class RouteSuggestIn(BaseModel):
