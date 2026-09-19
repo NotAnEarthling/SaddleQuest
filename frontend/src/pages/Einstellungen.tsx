@@ -12,6 +12,7 @@ import UnitsSwitcher from "../components/UnitsSwitcher";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT } from "../i18n";
+import { useTutorial } from "../components/Tutorial";
 import type { VersionInfo } from "../types";
 
 type Ton = "ok" | "fehler";
@@ -38,6 +39,7 @@ export default function Einstellungen() {
 
       <SpracheKarte />
       <EinheitenKarte />
+      <TutorialKarte />
       <VerfuegbarkeitKarte />
       <KalenderKarte />
       <EinstufungKarte onReload={reload} />
@@ -57,6 +59,22 @@ function SpracheKarte() {
       <h2>🌍 {t("language.title")}</h2>
       <p className="reason">{t("language.hint")}</p>
       <LanguageSwitcher />
+    </section>
+  );
+}
+
+// --- Tutorial: die Einführung erneut ansehen ------------------------------------
+
+function TutorialKarte() {
+  const t = useT();
+  const { open } = useTutorial();
+  return (
+    <section className="card sq-settings">
+      <h2>🎓 {t("tutorial.reopenTitle")}</h2>
+      <p className="reason">{t("tutorial.reopenHint")}</p>
+      <button type="button" className="btn btn-secondary" onClick={open}>
+        {t("tutorial.reopenBtn")}
+      </button>
     </section>
   );
 }

@@ -98,6 +98,12 @@ export function me(): Promise<User> {
   return request<User>("/auth/me");
 }
 
+// Merkt, dass der Nutzer das Willkommens-Tutorial gesehen hat (danach nicht mehr
+// automatisch). Idempotent; gibt den aktualisierten Nutzer zurück.
+export function markTutorialSeen(): Promise<User> {
+  return request<User>("/me/tutorial-seen", { method: "POST" });
+}
+
 export async function deleteAccount(): Promise<void> {
   // Konto + alle Fahrten unwiderruflich loeschen (204 ohne Body).
   const response = await fetch(`${BASE}/auth/me`, { method: "DELETE" });

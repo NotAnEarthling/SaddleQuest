@@ -16,6 +16,7 @@ import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useT } from "../i18n";
 import ThemeToggle from "./ThemeToggle";
+import { TutorialProvider } from "./Tutorial";
 import UpdateBanner from "./UpdateBanner";
 
 export interface NavItem {
@@ -106,6 +107,7 @@ export default function AppShell() {
   );
 
   return (
+    <TutorialProvider>
     <div className="sq-shell">
       <div className="sq-shell-inner">
         <aside className="sq-sidebar">
@@ -178,5 +180,6 @@ export default function AppShell() {
         </div>
       </div>
     </div>
+    </TutorialProvider>
   );
 }
