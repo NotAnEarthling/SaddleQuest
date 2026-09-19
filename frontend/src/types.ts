@@ -46,6 +46,8 @@ export interface User {
   is_admin?: boolean;
   // „Gold" — weiche Ausdrucks-Währung (§11). Kandiszucker, nie ein Vorteil.
   gold?: number;
+  // Willkommens-Tutorial schon gesehen? Neu = false → einmal automatisch zeigen.
+  tutorial_seen?: boolean;
 }
 
 // Ein Slot-Wert des Aussehens (§ docs/charakter.md): gewähltes Teil + optionale

@@ -424,6 +424,22 @@ def delete_account(
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
+@router.post("/me/tutorial-seen", response_model=UserOut)
+def mark_tutorial_seen(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """Merkt, dass der Nutzer das Willkommens-Tutorial gesehen hat.
+
+    Danach zeigt das Frontend es nicht mehr von selbst (nur noch auf Wunsch über
+    die Einstellungen). Idempotent — erneutes Aufrufen schadet nicht."""
+    if not user.tutorial_seen:
+        user.tutorial_seen = True
+        session.commit()
+        session.refresh(user)
+    return user
+
+
 @router.patch("/me/focus", response_model=UserOut)
 def set_focus(
     payload: FocusIn,

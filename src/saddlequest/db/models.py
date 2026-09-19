@@ -118,6 +118,11 @@ class User(Base):
     #: (character.default_config()). Nur stabile IDs — dieselbe Config ist später
     #: unverändert Eingabe für den 3D-Avatar. Reiner Ausdruck (§11), nie Vorteil.
     character: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    #: Hat der Nutzer das Willkommens-Tutorial (Schritt-für-Schritt-Einführung)
+    #: schon gesehen? False bei neuen Konten → das Frontend zeigt es EINMAL
+    #: automatisch, danach nur noch auf Wunsch (Einstellungen). server_default
+    #: false für die Migration (NOT NULL). Reine UI-Führung, kein Spielzustand.
+    tutorial_seen: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     @property
     def is_admin(self) -> bool:

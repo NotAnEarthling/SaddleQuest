@@ -163,6 +163,9 @@ class UserOut(BaseModel):
     is_admin: bool = False
     #: „Gold" — weiche Ausdrucks-Währung (§11). Kandiszucker, nie ein Vorteil.
     gold: int = 0
+    #: Hat der Nutzer das Willkommens-Tutorial schon gesehen? Das Frontend zeigt
+    #: es einmal automatisch, solange False (danach nur noch auf Wunsch).
+    tutorial_seen: bool = False
 
 
 class ProfileIn(BaseModel):

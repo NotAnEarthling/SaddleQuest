@@ -261,3 +261,22 @@ def test_neues_passwort_zu_kurz_abgelehnt(client):
         "/me/password", json={"current_password": "geheim-passwort", "new_password": "kurz"}
     )
     assert resp.status_code == 422
+
+
+# --- Willkommens-Tutorial (Flag tutorial_seen) --------------------------------
+
+
+def test_tutorial_seen_startet_false_und_laesst_sich_merken(client):
+    reg = client.post("/auth/register", json=REG)
+    assert reg.status_code == 201
+    assert reg.json()["tutorial_seen"] is False
+    # Merken → True, und /auth/me spiegelt es.
+    marked = client.post("/me/tutorial-seen")
+    assert marked.status_code == 200 and marked.json()["tutorial_seen"] is True
+    assert client.get("/auth/me").json()["tutorial_seen"] is True
+    # Idempotent.
+    assert client.post("/me/tutorial-seen").json()["tutorial_seen"] is True
+
+
+def test_tutorial_seen_braucht_anmeldung(client):
+    assert client.post("/me/tutorial-seen").status_code == 401

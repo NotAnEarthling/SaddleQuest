@@ -183,6 +183,12 @@ Anti-KOM-Problem konkret. **E-Bikes in eigener Liga** (siehe §8, Cheese-Vektore
 
 ## 7. Onboarding: die Aufnahmeprüfung
 
+- **Willkommens-Tutorial (gebaut 2026-09):** Ein Schritt-für-Schritt-Overlay-Carousel (8 Schritte:
+  Karte/Zuhause, Fahrten→Held, Spiegel, Quests, Erkundung, Abzeichen, Freunde/Ausfahrten) erklärt
+  neuen Nutzern die App. Zeigt sich EINMAL automatisch (server-Flag `users.tutorial_seen`), danach
+  über die Einstellungen erneut aufrufbar. Bewusst ein Carousel statt an UI-Elemente geankerte
+  Coach-Marks — robust über alle Layouts. Trennung zur *Aufnahmeprüfung* unten: das Tutorial erklärt,
+  die Aufnahmeprüfung stuft ein.
 - **Drei Wege rein** (Tür für alle offen halten): (a) Aufnahmeprüfung fahren, (b) Strava-/Garmin-
   Historie importieren & schätzen, (c) über die ersten echten Fahrten kalibrieren.
 - **Die Aufnahmeprüfung = die ersten 3 Fahrten.** Der User fährt sie, wie er will (gemütlich /
