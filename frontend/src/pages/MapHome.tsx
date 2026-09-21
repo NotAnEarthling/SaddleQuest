@@ -173,6 +173,8 @@ export default function MapHome() {
   const [routePickerOpen, setRoutePickerOpen] = useState(false);
   // Tour-Picker: nach Dauer (min) oder direkt nach Distanz (km) planen.
   const [routeMode, setRouteMode] = useState<"min" | "km">("min");
+  // Freie Eingabe im Tour-Picker (beliebige Zahl statt der Presets).
+  const [routeCustom, setRouteCustom] = useState<string>("");
   // Zielsuche (Navigation): Panel offen, Eingabe, Treffer, Suchlauf.
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -924,6 +926,30 @@ export default function MapHome() {
                     </button>
                   ))}
             </div>
+            {/* Freie Eingabe: beliebige Zahl im aktuellen Modus. */}
+            <form
+              className="sq-map-tourpicker-custom"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = Number(routeCustom.replace(",", "."));
+                if (!Number.isFinite(n) || n <= 0) return;
+                setRouteCustom("");
+                void suggestTour(routeMode === "min" ? { minutes: n } : { km: n });
+              }}
+            >
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={routeCustom}
+                onChange={(e) => setRouteCustom(e.target.value)}
+                placeholder={routeMode === "min" ? "z. B. 45" : "z. B. 35"}
+              />
+              <span className="sq-map-tourpicker-unit">{routeMode === "min" ? "min" : "km"}</span>
+              <button type="submit" disabled={!routeCustom.trim()}>
+                Los
+              </button>
+            </form>
             <div className="sq-map-tourpicker-hint">entspannt · ab deinem Standort</div>
           </div>
         </>
