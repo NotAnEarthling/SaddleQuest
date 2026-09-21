@@ -154,10 +154,12 @@ def select_loop_waypoints(
     return waypoints
 
 
-#: Priorität eines Neuland-Kandidaten: zwischen unentdecktem POI (3, Entdeckung
-#: lohnt doppelt) und bereits Entdecktem (1). Ein neues Feld mitzunehmen ist
-#: attraktiv, aber ein unentdeckter POI geht vor (§10.1/§10.2).
-TERRAIN_PRIORITY = 2
+#: Priorität eines Neuland-Kandidaten — bewusst ÜBER allen POI-Kategorien
+#: (§10.2, Entscheidung 2026-09): Wo unerkundetes Terrain nahe dem Ring liegt,
+#: geht es IMMER vor, auch vor einem unentdeckten Marquee-POI (max. 4). Erkundung
+#: der grauen Karte ist der Kern der Quest-Routen; POIs füllen nur die Richtungen,
+#: in denen es kein Neuland gibt.
+TERRAIN_PRIORITY = 5
 
 #: „Marquee"-POI-Kategorien (§10.2 POI-Bias V2): echte Ausflugsziele, die eine
 #: Route lieber mitnimmt als kleinere Punkte. Alle vom Projekt gemappten POIs sind
@@ -172,13 +174,14 @@ def poi_candidate_priority(discovered: bool, category: str) -> int:
     Zwei Achsen kombiniert: unentdeckt schlägt entdeckt (Entdeckung lohnt doppelt),
     und ein Marquee-Ziel schlägt einen kleineren Punkt. Ergebnis:
 
-        unentdeckt + marquee = 4   (z. B. neuer Aussichtspunkt — am liebsten)
+        unentdeckt + marquee = 4   (z. B. neuer Aussichtspunkt)
         unentdeckt           = 3
-        entdeckt   + marquee = 2   (gleichauf mit Neuland — per Nähe entschieden)
+        entdeckt   + marquee = 2
         entdeckt             = 1
 
-    So ordnet ``select_loop_waypoints`` je Ring-Richtung: unentdecktes Marquee-Ziel
-    > unentdeckter Punkt > {Neuland, entdecktes Marquee-Ziel} > entdeckter Punkt.
+    Über allem steht ``TERRAIN_PRIORITY`` (5): Neuland geht IMMER vor. So ordnet
+    ``select_loop_waypoints`` je Ring-Richtung: Neuland > unentdecktes Marquee-Ziel
+    > unentdeckter Punkt > entdecktes Marquee-Ziel > entdeckter Punkt.
     """
     base = 0 if discovered else 2
     kind = 2 if category in MARQUEE_POI_CATEGORIES else 1
