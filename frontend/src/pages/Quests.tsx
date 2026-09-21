@@ -210,13 +210,18 @@ export default function Quests() {
               target={quests.weekly.rides_target}
               farbe="var(--color-accent-2-500)"
             />
-            <WochenKarte
-              titel={t("quests.week.bosses")}
-              text={t("quests.week.bossesText")}
-              done={quests.weekly.hard_rides_done}
-              target={quests.weekly.hard_rides_target}
-              farbe="var(--color-accent)"
-            />
+            {/* „Harte Einheit" nur zeigen, wenn diese Woche wirklich eine harte
+                Fahrt verlangt ist. In Finale-/Erholungswochen (Kampagne) ist das
+                Ziel bewusst 0 — dann wäre „0/0" nur verwirrend (§3, ehrlich). */}
+            {quests.weekly.hard_rides_target > 0 && (
+              <WochenKarte
+                titel={t("quests.week.bosses")}
+                text={t("quests.week.bossesText")}
+                done={quests.weekly.hard_rides_done}
+                target={quests.weekly.hard_rides_target}
+                farbe="var(--color-accent)"
+              />
+            )}
           </div>
         </div>
       )}
