@@ -14,6 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as api from "../api";
+import { isNative } from "../lib/geo";
 import { NAV } from "../components/AppShell";
 import CharacterFigure from "../components/CharacterFigure";
 import MirrorRing from "../components/MirrorRing";
@@ -716,13 +717,27 @@ export default function MapHome() {
     (map?.getSource("route") as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_LINE);
   }
 
-  function downloadRouteGpx() {
+  async function downloadRouteGpx() {
     if (!route) return;
+    const name = `saddlequest-route-${Math.round(route.lengthKm)}km`;
+    // Native App: der WebView speichert keine Blob-Downloads. Darum den GPX kurz
+    // auf dem Server hinterlegen und die Datei über den System-Browser öffnen
+    // (Android bietet dann „Öffnen mit …" an: Komoot, Dateien, Radcomputer-App).
+    if (isNative()) {
+      try {
+        const { token } = await api.storeGpx(route.gpx, name);
+        window.open(api.gpxDownloadUrl(token), "_system");
+      } catch (err) {
+        setRouteErr(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    // Web: klassischer Blob-Download.
     const blob = new Blob([route.gpx], { type: "application/gpx+xml" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `saddlequest-route-${Math.round(route.lengthKm)}km.gpx`;
+    a.download = `${name}.gpx`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -975,7 +990,7 @@ export default function MapHome() {
             ) : null}
           </div>
           <div className="sq-map-routecard-actions">
-            <button type="button" className="sq-map-routecard-gpx" onClick={downloadRouteGpx}>
+            <button type="button" className="sq-map-routecard-gpx" onClick={() => void downloadRouteGpx()}>
               GPX
             </button>
             <button type="button" className="sq-map-routecard-clear" onClick={clearRoute} aria-label="Route entfernen">

@@ -282,3 +282,33 @@ def test_ride_reward_erste_fahrt_kein_verbrauch_davor():
     rew = services.ride_reward(user, fresh, today=today)
     assert rew["mana_before"] == 1.0
     assert rew["xp_earned"] > 0
+
+
+# --- GPX-Export über kurzlebigen Download-Link (§10.2) ------------------------
+
+
+def test_gpx_hinterlegen_und_abholen(client):
+    _register(client)
+    gpx = '<?xml version="1.0"?><gpx></gpx>'
+    r = client.post("/me/gpx", json={"gpx": gpx, "name": "Meine Tour 40km"})
+    assert r.status_code == 200, r.text
+    token = r.json()["token"]
+
+    dl = client.get(f"/gpx/download?t={token}")
+    assert dl.status_code == 200
+    assert dl.text == gpx
+    assert dl.headers["content-type"].startswith("application/gpx+xml")
+    # Dateiname bereinigt (+ .gpx angehängt) und als Attachment.
+    cd = dl.headers["content-disposition"]
+    assert "attachment" in cd and cd.endswith('.gpx"')
+    assert " " not in cd.split("filename=")[1]  # Leerzeichen ersetzt
+
+
+def test_gpx_unbekannter_token_ist_404(client):
+    _register(client)
+    assert client.get("/gpx/download?t=gibtsnicht").status_code == 404
+
+
+def test_gpx_hinterlegen_braucht_anmeldung(client):
+    r = client.post("/me/gpx", json={"gpx": "<gpx/>", "name": "x"})
+    assert r.status_code == 401

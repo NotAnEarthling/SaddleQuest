@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
@@ -79,6 +80,8 @@ from .schemas import (
     FocusIn,
     ForecastDayOut,
     FriendCodeOut,
+    GpxStoreIn,
+    GpxTokenOut,
     FriendItemOut,
     FriendRequestIn,
     FriendRequestItemOut,
@@ -1260,6 +1263,67 @@ def app_download(request: Request, t: str) -> Response:
         content=data,
         media_type="application/vnd.android.package-archive",
         headers={"Content-Disposition": 'attachment; filename="saddlequest.apk"'},
+    )
+
+
+# --- GPX-Export über kurzlebigen Download-Link (§10.2) ------------------------
+# Der GPX einer vorgeschlagenen Tour/Route wird im Client erzeugt. Im Web lädt
+# ihn ein Blob-Link direkt herunter; in der nativen App klappt das nicht (der
+# WebView speichert keine Blob-Downloads). Darum hinterlegt die App den GPX hier
+# und öffnet die Datei über eine token-authentifizierte URL im SYSTEM-Browser
+# (dort gibt es kein App-Cookie) — genau wie beim APK-Download des Updaters.
+
+#: Lebensdauer eines GPX-Download-Tokens [s].
+_GPX_TOKEN_TTL_S = 600
+
+#: Zeichen, die im Dateinamen erlaubt sind (Rest wird zu "-").
+_GPX_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _prune_gpx_tokens(store: dict[str, tuple[float, str, str]], now: float) -> None:
+    for tok in [t for t, (exp, _g, _n) in store.items() if exp < now]:
+        store.pop(tok, None)
+
+
+@router.post("/me/gpx", response_model=GpxTokenOut)
+def store_gpx(
+    payload: GpxStoreIn,
+    request: Request,
+    user: User = Depends(get_current_user),
+) -> GpxTokenOut:
+    """Einen im Client erzeugten GPX zum Abholen hinterlegen (§10.2 Export).
+
+    Gibt einen kurzlebigen Token zurück; der System-Browser lädt die Datei dann
+    über ``GET /gpx/download?t=…`` (ohne App-Cookie). Anmeldepflichtig, damit der
+    Speicher nicht offen als Datei-Ablage dient."""
+    store: dict[str, tuple[float, str, str]] = request.app.state.gpx_tokens
+    now = time.monotonic()
+    _prune_gpx_tokens(store, now)
+    safe = _GPX_NAME_RE.sub("-", payload.name.strip()) or "route"
+    if not safe.lower().endswith(".gpx"):
+        safe += ".gpx"
+    token = secrets.token_urlsafe(24)
+    store[token] = (now + _GPX_TOKEN_TTL_S, payload.gpx, safe)
+    return GpxTokenOut(token=token)
+
+
+@router.get("/gpx/download")
+def gpx_download(request: Request, t: str) -> Response:
+    """Liefert einen zuvor hinterlegten GPX (§10.2). Token-authentifiziert (der
+    System-Browser hat kein App-Cookie), kurzlebig. Als Datei-Download (attachment),
+    damit Android „Öffnen mit …" anbietet (Komoot, Dateien, Radcomputer-App …)."""
+    store: dict[str, tuple[float, str, str]] = request.app.state.gpx_tokens
+    now = time.monotonic()
+    entry = store.get(t)
+    if entry is None or entry[0] < now:
+        raise _api_error(
+            404, "download_expired", "Download-Link abgelaufen. Bitte die Tour erneut exportieren."
+        )
+    _exp, gpx, filename = entry
+    return Response(
+        content=gpx,
+        media_type="application/gpx+xml",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

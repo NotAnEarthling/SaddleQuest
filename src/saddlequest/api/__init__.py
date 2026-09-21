@@ -41,6 +41,11 @@ def create_app(
     # System-Browser lädt die APK darüber, ohne App-Session-Cookie. Nur im
     # Prozessspeicher — ein Neustart verwirft sie folgenlos.
     app.state.apk_tokens = {}
+    # Kurzlebige GPX-Download-Tokens (§10.2 Export): In der nativen App öffnet der
+    # System-Browser den GPX über eine token-authentifizierte URL (dort gibt es
+    # kein App-Session-Cookie), lädt die Datei und bietet „Öffnen mit …" an. Nur
+    # im Prozessspeicher; ein Neustart verwirft sie folgenlos (Link ist Sekunden alt).
+    app.state.gpx_tokens = {}
 
     def _session():
         with session_factory() as session:
