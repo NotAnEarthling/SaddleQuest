@@ -684,6 +684,21 @@ export function appDownloadUrl(token: string): string {
   return `${BASE}/app/download?t=${encodeURIComponent(token)}`;
 }
 
+// GPX-Export (§10.2): den im Client erzeugten GPX auf dem Server hinterlegen und
+// einen kurzlebigen Download-Token holen. Die native App öffnet die zugehörige
+// URL im System-Browser (der WebView kann Blob-Downloads nicht speichern).
+export function storeGpx(gpx: string, name: string): Promise<{ token: string }> {
+  return request<{ token: string }>("/me/gpx", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gpx, name }),
+  });
+}
+
+export function gpxDownloadUrl(token: string): string {
+  return `${BASE}/gpx/download?t=${encodeURIComponent(token)}`;
+}
+
 // --- Achievements / Abzeichen (§11) -------------------------------------------
 
 export function listAchievements(): Promise<Achievement[]> {

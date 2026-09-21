@@ -1286,3 +1286,23 @@ class MyPlannedRidesOut(BaseModel):
     organizing: list[PlannedRideOut] = Field(default_factory=list)
     joined: list[PlannedRideOut] = Field(default_factory=list)
     invited: list[PlannedRideOut] = Field(default_factory=list)
+
+
+# --- GPX-Export über kurzlebigen Download-Link (§10.2) ------------------------
+
+
+class GpxStoreIn(BaseModel):
+    """Eine fertige GPX-Route zum Abholen hinterlegen (§10.2 Export).
+
+    Die App schickt den im Client erzeugten GPX hierher; der Server gibt einen
+    kurzlebigen Token zurück, unter dem der System-Browser die Datei lädt (nativ,
+    ohne App-Cookie). `name` wird zum Dateinamen (bereinigt)."""
+
+    gpx: str = Field(min_length=1, max_length=4_000_000)
+    name: str = Field(default="route", max_length=80)
+
+
+class GpxTokenOut(BaseModel):
+    """Token für den GPX-Download-Link (kurzlebig)."""
+
+    token: str
