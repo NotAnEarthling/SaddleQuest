@@ -397,8 +397,10 @@ Funktion: `(Minuten, Intensität, Ø-Tempo) → Ziel-km`.
 **Wegewahl — zwei Schichten, sauber getrennt (§17-Architektur):**
 1. **Kern (rein, `core/routes.py`, das Moat):** wählt aus Kandidaten (nahe **POIs** und Mittelpunkte
    **unerkundeter Felder**, §10.1) eine Reihenfolge von **Via-Punkten**, die eine Schleife der
-   Ziellänge ergibt. Priorität: erst noch nicht entdeckte POIs, dann unerkundetes Terrain
-   (Fog-of-War-Neuland), Rundkurs (Start = Ende), grobe Längen-Steuerung über die Via-Anzahl/Radius.
+   Ziellänge ergibt. Priorität (Entscheidung 2026-09): **Neuland zuerst** — unerkundetes Terrain
+   (Fog-of-War) geht IMMER vor, auch vor einem unentdeckten Marquee-POI; POIs füllen nur die
+   Richtungen ohne Neuland (Reihenfolge dort: unentdecktes Marquee > unentdeckter Punkt > entdecktes
+   Marquee > entdeckter Punkt). Rundkurs (Start = Ende), grobe Längen-Steuerung über Via-Anzahl/Radius.
    Koordinaten rein → geordnete Via-Liste raus, voll unit-getestet, **kein** Netz/DB.
 2. **Adapter (`adapters/brouter.py`, I/O):** schickt die Via-Punkte an eine **selbst gehostete
    BRouter-Instanz** (Fahrrad-Profil, offline, ARM-tauglich) und bekommt die **wege-folgende**

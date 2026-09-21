@@ -55,7 +55,7 @@ def test_route_speed_ohne_historie_ist_default():
 def test_poi_prioritaet_marquee_und_entdeckung():
     assert poi_candidate_priority(False, "viewpoint") == 4  # unentdeckt + marquee
     assert poi_candidate_priority(False, "artwork") == 3  # unentdeckt, normal
-    assert poi_candidate_priority(True, "castle") == 2  # entdeckt + marquee (= Neuland)
+    assert poi_candidate_priority(True, "castle") == 2  # entdeckt + marquee
     assert poi_candidate_priority(True, "artwork") == 1  # entdeckt, normal
     # Reihenfolge: neues Marquee-Ziel > neuer kleiner Punkt > entdecktes Marquee-Ziel.
     assert (
@@ -63,7 +63,8 @@ def test_poi_prioritaet_marquee_und_entdeckung():
         > poi_candidate_priority(False, "attraction")
         > poi_candidate_priority(True, "peak")
     )
-    assert poi_candidate_priority(True, "castle") == TERRAIN_PRIORITY  # gleichauf mit Neuland
+    # Neuland steht ÜBER allen POI-Kategorien — auch über dem unentdeckten Marquee.
+    assert TERRAIN_PRIORITY > poi_candidate_priority(False, "viewpoint")
 
 
 def test_select_loop_bevorzugt_marquee():
@@ -79,6 +80,19 @@ def test_select_loop_bevorzugt_marquee():
     chosen = {(round(la, 5), round(lo, 5)) for la, lo in wps}
     assert (round(marquee.lat, 5), round(marquee.lon, 5)) in chosen
     assert (round(normal.lat, 5), round(normal.lon, 5)) not in chosen
+
+
+def test_select_loop_neuland_schlaegt_marquee():
+    # Neuland UND ein unentdecktes Marquee-Ziel am selben Ideal-Ring-Punkt: das
+    # Neuland gewinnt, obwohl der Marquee-POI genau da liegt (Priorität schlägt Nähe).
+    r = loop_radius_m(20.0, 4)
+    ideal = _destination(START[0], START[1], 0.0, r)  # Norden
+    marquee = Candidate(ideal[0], ideal[1], poi_candidate_priority(False, "viewpoint"))  # 4, genau da
+    neuland = Candidate(ideal[0] + 0.002, ideal[1], TERRAIN_PRIORITY)  # 5, leicht daneben
+    wps = select_loop_waypoints(*START, 20.0, [marquee, neuland], vias=4)
+    chosen = {(round(la, 5), round(lo, 5)) for la, lo in wps}
+    assert (round(neuland.lat, 5), round(neuland.lon, 5)) in chosen
+    assert (round(marquee.lat, 5), round(marquee.lon, 5)) not in chosen
 
 
 # --- Neuland-Bias (unerkundetes Terrain) -------------------------------------
