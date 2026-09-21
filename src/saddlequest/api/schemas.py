@@ -738,13 +738,19 @@ class AreasOut(BaseModel):
 class RouteSuggestIn(BaseModel):
     """Anfrage für eine automatische Quest-Route (§10.2).
 
-    `start_lat`/`start_lon` = Startpunkt (i. d. R. der Spieler-Standort);
-    `minutes` = Ziel-Fahrzeit der Quest; `intensity` = Härte (easy/moderate/hard),
-    bestimmt das angesetzte Ø-Tempo (sonst Fallback)."""
+    `start_lat`/`start_lon` = Startpunkt (i. d. R. der Spieler-Standort).
+    Zwei Wege zur Ziellänge, genau EINER wird gebraucht:
+    - `target_km` = gewünschte Distanz direkt (hat Vorrang), oder
+    - `minutes` = Ziel-Fahrzeit → Distanz = Dauer × Ø-Tempo.
+    `intensity` (easy/moderate/hard) ist nur ein Label im GPX-Namen (die Distanz
+    ist intensitäts-unabhängig)."""
 
     start_lat: float
     start_lon: float
-    minutes: float
+    #: Ziel-Fahrzeit [min] — genutzt, wenn kein `target_km` gesetzt ist.
+    minutes: float | None = Field(default=None, gt=0, le=1440)
+    #: Ziel-Distanz [km] direkt — hat Vorrang vor `minutes`.
+    target_km: float | None = Field(default=None, gt=0, le=300)
     intensity: str = "easy"
 
 
