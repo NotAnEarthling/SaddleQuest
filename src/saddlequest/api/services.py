@@ -2280,25 +2280,33 @@ def suggest_quest_route(
     *,
     start_lat: float,
     start_lon: float,
-    minutes: float,
+    minutes: float | None,
     intensity: str,
     osm_cache_dir: Path,
     brouter_url: str,
+    target_km: float | None = None,
 ) -> dict:
     """Eine Quest-Route ab dem Standort vorschlagen (§10.2).
 
-    Ziel-Distanz = Dauer × Ø-Tempo (gemessen, sonst Fallback). POIs nahe dem Ring
+    Ziel-Distanz auf zwei Wegen: `target_km` direkt (hat Vorrang) ODER aus der
+    Dauer (`minutes` × Ø-Tempo, gemessen sonst Fallback). POIs nahe dem Ring
     kommen als Zwischenziele dazu; BRouter macht daraus eine wege-folgende
     Rundtour, die Feinschliff-Schleife trifft die Ziellänge. Rückgabe als Dict
     (Geometrie, Eckdaten, GPX). Wirft ValueError bei ungültiger Ziellänge und
     BrouterError, wenn keine Route zustande kommt (der Endpoint mappt beides)."""
-    # Distanz ist intensitäts-UNABHÄNGIG (Dauer × Tempo). Die Intensität fließt in
-    # die Spiel-Wertung (XP/Mana, §8), nicht in die Streckenlänge — und dient hier
-    # nur noch als Label im GPX-Namen.
+    # Distanz ist intensitäts-UNABHÄNGIG. Die Intensität fließt in die Spiel-
+    # Wertung (XP/Mana, §8), nicht in die Streckenlänge — und dient hier nur noch
+    # als Label im GPX-Namen. Die direkte km-Vorgabe hat Vorrang vor der Dauer.
     speed = route_speed_kmh(_user_avg_speed_kmh(user))
-    target_km = target_distance_km(minutes, speed)
-    if target_km <= 0:
-        raise ValueError("Keine Ziel-Distanz — Dauer oder Tempo ungültig.")
+    if target_km is not None and target_km > 0:
+        effective_km = float(target_km)
+        label = f"{int(round(effective_km))}km"
+    else:
+        effective_km = target_distance_km(minutes or 0.0, speed)
+        label = f"{int(round(minutes or 0))}min"
+    if effective_km <= 0:
+        raise ValueError("Keine Ziel-Distanz — gib eine Distanz oder Dauer an.")
+    target_km = effective_km
 
     radius_km = loop_radius_m(target_km, 4) / 1000.0 * 1.6 + 0.5
     poi_candidates = _poi_route_candidates(
@@ -2319,7 +2327,7 @@ def suggest_quest_route(
         candidates,
         router=lambda pts: fetch_route(pts, base_url=brouter_url),
     )
-    gpx = to_gpx(plan.coords, f"Saddlequest {int(round(minutes))}min {intensity}")
+    gpx = to_gpx(plan.coords, f"Saddlequest {label} {intensity}")
     return {
         "coords": plan.coords,
         "length_km": round(plan.length_m / 1000.0, 2),

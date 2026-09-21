@@ -171,6 +171,8 @@ export default function MapHome() {
   const [routeBusy, setRouteBusy] = useState(false);
   const [routeErr, setRouteErr] = useState<string | null>(null);
   const [routePickerOpen, setRoutePickerOpen] = useState(false);
+  // Tour-Picker: nach Dauer (min) oder direkt nach Distanz (km) planen.
+  const [routeMode, setRouteMode] = useState<"min" | "km">("min");
   // Zielsuche (Navigation): Panel offen, Eingabe, Treffer, Suchlauf.
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -626,15 +628,21 @@ export default function MapHome() {
     return [c.lat, c.lng];
   }
 
-  // Automatische Quest-Route vorschlagen (§10.2): Rundtour der Ziel-Dauer.
-  async function suggestTour(minutes: number) {
+  // Automatische Quest-Route vorschlagen (§10.2): Rundtour nach Ziel-Dauer ODER
+  // direkter km-Vorgabe (genau eines gesetzt).
+  async function suggestTour(opts: { minutes?: number; km?: number }) {
     if (!mapRef.current) return;
     const [lat, lon] = routeStart();
     setRoutePickerOpen(false);
     setRouteBusy(true);
     setRouteErr(null);
     try {
-      const r = await api.suggestRoute({ start_lat: lat, start_lon: lon, minutes });
+      const r = await api.suggestRoute({
+        start_lat: lat,
+        start_lon: lon,
+        minutes: opts.minutes,
+        target_km: opts.km,
+      });
       setRoute({
         coords: r.coords,
         lengthKm: r.length_km,
@@ -886,12 +894,35 @@ export default function MapHome() {
           <div className="sq-map-menu-backdrop" onClick={() => setRoutePickerOpen(false)} />
           <div className="sq-map-tourpicker">
             <div className="sq-map-tourpicker-title">🧭 Tour für …</div>
+            {/* Modus: nach Dauer oder direkt nach Distanz. */}
+            <div className="sq-map-tourpicker-modes">
+              <button
+                type="button"
+                className={routeMode === "min" ? "active" : ""}
+                onClick={() => setRouteMode("min")}
+              >
+                Dauer
+              </button>
+              <button
+                type="button"
+                className={routeMode === "km" ? "active" : ""}
+                onClick={() => setRouteMode("km")}
+              >
+                Distanz
+              </button>
+            </div>
             <div className="sq-map-tourpicker-row">
-              {[30, 60, 90].map((m) => (
-                <button key={m} type="button" onClick={() => void suggestTour(m)}>
-                  {m} min
-                </button>
-              ))}
+              {routeMode === "min"
+                ? [30, 60, 90].map((m) => (
+                    <button key={m} type="button" onClick={() => void suggestTour({ minutes: m })}>
+                      {m} min
+                    </button>
+                  ))
+                : [20, 40, 60].map((km) => (
+                    <button key={km} type="button" onClick={() => void suggestTour({ km })}>
+                      {km} km
+                    </button>
+                  ))}
             </div>
             <div className="sq-map-tourpicker-hint">entspannt · ab deinem Standort</div>
           </div>

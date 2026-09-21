@@ -1108,6 +1108,7 @@ def suggest_route(
             start_lat=payload.start_lat,
             start_lon=payload.start_lon,
             minutes=payload.minutes,
+            target_km=payload.target_km,
             intensity=payload.intensity,
             osm_cache_dir=request.app.state.osm_cache_dir,
             brouter_url=brouter_url,

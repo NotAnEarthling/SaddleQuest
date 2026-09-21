@@ -83,6 +83,46 @@ def test_liefert_route_und_gpx(client, monkeypatch):
     assert body["poi_count"] == 0
 
 
+def test_direkte_km_vorgabe(client, monkeypatch):
+    monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
+    monkeypatch.setattr(services, "pois_in_bbox", lambda *a, **k: ([], set()))
+    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    _register(client)
+    # Distanz direkt (ohne Dauer): 40 km → Ziel 40, Route in der Größenordnung.
+    r = client.post(
+        "/me/routes/suggest",
+        json={"start_lat": 52.40, "start_lon": 13.06, "target_km": 40},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["target_km"] == pytest.approx(40.0, abs=0.5)
+    assert 32.0 < body["length_km"] < 48.0
+    assert "40km" in body["gpx"]  # Label im GPX-Namen
+
+
+def test_km_hat_vorrang_vor_dauer(client, monkeypatch):
+    monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
+    monkeypatch.setattr(services, "pois_in_bbox", lambda *a, **k: ([], set()))
+    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    _register(client)
+    # Beides gesetzt → die km-Vorgabe gewinnt (nicht die 60 min ≈ 20 km).
+    r = client.post(
+        "/me/routes/suggest",
+        json={"start_lat": 52.40, "start_lon": 13.06, "minutes": 60, "target_km": 50},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["target_km"] == pytest.approx(50.0, abs=0.5)
+
+
+def test_weder_km_noch_dauer_ist_422(client, monkeypatch):
+    monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
+    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    _register(client)
+    r = client.post("/me/routes/suggest", json={"start_lat": 52.40, "start_lon": 13.06})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "route_target_invalid"
+
+
 def test_poi_ausfall_kostet_die_route_nicht(client, monkeypatch):
     # OSM/POI-Abgleich wirft — die Route muss trotzdem entstehen (POIs sind Kür).
     def boom(*a, **k):

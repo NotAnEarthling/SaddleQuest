@@ -594,7 +594,9 @@ export function listAreas(bbox: Bbox): Promise<Areas> {
 export interface RouteSuggestRequest {
   start_lat: number;
   start_lon: number;
-  minutes: number;
+  // Genau EINER von beiden: Ziel-Dauer [min] ODER Ziel-Distanz [km] (km gewinnt).
+  minutes?: number;
+  target_km?: number;
   intensity?: "easy" | "moderate" | "hard";
 }
 

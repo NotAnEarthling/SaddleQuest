@@ -2691,6 +2691,16 @@ th {
   backdrop-filter: blur(8px);
 }
 .sq-map-tourpicker-title { font-weight: 800; color: #ffe0b0; font-size: 14px; }
+.sq-map-tourpicker-modes { display: flex; gap: 6px; }
+.sq-map-tourpicker-modes button {
+  flex: 1; padding: 6px 0; border-radius: 9px; cursor: pointer;
+  font-size: 12.5px; font-weight: 700; color: #b9c2d6;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,190,120,0.25);
+}
+.sq-map-tourpicker-modes button.active {
+  color: #1a1204; background: linear-gradient(180deg, #ffd98a, #ffbe5c);
+  border-color: rgba(255,200,120,0.7);
+}
 .sq-map-tourpicker-row { display: flex; gap: 6px; }
 .sq-map-tourpicker-row button {
   flex: 1; padding: 10px 0; border-radius: 10px; cursor: pointer;
