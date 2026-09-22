@@ -202,6 +202,7 @@ def plan_loop_route(
     *,
     vias: int = 4,
     router: Callable[[list[tuple[float, float]]], RoutedTrack] | None = None,
+    candidates_fn: Callable[[float], Sequence[Candidate]] | None = None,
     max_iterations: int = 4,
     tolerance: float = 0.12,
 ) -> RoutePlan:
@@ -212,6 +213,13 @@ def plan_loop_route(
     (kleiner, wenn zu lang; größer, wenn zu kurz) und fragen erneut — wenige
     Iterationen genügen. ``router`` ist injizierbar (Default: fetch_route), damit
     die Schleife ohne laufenden BRouter testbar ist.
+
+    ``candidates_fn`` (optional) liefert die Via-Kandidaten für eine GEGEBENE
+    Ziellänge — dann werden sie in jeder Iteration am *skalierten* Ziel neu
+    bestimmt (nötig, damit ortsfeste Neuland-/POI-Vias den Feinschliff nicht
+    blockieren: ein fixer Kandidatensatz zöge die Schleife immer auf dieselbe
+    Größe, egal wie skaliert wird). Ohne ``candidates_fn`` gilt der feste
+    ``candidates``-Satz.
 
     Wirft BrouterError, wenn keine Route zustande kommt (z. B. fehlende Region).
     """
@@ -224,7 +232,9 @@ def plan_loop_route(
     best_err = float("inf")
     best_iteration = 0
     for i in range(1, max_iterations + 1):
-        wps = select_loop_waypoints(start_lat, start_lon, target_km * scale, candidates, vias=vias)
+        scaled_target = target_km * scale
+        iter_candidates = candidates_fn(scaled_target) if candidates_fn is not None else candidates
+        wps = select_loop_waypoints(start_lat, start_lon, scaled_target, iter_candidates, vias=vias)
         # ETAPPENWEISE routen (jede Via-zu-Via-Etappe eigene Anfrage): bleibt unter
         # dem Pi-Watchdog UND bläht die Länge nicht auf (siehe _route_loop_legs).
         track = _route_loop_legs([(start_lat, start_lon), *wps, (start_lat, start_lon)], route)

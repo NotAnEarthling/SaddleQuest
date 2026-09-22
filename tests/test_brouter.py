@@ -148,3 +148,21 @@ def test_plan_loop_grosse_tour_bleibt_nah_an_ziellaenge():
     # muss auf die Ziellänge konvergieren (die BESTE Iteration zählt, nicht die letzte).
     plan = plan_loop_route(*START, 62.0, [], router=_fake_router(1.35))
     assert plan.length_m / 1000 == pytest.approx(62.0, abs=62.0 * 0.12)
+
+
+def test_plan_loop_candidates_fn_pro_iteration_am_skalierten_ziel():
+    # Regression (62 km → 43 km): Werden die Neuland-Vias FIX für das Original-Ziel
+    # gewählt, kann der Feinschliff die Länge nicht mehr steuern. Mit candidates_fn
+    # werden sie je Iteration am SKALIERTEN Ring neu bestimmt → Konvergenz.
+    from saddlequest.core.routes import unexplored_terrain_candidates
+
+    seen_targets: list[float] = []
+
+    def fn(t):
+        seen_targets.append(round(t, 1))
+        return unexplored_terrain_candidates(*START, t, [])  # Neuland auf dem Ring von t
+
+    plan = plan_loop_route(*START, 62.0, router=_fake_router(1.35), candidates_fn=fn)
+    assert plan.length_m / 1000 == pytest.approx(62.0, abs=62.0 * 0.12)
+    # candidates_fn wurde je Iteration mit einem (ggf. nachskalierten) Ziel gerufen.
+    assert seen_targets and seen_targets[0] == pytest.approx(62.0, abs=0.1)
