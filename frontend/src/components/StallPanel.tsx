@@ -90,7 +90,6 @@ export default function StallPanel() {
   return (
     <section className="sq-stall-panel">
       <h3 className="sq-stall-title">🚲 {t("settings.stall.title")}</h3>
-      <p className="reason">{t("settings.stall.spiegelHint")}</p>
 
       <div className="sq-stall-list">
         {bikes.map((bike) =>

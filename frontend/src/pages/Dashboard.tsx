@@ -70,9 +70,6 @@ export default function Dashboard() {
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 30, lineHeight: 1 }}>
             {user.name}
           </div>
-          <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-            {t("dashboard.welcome")}
-          </div>
         </div>
         <span
           style={{

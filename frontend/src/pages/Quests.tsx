@@ -178,13 +178,7 @@ export default function Quests() {
       {quests.weekly && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-            {t("quests.week.title")}{" "}
-            <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-              —{" "}
-              {quests.campaign
-                ? `${campaignField(t, quests.campaign.campaign_id, "title", quests.campaign.title)} — ${chapterField(t, quests.campaign.campaign_id, quests.campaign.chapter_index, "title", quests.campaign.chapter_title)}`
-                : questText(t, quests.weekly.title_key, quests.weekly.params, quests.weekly.title)}
-            </span>
+            {t("quests.week.title")}
           </div>
           <p style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: -6 }}>
             {quests.campaign
@@ -288,11 +282,6 @@ export default function Quests() {
           {questText(t, quests.daily.reason_key, quests.daily.params, quests.daily.reason)}
         </div>
       </div>
-
-      <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-600)" }}>
-        {t("quests.footerBefore")} <Link to="/rides">{t("nav.rides")}</Link>{" "}
-        {t("quests.footerAfter")}
-      </p>
     </>
   );
 }
