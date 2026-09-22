@@ -328,10 +328,10 @@ export const ru = {
   terms: {
     stufe: {
       NEULING: "Новичок",
-      WANDERER: "Странник",
-      PFADFINDER: "Следопыт",
+      WANDERER: "Турист",
+      PFADFINDER: "Лис трассы",
       VETERAN: "Ветеран",
-      GRENZGAENGER: "Пограничник",
+      GRENZGAENGER: "Беглец",
       LEGENDE: "Легенда",
     },
     tree: {

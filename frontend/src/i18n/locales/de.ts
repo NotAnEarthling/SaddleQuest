@@ -331,10 +331,10 @@ export const de = {
   terms: {
     stufe: {
       NEULING: "Neuling",
-      WANDERER: "Wanderer",
-      PFADFINDER: "Pfadfinder",
+      WANDERER: "Tourenfahrer",
+      PFADFINDER: "Streckenfuchs",
       VETERAN: "Veteran",
-      GRENZGAENGER: "Grenzgänger",
+      GRENZGAENGER: "Ausreißer",
       LEGENDE: "Legende",
     },
     tree: {

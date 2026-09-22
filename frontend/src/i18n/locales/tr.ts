@@ -328,10 +328,10 @@ export const tr = {
   terms: {
     stufe: {
       NEULING: "Acemi",
-      WANDERER: "Gezgin",
-      PFADFINDER: "İzci",
+      WANDERER: "Turcu",
+      PFADFINDER: "Rota Tilkisi",
       VETERAN: "Veteran",
-      GRENZGAENGER: "Sınır Aşıcı",
+      GRENZGAENGER: "Kaçak",
       LEGENDE: "Efsane",
     },
     tree: {
