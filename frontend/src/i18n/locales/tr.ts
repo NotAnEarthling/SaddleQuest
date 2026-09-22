@@ -381,6 +381,9 @@ export const tr = {
     recalcDone: "{{count}} sürüş için hava yeniden hesaplandı{{suffix}}.",
     recalcSkipped: " · iz olmadan {{count}} tanesi atlandı",
     recalcNone: "Kayıtlı izi olan sürüş bulunamadı.",
+    campaignTitlesHeading: "Kampanya Unvanları",
+    stackCount: "×{{count}}",
+    lastCompleted: "Son: {{date}}",
   },
   rankLadder: {
     title: "Rütbe merdiveni",

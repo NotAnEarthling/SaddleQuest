@@ -73,6 +73,7 @@ from .schemas import (
     CharacterStateOut,
     CampaignsOverviewOut,
     CampaignStartIn,
+    CampaignTitleOut,
     CosmeticItemOut,
     CosmeticsOut,
     DiscoveryResultOut,
@@ -1612,6 +1613,16 @@ def list_achievements(
 ) -> list[dict]:
     """Alle Abzeichen des Nutzers mit erreichter Stufe und Fortschritt (§11)."""
     return services.user_achievements(session, user)
+
+
+@router.get("/me/campaign-titles", response_model=list[CampaignTitleOut])
+def list_campaign_titles(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    """Verdiente Kampagnen-Titel (§10 Typ 3) — zusammen mit den Abzeichen gezeigt,
+    aber stapelbar statt gestuft: `count` je Titel, wie oft geschafft."""
+    return services.campaign_titles(session, user)
 
 
 @router.get("/me/weather/forecast", response_model=list[ForecastDayOut])

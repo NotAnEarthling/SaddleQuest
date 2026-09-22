@@ -382,6 +382,9 @@ export const fr = {
     recalcDone: "Météo recalculée pour {{count}} sortie(s){{suffix}}.",
     recalcSkipped: " · {{count}} ignorée(s) sans trace",
     recalcNone: "Aucune sortie avec trace enregistrée trouvée.",
+    campaignTitlesHeading: "Titres de campagne",
+    stackCount: "×{{count}}",
+    lastCompleted: "Dernière fois : {{date}}",
   },
   rankLadder: {
     title: "Échelle de rang",

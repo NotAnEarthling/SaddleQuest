@@ -573,3 +573,13 @@ export interface Achievement {
   progress: number;
   thresholds: number[];
 }
+
+// Verdienter Kampagnen-Titel (§10 Typ 3) — stapelbar statt gestuft: `count` zählt,
+// wie oft die Kampagne komplett geschafft wurde.
+export interface CampaignTitle {
+  campaign_id: string;
+  campaign_title: string;
+  title_reward: string;
+  count: number;
+  last_completed_at: string;
+}

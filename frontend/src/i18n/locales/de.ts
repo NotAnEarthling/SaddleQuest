@@ -384,6 +384,9 @@ export const de = {
     recalcDone: "Wetter für {{count}} Fahrt(en) neu berechnet{{suffix}}.",
     recalcSkipped: " · {{count}} ohne Track übersprungen",
     recalcNone: "Keine Fahrten mit gespeichertem Track gefunden.",
+    campaignTitlesHeading: "Kampagnen-Titel",
+    stackCount: "×{{count}}",
+    lastCompleted: "Zuletzt: {{date}}",
   },
   rankLadder: {
     title: "Rang-Leiter",

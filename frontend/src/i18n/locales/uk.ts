@@ -382,6 +382,9 @@ export const uk = {
     recalcDone: "Погоду перераховано для {{count}} поїздок{{suffix}}.",
     recalcSkipped: " · {{count}} пропущено без треку",
     recalcNone: "Поїздок зі збереженим треком не знайдено.",
+    campaignTitlesHeading: "Титули кампаній",
+    stackCount: "×{{count}}",
+    lastCompleted: "Востаннє: {{date}}",
   },
   rankLadder: {
     title: "Драбина рангів",

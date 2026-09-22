@@ -2093,6 +2093,28 @@ th {
   border: 1.5px solid;
 }
 
+/* Kampagnen-Titel (§10 Typ 3): stapelbar statt gestuft — ein nummerierter Pip je
+   Abschluss (1, 2, 3, …), wächst mit jeder echten Wiederholung statt an fünf
+   Stufen zu deckeln (unterscheidet sie bewusst optisch von .sq-tier-pip). */
+.sq-stack-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.sq-stack-pip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-accent-500);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 /* --- Radwetter-Leiste (§9/§11) ---------------------------------------------- */
 
 .sq-radwetter {

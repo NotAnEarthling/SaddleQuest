@@ -2073,6 +2073,35 @@ def user_achievements(session, user: UserRow) -> list[dict]:
     ]
 
 
+def campaign_titles(session, user: UserRow) -> list[dict]:
+    """Verdiente Kampagnen-Titel, EINE Zeile je Kampagne — gestapelt (§10 Typ 3).
+
+    Anders als die Chronik (eine Zeile je Abschluss) fasst das hier je
+    Kampagnen-id zusammen: `count` = wie oft geschafft. Zusammen mit den
+    Abzeichen angezeigt, aber bewusst kein AchievementOut — es gibt keine
+    Bronze/Silber/Gold-Stufen, nur einen wachsenden Stapel echter Abschlüsse.
+    """
+    by_campaign: dict[str, list] = {}
+    for rec in user.campaign_records:
+        by_campaign.setdefault(rec.campaign_id, []).append(rec)
+
+    result = []
+    for campaign_id, records in by_campaign.items():
+        campaign = CAMPAIGNS.get(campaign_id)
+        latest = max(records, key=lambda r: r.completed_at)
+        result.append(
+            {
+                "campaign_id": campaign_id,
+                "campaign_title": campaign.title if campaign else latest.title,
+                "title_reward": latest.title,
+                "count": len(records),
+                "last_completed_at": latest.completed_at.isoformat(),
+            }
+        )
+    result.sort(key=lambda r: r["last_completed_at"], reverse=True)
+    return result
+
+
 def backfill_weather(session, user: UserRow, cache_dir: Path) -> dict:
     """Wetter für bestehende Fahrten MIT gespeichertem Track (neu) berechnen (§11).
 

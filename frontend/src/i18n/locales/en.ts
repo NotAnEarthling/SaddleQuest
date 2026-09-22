@@ -379,6 +379,9 @@ export const en = {
     recalcDone: "Weather recalculated for {{count}} ride(s){{suffix}}.",
     recalcSkipped: " · {{count}} skipped without a track",
     recalcNone: "No rides with a saved track found.",
+    campaignTitlesHeading: "Campaign Titles",
+    stackCount: "×{{count}}",
+    lastCompleted: "Last: {{date}}",
   },
   rankLadder: {
     title: "Rank ladder",

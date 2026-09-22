@@ -381,6 +381,9 @@ export const es = {
     recalcDone: "Tiempo recalculado para {{count}} salida(s){{suffix}}.",
     recalcSkipped: " · {{count}} omitida(s) sin traza",
     recalcNone: "No se encontraron salidas con traza guardada.",
+    campaignTitlesHeading: "Títulos de campaña",
+    stackCount: "×{{count}}",
+    lastCompleted: "Última vez: {{date}}",
   },
   rankLadder: {
     title: "Escala de rango",

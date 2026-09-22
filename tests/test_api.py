@@ -2219,3 +2219,46 @@ def test_kampagnen_verlangen_anmeldung(client):
     assert client.get("/me/campaigns").status_code == 401
     assert client.put("/me/campaigns/active", json={"campaign_id": "fernstrasse"}).status_code == 401
     assert client.delete("/me/campaigns/active").status_code == 401
+
+
+def test_kampagnen_titel_leer_ohne_abschluss(client):
+    _register(client)
+    assert client.get("/me/campaign-titles").json() == []
+
+
+def test_kampagnen_titel_stapeln_sich(client, app):
+    # Zusammen mit den Abzeichen gezeigt, aber stapelbar statt gestuft: zwei
+    # Abschluesse derselben Kampagne -> EIN Eintrag mit count=2, nicht zwei Zeilen.
+    from saddlequest.db.models import CampaignRecord
+
+    user = _register(client)
+    with app.state.session_factory() as session:
+        session.add_all(
+            [
+                CampaignRecord(
+                    user_id=user["id"],
+                    campaign_id="fernstrasse",
+                    title="Fernfahrer",
+                    completed_at=datetime(2026, 6, 1, 12, 0),
+                ),
+                CampaignRecord(
+                    user_id=user["id"],
+                    campaign_id="fernstrasse",
+                    title="Fernfahrer",
+                    completed_at=datetime(2026, 7, 1, 12, 0),
+                ),
+            ]
+        )
+        session.commit()
+
+    titles = client.get("/me/campaign-titles").json()
+    assert len(titles) == 1
+    assert titles[0]["campaign_id"] == "fernstrasse"
+    assert titles[0]["campaign_title"] == "Die Fernstraße"
+    assert titles[0]["title_reward"] == "Fernfahrer"
+    assert titles[0]["count"] == 2
+    assert titles[0]["last_completed_at"].startswith("2026-07-01")
+
+
+def test_kampagnen_titel_verlangen_anmeldung(client):
+    assert client.get("/me/campaign-titles").status_code == 401

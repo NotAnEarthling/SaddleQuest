@@ -836,6 +836,19 @@ class AchievementOut(BaseModel):
     thresholds: list[float]
 
 
+class CampaignTitleOut(BaseModel):
+    """Ein per Kampagne verdienter Titel (§10 Typ 3), zusammen mit den Abzeichen
+    angezeigt. Anders als die 5-Stufen-Abzeichen ist das hier stapelbar: `count`
+    zählt, wie oft die Kampagne komplett durchlaufen wurde (jeder Abschluss ein
+    eigener CampaignRecord) — ehrlich verdient, kein Deckel."""
+
+    campaign_id: str
+    campaign_title: str
+    title_reward: str
+    count: int
+    last_completed_at: str
+
+
 class WeatherBackfillOut(BaseModel):
     """Ergebnis des Wetter-Nachladens (§11): wie viele Fahrten aktualisiert/übersprungen."""
 

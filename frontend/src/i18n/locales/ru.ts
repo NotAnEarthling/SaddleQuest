@@ -381,6 +381,9 @@ export const ru = {
     recalcDone: "Погода пересчитана для {{count}} поездок{{suffix}}.",
     recalcSkipped: " · {{count}} пропущено без трека",
     recalcNone: "Поездок с сохранённым треком не найдено.",
+    campaignTitlesHeading: "Титулы кампаний",
+    stackCount: "×{{count}}",
+    lastCompleted: "В последний раз: {{date}}",
   },
   rankLadder: {
     title: "Лестница рангов",

@@ -7,13 +7,14 @@
 import { useEffect, useState } from "react";
 import * as api from "../api";
 import { achievementGroupLabel } from "../labels";
-import AchievementCard from "../components/AchievementCard";
+import AchievementCard, { CampaignTitleCard } from "../components/AchievementCard";
 import { useT } from "../i18n";
-import type { Achievement } from "../types";
+import type { Achievement, CampaignTitle } from "../types";
 
 export default function Abzeichen() {
   const t = useT();
   const [items, setItems] = useState<Achievement[] | null>(null);
+  const [titles, setTitles] = useState<CampaignTitle[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -24,6 +25,12 @@ export default function Abzeichen() {
       .listAchievements()
       .then((list) => active && setItems(list))
       .catch((err) => active && setError(err instanceof Error ? err.message : String(err)));
+    // Kampagnen-Titel separat: eigener Endpunkt, kein Fehler hier soll die
+    // eigentlichen Abzeichen blockieren — bleibt einfach leer.
+    api
+      .listCampaignTitles()
+      .then((list) => active && setTitles(list))
+      .catch(() => active && setTitles([]));
     return () => {
       active = false;
     };
@@ -80,6 +87,19 @@ export default function Abzeichen() {
           {msg && <span style={{ color: "var(--muted)", fontSize: 13 }}>{msg}</span>}
         </div>
       </div>
+
+      {titles && titles.length > 0 && (
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
+            {t("badges.campaignTitlesHeading")}
+          </div>
+          <div className="sq-quest-grid">
+            {titles.map((title) => (
+              <CampaignTitleCard key={title.campaign_id} title={title} />
+            ))}
+          </div>
+        </div>
+      )}
 
       {groups.map((group) => (
         <div key={group}>

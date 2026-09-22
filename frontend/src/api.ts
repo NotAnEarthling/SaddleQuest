@@ -10,6 +10,7 @@ import type {
   Bike,
   BikeInput,
   CampaignsOverview,
+  CampaignTitle,
   CharacterConfig,
   CharacterRegistry,
   CharacterState,
@@ -703,6 +704,11 @@ export function gpxDownloadUrl(token: string): string {
 
 export function listAchievements(): Promise<Achievement[]> {
   return request<Achievement[]>("/me/achievements");
+}
+
+// Verdiente Kampagnen-Titel (§10 Typ 3) — stapelbar, eine Zeile je Kampagne.
+export function listCampaignTitles(): Promise<CampaignTitle[]> {
+  return request<CampaignTitle[]>("/me/campaign-titles");
 }
 
 // Radwetter der naechsten Tage im Fahrgebiet (§9/§11). Optionale coords =

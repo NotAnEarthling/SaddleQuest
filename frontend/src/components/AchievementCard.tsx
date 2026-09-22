@@ -9,9 +9,10 @@ import {
   achievementName,
   achievementDesc,
   achievementUnit,
+  campaignField,
 } from "../labels";
-import { useT } from "../i18n";
-import type { Achievement } from "../types";
+import { localeTag, useI18n, useT } from "../i18n";
+import type { Achievement, CampaignTitle } from "../types";
 
 function fmt(n: number): string {
   return n.toLocaleString("de-DE", { maximumFractionDigits: 0 });
@@ -87,6 +88,49 @@ export default function AchievementCard({ a }: { a: Achievement }) {
               unit: achievementUnit(t, a.unit),
             })
           : t("badges.topReached")}
+      </div>
+    </div>
+  );
+}
+
+// Kampagnen-Titel (§10 Typ 3): anders als die 5-Stufen-Abzeichen oben nicht
+// gestuft, sondern STAPELBAR — ein nummerierter Pip je Abschluss (1, 2, 3, …).
+// Kein Deckel: jede echte Wiederholung der Kampagne zählt weiter (§3, ehrlich).
+export function StackPips({ count }: { count: number }) {
+  return (
+    <span className="sq-stack-pips" aria-hidden>
+      {Array.from({ length: count }, (_, i) => (
+        <i key={i} className="sq-stack-pip">
+          {i + 1}
+        </i>
+      ))}
+    </span>
+  );
+}
+
+export function CampaignTitleCard({ title }: { title: CampaignTitle }) {
+  const t = useT();
+  const { lang } = useI18n();
+  const reward = campaignField(t, title.campaign_id, "reward", title.title_reward);
+  const name = campaignField(t, title.campaign_id, "title", title.campaign_title);
+  return (
+    <div className="sq-questcard">
+      <div className="sq-questcard-head">
+        <span className="sq-questcard-title">👑 {reward}</span>
+        <span className="sq-tier-badge" style={{ background: "var(--color-accent-500)" }}>
+          {t("badges.stackCount", { count: title.count })}
+        </span>
+      </div>
+      <div style={{ color: "var(--muted)", fontSize: 14, marginTop: 6 }}>{name}</div>
+
+      <div style={{ marginTop: 10 }}>
+        <StackPips count={title.count} />
+      </div>
+
+      <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 10 }}>
+        {t("badges.lastCompleted", {
+          date: new Date(title.last_completed_at).toLocaleDateString(localeTag(lang)),
+        })}
       </div>
     </div>
   );
