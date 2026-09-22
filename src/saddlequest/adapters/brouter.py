@@ -149,6 +149,18 @@ def fetch_route(
     return parse_brouter_geojson(data)
 
 
+#: Maximale Länge eines Schleifen-Teilstücks [km], das in EINEM BRouter-Aufruf
+#: liegt. Bewusst KLEINER als beim Punkt-zu-Punkt (dort 35 km): eine Rundtour
+#: schickt Start + mehrere Vias + Rückweg in einer Anfrage, und auf dem schwachen
+#: Pi 3 B+ kann ein langes, wenig eingegrenztes Teilstück BRouters
+#: Thread-Priority-Watchdog (~3 s) reißen („operation killed"). Mehr, kürzere
+#: Stützpunkte grenzen die Suche je Abschnitt eng ein → jede A*-Suche ist winzig
+#: und schnell, die Gesamt-Anfrage bleibt unter dem Watchdog. Kürzere Segmente
+#: folgen etwas direkter der Luftlinie zwischen den Vias — auf dem Pi der
+#: richtige Tausch (verlässliche Route vor maximal kurviger).
+LOOP_MAX_SEGMENT_KM = 9.0
+
+
 @dataclass(frozen=True, slots=True)
 class RoutePlan:
     """Fertige Quest-Route: Geometrie + Eckdaten + wie oft nachjustiert wurde."""
@@ -191,9 +203,13 @@ def plan_loop_route(
     for i in range(1, max_iterations + 1):
         iterations = i
         wps = select_loop_waypoints(start_lat, start_lon, target_km * scale, candidates, vias=vias)
-        # Auch lange Schleifen-Segmente teilen (große Ziel-Dauer) — sonst droht
-        # dasselbe BRouter-Zeitlimit wie bei Fernzielen.
-        points = densify_path([(start_lat, start_lon), *wps, (start_lat, start_lon)])
+        # Schleifen-Segmente in KURZE Abschnitte teilen (LOOP_MAX_SEGMENT_KM) —
+        # sonst reißt eine lange, wenig eingegrenzte BRouter-Suche auf dem Pi den
+        # 3-s-Watchdog (bei großen Ziel-Distanzen wie 60+ km beobachtet).
+        points = densify_path(
+            [(start_lat, start_lon), *wps, (start_lat, start_lon)],
+            max_segment_km=LOOP_MAX_SEGMENT_KM,
+        )
         track = route(points)
         best = track
         actual_km = track.length_m / 1000.0

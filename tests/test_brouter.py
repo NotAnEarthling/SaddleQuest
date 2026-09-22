@@ -123,3 +123,25 @@ def test_plan_loop_konvergiert_auf_ziellaenge():
 def test_plan_loop_ohne_ziel_ist_fehler():
     with pytest.raises(BrouterError):
         plan_loop_route(*START, 0.0, [], router=_fake_router(1.3))
+
+
+def test_plan_loop_teilt_grosse_schleife_in_kurze_segmente():
+    # Große Ziel-Distanz (62 km): die an BRouter übergebenen Punkte dürfen keine
+    # langen Teilstücke haben — sonst reißt auf dem Pi der 3-s-Watchdog. Wir fangen
+    # die tatsächlich übergebenen Punkte ab und prüfen die Segmentlängen.
+    from saddlequest.adapters.brouter import LOOP_MAX_SEGMENT_KM
+    from saddlequest.core.physics import haversine_m
+
+    seen: list[tuple[float, float]] = []
+
+    def capture(points):
+        seen.clear()
+        seen.extend(points)
+        perim = sum(haversine_m(*points[i], *points[i + 1]) for i in range(len(points) - 1))
+        return RoutedTrack(coords=list(points), length_m=perim * 1.3, duration_s=perim / 5.0)
+
+    plan_loop_route(*START, 62.0, [], router=capture)
+    assert len(seen) >= 6
+    for i in range(len(seen) - 1):
+        seg_km = haversine_m(*seen[i], *seen[i + 1]) / 1000.0
+        assert seg_km <= LOOP_MAX_SEGMENT_KM + 1e-6
