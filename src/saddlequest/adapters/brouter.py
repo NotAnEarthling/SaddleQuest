@@ -149,16 +149,38 @@ def fetch_route(
     return parse_brouter_geojson(data)
 
 
-#: Maximale Länge eines Schleifen-Teilstücks [km], das in EINEM BRouter-Aufruf
-#: liegt. Bewusst KLEINER als beim Punkt-zu-Punkt (dort 35 km): eine Rundtour
-#: schickt Start + mehrere Vias + Rückweg in einer Anfrage, und auf dem schwachen
-#: Pi 3 B+ kann ein langes, wenig eingegrenztes Teilstück BRouters
-#: Thread-Priority-Watchdog (~3 s) reißen („operation killed"). Mehr, kürzere
-#: Stützpunkte grenzen die Suche je Abschnitt eng ein → jede A*-Suche ist winzig
-#: und schnell, die Gesamt-Anfrage bleibt unter dem Watchdog. Kürzere Segmente
-#: folgen etwas direkter der Luftlinie zwischen den Vias — auf dem Pi der
-#: richtige Tausch (verlässliche Route vor maximal kurviger).
-LOOP_MAX_SEGMENT_KM = 9.0
+#: Obergrenze einer EINZELNEN Etappe [km] in einer BRouter-Anfrage. Nur echte
+#: Riesen-Etappen (sehr große Ziel-Distanz) werden darüber noch geteilt; normale
+#: Via-zu-Via-Etappen (~15 km) bleiben ganz, damit BRouter sie FREI routet (keine
+#: erzwungenen Zwischenpunkte → keine Längen-Aufblähung). Wie beim Punkt-zu-Punkt.
+_LEG_MAX_SEGMENT_KM = 35.0
+
+
+def _route_loop_legs(
+    waypoints: Sequence[tuple[float, float]],
+    route: Callable[[list[tuple[float, float]]], RoutedTrack],
+) -> RoutedTrack:
+    """Routet eine Rundtour ETAPPENWEISE: jede Via-zu-Via-Etappe als EIGENE
+    BRouter-Anfrage, dann zusammengefügt.
+
+    Zwei Fliegen mit einer Klappe (Pi 3 B+): (1) jede Anfrage ist klein → bleibt
+    unter BRouters ~3-s-Watchdog, der die ganze Schleife-in-einem-Aufruf reißen
+    würde; (2) BRouter routet jede Etappe FREI (ohne erzwungene Zwischenpunkte auf
+    der Luftlinie) → die Route bläht sich nicht auf (früher: 62 km angefragt →
+    92 km geliefert). Nur eine einzeln zu lange Etappe wird noch geteilt."""
+    coords: list[tuple[float, float]] = []
+    length_m = 0.0
+    duration_s = 0.0
+    for a, b in zip(waypoints, waypoints[1:]):
+        leg = route(densify_path([a, b], max_segment_km=_LEG_MAX_SEGMENT_KM))
+        seg = leg.coords
+        # Doppelten Verbindungspunkt zwischen zwei Etappen vermeiden.
+        if coords and seg and seg[0] == coords[-1]:
+            seg = seg[1:]
+        coords.extend(seg)
+        length_m += leg.length_m
+        duration_s += leg.duration_s
+    return RoutedTrack(coords=coords, length_m=length_m, duration_s=duration_s)
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,23 +221,20 @@ def plan_loop_route(
 
     scale = 1.0
     best: RoutedTrack | None = None
-    iterations = 0
+    best_err = float("inf")
+    best_iteration = 0
     for i in range(1, max_iterations + 1):
-        iterations = i
         wps = select_loop_waypoints(start_lat, start_lon, target_km * scale, candidates, vias=vias)
-        # Schleifen-Segmente in KURZE Abschnitte teilen (LOOP_MAX_SEGMENT_KM) —
-        # sonst reißt eine lange, wenig eingegrenzte BRouter-Suche auf dem Pi den
-        # 3-s-Watchdog (bei großen Ziel-Distanzen wie 60+ km beobachtet).
-        points = densify_path(
-            [(start_lat, start_lon), *wps, (start_lat, start_lon)],
-            max_segment_km=LOOP_MAX_SEGMENT_KM,
-        )
-        track = route(points)
-        best = track
+        # ETAPPENWEISE routen (jede Via-zu-Via-Etappe eigene Anfrage): bleibt unter
+        # dem Pi-Watchdog UND bläht die Länge nicht auf (siehe _route_loop_legs).
+        track = _route_loop_legs([(start_lat, start_lon), *wps, (start_lat, start_lon)], route)
         actual_km = track.length_m / 1000.0
-        if actual_km <= 0:
-            break
-        if abs(actual_km - target_km) <= tolerance * target_km:
+        # Die bisher BESTE Iteration behalten (nicht einfach die letzte) — sonst
+        # könnte ein Nachjustier-Ausreißer die gute Runde überschreiben.
+        err = abs(actual_km - target_km)
+        if err < best_err:
+            best, best_err, best_iteration = track, err, i
+        if actual_km <= 0 or err <= tolerance * target_km:
             break
         # Ziel-Skala nachziehen, gegen Ausreißer gedeckelt.
         scale = max(0.3, min(2.0, scale * (target_km / actual_km)))
@@ -226,5 +245,5 @@ def plan_loop_route(
         length_m=best.length_m,
         duration_s=best.duration_s,
         target_km=target_km,
-        iterations=iterations,
+        iterations=best_iteration,
     )

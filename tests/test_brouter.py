@@ -125,23 +125,26 @@ def test_plan_loop_ohne_ziel_ist_fehler():
         plan_loop_route(*START, 0.0, [], router=_fake_router(1.3))
 
 
-def test_plan_loop_teilt_grosse_schleife_in_kurze_segmente():
-    # Große Ziel-Distanz (62 km): die an BRouter übergebenen Punkte dürfen keine
-    # langen Teilstücke haben — sonst reißt auf dem Pi der 3-s-Watchdog. Wir fangen
-    # die tatsächlich übergebenen Punkte ab und prüfen die Segmentlängen.
-    from saddlequest.adapters.brouter import LOOP_MAX_SEGMENT_KM
-    from saddlequest.core.physics import haversine_m
-
-    seen: list[tuple[float, float]] = []
+def test_plan_loop_routet_etappenweise():
+    # Große Schleife (62 km): Sie wird ETAPPENWEISE geroutet — je Via-zu-Via-Etappe
+    # ein eigener Router-Aufruf mit nur wenigen Punkten. So bleibt jede BRouter-
+    # Suche auf dem Pi klein (unter dem 3-s-Watchdog), ohne die Route aufzublähen.
+    calls: list[int] = []
 
     def capture(points):
-        seen.clear()
-        seen.extend(points)
+        calls.append(len(points))
         perim = sum(haversine_m(*points[i], *points[i + 1]) for i in range(len(points) - 1))
         return RoutedTrack(coords=list(points), length_m=perim * 1.3, duration_s=perim / 5.0)
 
-    plan_loop_route(*START, 62.0, [], router=capture)
-    assert len(seen) >= 6
-    for i in range(len(seen) - 1):
-        seg_km = haversine_m(*seen[i], *seen[i + 1]) / 1000.0
-        assert seg_km <= LOOP_MAX_SEGMENT_KM + 1e-6
+    plan_loop_route(*START, 62.0, [], router=capture, max_iterations=1)
+    # Genau eine Etappe je Via-Paar (Start + 4 Vias + Rückweg = 5 Etappen).
+    assert len(calls) == 5
+    # Jede Etappe ist ein kurzer Aufruf (normale ~15-km-Etappe bleibt ungeteilt).
+    assert all(n <= 3 for n in calls)
+
+
+def test_plan_loop_grosse_tour_bleibt_nah_an_ziellaenge():
+    # Regression: 62 km angefragt darf nicht als ~92 km rauskommen. Der Feinschliff
+    # muss auf die Ziellänge konvergieren (die BESTE Iteration zählt, nicht die letzte).
+    plan = plan_loop_route(*START, 62.0, [], router=_fake_router(1.35))
+    assert plan.length_m / 1000 == pytest.approx(62.0, abs=62.0 * 0.12)
