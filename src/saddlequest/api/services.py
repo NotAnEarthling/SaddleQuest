@@ -2308,25 +2308,32 @@ def suggest_quest_route(
         raise ValueError("Keine Ziel-Distanz — gib eine Distanz oder Dauer an.")
     target_km = effective_km
 
-    radius_km = loop_radius_m(target_km, 4) / 1000.0 * 1.6 + 0.5
+    # POIs EINMAL holen (Netz), für einen großzügigen Radius, der auch ein
+    # hochskaliertes Ziel abdeckt. Neuland dagegen ist rein/billig und wird pro
+    # Iteration am skalierten Ring neu bestimmt (candidates_fn) — sonst zöge ein
+    # fixer Kandidatensatz die Schleife immer auf dieselbe Größe (Feinschliff
+    # liefe leer, beobachtet: 62 km → 43 km).
+    poi_radius_km = loop_radius_m(target_km * 1.5, 4) / 1000.0 * 1.6 + 0.5
     poi_candidates = _poi_route_candidates(
-        session, user, start_lat, start_lon, radius_km, osm_cache_dir
+        session, user, start_lat, start_lon, poi_radius_km, osm_cache_dir
     )
-    # Neuland-Bias (§10.2): unerkundete Felder nahe dem Schleifen-Ring als
-    # Zwischenziele. Prioritäten steuern die Auswahl in select_loop_waypoints:
-    # unentdeckter POI (3) > Neuland (2) > bereits Entdecktes (1).
-    terrain_candidates = unexplored_terrain_candidates(
-        start_lat, start_lon, target_km, user.explored_areas or []
-    )
-    candidates = [*poi_candidates, *terrain_candidates]
+    explored = user.explored_areas or []
+
+    def _candidates_for(t: float) -> list:
+        # Neuland-Bias (§10.2): unerkundete Felder nahe dem (skalierten) Ring als
+        # Zwischenziele — Neuland hat die höchste Priorität (core/routes), POIs
+        # füllen die übrigen Richtungen.
+        return [*poi_candidates, *unexplored_terrain_candidates(start_lat, start_lon, t, explored)]
 
     plan = plan_loop_route(
         start_lat,
         start_lon,
         target_km,
-        candidates,
         router=lambda pts: fetch_route(pts, base_url=brouter_url),
+        candidates_fn=_candidates_for,
     )
+    # Für die Anzeige: Neuland-Felder nahe dem Ziel-Ring (grobe Kennzahl).
+    terrain_candidates = unexplored_terrain_candidates(start_lat, start_lon, target_km, explored)
     gpx = to_gpx(plan.coords, f"Saddlequest {label} {intensity}")
     return {
         "coords": plan.coords,
