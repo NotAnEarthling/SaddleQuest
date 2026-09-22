@@ -120,7 +120,7 @@ export default function Quests() {
         </Link>
       )}
 
-      {quests.campaign && <KampagnenBand campaign={quests.campaign} />}
+      <KampagnenBand campaign={quests.campaign} />
 
       <div className="sq-quest-context">
         <span className="sq-quest-context-info">
@@ -297,10 +297,23 @@ export default function Quests() {
   );
 }
 
-// Kurzband der aktiven Kampagne über den Tages-Quests: verweist mit einem
-// Fortschrittsbalken aufs aktuelle Kapitel (§10 Typ 3). Voll auf der Kampagnen-Seite.
-function KampagnenBand({ campaign }: { campaign: ActiveCampaign }) {
+// Kurzband über den Tages-Quests: einziger Einstieg zur Kampagnen-Seite (§10 Typ
+// 3) — bewusst nicht im Hauptmenü (CLAUDE.md/AppShell), darum MUSS es hier immer
+// stehen. Läuft eine Kampagne, zeigt es Fortschritt zum aktuellen Kapitel; sonst
+// ist es die Einladung, überhaupt erst eine zu starten — ohne diesen Zweig gäbe
+// es nach Abschluss/ohne aktive Kampagne keinen Weg mehr zur Seite (Sackgasse).
+function KampagnenBand({ campaign }: { campaign: ActiveCampaign | null }) {
   const t = useT();
+  if (!campaign) {
+    return (
+      <Link to="/kampagne" className="sq-camp-band">
+        <div className="sq-camp-band-head">
+          <span>🗺️ {t("quests.noCampaign")}</span>
+          <span style={{ color: "var(--color-neutral-600)", fontSize: 13 }}>→</span>
+        </div>
+      </Link>
+    );
+  }
   const pct = Math.round(campaign.fraction * 100);
   return (
     <Link to="/kampagne" className="sq-camp-band">

@@ -182,6 +182,7 @@ export const tr = {
     lightOnly: "Yalnızca hafif sürüşler",
     adaptiveHint: "Uyarlanabilir öneri",
     chapterLabel: "Bölüm {{index}}/{{count}}",
+    noCampaign: "Aktif kampanya yok — hemen birini başlat",
     footerBefore: "Bir görev, gerçek bir sürüş onu yerine getirdiği anda tamamlanır — şuradan yükle:",
     footerAfter: ". Burada işaretlenecek bir şey yok.",
     ctx: {

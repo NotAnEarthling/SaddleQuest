@@ -183,6 +183,7 @@ export const fr = {
     lightOnly: "Sorties faciles uniquement",
     adaptiveHint: "Suggestion adaptative",
     chapterLabel: "Chapitre {{index}}/{{count}}",
+    noCampaign: "Aucune campagne active — en démarrer une",
     footerBefore: "Une quête est validée dès qu'une vraie sortie la remplit — envoie-la dans",
     footerAfter: ". Rien à cocher ici.",
     ctx: {

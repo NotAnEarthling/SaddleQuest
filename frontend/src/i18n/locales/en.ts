@@ -181,6 +181,7 @@ export const en = {
     lightOnly: "Easy rides only",
     adaptiveHint: "Adaptive suggestion",
     chapterLabel: "Chapter {{index}}/{{count}}",
+    noCampaign: "No campaign active — start one now",
     footerBefore: "A quest counts as done as soon as a real ride fulfils it — upload it under",
     footerAfter: ". There's nothing to tick off here.",
     ctx: {

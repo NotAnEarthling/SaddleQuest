@@ -184,6 +184,7 @@ export const de = {
     lightOnly: "Nur leichte Fahrten",
     adaptiveHint: "Adaptiver Vorschlag",
     chapterLabel: "Kapitel {{index}}/{{count}}",
+    noCampaign: "Keine Kampagne aktiv — jetzt eine starten",
     footerBefore:
       "Eine Quest gilt als erledigt, sobald eine echte Fahrt sie erfüllt — lade sie unter",
     footerAfter: "hoch. Abhaken kann man hier nichts.",

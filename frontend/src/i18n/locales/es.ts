@@ -182,6 +182,7 @@ export const es = {
     lightOnly: "Solo salidas suaves",
     adaptiveHint: "Sugerencia adaptativa",
     chapterLabel: "Capítulo {{index}}/{{count}}",
+    noCampaign: "Ninguna campaña activa — inicia una ahora",
     footerBefore: "Una misión se cumple en cuanto una salida real la satisface — súbela en",
     footerAfter: ". Aquí no hay nada que marcar.",
     ctx: {
