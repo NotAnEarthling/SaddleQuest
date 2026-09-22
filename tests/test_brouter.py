@@ -18,6 +18,7 @@ from saddlequest.adapters.brouter import (
     RoutedTrack,
 )
 from saddlequest.core.physics import haversine_m
+from saddlequest.core.routes import Candidate
 
 START = (52.40, 13.06)
 
@@ -125,10 +126,10 @@ def test_plan_loop_ohne_ziel_ist_fehler():
         plan_loop_route(*START, 0.0, [], router=_fake_router(1.3))
 
 
-def test_plan_loop_routet_etappenweise():
-    # Große Schleife (62 km): Sie wird ETAPPENWEISE geroutet — je Via-zu-Via-Etappe
-    # ein eigener Router-Aufruf mit nur wenigen Punkten. So bleibt jede BRouter-
-    # Suche auf dem Pi klein (unter dem 3-s-Watchdog), ohne die Route aufzublähen.
+def test_plan_loop_routet_in_einem_aufruf_je_runde():
+    # Die ganze Schleife geht in EINEM BRouter-Aufruf raus (nicht je Etappe ein
+    # eigener Request — viele Requests summieren sich sonst über nginx' Timeout).
+    # Fein zerlegt (viele Stützpunkte), damit jede Teilsuche unter dem Watchdog bleibt.
     calls: list[int] = []
 
     def capture(points):
@@ -137,10 +138,8 @@ def test_plan_loop_routet_etappenweise():
         return RoutedTrack(coords=list(points), length_m=perim * 1.3, duration_s=perim / 5.0)
 
     plan_loop_route(*START, 62.0, [], router=capture, max_iterations=1)
-    # Genau eine Etappe je Via-Paar (Start + 4 Vias + Rückweg = 5 Etappen).
-    assert len(calls) == 5
-    # Jede Etappe ist ein kurzer Aufruf (normale ~15-km-Etappe bleibt ungeteilt).
-    assert all(n <= 3 for n in calls)
+    assert len(calls) == 1  # ein einziger Aufruf für die ganze Runde
+    assert calls[0] > 6  # fein zerlegt (mehr als nur Start + 4 Vias + Rückweg)
 
 
 def test_plan_loop_grosse_tour_bleibt_nah_an_ziellaenge():
@@ -150,29 +149,30 @@ def test_plan_loop_grosse_tour_bleibt_nah_an_ziellaenge():
     assert plan.length_m / 1000 == pytest.approx(62.0, abs=62.0 * 0.12)
 
 
-def test_plan_loop_ueberspringt_nicht_routbare_via():
-    # Eine Via liegt auf einer „Insel" (BRouter: target island) → ihre Etappe wirft.
-    # Die Route muss trotzdem entstehen (die Via wird übersprungen), nicht scheitern.
-    from saddlequest.core.routes import select_loop_waypoints
-
-    wps = select_loop_waypoints(*START, 20.0, [], vias=4)
-    insel = (round(wps[1][0], 6), round(wps[1][1], 6))  # die zweite Via ist die „Insel"
+def test_plan_loop_insel_via_fallback_ohne_kandidaten():
+    # Liegt eine KANDIDATEN-Via auf einer „Insel" (target island), scheitert der
+    # erste Versuch. plan_loop_route versucht die Runde dann OHNE Kandidaten neu
+    # (rein geometrische Ring-Punkte) → die Route kommt trotzdem zustande.
+    insel = (52.5, 13.2)  # ein Kandidat, den der Router nicht routen kann
 
     def router(points):
-        # Wirft, sobald die Insel-Via in dieser Etappe Start oder Ziel ist.
-        for p in (points[0], points[-1]):
-            if (round(p[0], 6), round(p[1], 6)) == insel:
-                raise BrouterError("BRouter 400: target island detected for section 0")
+        pts = {(round(la, 5), round(lo, 5)) for la, lo in points}
+        if (round(insel[0], 5), round(insel[1], 5)) in pts:
+            raise BrouterError("BRouter 400: target island detected for section 0")
         perim = sum(haversine_m(*points[i], *points[i + 1]) for i in range(len(points) - 1))
         return RoutedTrack(coords=list(points), length_m=perim * 1.3, duration_s=perim / 5.0)
 
-    plan = plan_loop_route(*START, 20.0, [], router=router, max_iterations=1)
-    assert plan.length_m > 0  # Route kam zustande, trotz einer Insel-Via
-    # Die Insel-Via taucht in der Geometrie nicht als Stützpunkt auf.
-    assert insel not in {(round(la, 6), round(lo, 6)) for la, lo in plan.coords}
+    plan = plan_loop_route(
+        *START, 20.0, [Candidate(insel[0], insel[1], 5)], router=router, max_iterations=1
+    )
+    assert plan.length_m > 0  # über den kandidatenlosen Fallback zustande gekommen
+    assert (round(insel[0], 5), round(insel[1], 5)) not in {
+        (round(la, 5), round(lo, 5)) for la, lo in plan.coords
+    }
 
 
-def test_plan_loop_alle_vias_inseln_wirft():
+def test_plan_loop_alles_insel_wirft():
+    # Wirft der Router IMMER (auch ohne Kandidaten), muss der Fehler fliegen.
     def router(points):
         raise BrouterError("BRouter 400: target island detected for section 0")
 

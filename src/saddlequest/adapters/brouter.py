@@ -149,56 +149,26 @@ def fetch_route(
     return parse_brouter_geojson(data)
 
 
-#: Obergrenze einer EINZELNEN Etappe [km] in einer BRouter-Anfrage. Nur echte
-#: Riesen-Etappen (sehr große Ziel-Distanz) werden darüber noch geteilt; normale
-#: Via-zu-Via-Etappen (~15 km) bleiben ganz, damit BRouter sie FREI routet (keine
-#: erzwungenen Zwischenpunkte → keine Längen-Aufblähung). Wie beim Punkt-zu-Punkt.
-_LEG_MAX_SEGMENT_KM = 35.0
+#: Segmentlänge, in die die Schleife für den EINEN BRouter-Aufruf zerlegt wird.
+#: Auf dem Pi 3 B+ ist das der Balanceakt: fein genug, dass jede Teilsuche winzig
+#: bleibt und der ~3-s-Thread-Priority-Watchdog nicht reißt — aber in EINEM Aufruf
+#: (nicht je Etappe ein eigener Request; viele Requests summieren sich sonst über
+#: nginx' Proxy-Timeout → 502). Die kurzen Zwangs-Stützpunkte blähen die Länge
+#: etwas auf; das fängt der Feinschliff (scale + candidates_fn) wieder ein.
+_LOOP_DENSIFY_KM = 9.0
 
 
-def _route_loop_legs(
+def _route_loop(
     waypoints: Sequence[tuple[float, float]],
     route: Callable[[list[tuple[float, float]]], RoutedTrack],
 ) -> RoutedTrack:
-    """Routet eine Rundtour ETAPPENWEISE: jede Via-zu-Via-Etappe als EIGENE
-    BRouter-Anfrage, dann zusammengefügt.
+    """Die ganze Rundtour in EINEM BRouter-Aufruf routen (fein zerlegt).
 
-    Zwei Fliegen mit einer Klappe (Pi 3 B+): (1) jede Anfrage ist klein → bleibt
-    unter BRouters ~3-s-Watchdog, der die ganze Schleife-in-einem-Aufruf reißen
-    würde; (2) BRouter routet jede Etappe FREI (ohne erzwungene Zwischenpunkte auf
-    der Luftlinie) → die Route bläht sich nicht auf (früher: 62 km angefragt →
-    92 km geliefert). Nur eine einzeln zu lange Etappe wird noch geteilt.
-
-    Robust gegen NICHT anbindbare Vias: ein Neuland-Feld liegt (per Definition
-    unerkundet) manchmal auf Acker/Wald/Wasser ohne Weg in Reichweite — BRouter
-    meldet dann „target island". Solche Vias werden ÜBERSPRUNGEN (von der letzten
-    erreichten Stelle direkt zum nächsten Punkt weiter), statt die ganze Route
-    scheitern zu lassen. Nur wenn GAR keine Etappe routbar ist, fliegt der Fehler."""
-    coords: list[tuple[float, float]] = []
-    length_m = 0.0
-    duration_s = 0.0
-    prev = waypoints[0]
-    last_error: BrouterError | None = None
-    routed_any = False
-    for wp in waypoints[1:]:
-        try:
-            leg = route(densify_path([prev, wp], max_segment_km=_LEG_MAX_SEGMENT_KM))
-        except BrouterError as err:
-            # Diese Via ist nicht routbar → überspringen, von `prev` aus weiter.
-            last_error = err
-            continue
-        seg = leg.coords
-        # Doppelten Verbindungspunkt zwischen zwei Etappen vermeiden.
-        if coords and seg and seg[0] == coords[-1]:
-            seg = seg[1:]
-        coords.extend(seg)
-        length_m += leg.length_m
-        duration_s += leg.duration_s
-        prev = wp
-        routed_any = True
-    if not routed_any:
-        raise last_error or BrouterError("Keine routbare Etappe.")
-    return RoutedTrack(coords=coords, length_m=length_m, duration_s=duration_s)
+    Ein Aufruf statt vieler: hält die Gesamtzeit klein genug für nginx' Timeout;
+    die feine Zerlegung hält jede Teilsuche unter BRouters Watchdog. Wirft
+    BrouterError weiter (z. B. „target island", wenn eine Via off-road liegt) —
+    plan_loop_route fängt das ab und versucht es ohne Kandidaten erneut."""
+    return route(densify_path(list(waypoints), max_segment_km=_LOOP_DENSIFY_KM))
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,13 +219,20 @@ def plan_loop_route(
     best: RoutedTrack | None = None
     best_err = float("inf")
     best_iteration = 0
+    home = (start_lat, start_lon)
     for i in range(1, max_iterations + 1):
         scaled_target = target_km * scale
         iter_candidates = candidates_fn(scaled_target) if candidates_fn is not None else candidates
         wps = select_loop_waypoints(start_lat, start_lon, scaled_target, iter_candidates, vias=vias)
-        # ETAPPENWEISE routen (jede Via-zu-Via-Etappe eigene Anfrage): bleibt unter
-        # dem Pi-Watchdog UND bläht die Länge nicht auf (siehe _route_loop_legs).
-        track = _route_loop_legs([(start_lat, start_lon), *wps, (start_lat, start_lon)], route)
+        try:
+            track = _route_loop([home, *wps, home], route)
+        except BrouterError:
+            # „target island": eine Via (oft ein Neuland-Feld auf Acker/Wald/Wasser)
+            # ist nicht ans Straßennetz anbindbar. Ohne Kandidaten neu versuchen —
+            # rein geometrische Ring-Punkte liegen deutlich seltener auf Inseln.
+            # Scheitert auch das, fliegt der Fehler (die Gegend ist nicht routbar).
+            wps = select_loop_waypoints(start_lat, start_lon, scaled_target, (), vias=vias)
+            track = _route_loop([home, *wps, home], route)
         actual_km = track.length_m / 1000.0
         # Die bisher BESTE Iteration behalten (nicht einfach die letzte) — sonst
         # könnte ein Nachjustier-Ausreißer die gute Runde überschreiben.
