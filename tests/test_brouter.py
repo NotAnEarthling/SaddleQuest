@@ -150,6 +150,36 @@ def test_plan_loop_grosse_tour_bleibt_nah_an_ziellaenge():
     assert plan.length_m / 1000 == pytest.approx(62.0, abs=62.0 * 0.12)
 
 
+def test_plan_loop_ueberspringt_nicht_routbare_via():
+    # Eine Via liegt auf einer „Insel" (BRouter: target island) → ihre Etappe wirft.
+    # Die Route muss trotzdem entstehen (die Via wird übersprungen), nicht scheitern.
+    from saddlequest.core.routes import select_loop_waypoints
+
+    wps = select_loop_waypoints(*START, 20.0, [], vias=4)
+    insel = (round(wps[1][0], 6), round(wps[1][1], 6))  # die zweite Via ist die „Insel"
+
+    def router(points):
+        # Wirft, sobald die Insel-Via in dieser Etappe Start oder Ziel ist.
+        for p in (points[0], points[-1]):
+            if (round(p[0], 6), round(p[1], 6)) == insel:
+                raise BrouterError("BRouter 400: target island detected for section 0")
+        perim = sum(haversine_m(*points[i], *points[i + 1]) for i in range(len(points) - 1))
+        return RoutedTrack(coords=list(points), length_m=perim * 1.3, duration_s=perim / 5.0)
+
+    plan = plan_loop_route(*START, 20.0, [], router=router, max_iterations=1)
+    assert plan.length_m > 0  # Route kam zustande, trotz einer Insel-Via
+    # Die Insel-Via taucht in der Geometrie nicht als Stützpunkt auf.
+    assert insel not in {(round(la, 6), round(lo, 6)) for la, lo in plan.coords}
+
+
+def test_plan_loop_alle_vias_inseln_wirft():
+    def router(points):
+        raise BrouterError("BRouter 400: target island detected for section 0")
+
+    with pytest.raises(BrouterError):
+        plan_loop_route(*START, 20.0, [], router=router, max_iterations=1)
+
+
 def test_plan_loop_candidates_fn_pro_iteration_am_skalierten_ziel():
     # Regression (62 km → 43 km): Werden die Neuland-Vias FIX für das Original-Ziel
     # gewählt, kann der Feinschliff die Länge nicht mehr steuern. Mit candidates_fn
