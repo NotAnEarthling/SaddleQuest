@@ -167,12 +167,26 @@ def _route_loop_legs(
     unter BRouters ~3-s-Watchdog, der die ganze Schleife-in-einem-Aufruf reißen
     würde; (2) BRouter routet jede Etappe FREI (ohne erzwungene Zwischenpunkte auf
     der Luftlinie) → die Route bläht sich nicht auf (früher: 62 km angefragt →
-    92 km geliefert). Nur eine einzeln zu lange Etappe wird noch geteilt."""
+    92 km geliefert). Nur eine einzeln zu lange Etappe wird noch geteilt.
+
+    Robust gegen NICHT anbindbare Vias: ein Neuland-Feld liegt (per Definition
+    unerkundet) manchmal auf Acker/Wald/Wasser ohne Weg in Reichweite — BRouter
+    meldet dann „target island". Solche Vias werden ÜBERSPRUNGEN (von der letzten
+    erreichten Stelle direkt zum nächsten Punkt weiter), statt die ganze Route
+    scheitern zu lassen. Nur wenn GAR keine Etappe routbar ist, fliegt der Fehler."""
     coords: list[tuple[float, float]] = []
     length_m = 0.0
     duration_s = 0.0
-    for a, b in zip(waypoints, waypoints[1:]):
-        leg = route(densify_path([a, b], max_segment_km=_LEG_MAX_SEGMENT_KM))
+    prev = waypoints[0]
+    last_error: BrouterError | None = None
+    routed_any = False
+    for wp in waypoints[1:]:
+        try:
+            leg = route(densify_path([prev, wp], max_segment_km=_LEG_MAX_SEGMENT_KM))
+        except BrouterError as err:
+            # Diese Via ist nicht routbar → überspringen, von `prev` aus weiter.
+            last_error = err
+            continue
         seg = leg.coords
         # Doppelten Verbindungspunkt zwischen zwei Etappen vermeiden.
         if coords and seg and seg[0] == coords[-1]:
@@ -180,6 +194,10 @@ def _route_loop_legs(
         coords.extend(seg)
         length_m += leg.length_m
         duration_s += leg.duration_s
+        prev = wp
+        routed_any = True
+    if not routed_any:
+        raise last_error or BrouterError("Keine routbare Etappe.")
     return RoutedTrack(coords=coords, length_m=length_m, duration_s=duration_s)
 
 
