@@ -240,14 +240,6 @@ export default function Quests() {
         </div>
       )}
 
-      <div className="sq-note">
-        <div style={{ fontWeight: 700, fontSize: 15, color: "var(--color-accent-2-800)" }}>
-          ✦ {t("quests.adaptiveHint")}
-        </div>
-        <div style={{ color: "var(--color-neutral-800)", fontSize: 14, marginTop: 6 }}>
-          {questText(t, quests.daily.reason_key, quests.daily.params, quests.daily.reason)}
-        </div>
-      </div>
     </>
   );
 }

@@ -24,3 +24,8 @@ export const showSensors = false;
 // in services.py), darum ist die Hand-Auswahl fuer den Normalfall redundant.
 // Backend + FocusPicker bleiben — bei Bedarf hier auf true.
 export const showFocusPicker = false;
+
+// Tages-Quest-Karte auf dem Spiegel (Dashboard). Erstmal aus (Nutzerwunsch,
+// 23.09.2026) — die Quests-Seite bleibt der Ort dafuer. Komponente + Route
+// bleiben unangetastet, bei Bedarf hier auf true.
+export const showDashboardQuest = false;

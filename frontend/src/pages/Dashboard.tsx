@@ -27,7 +27,7 @@ import { useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
-import { showFocusPicker } from "../features";
+import { showDashboardQuest, showFocusPicker } from "../features";
 import { ROEMISCH, STUFEN_REIHE, formStufeLabel, stufenNamen } from "../labels";
 import type { MonthRef, Status } from "../types";
 
@@ -165,15 +165,16 @@ export default function Dashboard() {
         </div>
       )}
 
-      {quests ? (
-        <QuestHero
-          quest={quests.daily}
-          done={quests.daily_done}
-          action={{ label: t("dashboard.toQuests"), to: "/quests" }}
-        />
-      ) : (
-        <p>{t("dashboard.loadingQuest")}</p>
-      )}
+      {showDashboardQuest &&
+        (quests ? (
+          <QuestHero
+            quest={quests.daily}
+            done={quests.daily_done}
+            action={{ label: t("dashboard.toQuests"), to: "/quests" }}
+          />
+        ) : (
+          <p>{t("dashboard.loadingQuest")}</p>
+        ))}
 
       <RueckblickBanner />
     </>

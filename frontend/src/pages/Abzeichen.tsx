@@ -71,15 +71,10 @@ export default function Abzeichen() {
     byGroup[a.group].push(a);
   }
 
-  const earned = items.filter((a) => a.tier !== null).length;
-
   return (
     <>
       <div>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("badges.title")}</div>
-        <div style={{ color: "var(--muted)", marginTop: 4 }}>
-          {t("badges.intro", { earned, total: items.length })}
-        </div>
         <div className="sq-discover-bar">
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void runBackfill()}>
             {busy ? t("badges.recalcBusy") : t("badges.recalc")}
