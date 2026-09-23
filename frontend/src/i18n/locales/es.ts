@@ -1127,7 +1127,7 @@ export const es = {
     explorer: "Explorador",
     figureCaption:
       "Tu espejo se fortalece con cada salida real. El maillot muestra tu nivel de forma, el tamaño tu nivel, el aura tu maná.",
-    level: "Nivel de personaje",
+    level: "EXP de personaje",
     levelMeta: "· permanece para siempre",
     form: "Nivel de forma",
     formMeta: "· vive con tu estado físico",

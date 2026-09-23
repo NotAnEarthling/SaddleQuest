@@ -1129,7 +1129,7 @@ export const fr = {
     explorer: "Explorateur",
     figureCaption:
       "Ton miroir se renforce à chaque vraie sortie. Le maillot montre ton palier de forme, la taille ton niveau, l'aura ton mana.",
-    level: "Niveau de personnage",
+    level: "XP de personnage",
     levelMeta: "· reste pour toujours",
     form: "Palier de forme",
     formMeta: "· vit avec ta condition",

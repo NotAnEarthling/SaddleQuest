@@ -1127,7 +1127,7 @@ export const tr = {
     explorer: "Kâşif",
     figureCaption:
       "Aynan her gerçek sürüşle güçlenir. Forma form kademeni, boyut seviyeni, aura manani gösterir.",
-    level: "Karakter seviyesi",
+    level: "Karakter XP",
     levelMeta: "· sonsuza dek kalır",
     form: "Form kademesi",
     formMeta: "· formunla birlikte yaşar",

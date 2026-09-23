@@ -112,6 +112,8 @@ export default function Dashboard() {
             color="var(--color-accent-2-500)"
           />
 
+          <ManaBar status={status} />
+
           <div className="sq-kennzahlen">
             {status.ftp_w ? (
               <>
@@ -143,8 +145,6 @@ export default function Dashboard() {
               <b>{status.ride_count}</b> {ridesWord(status.ride_count)}
             </span>
           </div>
-
-          <ManaBar status={status} />
 
           <SkillTree skills={status.skills} />
         </div>

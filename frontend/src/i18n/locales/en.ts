@@ -1125,7 +1125,7 @@ export const en = {
     explorer: "Explorer",
     figureCaption:
       "Your mirror grows stronger with every real ride. The jersey shows your form tier, size your level, the aura your mana.",
-    level: "Character level",
+    level: "Character XP",
     levelMeta: "· stays forever",
     form: "Form tier",
     formMeta: "· lives with your fitness",

@@ -1130,7 +1130,7 @@ export const de = {
     explorer: "Entdecker",
     figureCaption:
       "Dein Spiegel wird mit jeder echten Fahrt kräftiger. Trikot zeigt die Form-Stufe, Größe das Level, die Aura dein Mana.",
-    level: "Charakter-Level",
+    level: "Charakter-EXP",
     levelMeta: "· bleibt für immer",
     form: "Form-Stufe",
     formMeta: "· lebt mit deiner Fitness",

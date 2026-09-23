@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
 import type { ActiveCampaign } from "../types";
-import RadwetterLeiste, { RATING, dayLabel, isAvailable } from "../components/RadwetterLeiste";
+import RadwetterLeiste, { isAvailable } from "../components/RadwetterLeiste";
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { ONBOARDING_RIDES, isOnboardingDone, isQualifyingRide, useDash } from "../hooks/useDash";
 import { useT, type TFunc } from "../i18n";
@@ -88,8 +88,6 @@ export default function Quests() {
   const bestDay = kandidaten.length
     ? kandidaten.reduce((best, day) => (day.score > best.score ? day : best))
     : null;
-  const bestIndex = bestDay ? forecast.indexOf(bestDay) : -1;
-  const nurUnfreieBrauchbar = freieTage.length === 0 && forecast.length > 0;
 
   // Aufnahmeprüfung (§7): läuft sie noch, führt von hier ein Band zur Prüfung —
   // die Quests SIND der Weg dorthin (die Karte zeigt bis dahin keine Punkte).
@@ -102,7 +100,6 @@ export default function Quests() {
     <>
       <div>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>{t("quests.title")}</div>
-        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>{t("quests.subtitle")}</div>
       </div>
 
       {imOnboarding && (
@@ -154,18 +151,6 @@ export default function Quests() {
             highlightDate={bestDay?.date}
             availability={availability}
           />
-          {bestDay && (
-            <p className="reason" style={{ marginTop: 8 }}>
-              {(RATING[bestDay.rating] ?? RATING.ok).emoji}{" "}
-              {nurUnfreieBrauchbar
-                ? t("quests.bestDay.noneFree", { day: dayLabel(t, bestDay.date, bestIndex), score: bestDay.score })
-                : bestDay.rating === "bad"
-                  ? t("quests.bestDay.poor", { day: dayLabel(t, bestDay.date, bestIndex), score: bestDay.score })
-                  : bestIndex === 0
-                    ? t("quests.bestDay.today", { score: bestDay.score })
-                    : t("quests.bestDay.best", { day: dayLabel(t, bestDay.date, bestIndex), score: bestDay.score })}
-            </p>
-          )}
         </div>
       )}
 
@@ -180,22 +165,6 @@ export default function Quests() {
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
             {t("quests.week.title")}
           </div>
-          <p style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: -6 }}>
-            {quests.campaign
-              ? chapterField(
-                  t,
-                  quests.campaign.campaign_id,
-                  quests.campaign.chapter_index,
-                  "narrative",
-                  quests.campaign.chapter_narrative,
-                )
-              : questText(
-                  t,
-                  quests.weekly.narrative_key,
-                  quests.weekly.params,
-                  quests.weekly.narrative,
-                )}
-          </p>
           <div className="sq-quest-grid">
             <WochenKarte
               titel={t("quests.week.rides")}
@@ -223,10 +192,7 @@ export default function Quests() {
       {quests.exploration && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-            {t("quests.explore.title")}{" "}
-            <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-              {t("quests.explore.subtitle")}
-            </span>
+            {t("quests.explore.title")}
           </div>
           <div className="sq-questcard">
             <div className="sq-questcard-head">

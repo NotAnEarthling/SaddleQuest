@@ -83,12 +83,7 @@ export default function RadwetterLeiste({
 
   return (
     <div>
-      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-        {t("weather.title")}{" "}
-        <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-          {t("weather.subtitle")}
-        </span>
-      </div>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>{t("weather.title")}</div>
       <div className="sq-radwetter">
         {fetched.map((day, index) => {
           const r = RATING[day.rating] ?? RATING.ok;
