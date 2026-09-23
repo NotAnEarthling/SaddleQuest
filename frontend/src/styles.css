@@ -384,6 +384,53 @@ details summary {
   font-size: 0.95rem;
 }
 
+/* --- Info-Tipp (ⓘ): Erklärtext hinter einem Klick statt im Fliesstext ------ */
+.sq-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--color-neutral-600);
+  background: none;
+  color: var(--color-neutral-600);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.sq-info-btn:hover {
+  color: var(--color-accent-700);
+  border-color: var(--color-accent-700);
+}
+.sq-info-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: color-mix(in srgb, #05060f 78%, transparent);
+  backdrop-filter: blur(3px);
+}
+.sq-info-card {
+  width: min(380px, 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 18px;
+  padding: 20px 20px 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.sq-info-card p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-neutral-800);
+}
+
 .chart {
   width: 100%;
   height: auto;

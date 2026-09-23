@@ -28,6 +28,8 @@ export const de = {
     saving: "Speichere…",
     cancel: "Abbrechen",
     edit: "Bearbeiten",
+    close: "Schließen",
+    moreInfo: "Mehr Infos",
     rides: { one: "Fahrt", other: "Fahrten" },
     weekdayShort: {
       mon: "Mo",

@@ -27,6 +27,8 @@ export const tr = {
     saving: "Kaydediliyor…",
     cancel: "İptal",
     edit: "Düzenle",
+    close: "Kapat",
+    moreInfo: "Daha fazla bilgi",
     rides: { one: "sürüş", other: "sürüş" },
     weekdayShort: {
       mon: "Pzt",

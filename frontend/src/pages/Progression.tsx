@@ -40,9 +40,6 @@ export default function Progression() {
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>
           {tf("progression.formCurve")}
         </div>
-        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          {tf("progression.formCurveSub")}
-        </div>
       </div>
 
       {status && (

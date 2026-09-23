@@ -27,6 +27,8 @@ export const es = {
     saving: "Guardando…",
     cancel: "Cancelar",
     edit: "Editar",
+    close: "Cerrar",
+    moreInfo: "Más información",
     rides: { one: "salida", other: "salidas" },
     weekdayShort: {
       mon: "Lun",

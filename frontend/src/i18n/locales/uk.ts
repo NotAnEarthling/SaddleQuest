@@ -27,6 +27,8 @@ export const uk = {
     saving: "Збереження…",
     cancel: "Скасувати",
     edit: "Редагувати",
+    close: "Закрити",
+    moreInfo: "Докладніше",
     rides: { one: "заїзд", other: "заїзди" },
     weekdayShort: {
       mon: "Пн",

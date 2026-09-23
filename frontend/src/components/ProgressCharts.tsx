@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import * as api from "../api";
+import InfoTip from "./InfoTip";
 import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
 import { skillColor } from "../theme";
@@ -174,18 +175,20 @@ function BarChart({
 
 function Karte({
   titel,
-  erklaerung,
+  info,
   children,
 }: {
   titel: string;
-  erklaerung: string;
+  info?: string;
   children: React.ReactNode;
 }) {
   return (
     <section className="chart-card">
-      <h3>{titel}</h3>
+      <h3>
+        {titel}
+        {info && <InfoTip text={info} />}
+      </h3>
       {children}
-      <p className="reason">{erklaerung}</p>
     </section>
   );
 }
@@ -239,7 +242,7 @@ export default function ProgressCharts() {
         <div className="charts">
           <Karte
             titel={t("progressCharts.formTitle")}
-            erklaerung={t("progressCharts.formExpl")}
+            info={t("progressCharts.formExpl")}
           >
             <LineChart
               labels={labels}
@@ -262,10 +265,7 @@ export default function ProgressCharts() {
             />
           </Karte>
 
-          <Karte
-            titel={t("progressCharts.distTitle")}
-            erklaerung={t("progressCharts.distExpl")}
-          >
+          <Karte titel={t("progressCharts.distTitle")}>
             <BarChart
               labels={labels}
               einheit={u.distanceUnit}
@@ -276,7 +276,7 @@ export default function ProgressCharts() {
 
           <Karte
             titel={t("progressCharts.wattTitle")}
-            erklaerung={t("progressCharts.wattExpl")}
+            info={t("progressCharts.wattExpl")}
           >
             <LineChart
               labels={labels}
@@ -304,7 +304,7 @@ export default function ProgressCharts() {
 
           <Karte
             titel={t("progressCharts.speedTitle")}
-            erklaerung={t("progressCharts.speedExpl")}
+            info={t("progressCharts.speedExpl")}
           >
             <LineChart
               labels={labels}
@@ -332,10 +332,7 @@ export default function ProgressCharts() {
             />
           </Karte>
 
-          <Karte
-            titel={t("progressCharts.skillTitle")}
-            erklaerung={t("progressCharts.skillExpl")}
-          >
+          <Karte titel={t("progressCharts.skillTitle")}>
             <LineChart
               labels={labels}
               einheit={t("progressCharts.points")}

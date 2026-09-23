@@ -27,6 +27,8 @@ export const en = {
     saving: "Saving…",
     cancel: "Cancel",
     edit: "Edit",
+    close: "Close",
+    moreInfo: "More info",
     rides: { one: "ride", other: "rides" },
     weekdayShort: {
       mon: "Mon",

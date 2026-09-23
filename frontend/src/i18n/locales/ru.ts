@@ -27,6 +27,8 @@ export const ru = {
     saving: "Сохранение…",
     cancel: "Отмена",
     edit: "Редактировать",
+    close: "Закрыть",
+    moreInfo: "Подробнее",
     rides: { one: "заезд", other: "заезды" },
     weekdayShort: {
       mon: "Пн",

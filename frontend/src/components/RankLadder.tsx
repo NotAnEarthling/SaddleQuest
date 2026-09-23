@@ -135,9 +135,6 @@ export default function RankLadder({ status }: { status: Status }) {
                 }}
               />
             </div>
-            <p style={{ marginTop: 8, fontSize: 13, color: "var(--color-neutral-600)" }}>
-              {t("rankLadder.explain")}
-            </p>
           </div>
         )
       )}
