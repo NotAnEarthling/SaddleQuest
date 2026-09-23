@@ -20,14 +20,7 @@ export default function SkillTree({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {title && (
-        <span style={{ fontWeight: 700, fontSize: 15 }}>
-          {t("skills.title")}{" "}
-          <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-            {t("skills.subtitle")}
-          </span>
-        </span>
-      )}
+      {title && <span style={{ fontWeight: 700, fontSize: 15 }}>{t("skills.title")}</span>}
       <div className="sq-skillgrid">
         {SKILL_TREES.map((tree) => {
           const wert = skills[tree.key] ?? 0;

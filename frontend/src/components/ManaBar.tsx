@@ -45,9 +45,6 @@ export default function ManaBar({ status }: { status: Status }) {
         color="var(--color-accent-2-600)"
         trackColor="var(--color-accent-2-200)"
       />
-      <div style={{ marginTop: 8, color: "var(--color-accent-2-800)", fontSize: 14 }}>
-        {manaWort(status.mana, status.recovery_advised, t)}
-      </div>
       {status.form_ramp_up && (
         <div
           style={{

@@ -13,7 +13,7 @@
 //    und sind derzeit aus.
 
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import * as api from "../api";
 import FocusPicker from "../components/FocusPicker";
 import ManaBar from "../components/ManaBar";
@@ -98,14 +98,7 @@ export default function Dashboard() {
 
         <div className="sq-dash-values">
           <StatBar
-            label={
-              <>
-                ⭐ {t("dashboard.level")}{" "}
-                <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-                  {t("dashboard.levelMeta")}
-                </span>
-              </>
-            }
+            label={<>⭐ {t("dashboard.level")}</>}
             meta={`${Math.round(status.xp_into_level)} / ${Math.round(
               status.xp_for_next_level,
             )} XP`}
@@ -113,14 +106,7 @@ export default function Dashboard() {
           />
 
           <StatBar
-            label={
-              <>
-                🌡️ {t("dashboard.form")}{" "}
-                <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-                  {t("dashboard.formMeta")}
-                </span>
-              </>
-            }
+            label={<>🌡️ {t("dashboard.form")}</>}
             meta={formMeta(t, status)}
             percent={(status.form_progress ?? 0) * 100}
             color="var(--color-accent-2-500)"
@@ -161,16 +147,6 @@ export default function Dashboard() {
           <ManaBar status={status} />
 
           <SkillTree skills={status.skills} />
-
-          <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-700)" }}>
-            {status.terrain
-              ? t(status.terrain === "huegelig" ? "dashboard.terrainHilly" : "dashboard.terrainFlat", {
-                  mpk: u.climbPerDistance(status.terrain_median_m_per_km ?? 0),
-                  count: status.terrain_sample_size,
-                  rides: ridesWord(status.terrain_sample_size),
-                })
-              : t("dashboard.terrainUnknown")}
-          </p>
         </div>
       </div>
 
@@ -200,12 +176,6 @@ export default function Dashboard() {
       )}
 
       <RueckblickBanner />
-
-      <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-600)" }}>
-        {t("dashboard.footerA")} <Link to="/rides">{t("nav.rides")}</Link> {t("dashboard.footerB")}{" "}
-        <Link to="/progression">{t("nav.analysis")}</Link>
-        {t("dashboard.footerC")}
-      </p>
     </>
   );
 }
