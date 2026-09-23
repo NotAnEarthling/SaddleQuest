@@ -3,7 +3,8 @@
 // Privacy-first (§3): Es gibt KEINE Suche nach Namen. Man teilt seinen eigenen
 // Freundes-Code (Text oder QR) — nur wer ihn hat, kann eine Anfrage stellen, und
 // Freundschaft ist immer beidseitig gewollt (Anfrage → Bestätigung). Der Code ist
-// rotierbar/widerrufbar.
+// FIX: jeder Spieler behält denselben Code dauerhaft (Entscheidung 23.09.2026,
+// keine Rotation mehr — Backend-Endpoint dafür ist entfernt).
 //
 // Reihenfolge: die Freunde stehen OBEN (das will man beim Öffnen sehen), der
 // eigene Code darunter. Ein Klick auf einen Freund führt auf seine Profilseite
@@ -17,7 +18,6 @@ import {
   getFriends,
   getStatsVisibility,
   removeFriendship,
-  rotateFriendCode,
   sendFriendRequest,
   setStatsVisibility,
   type FriendsOverview,
@@ -71,16 +71,6 @@ export default function Freunde() {
     } catch {
       // Zwischenablage nicht verfügbar (z. B. ohne HTTPS) — dann bleibt der Code
       // sichtbar zum Abtippen, kein Drama.
-    }
-  }
-
-  async function rotate() {
-    if (!window.confirm(t("friends.rotateConfirm"))) return;
-    setError("");
-    try {
-      setCode((await rotateFriendCode()).code);
-    } catch (err) {
-      setError((err as Error).message);
     }
   }
 
@@ -254,17 +244,12 @@ export default function Freunde() {
           </button>
         </div>
         {code && <QrCode value={code} />}
-        <p className="sq-panel-sub">{t("friends.codeHint")}</p>
-        <button type="button" className="btn btn-ghost" onClick={() => void rotate()}>
-          {t("friends.rotate")}
-        </button>
       </div>
 
       {/* Was sehen meine Freunde? — die eigenen Sichtbarkeits-Schalter. */}
       {vis && (
         <div className="sq-panel sq-friend-vis">
           <div className="sq-panel-title">{t("friends.visTitle")}</div>
-          <p className="sq-panel-sub">{t("friends.visHint")}</p>
           <ul className="sq-vis-list">
             {CATEGORIES.map((c) => (
               <li key={c.key}>

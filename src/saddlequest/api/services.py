@@ -2440,8 +2440,9 @@ def _assign_new_friend_code(session: Session, user: UserRow) -> str:
     """Würfelt einen eindeutigen Code und schreibt ihn dem Nutzer zu (committet).
 
     Der UNIQUE-Index auf `friend_code` schließt Kollisionen aus; bei einer (extrem
-    unwahrscheinlichen) Doppelung wird einfach neu gewürfelt. Rotieren = einen
-    neuen vergeben, wodurch der alte automatisch nicht mehr auflösbar ist.
+    unwahrscheinlichen) Doppelung wird einfach neu gewürfelt. Nur für die
+    Erstvergabe (§20) — der Code ist danach FIX (Entscheidung 23.09.2026, keine
+    Rotation mehr).
     """
     for _ in range(10):
         code = generate_friend_code()
@@ -2458,11 +2459,6 @@ def ensure_friend_code(session: Session, user: UserRow) -> str:
     """Der Freundes-Code des Nutzers — beim ersten Abruf lazy erzeugt (§20)."""
     if user.friend_code:
         return user.friend_code
-    return _assign_new_friend_code(session, user)
-
-
-def rotate_friend_code(session: Session, user: UserRow) -> str:
-    """Neuen Code vergeben (Widerruf): Der alte greift danach nicht mehr (§20)."""
     return _assign_new_friend_code(session, user)
 
 

@@ -41,9 +41,6 @@ export default function Rides() {
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>
           {t("rides.uploadTitle")}
         </div>
-        <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-          {t("rides.uploadSub")}
-        </div>
       </div>
 
       <UploadDropzone
@@ -90,10 +87,7 @@ export default function Rides() {
 
       <div>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
-          {t("rides.yourRides")}{" "}
-          <span style={{ color: "var(--color-neutral-600)", fontWeight: 500 }}>
-            {t("rides.yourRidesSub")}
-          </span>
+          {t("rides.yourRides")}
         </div>
 
         {neuesteZuerst.length === 0 ? (
@@ -117,17 +111,13 @@ export default function Rides() {
       </div>
 
       {neuesteZuerst.some((ride) => ride.rpe === null) && (
-        <p style={{ margin: 0, fontSize: 14, color: "var(--color-neutral-600)" }}>
-          {t("rides.missingRpe")}{" "}
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => setRpeAsk(neuesteZuerst.find((ride) => ride.rpe === null) ?? null)}
-          >
-            {t("rides.addNow")}
-          </button>
-          {t("rides.missingRpeAfter")}
-        </p>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => setRpeAsk(neuesteZuerst.find((ride) => ride.rpe === null) ?? null)}
+        >
+          {t("rides.addNow")}
+        </button>
       )}
     </>
   );

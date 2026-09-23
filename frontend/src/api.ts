@@ -210,12 +210,10 @@ export interface SendFriendRequestResult {
   name: string;
 }
 
+// Der Freundes-Code ist bewusst FIX (Entscheidung 23.09.2026): jeder Spieler
+// behält denselben Code dauerhaft, darum gibt es keine Rotation mehr.
 export function getFriendCode(): Promise<{ code: string }> {
   return request<{ code: string }>("/me/friend-code");
-}
-
-export function rotateFriendCode(): Promise<{ code: string }> {
-  return request<{ code: string }>("/me/friend-code/rotate", { method: "POST" });
 }
 
 export function getFriends(): Promise<FriendsOverview> {

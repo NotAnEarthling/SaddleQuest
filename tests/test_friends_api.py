@@ -56,18 +56,6 @@ def test_code_ist_stabil_und_lazy(app):
     assert _code(nils) == first
 
 
-def test_rotate_gibt_neuen_code_und_alter_greift_nicht_mehr(app):
-    nils = _register(app, "nils")
-    kai = _register(app, "kai")
-    alt = _code(nils)
-    neu = nils.post("/me/friend-code/rotate").json()["code"]
-    assert neu != alt
-    # Der alte Code löst niemanden mehr auf → 404.
-    assert kai.post("/me/friends/requests", json={"code": alt}).status_code == 404
-    # Der neue funktioniert.
-    assert kai.post("/me/friends/requests", json={"code": neu}).status_code == 200
-
-
 def test_code_braucht_anmeldung(app):
     anon = TestClient(app)
     assert anon.get("/me/friend-code").status_code == 401

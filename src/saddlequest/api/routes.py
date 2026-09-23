@@ -1372,16 +1372,6 @@ def get_friend_code(
     return FriendCodeOut(code=services.ensure_friend_code(session, user))
 
 
-@router.post("/me/friend-code/rotate", response_model=FriendCodeOut)
-def rotate_friend_code(
-    user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
-) -> FriendCodeOut:
-    """Neuen Freundes-Code vergeben (§20) — der alte greift danach nicht mehr.
-    Für den Fall, dass ein Code zu breit gestreut wurde (Widerruf)."""
-    return FriendCodeOut(code=services.rotate_friend_code(session, user))
-
-
 @router.get("/me/friends", response_model=FriendsOverviewOut)
 def get_friends(
     user: User = Depends(get_current_user),
