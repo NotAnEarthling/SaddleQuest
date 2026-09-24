@@ -1091,6 +1091,8 @@ export const en = {
     outroT: "Ready!",
     outroB: "You know the key places now. The rest comes with riding.",
     tapHint: "Tap the highlighted area",
+    lookT: "Look around",
+    lookB: "Scroll all the way through the page once, then it continues automatically.",
     skip: "Skip",
     finish: "Done",
     reopenTitle: "Tutorial",

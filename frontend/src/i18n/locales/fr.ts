@@ -1095,6 +1095,8 @@ export const fr = {
     outroT: "Prêt !",
     outroB: "Tu connais maintenant les lieux essentiels. Le reste viendra en roulant.",
     tapHint: "Touche la zone marquée",
+    lookT: "Jette un œil",
+    lookB: "Fais défiler toute la page une fois, ça continue ensuite automatiquement.",
     skip: "Passer",
     finish: "Terminé",
     reopenTitle: "Tutoriel",

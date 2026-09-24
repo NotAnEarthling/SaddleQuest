@@ -1093,6 +1093,8 @@ export const tr = {
     outroT: "Hazırsın!",
     outroB: "Artık önemli yerleri biliyorsun. Gerisi sürdükçe gelir.",
     tapHint: "İşaretli alana dokun",
+    lookT: "Etrafına bak",
+    lookB: "Sayfayı bir kez baştan sona kaydır, ardından otomatik devam eder.",
     skip: "Atla",
     finish: "Bitti",
     reopenTitle: "Eğitim",

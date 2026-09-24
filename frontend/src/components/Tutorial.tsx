@@ -8,6 +8,12 @@
 // als globaler Klick-Listener mit dran und zählt einen Schritt weiter, wenn der
 // Klick auf dem aktuellen Ziel-Element landet.
 //
+// Nach jeder Navigation folgt ein "look"-Schritt (Nutzerwunsch, 24.09.2026): erst
+// wenn die neue Seite einmal durchgescrollt wurde (runter bis zum Ende, wieder
+// hoch), geht die Tour zum nächsten Ziel weiter — kein Wegklicken, ohne die Seite
+// überhaupt gesehen zu haben. Seiten ohne eigenen Scroll (z. B. die Karte) zählen
+// sofort als „gesehen".
+//
 // Ziele werden über `data-tutorial="<key>"` gefunden (AppShell, MapHome). Da
 // Desktop (Sidebar, immer offen) und Handy (Hamburger-Dropdown) denselben Link
 // zweimal rendern, aber nie beide gleichzeitig sichtbar, sucht der Resolver die
@@ -24,6 +30,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,6 +44,7 @@ import { useT } from "../i18n";
 type Step =
   | { kind: "intro"; icon: string; titleKey: string; bodyKey: string }
   | { kind: "target"; key: string; icon: string; titleKey: string; bodyKey: string }
+  | { kind: "look"; icon: string; titleKey: string; bodyKey: string }
   | { kind: "outro"; icon: string; titleKey: string; bodyKey: string };
 
 // Ziele, die im (mobilen) Hamburger-Dropdown stecken — dafür klappt der Resolver
@@ -49,48 +57,38 @@ const NAV_MENU_KEYS = new Set([
   "tut-nav-map",
 ]);
 
+// Ein Ziel-Schritt, gefolgt von einem "look"-Schritt fürs Durchscrollen der Seite,
+// auf der er landet — reine Wiederverwendung, damit das unten nicht neunmal
+// dasselbe Muster wiederholt.
+function withLook(target: { key: string; icon: string; titleKey: string; bodyKey: string }): Step[] {
+  return [
+    { kind: "target", ...target },
+    { kind: "look", icon: "👀", titleKey: "tutorial.lookT", bodyKey: "tutorial.lookB" },
+  ];
+}
+
 const STEPS: Step[] = [
   { kind: "intro", icon: "👋", titleKey: "tutorial.introT", bodyKey: "tutorial.introB" },
   { kind: "target", key: "tut-menu", icon: "☰", titleKey: "tutorial.menuT", bodyKey: "tutorial.menuB" },
-  {
-    kind: "target",
-    key: "tut-nav-analysis",
-    icon: "📈",
-    titleKey: "tutorial.analyseT",
-    bodyKey: "tutorial.analyseB",
-  },
-  {
-    kind: "target",
+  ...withLook({ key: "tut-nav-analysis", icon: "📈", titleKey: "tutorial.analyseT", bodyKey: "tutorial.analyseB" }),
+  ...withLook({
     key: "tut-nav-explore",
     icon: "🌫️",
     titleKey: "tutorial.erkundungT",
     bodyKey: "tutorial.erkundungB",
-  },
-  {
-    kind: "target",
-    key: "tut-nav-badges",
-    icon: "🏅",
-    titleKey: "tutorial.abzeichenT",
-    bodyKey: "tutorial.abzeichenB",
-  },
-  {
-    kind: "target",
-    key: "tut-nav-friends",
-    icon: "👥",
-    titleKey: "tutorial.freundeT",
-    bodyKey: "tutorial.freundeB",
-  },
-  {
-    kind: "target",
+  }),
+  ...withLook({ key: "tut-nav-badges", icon: "🏅", titleKey: "tutorial.abzeichenT", bodyKey: "tutorial.abzeichenB" }),
+  ...withLook({ key: "tut-nav-friends", icon: "👥", titleKey: "tutorial.freundeT", bodyKey: "tutorial.freundeB" }),
+  ...withLook({
     key: "tut-nav-map",
     icon: "🗺️",
     titleKey: "tutorial.zurueckKarteT",
     bodyKey: "tutorial.zurueckKarteB",
-  },
-  { kind: "target", key: "tut-quests", icon: "🎯", titleKey: "tutorial.questsT", bodyKey: "tutorial.questsB" },
-  { kind: "target", key: "tut-close", icon: "↩️", titleKey: "tutorial.closeQuestsT", bodyKey: "tutorial.closeB" },
-  { kind: "target", key: "tut-avatar", icon: "🪞", titleKey: "tutorial.spiegelT", bodyKey: "tutorial.spiegelB" },
-  { kind: "target", key: "tut-close", icon: "↩️", titleKey: "tutorial.closeAvatarT", bodyKey: "tutorial.closeB" },
+  }),
+  ...withLook({ key: "tut-quests", icon: "🎯", titleKey: "tutorial.questsT", bodyKey: "tutorial.questsB" }),
+  ...withLook({ key: "tut-close", icon: "↩️", titleKey: "tutorial.closeQuestsT", bodyKey: "tutorial.closeB" }),
+  ...withLook({ key: "tut-avatar", icon: "🪞", titleKey: "tutorial.spiegelT", bodyKey: "tutorial.spiegelB" }),
+  ...withLook({ key: "tut-close", icon: "↩️", titleKey: "tutorial.closeAvatarT", bodyKey: "tutorial.closeB" }),
   { kind: "outro", icon: "🎉", titleKey: "tutorial.outroT", bodyKey: "tutorial.outroB" },
 ];
 
@@ -204,6 +202,9 @@ function TutorialOverlay({
           onAdvance={onAdvance}
         />
       )}
+      {s.kind === "look" && (
+        <LookStep key={step} icon={s.icon} titleKey={s.titleKey} bodyKey={s.bodyKey} onAdvance={onAdvance} />
+      )}
       {showSkip && (
         <button type="button" className="sq-tut-skip-float" onClick={onFinish}>
           {t("tutorial.skip")}
@@ -234,6 +235,81 @@ function CenteredCard({
         <h2 className="sq-tut-title">{t(titleKey)}</h2>
         <p className="sq-tut-body">{t(bodyKey)}</p>
         {children}
+      </div>
+    </div>
+  );
+}
+
+// Wie viel Rest-Scrollweg noch als "am Rand" zählt.
+const LOOK_EDGE_PX = 40;
+// Unterhalb dieser Scrollweite gilt eine Seite als nicht scrollbar (z. B. die
+// Karte) — dann zählt sie sofort als gesehen, ohne je die Leiste zu zeigen.
+const LOOK_MIN_SCROLLABLE_PX = 80;
+// Sicherheitsnetz, falls die Scroll-Erkennung aus irgendeinem Grund nie anschlägt
+// (z. B. eine Seite mit einem eigenen Scroll-Container statt document-Scroll).
+const LOOK_TIMEOUT_MS = 25000;
+
+// Nicht-blockierender Hinweis (keine Vorhänge, kein Tap nötig): erst wenn die
+// aktuelle Seite einmal bis zum Ende und wieder zurück gescrollt wurde, geht die
+// Tour automatisch weiter. Ohne eigenen Scroll (Karte, kurze Seiten) sofort weiter.
+function LookStep({
+  icon,
+  titleKey,
+  bodyKey,
+  onAdvance,
+}: {
+  icon: string;
+  titleKey: string;
+  bodyKey: string;
+  onAdvance: () => void;
+}) {
+  const t = useT();
+
+  useLayoutEffect(() => {
+    let done = false;
+    let wentDown = false;
+
+    function finish() {
+      if (done) return;
+      done = true;
+      onAdvance();
+    }
+
+    function check() {
+      if (done) return;
+      const doc = document.scrollingElement || document.documentElement;
+      const max = doc.scrollHeight - doc.clientHeight;
+      if (max <= LOOK_MIN_SCROLLABLE_PX) {
+        finish(); // nichts zu scrollen — zählt sofort als gesehen
+        return;
+      }
+      const pos = doc.scrollTop;
+      if (pos >= max - LOOK_EDGE_PX) wentDown = true;
+      if (wentDown && pos <= LOOK_EDGE_PX) finish();
+    }
+
+    // Läuft VOR dem ersten Paint (useLayoutEffect): ist die Seite gar nicht
+    // scrollbar, blitzt die Leiste nie auf — der Schritt ist schon vorbei,
+    // bevor irgendwas gezeichnet wird.
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    const timeout = window.setTimeout(finish, LOOK_TIMEOUT_MS);
+    return () => {
+      done = true;
+      window.removeEventListener("scroll", check);
+      window.clearTimeout(timeout);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="sq-tut-lookbar">
+      <span className="sq-tut-lookbar-icon" aria-hidden>
+        {icon}
+      </span>
+      <div>
+        <div className="sq-tut-lookbar-title">{t(titleKey)}</div>
+        <div className="sq-tut-lookbar-body">{t(bodyKey)}</div>
       </div>
     </div>
   );

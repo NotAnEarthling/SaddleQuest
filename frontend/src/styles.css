@@ -3388,6 +3388,32 @@ th {
 .sq-tut-callout-body { color: var(--color-neutral-700); font-size: 13.5px; line-height: 1.45; margin: 0 0 8px; }
 .sq-tut-callout-hint { color: var(--color-accent-700); font-size: 12px; font-weight: 600; }
 
+/* "look"-Schritt: nicht-blockierender Hinweis, erst nach Durchscrollen der
+   Seite geht's automatisch weiter (kein Tap, kein Vorhang — die Seite bleibt
+   voll bedienbar). */
+.sq-tut-lookbar {
+  position: fixed;
+  z-index: 1003;
+  left: 16px;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.sq-tut-lookbar-icon { font-size: 22px; animation: sq-tut-bob 1.4s ease-in-out infinite; }
+@keyframes sq-tut-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+.sq-tut-lookbar-title { font-family: var(--font-heading); font-size: 14px; }
+.sq-tut-lookbar-body { color: var(--color-neutral-700); font-size: 12.5px; margin-top: 2px; }
+
 /* Immer erreichbarer Ausstieg, egal ob Karte oder Spotlight gerade zeigt. */
 .sq-tut-skip-float {
   position: fixed;

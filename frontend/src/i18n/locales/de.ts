@@ -1096,6 +1096,8 @@ export const de = {
     outroT: "Bereit!",
     outroB: "Du kennst jetzt die wichtigsten Orte. Der Rest ergibt sich beim Fahren.",
     tapHint: "Tippe den markierten Bereich an",
+    lookT: "Schau dich um",
+    lookB: "Scroll einmal ganz durch die Seite, dann geht's automatisch weiter.",
     skip: "Überspringen",
     finish: "Fertig",
     reopenTitle: "Tutorial",

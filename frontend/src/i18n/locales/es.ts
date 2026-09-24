@@ -1093,6 +1093,8 @@ export const es = {
     outroT: "¡Listo!",
     outroB: "Ya conoces los lugares clave. El resto llega pedaleando.",
     tapHint: "Toca el área marcada",
+    lookT: "Echa un vistazo",
+    lookB: "Desplázate por toda la página una vez y seguirá automáticamente.",
     skip: "Saltar",
     finish: "Listo",
     reopenTitle: "Tutorial",
