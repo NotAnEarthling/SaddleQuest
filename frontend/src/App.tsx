@@ -15,6 +15,7 @@
 
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import AppShell from "./components/AppShell";
+import { TutorialProvider } from "./components/Tutorial";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
@@ -128,7 +129,13 @@ function RequireAuth() {
   // dem sie gehoeren koennten. AppShell rendert den Outlet der Unterrouten.
   return (
     <DashProvider>
-      <AppShell />
+      {/* Ausserhalb von AppShell, damit AppShell selbst useTutorial() lesen kann
+          (fuers Offenhalten des Hamburger-Menues waehrend einer Nav-Etappe) —
+          ein Component kann den Context nicht konsumieren, den es im selben
+          Render selbst erzeugt. */}
+      <TutorialProvider>
+        <AppShell />
+      </TutorialProvider>
     </DashProvider>
   );
 }

@@ -16,7 +16,7 @@ import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useT } from "../i18n";
 import ThemeToggle from "./ThemeToggle";
-import { TutorialProvider } from "./Tutorial";
+import { useTutorial } from "./Tutorial";
 import UpdateBanner from "./UpdateBanner";
 
 export interface NavItem {
@@ -59,7 +59,13 @@ export default function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const t = useT();
+  const { pinnedNavKey } = useTutorial();
   const [navOpen, setNavOpen] = useState(false);
+  // Waehrend das Tutorial ein Ziel im Menue verlangt, darf es sich NICHT ueber
+  // den Hamburger selbst wieder zuklappen lassen (Nutzerwunsch, 24.09.2026) —
+  // nur das echte Antippen des verlangten Nav-Eintrags (→ Routenwechsel, siehe
+  // Effekt unten) schliesst es dann noch.
+  const navPinnedOpen = pinnedNavKey !== null;
   // Auf diesen Seiten zeigt die Kopfleiste ein Schließen-X (Ziel s. CLOSE_ROUTES)
   // statt des Menüs.
   const closeTo = CLOSE_ROUTES[location.pathname];
@@ -113,7 +119,6 @@ export default function AppShell() {
   );
 
   return (
-    <TutorialProvider>
     <div className="sq-shell">
       <div className="sq-shell-inner">
         <aside className="sq-sidebar">
@@ -154,7 +159,7 @@ export default function AppShell() {
                 className="sq-hamburger"
                 aria-label={t("nav.menu")}
                 aria-expanded={navOpen}
-                onClick={() => setNavOpen((open) => !open)}
+                onClick={() => setNavOpen((open) => (navPinnedOpen ? true : !open))}
                 data-tutorial="tut-menu"
               >
                 {navOpen ? "✕" : "☰"}
@@ -188,6 +193,5 @@ export default function AppShell() {
         </div>
       </div>
     </div>
-    </TutorialProvider>
   );
 }

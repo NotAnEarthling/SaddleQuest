@@ -8,11 +8,15 @@
 // als globaler Klick-Listener mit dran und zählt einen Schritt weiter, wenn der
 // Klick auf dem aktuellen Ziel-Element landet.
 //
-// Nach jeder Navigation folgt ein "look"-Schritt (Nutzerwunsch, 24.09.2026): erst
-// wenn die neue Seite einmal durchgescrollt wurde (runter bis zum Ende, wieder
-// hoch), geht die Tour zum nächsten Ziel weiter — kein Wegklicken, ohne die Seite
-// überhaupt gesehen zu haben. Seiten ohne eigenen Scroll (z. B. die Karte) zählen
-// sofort als „gesehen".
+// Nach jeder Navigation folgt ein "look"-Schritt: ein nicht-blockierender
+// Hinweis, der ~5 s stehen bleibt (Nutzerwunsch, 24.09.2026 — ein fester Timer
+// statt Scroll-Erkennung), bevor die Tour automatisch zum nächsten Ziel geht —
+// kein Wegklicken, ohne die neue Seite überhaupt gesehen zu haben.
+//
+// Solange ein Schritt ein Ziel im (mobilen) Hamburger-Menü verlangt, hält
+// AppShell das Menü offen fest (pinnedNavKey) — es lässt sich dann NICHT über
+// den Hamburger selbst wieder zuklappen, nur das echte Antippen des verlangten
+// Eintrags (→ Routenwechsel) schließt es noch.
 //
 // Ziele werden über `data-tutorial="<key>"` gefunden (AppShell, MapHome). Da
 // Desktop (Sidebar, immer offen) und Handy (Hamburger-Dropdown) denselben Link
@@ -30,7 +34,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -94,6 +97,10 @@ const STEPS: Step[] = [
 
 interface TutorialApi {
   open: () => void;
+  // Der data-tutorial-Schlüssel, den der AKTUELLE Schritt im Nav-Menü verlangt —
+  // oder null, wenn gerade kein Menü-Ziel dran ist. AppShell nutzt das, um den
+  // Hamburger waehrenddessen vorm Selbst-Zuklappen zu bewahren.
+  pinnedNavKey: string | null;
 }
 
 const TutorialContext = createContext<TutorialApi | null>(null);
@@ -135,7 +142,11 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   }, []);
 
-  const value = useMemo<TutorialApi>(() => ({ open }), [open]);
+  const current = STEPS[step];
+  const pinnedNavKey =
+    visible && current.kind === "target" && NAV_MENU_KEYS.has(current.key) ? current.key : null;
+
+  const value = useMemo<TutorialApi>(() => ({ open, pinnedNavKey }), [open, pinnedNavKey]);
 
   return (
     <TutorialContext.Provider value={value}>
@@ -240,18 +251,13 @@ function CenteredCard({
   );
 }
 
-// Wie viel Rest-Scrollweg noch als "am Rand" zählt.
-const LOOK_EDGE_PX = 40;
-// Unterhalb dieser Scrollweite gilt eine Seite als nicht scrollbar (z. B. die
-// Karte) — dann zählt sie sofort als gesehen, ohne je die Leiste zu zeigen.
-const LOOK_MIN_SCROLLABLE_PX = 80;
-// Sicherheitsnetz, falls die Scroll-Erkennung aus irgendeinem Grund nie anschlägt
-// (z. B. eine Seite mit einem eigenen Scroll-Container statt document-Scroll).
-const LOOK_TIMEOUT_MS = 25000;
+// Wie lange die Hinweis-Leiste stehen bleibt, bevor es automatisch weitergeht
+// (Nutzerwunsch, 24.09.2026 — ein fester Timer statt Scroll-Erkennung: robuster,
+// funktioniert unabhaengig davon, ob/wie eine Seite ueberhaupt scrollt).
+const LOOK_DELAY_MS = 5000;
 
-// Nicht-blockierender Hinweis (keine Vorhänge, kein Tap nötig): erst wenn die
-// aktuelle Seite einmal bis zum Ende und wieder zurück gescrollt wurde, geht die
-// Tour automatisch weiter. Ohne eigenen Scroll (Karte, kurze Seiten) sofort weiter.
+// Nicht-blockierender Hinweis (keine Vorhänge, kein Tap nötig): nach LOOK_DELAY_MS
+// geht die Tour automatisch zum nächsten Ziel weiter.
 function LookStep({
   icon,
   titleKey,
@@ -265,42 +271,10 @@ function LookStep({
 }) {
   const t = useT();
 
-  useLayoutEffect(() => {
-    let done = false;
-    let wentDown = false;
-
-    function finish() {
-      if (done) return;
-      done = true;
-      onAdvance();
-    }
-
-    function check() {
-      if (done) return;
-      const doc = document.scrollingElement || document.documentElement;
-      const max = doc.scrollHeight - doc.clientHeight;
-      if (max <= LOOK_MIN_SCROLLABLE_PX) {
-        finish(); // nichts zu scrollen — zählt sofort als gesehen
-        return;
-      }
-      const pos = doc.scrollTop;
-      if (pos >= max - LOOK_EDGE_PX) wentDown = true;
-      if (wentDown && pos <= LOOK_EDGE_PX) finish();
-    }
-
-    // Läuft VOR dem ersten Paint (useLayoutEffect): ist die Seite gar nicht
-    // scrollbar, blitzt die Leiste nie auf — der Schritt ist schon vorbei,
-    // bevor irgendwas gezeichnet wird.
-    check();
-    window.addEventListener("scroll", check, { passive: true });
-    const timeout = window.setTimeout(finish, LOOK_TIMEOUT_MS);
-    return () => {
-      done = true;
-      window.removeEventListener("scroll", check);
-      window.clearTimeout(timeout);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => {
+    const timeout = window.setTimeout(onAdvance, LOOK_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [onAdvance]);
 
   return (
     <div className="sq-tut-lookbar">
