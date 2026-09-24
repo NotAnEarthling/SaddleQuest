@@ -282,7 +282,11 @@ function SpotlightStep({
     let cancelled = false;
     const startedAt = Date.now();
     let scrolledIntoView = false;
-    let lastMenuNudge = 0;
+    // Nur EINMAL je Schritt nudgen: der Hamburger-Knopf TOGGELT (auf/zu) — ein
+    // zweiter Klick, weil das Ziel noch nicht da ist, würde das gerade erst
+    // geöffnete Menü sofort wieder zuklappen, statt geduldig zu warten (Bug vom
+    // 24.09.2026: "Menü schließt sich" — Ursache war ein Klick alle 500ms).
+    let nudged = false;
 
     function tick() {
       if (cancelled) return;
@@ -297,10 +301,10 @@ function SpotlightStep({
         return;
       }
       elRef.current = null;
-      if (NAV_MENU_KEYS.has(targetKey) && Date.now() - lastMenuNudge > 500) {
+      if (NAV_MENU_KEYS.has(targetKey) && !nudged && !document.querySelector(".sq-navdrop")) {
         const menuBtn = findTarget("tut-menu");
         if (menuBtn) {
-          lastMenuNudge = Date.now();
+          nudged = true;
           menuBtn.click();
         }
       }
