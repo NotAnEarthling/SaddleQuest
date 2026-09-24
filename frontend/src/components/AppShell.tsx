@@ -90,7 +90,12 @@ export default function AppShell() {
       )}
       {NAV.map((item) =>
         locked && !OFFEN_IM_ONBOARDING.has(item.to) ? (
-          <span key={item.to} className="sq-nav-pill locked" aria-disabled="true">
+          <span
+            key={item.to}
+            className="sq-nav-pill locked"
+            aria-disabled="true"
+            data-tutorial={`tut-nav-${item.key}`}
+          >
             🔒 {t(`nav.${item.key}`)}
           </span>
         ) : (
@@ -98,6 +103,7 @@ export default function AppShell() {
             key={item.to}
             to={item.to}
             className={({ isActive }) => `sq-nav-pill${isActive ? " active" : ""}`}
+            data-tutorial={`tut-nav-${item.key}`}
           >
             {t(`nav.${item.key}`)}
           </NavLink>
@@ -138,6 +144,7 @@ export default function AppShell() {
                 className="sq-hamburger"
                 aria-label={t("nav.close")}
                 onClick={() => navigate(closeTo)}
+                data-tutorial="tut-close"
               >
                 ✕
               </button>
@@ -148,6 +155,7 @@ export default function AppShell() {
                 aria-label={t("nav.menu")}
                 aria-expanded={navOpen}
                 onClick={() => setNavOpen((open) => !open)}
+                data-tutorial="tut-menu"
               >
                 {navOpen ? "✕" : "☰"}
               </button>

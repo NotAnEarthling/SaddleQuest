@@ -3316,7 +3316,9 @@ th {
 .sq-fprofile-badgegroup { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .sq-fprofile-badgegroup-title { font-weight: 700; font-size: 14px; color: var(--color-neutral-700); }
 
-/* --- Willkommens-Tutorial (Overlay-Carousel) ------------------------------ */
+/* --- Willkommens-Tutorial: interaktiv (echte Ziele, Spotlight) ------------- */
+/* Intro-/Outro-Karten: zentriert, wie ein kurzer Zwischenstopp vor/nach der
+   eigentlichen, spotlight-geführten Tour. */
 .sq-tut-backdrop {
   position: fixed;
   inset: 0;
@@ -3338,29 +3340,65 @@ th {
   text-align: center;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
 }
-.sq-tut-skip {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  background: none;
-  border: none;
-  color: var(--color-neutral-600);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.sq-tut-skip:hover { color: var(--color-neutral-800); }
 .sq-tut-icon { font-size: 52px; line-height: 1; margin-bottom: 12px; }
 .sq-tut-title { font-family: var(--font-heading); font-size: 22px; margin: 0 0 10px; }
 .sq-tut-body { color: var(--color-neutral-700); font-size: 15px; line-height: 1.5; margin: 0 0 18px; }
-.sq-tut-dots { display: flex; justify-content: center; gap: 7px; margin-bottom: 18px; }
-.sq-tut-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-neutral-400);
-  transition: background 0.15s, transform 0.15s;
+
+/* Spotlight-Schritte: vier abgedunkelte "Vorhänge" rings um das echte Ziel
+   lassen genau dessen Fläche frei (kein Overlay DARÜBER — der reale Klick
+   geht ganz normal durch), ein pulsierender Ring markiert sie zusätzlich. */
+.sq-tut-curtain {
+  position: fixed;
+  z-index: 1000;
+  background: color-mix(in srgb, #05060f 72%, transparent);
+  pointer-events: auto;
 }
-.sq-tut-dot.active { background: var(--color-accent); transform: scale(1.25); }
-.sq-tut-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sq-tut-progress { color: var(--color-neutral-600); font-size: 13px; }
+.sq-tut-ring {
+  position: fixed;
+  z-index: 1001;
+  border: 2px solid var(--color-accent);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-accent) 35%, transparent),
+    0 0 20px color-mix(in srgb, var(--color-accent) 60%, transparent);
+  pointer-events: none;
+  animation: sq-tut-pulse 1.4s ease-in-out infinite;
+}
+@keyframes sq-tut-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+.sq-tut-callout {
+  position: fixed;
+  z-index: 1002;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.sq-tut-callout-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-heading);
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.sq-tut-callout-body { color: var(--color-neutral-700); font-size: 13.5px; line-height: 1.45; margin: 0 0 8px; }
+.sq-tut-callout-hint { color: var(--color-accent-700); font-size: 12px; font-weight: 600; }
+
+/* Immer erreichbarer Ausstieg, egal ob Karte oder Spotlight gerade zeigt. */
+.sq-tut-skip-float {
+  position: fixed;
+  z-index: 1003;
+  top: max(12px, env(safe-area-inset-top));
+  right: 16px;
+  background: color-mix(in srgb, #05060f 60%, transparent);
+  color: var(--color-neutral-200);
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+}

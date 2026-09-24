@@ -1106,12 +1106,17 @@ export default function MapHome() {
       {/* HUD unten — nur im Ruhezustand: Quests links, Avatar rechts */}
       {rec.state === "idle" && (
         <div className="sq-map-hud">
-          <button type="button" className="sq-map-quests" onClick={() => navigate("/quests")}>
+          <button
+            type="button"
+            className="sq-map-quests"
+            onClick={() => navigate("/quests")}
+            data-tutorial="tut-quests"
+          >
             <span className="sq-map-quests-icon">🗺️</span>
             <span>Quests</span>
           </button>
 
-          <Link to="/dashboard" className="sq-map-avatar" aria-label="Zum Spiegel">
+          <Link to="/dashboard" className="sq-map-avatar" aria-label="Zum Spiegel" data-tutorial="tut-avatar">
             <MirrorRing percent={levelPct} level={status?.level ?? null}>
               {status ? (
                 <CharacterFigure status={status} bike={activeBike} />

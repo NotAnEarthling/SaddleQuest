@@ -1,15 +1,23 @@
-// Willkommens-Tutorial — die Schritt-für-Schritt-Einführung für neue Nutzer.
+// Willkommens-Tutorial — interaktiv wie in Spielen/Apps üblich (Nutzerwunsch,
+// 24.09.2026; löst den früheren reinen Info-Karussell ab).
 //
-// Ein einfacher, robuster Overlay-Carousel (wie in Apps/Spielen üblich): eine
-// Karte je Schritt mit Symbol, Titel und kurzer Erklärung, dazu Weiter/Zurück/
-// Überspringen. Bewusst KEINE an echte UI-Elemente angehefteten Coach-Marks —
-// das wäre über die Layouts hinweg fragil; ein Carousel erklärt genauso gut und
-// bleibt stabil.
+// Statt Screens nur zu BESCHREIBEN, markiert es echte Bedienelemente (Spotlight:
+// abgedunkelte Umgebung, ein heller Ring ums Ziel) und verlangt den ECHTEN Tap
+// darauf, um weiterzukommen — kein „Weiter"-Knopf. Der Tap löst dabei ganz normal
+// die reale Aktion aus (Menü öffnet, Seite wechselt); das Tutorial hängt sich nur
+// als globaler Klick-Listener mit dran und zählt einen Schritt weiter, wenn der
+// Klick auf dem aktuellen Ziel-Element landet.
 //
-// Es zeigt sich EINMAL automatisch für neue Nutzer (server-seitiges Flag
-// user.tutorial_seen) und ist danach über die Einstellungen erneut aufrufbar
-// (useTutorial().open). Der Provider hängt hinter dem Auth-Guard (AppShell),
-// wo der angemeldete Nutzer garantiert da ist.
+// Ziele werden über `data-tutorial="<key>"` gefunden (AppShell, MapHome). Da
+// Desktop (Sidebar, immer offen) und Handy (Hamburger-Dropdown) denselben Link
+// zweimal rendern, aber nie beide gleichzeitig sichtbar, sucht der Resolver die
+// SICHTBARE Kopie. Taucht ein Ziel gar nicht auf (z. B. der Menü-Knopf existiert
+// am Desktop nicht, weil die Sidebar immer offen ist), überspringt ein Timeout
+// den Schritt automatisch — niemand bleibt hängen.
+//
+// Es zeigt sich EINMAL automatisch, sobald ein neuer Nutzer die Aufnahmeprüfung
+// besteht (vorher sind die meisten Ziele ohnehin gesperrt/nicht anklickbar) und
+// ist danach über die Einstellungen erneut aufrufbar (useTutorial().open).
 
 import {
   createContext,
@@ -17,23 +25,73 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { markTutorialSeen } from "../api";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
+import { isOnboardingDone, useDash } from "../hooks/useDash";
 import { useT } from "../i18n";
 
-// Symbol + i18n-Schlüssel je Schritt (Texte in i18n unter tutorial.*).
-const STEPS: { icon: string; titleKey: string; bodyKey: string }[] = [
-  { icon: "👋", titleKey: "tutorial.s1t", bodyKey: "tutorial.s1b" },
-  { icon: "🗺️", titleKey: "tutorial.s2t", bodyKey: "tutorial.s2b" },
-  { icon: "📈", titleKey: "tutorial.s3t", bodyKey: "tutorial.s3b" },
-  { icon: "🪞", titleKey: "tutorial.s4t", bodyKey: "tutorial.s4b" },
-  { icon: "🎯", titleKey: "tutorial.s5t", bodyKey: "tutorial.s5b" },
-  { icon: "🌫️", titleKey: "tutorial.s6t", bodyKey: "tutorial.s6b" },
-  { icon: "🏅", titleKey: "tutorial.s7t", bodyKey: "tutorial.s7b" },
-  { icon: "👥", titleKey: "tutorial.s8t", bodyKey: "tutorial.s8b" },
+type Step =
+  | { kind: "intro"; icon: string; titleKey: string; bodyKey: string }
+  | { kind: "target"; key: string; icon: string; titleKey: string; bodyKey: string }
+  | { kind: "outro"; icon: string; titleKey: string; bodyKey: string };
+
+// Ziele, die im (mobilen) Hamburger-Dropdown stecken — dafür klappt der Resolver
+// das Menü nötigenfalls automatisch auf, bevor er sucht.
+const NAV_MENU_KEYS = new Set([
+  "tut-nav-analysis",
+  "tut-nav-explore",
+  "tut-nav-badges",
+  "tut-nav-friends",
+  "tut-nav-map",
+]);
+
+const STEPS: Step[] = [
+  { kind: "intro", icon: "👋", titleKey: "tutorial.introT", bodyKey: "tutorial.introB" },
+  { kind: "target", key: "tut-menu", icon: "☰", titleKey: "tutorial.menuT", bodyKey: "tutorial.menuB" },
+  {
+    kind: "target",
+    key: "tut-nav-analysis",
+    icon: "📈",
+    titleKey: "tutorial.analyseT",
+    bodyKey: "tutorial.analyseB",
+  },
+  {
+    kind: "target",
+    key: "tut-nav-explore",
+    icon: "🌫️",
+    titleKey: "tutorial.erkundungT",
+    bodyKey: "tutorial.erkundungB",
+  },
+  {
+    kind: "target",
+    key: "tut-nav-badges",
+    icon: "🏅",
+    titleKey: "tutorial.abzeichenT",
+    bodyKey: "tutorial.abzeichenB",
+  },
+  {
+    kind: "target",
+    key: "tut-nav-friends",
+    icon: "👥",
+    titleKey: "tutorial.freundeT",
+    bodyKey: "tutorial.freundeB",
+  },
+  {
+    kind: "target",
+    key: "tut-nav-map",
+    icon: "🗺️",
+    titleKey: "tutorial.zurueckKarteT",
+    bodyKey: "tutorial.zurueckKarteB",
+  },
+  { kind: "target", key: "tut-quests", icon: "🎯", titleKey: "tutorial.questsT", bodyKey: "tutorial.questsB" },
+  { kind: "target", key: "tut-close", icon: "↩️", titleKey: "tutorial.closeQuestsT", bodyKey: "tutorial.closeB" },
+  { kind: "target", key: "tut-avatar", icon: "🪞", titleKey: "tutorial.spiegelT", bodyKey: "tutorial.spiegelB" },
+  { kind: "target", key: "tut-close", icon: "↩️", titleKey: "tutorial.closeAvatarT", bodyKey: "tutorial.closeB" },
+  { kind: "outro", icon: "🎉", titleKey: "tutorial.outroT", bodyKey: "tutorial.outroB" },
 ];
 
 interface TutorialApi {
@@ -45,19 +103,23 @@ const TutorialContext = createContext<TutorialApi | null>(null);
 export function TutorialProvider({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
   const { reload } = useAuth();
+  const { status } = useDash();
   const [visible, setVisible] = useState(false);
   const [step, setStep] = useState(0);
+  // Nur EINMAL je Sitzung automatisch anspringen — sonst würde jedes erneute
+  // Nachladen von `status` (z. B. nach einer Fahrt) es wieder aufreißen, falls
+  // der Server das Flag noch nicht zurückgemeldet hat.
+  const autoShown = useRef(false);
 
-  // Einmal automatisch für neue Nutzer (Flag noch nicht gesetzt).
   useEffect(() => {
-    if (user.tutorial_seen === false) {
-      setStep(0);
-      setVisible(true);
-    }
-    // Absichtlich nur beim Mounten — späteres Setzen des Flags soll es nicht
-    // erneut öffnen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (autoShown.current || user.tutorial_seen !== false) return;
+    // Vor der Aufnahmeprüfung sind fast alle Ziele gesperrt (§7) — erst zeigen,
+    // wenn wirklich alles antippbar ist.
+    if (isOnboardingDone(status) !== true) return;
+    autoShown.current = true;
+    setStep(0);
+    setVisible(true);
+  }, [status, user.tutorial_seen]);
 
   const open = useCallback(() => {
     setStep(0);
@@ -66,26 +128,21 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
 
   const finish = useCallback(() => {
     setVisible(false);
-    // Server merken (idempotent) und den Nutzer neu ziehen, damit das Flag
-    // konsistent ist. Fehler ignorieren — es ist nur UI-Führung.
     void markTutorialSeen()
       .then(() => reload())
       .catch(() => {});
   }, [reload]);
+
+  const advance = useCallback(() => {
+    setStep((s) => Math.min(STEPS.length - 1, s + 1));
+  }, []);
 
   const value = useMemo<TutorialApi>(() => ({ open }), [open]);
 
   return (
     <TutorialContext.Provider value={value}>
       {children}
-      {visible && (
-        <TutorialOverlay
-          step={step}
-          onBack={() => setStep((s) => Math.max(0, s - 1))}
-          onNext={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
-          onFinish={finish}
-        />
-      )}
+      {visible && <TutorialOverlay step={step} onAdvance={advance} onFinish={finish} />}
     </TutorialContext.Provider>
   );
 }
@@ -98,72 +155,233 @@ export function useTutorial(): TutorialApi {
 
 function TutorialOverlay({
   step,
-  onBack,
-  onNext,
+  onAdvance,
   onFinish,
 }: {
   step: number;
-  onBack: () => void;
-  onNext: () => void;
+  onAdvance: () => void;
   onFinish: () => void;
 }) {
   const t = useT();
   const s = STEPS[step];
-  const isLast = step === STEPS.length - 1;
-  const isFirst = step === 0;
 
-  // Escape = überspringen (schließen).
+  // Escape = überspringen, von jedem Schritt aus.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onFinish();
-      else if (e.key === "ArrowRight" && !isLast) onNext();
-      else if (e.key === "ArrowLeft" && !isFirst) onBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onFinish, onNext, onBack, isLast, isFirst]);
+  }, [onFinish]);
 
+  const showSkip = s.kind !== "outro";
+
+  return (
+    <>
+      {s.kind === "intro" && (
+        <CenteredCard icon={s.icon} titleKey={s.titleKey} bodyKey={s.bodyKey}>
+          <button type="button" className="btn btn-primary" onClick={onAdvance}>
+            {t("tutorial.start")}
+          </button>
+        </CenteredCard>
+      )}
+      {s.kind === "outro" && (
+        <CenteredCard icon={s.icon} titleKey={s.titleKey} bodyKey={s.bodyKey}>
+          <button type="button" className="btn btn-primary" onClick={onFinish}>
+            {t("tutorial.finish")}
+          </button>
+        </CenteredCard>
+      )}
+      {s.kind === "target" && (
+        // key=step erzwingt einen frischen Mount je Schritt — sonst könnten
+        // Timer/Listener des vorigen Ziels in den neuen Schritt durchsickern.
+        <SpotlightStep
+          key={step}
+          targetKey={s.key}
+          icon={s.icon}
+          titleKey={s.titleKey}
+          bodyKey={s.bodyKey}
+          onAdvance={onAdvance}
+        />
+      )}
+      {showSkip && (
+        <button type="button" className="sq-tut-skip-float" onClick={onFinish}>
+          {t("tutorial.skip")}
+        </button>
+      )}
+    </>
+  );
+}
+
+function CenteredCard({
+  icon,
+  titleKey,
+  bodyKey,
+  children,
+}: {
+  icon: string;
+  titleKey: string;
+  bodyKey: string;
+  children: ReactNode;
+}) {
+  const t = useT();
   return (
     <div className="sq-tut-backdrop" role="dialog" aria-modal="true">
       <div className="sq-tut-card">
-        <button type="button" className="sq-tut-skip" onClick={onFinish}>
-          {t("tutorial.skip")}
-        </button>
-
         <div className="sq-tut-icon" aria-hidden>
-          {s.icon}
+          {icon}
         </div>
-        <h2 className="sq-tut-title">{t(s.titleKey)}</h2>
-        <p className="sq-tut-body">{t(s.bodyKey)}</p>
-
-        <div className="sq-tut-dots" aria-hidden>
-          {STEPS.map((_, i) => (
-            <i key={i} className={`sq-tut-dot${i === step ? " active" : ""}`} />
-          ))}
-        </div>
-
-        <div className="sq-tut-nav">
-          {!isFirst ? (
-            <button type="button" className="btn btn-ghost" onClick={onBack}>
-              {t("tutorial.back")}
-            </button>
-          ) : (
-            <span />
-          )}
-          <span className="sq-tut-progress">
-            {t("tutorial.progress", { n: step + 1, total: STEPS.length })}
-          </span>
-          {isLast ? (
-            <button type="button" className="btn btn-primary" onClick={onFinish}>
-              {t("tutorial.done")}
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={onNext}>
-              {t("tutorial.next")}
-            </button>
-          )}
-        </div>
+        <h2 className="sq-tut-title">{t(titleKey)}</h2>
+        <p className="sq-tut-body">{t(bodyKey)}</p>
+        {children}
       </div>
     </div>
+  );
+}
+
+// Wie lange auf ein Ziel gewartet wird, bevor der Schritt übersprungen wird
+// (z. B. der Menü-Knopf existiert am Desktop gar nicht — Sidebar ist immer offen).
+const TARGET_TIMEOUT_MS = 5000;
+const TARGET_POLL_MS = 150;
+// Abstand zwischen Ring/Vorhang und dem eigentlichen Element.
+const SPOTLIGHT_PAD = 6;
+
+function isVisible(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+}
+
+function findTarget(key: string): HTMLElement | null {
+  const els = document.querySelectorAll<HTMLElement>(`[data-tutorial="${key}"]`);
+  for (const el of els) {
+    if (isVisible(el)) return el;
+  }
+  return null;
+}
+
+function SpotlightStep({
+  targetKey,
+  icon,
+  titleKey,
+  bodyKey,
+  onAdvance,
+}: {
+  targetKey: string;
+  icon: string;
+  titleKey: string;
+  bodyKey: string;
+  onAdvance: () => void;
+}) {
+  const t = useT();
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const elRef = useRef<HTMLElement | null>(null);
+
+  // Ziel suchen (und bei Bedarf das mobile Menü aufklappen), bis gefunden oder
+  // die Geduld ausläuft.
+  useEffect(() => {
+    let cancelled = false;
+    const startedAt = Date.now();
+    let scrolledIntoView = false;
+    let lastMenuNudge = 0;
+
+    function tick() {
+      if (cancelled) return;
+      const found = findTarget(targetKey);
+      if (found) {
+        elRef.current = found;
+        if (!scrolledIntoView) {
+          scrolledIntoView = true;
+          found.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        setRect(found.getBoundingClientRect());
+        return;
+      }
+      elRef.current = null;
+      if (NAV_MENU_KEYS.has(targetKey) && Date.now() - lastMenuNudge > 500) {
+        const menuBtn = findTarget("tut-menu");
+        if (menuBtn) {
+          lastMenuNudge = Date.now();
+          menuBtn.click();
+        }
+      }
+      if (Date.now() - startedAt > TARGET_TIMEOUT_MS) {
+        onAdvance();
+        return;
+      }
+    }
+
+    tick();
+    const id = window.setInterval(tick, TARGET_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetKey]);
+
+  // Bei Layoutänderungen (Rotation, Tastatur, …) die Position nachziehen.
+  useEffect(() => {
+    function onResize() {
+      if (elRef.current) setRect(elRef.current.getBoundingClientRect());
+    }
+    window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onResize, true);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onResize, true);
+    };
+  }, []);
+
+  // Der eigentliche Fortschritt: Klick auf dem echten Ziel-Element zählt weiter.
+  // Capture-Phase, ohne preventDefault/stopPropagation — die reale Aktion (Menü
+  // öffnet, Route wechselt) läuft ganz normal weiter.
+  useEffect(() => {
+    function onClick(e: MouseEvent) {
+      const el = elRef.current;
+      if (!el || !(e.target instanceof Node)) return;
+      if (el === e.target || el.contains(e.target)) onAdvance();
+    }
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [onAdvance]);
+
+  if (!rect) return null;
+
+  const top = Math.max(0, rect.top - SPOTLIGHT_PAD);
+  const left = Math.max(0, rect.left - SPOTLIGHT_PAD);
+  const right = Math.min(window.innerWidth, rect.right + SPOTLIGHT_PAD);
+  const bottom = Math.min(window.innerHeight, rect.bottom + SPOTLIGHT_PAD);
+
+  const cardWidth = Math.min(300, window.innerWidth - 32);
+  const spaceBelow = window.innerHeight - bottom;
+  const placeBelow = spaceBelow > 170 || spaceBelow > top;
+  const cardTop = placeBelow ? bottom + 14 : undefined;
+  const cardBottom = placeBelow ? undefined : window.innerHeight - top + 14;
+  const cardLeft = Math.max(
+    16,
+    Math.min(rect.left + rect.width / 2 - cardWidth / 2, window.innerWidth - cardWidth - 16),
+  );
+
+  return (
+    <>
+      <div className="sq-tut-curtain" style={{ left: 0, top: 0, width: "100%", height: top }} />
+      <div
+        className="sq-tut-curtain"
+        style={{ left: 0, top: bottom, width: "100%", height: Math.max(0, window.innerHeight - bottom) }}
+      />
+      <div className="sq-tut-curtain" style={{ left: 0, top, width: left, height: bottom - top }} />
+      <div
+        className="sq-tut-curtain"
+        style={{ left: right, top, width: Math.max(0, window.innerWidth - right), height: bottom - top }}
+      />
+      <div className="sq-tut-ring" style={{ left, top, width: right - left, height: bottom - top }} />
+      <div className="sq-tut-callout" style={{ left: cardLeft, top: cardTop, bottom: cardBottom, width: cardWidth }}>
+        <div className="sq-tut-callout-head">
+          <span aria-hidden>{icon}</span> {t(titleKey)}
+        </div>
+        <p className="sq-tut-callout-body">{t(bodyKey)}</p>
+        <div className="sq-tut-callout-hint">👉 {t("tutorial.tapHint")}</div>
+      </div>
+    </>
   );
 }
