@@ -136,8 +136,12 @@ def skin_material(name="SQ_Skin"):
 # Zonengrenzen liegen bewusst VOR den Kleidungs-Enden (Ärmel ab 0,40, Radhose 0,72 …),
 # damit nie sichtbare Haut mit ausgeblendet wird.
 ZONES = ("head", "neck", "chest", "belly", "pelvis", "upperarm_hi", "upperarm_lo", "forearm",
-         "hand", "thigh_hi", "thigh_lo", "calf_hi", "calf_lo", "foot")
+         "hand", "thigh_hi", "thigh_lo", "calf_hi", "calf_lo", "ankle", "foot")
 _ZONE_SPLITS = {"upperarm": 0.38, "thigh": 0.66, "calf": 0.8}
+# Fuß-Flächen oberhalb dieser Höhe sind „ankle“ und bleiben mit Schuhen sichtbar: blendete
+# der Schuh den ganzen Fuß bis über den Knöchel aus, klaffte zwischen Schuhkragen (≈ 7–8 cm)
+# und Bein Luft (Feedback 02.10.2026). Die Schuhkragen liegen bewusst darüber.
+ANKLE_Z = 0.065
 
 
 def _zone(bone, t):
@@ -149,6 +153,20 @@ def _zone(bone, t):
     return {"head": "head", "neck_01": "neck", "spine_03": "chest", "clavicle": "chest",
             "spine_01": "belly", "spine_02": "belly", "pelvis": "pelvis", "lowerarm": "forearm",
             "foot": "foot", "ball": "foot"}.get(base, "hand")  # alles Übrige hängt an Hand/Fingern
+
+
+def cut_ankles(body, z=ANKLE_Z):
+    """Waagrechte Kante um die Knöchel schneiden (Morphs, Gewichte, UVs werden mit
+    interpoliert): die Grenze zwischen Fuß-Zone und Bein verlief beim groben Proxy zackig
+    zwischen 4 und 9 cm — darüber sah man in das offene Bein (dunkle Dreiecke am Schuh)."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    faces = [f for f in bm.faces if min(v.co.z for v in f.verts) < z + 0.05]
+    geom = faces + list({e for f in faces for e in f.edges}) + list({v for f in faces for v in f.verts})
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0.0, 0.0, z), plane_no=(0.0, 0.0, 1.0))
+    bm.to_mesh(body.data)
+    bm.free()
 
 
 def assign_zones(body, rig):
@@ -169,6 +187,10 @@ def assign_zones(body, rig):
             axis = b.tail_local - b.head_local
             t = (poly.center - b.head_local).dot(axis) / axis.dot(axis)
         zone = _zone(bone, t)
+        if poly.center.z < ANKLE_Z and zone in ("foot", "calf_lo", "calf_hi"):
+            zone = "foot"                       # unterhalb der sauberen Knöchelkante (cut_ankles)
+        elif zone == "foot":
+            zone = "ankle"
         poly.material_index = ZONES.index(zone)
         counts[zone] += 1
     return counts
@@ -206,6 +228,7 @@ def build_figure(tag, proxy_name, gender):
 
     bpy.data.objects.remove(basemesh, do_unlink=True)  # nur Generator, nicht Teil des Assets
     rig.name, body.name, eyes.name = f"SQ_Rig_{tag}", f"SQ_Body_{tag}", f"SQ_Eyes_{tag}"
+    cut_ankles(body)
     assign_zones(body, rig)
     rig["sq_body"] = json.dumps({
         "morph_grid": {"muscle": GRID, "weight": GRID, "base": [0.5, 0.5]},

@@ -268,9 +268,10 @@ def glasses(kind, H):
 
 SHOES = {
     # Sohlendicke, Kragenhöhe, Breitenfaktor, Zehenhöhe, Rundheit des Querschnitts
-    "shoes_sneaker": {"sole": 0.024, "collar": 0.082, "width": 1.0, "toe_h": 0.05, "round": 2.6},
-    "shoes_cycling": {"sole": 0.011, "collar": 0.07, "width": 0.93, "toe_h": 0.042, "round": 3.4},
-    "shoes_boa": {"sole": 0.011, "collar": 0.074, "width": 0.95, "toe_h": 0.043, "round": 3.4},
+    # Kragen > avatar_body.ANKLE_Z (0,065): der sichtbare Knöchel muss im Schuh verschwinden
+    "shoes_sneaker": {"sole": 0.024, "collar": 0.088, "width": 1.0, "toe_h": 0.05, "round": 2.6},
+    "shoes_cycling": {"sole": 0.011, "collar": 0.082, "width": 0.93, "toe_h": 0.042, "round": 3.4},
+    "shoes_boa": {"sole": 0.011, "collar": 0.084, "width": 0.95, "toe_h": 0.043, "round": 3.4},
 }
 _WIDTH = ((0.0, 0.056), (0.15, 0.072), (0.6, 0.1), (0.85, 0.09), (1.0, 0.05))   # Sohlenumriss (m)
 
@@ -292,8 +293,10 @@ def shoe(item, rig):
             lateral = -lateral                           # nach außen zeigend
         heel = Vector((ankle.x, ankle.y, 0.0)) - d * 0.075
         tip = Vector((toe.x, toe.y, 0.0)) + d * 0.022
-        top_curve = ((0.0, spec["collar"] * 0.85), (0.2, spec["collar"]), (0.36, spec["collar"] * 0.93),
-                     (0.55, 0.066), (0.8, spec["toe_h"] + 0.006), (1.0, spec["toe_h"] * 0.6))
+        # Spann (s ≈ 0,4–0,55) bewusst hoch: dort liegt die Vorderseite des Knöchels, die
+        # Körperkante (ANKLE_Z) muss überall unter dem Schuhrand verschwinden.
+        top_curve = ((0.0, spec["collar"] * 0.85), (0.2, spec["collar"]), (0.4, spec["collar"] * 0.95),
+                     (0.55, 0.074), (0.8, spec["toe_h"] + 0.006), (1.0, spec["toe_h"] * 0.6))
         n_sec, n_ring = 18, 16
         rings = []
         for k in range(n_sec + 1):
