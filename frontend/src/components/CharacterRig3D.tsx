@@ -2,17 +2,21 @@
 // später den Punkt auf der Karte: steigt aufs Rad beim Fahren, schiebt es beim
 // Laufen (Nutzerwunsch, 01.10.2026).
 //
-// Der Rumpf ist noch ein Platzhalter-Primitiv (Kapsel + Kugel + Gliedmaßen aus
-// Zylindern) — kein echtes Mesh. Er wird ersetzt, sobald die Ready-Player-Me-
-// Subdomain steht: dann lädt dieselbe Gruppe ein <primitive object={gltf.scene}/>
-// statt der Platzhalter-Meshes, Rad + Zustandsmaschine bleiben unverändert.
-// Absichtlich schon jetzt gebaut, obwohl der Avatar fehlt — Rad-Geometrie,
-// Pose-Anwendung und Karten-Integration sind unabhängig davon klärbar.
+// Rumpf UND Rad sind noch Platzhalter-Primitive (Kapsel+Kugel+Zylinder) — keine
+// echten Meshes. Ready Player Me ist tot (Netflix-Übernahme, Dez. 2025 → Shutdown
+// 31.01.2026, recherchiert) — stattdessen kommen beide als fertige CC0-Assets
+// (kostenlos, gemeinfrei, self-hosted als Datei im Repo statt Cloud-API):
+// Körper vrsl. Quaternius' „Universal Base Characters Kit", Rad noch offen. Sobald
+// die Dateien da sind, laden dieselben Gruppen ein <primitive object={gltf.scene}/>
+// statt der Platzhalter-Meshes — Zustandsmaschine/IK bleiben unverändert.
+// Absichtlich schon jetzt gebaut, obwohl die Assets fehlen — Pose-Anwendung und
+// Karten-Integration sind unabhängig davon klärbar.
 //
-// Bewegung kommt aus characterRigMotion.ts (reine Funktion, eigene Tests) —
-// hier wird nur noch auf Three.js-Objekte angewendet. Farben/Glow bewusst aus
-// den bestehenden Design-Tokens (styles.css: --color-accent/--color-accent-2,
-// „cyber cycling") — keine neue Palette.
+// Bewegung kommt aus characterRigMotion.ts (reine Funktion, eigene Tests,
+// echte Zweigelenk-IK fürs Treten) — hier wird nur noch auf Three.js-Objekte
+// angewendet. Farben/Glow bewusst aus den bestehenden Design-Tokens
+// (styles.css: --color-accent/--color-accent-2, „cyber cycling") — keine neue
+// Palette.
 //
 // Performance (Pi-Build + schwächere Handys, CLAUDE.md): kein Postprocessing/
 // Bloom-Pass — der Neon-Effekt kommt rein aus emissiven Materialien. dpr
@@ -22,7 +26,7 @@
 import { useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { isSeated, poseFor, type RiderState } from "../characterRigMotion";
+import { isSeated, poseFor, RIG_DIMS, type RiderState } from "../characterRigMotion";
 
 const ACCENT = "#b16bff"; // --color-accent
 const ACCENT2 = "#34d9ff"; // --color-accent-2
@@ -75,8 +79,8 @@ function Bike() {
   );
 }
 
-// Ein Glied (Ober-/Unterschenkel bzw. Arm vereinfacht zu EINEM Segment — das
-// Rig wird klein dargestellt, ein Kniegelenk fiele optisch ohnehin nicht auf).
+// Ein Glied (Arm — bleibt EIN Segment; am Lenker/Idle bewegt sich dort nichts,
+// das Rig wird klein dargestellt, ein Ellbogen fiele optisch nicht auf).
 function Limb({ length, radius = 0.028 }: { length: number; radius?: number }) {
   return (
     <mesh position={[0, -length / 2, 0]}>
@@ -86,10 +90,36 @@ function Limb({ length, radius = 0.028 }: { length: number; radius?: number }) {
   );
 }
 
+// Ein Bein: Oberschenkel als drehbare Gruppe (hipDeg um die Hüfte), darin das
+// Knie als verschachtelte Gruppe (kneeDeg, Drehpunkt am unteren Ende des
+// Oberschenkels) mit dem Unterschenkel drin. Zwei echte Gelenke, keine grobe
+// Ein-Segment-Näherung — nötig, weil der Fuß beim Treten einem Kreis folgt
+// (characterRigMotion.ts: twoBoneIK), nicht nur einer Pendelbewegung.
+function Leg({
+  thighRef,
+  kneeRef,
+  position,
+}: {
+  thighRef: React.RefObject<THREE.Group | null>;
+  kneeRef: React.RefObject<THREE.Group | null>;
+  position: [number, number, number];
+}) {
+  return (
+    <group ref={thighRef} position={position}>
+      <Limb length={RIG_DIMS.thigh} radius={0.032} />
+      <group ref={kneeRef} position={[0, -RIG_DIMS.thigh, 0]}>
+        <Limb length={RIG_DIMS.shin} radius={0.026} />
+      </group>
+    </group>
+  );
+}
+
 function Rider({ state }: { state: RiderState }) {
   const hipsRef = useRef<THREE.Group>(null);
-  const leftLegRef = useRef<THREE.Group>(null);
-  const rightLegRef = useRef<THREE.Group>(null);
+  const leftThighRef = useRef<THREE.Group>(null);
+  const leftKneeRef = useRef<THREE.Group>(null);
+  const rightThighRef = useRef<THREE.Group>(null);
+  const rightKneeRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
 
@@ -100,8 +130,13 @@ function Rider({ state }: { state: RiderState }) {
 
   useFrame(({ clock }) => {
     const pose = poseFor(state, clock.elapsedTime);
-    if (leftLegRef.current) leftLegRef.current.rotation.x = DEG(pose.leftLegDeg);
-    if (rightLegRef.current) rightLegRef.current.rotation.x = DEG(pose.rightLegDeg);
+    if (leftThighRef.current) leftThighRef.current.rotation.x = DEG(pose.leftLegDeg);
+    if (rightThighRef.current) rightThighRef.current.rotation.x = DEG(pose.rightLegDeg);
+    // Knie biegt rückwärts relativ zur Oberschenkel-Richtung — Vorzeichen ggf.
+    // nachjustieren, sobald das Rig sichtbar geprüft werden kann (hier nicht
+    // möglich, kein WebGL-Rendering in dieser Umgebung).
+    if (leftKneeRef.current) leftKneeRef.current.rotation.x = DEG(-pose.leftKneeDeg);
+    if (rightKneeRef.current) rightKneeRef.current.rotation.x = DEG(-pose.rightKneeDeg);
     if (leftArmRef.current) leftArmRef.current.rotation.x = DEG(pose.leftArmDeg);
     if (rightArmRef.current) rightArmRef.current.rotation.x = DEG(pose.rightArmDeg);
     if (hipsRef.current) {
@@ -112,7 +147,8 @@ function Rider({ state }: { state: RiderState }) {
 
   return (
     <group ref={hipsRef}>
-      {/* Rumpf — Platzhalter, wird durch den RPM-Avatar ersetzt */}
+      {/* Rumpf — Platzhalter, wird durch das CC0-Körper-Mesh ersetzt (siehe
+          Datei-Kopfkommentar) */}
       <mesh position={[0, 0.16, 0]}>
         <capsuleGeometry args={[0.07, 0.2, 4, 8]} />
         {neonMat(ACCENT, 0.3)}
@@ -127,12 +163,8 @@ function Rider({ state }: { state: RiderState }) {
       <group ref={rightArmRef} position={[0.08, 0.26, -0.02]}>
         <Limb length={0.18} />
       </group>
-      <group ref={leftLegRef} position={[-0.05, 0.02, 0.03]}>
-        <Limb length={0.26} radius={0.032} />
-      </group>
-      <group ref={rightLegRef} position={[0.05, 0.02, -0.03]}>
-        <Limb length={0.26} radius={0.032} />
-      </group>
+      <Leg thighRef={leftThighRef} kneeRef={leftKneeRef} position={[-0.05, 0.02, 0.03]} />
+      <Leg thighRef={rightThighRef} kneeRef={rightKneeRef} position={[0.05, 0.02, -0.03]} />
     </group>
   );
 }
