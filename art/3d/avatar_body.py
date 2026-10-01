@@ -160,6 +160,8 @@ def cut_ankles(body, z=ANKLE_Z):
     interpoliert): die Grenze zwischen Fuß-Zone und Bein verlief beim groben Proxy zackig
     zwischen 4 und 9 cm — darüber sah man in das offene Bein (dunkle Dreiecke am Schuh)."""
     import bmesh
+    keys = body.data.shape_keys.key_blocks
+    values = {kb.name: kb.value for kb in keys}
     bm = bmesh.new()
     bm.from_mesh(body.data)
     faces = [f for f in bm.faces if min(v.co.z for v in f.verts) < z + 0.05]
@@ -167,6 +169,10 @@ def cut_ankles(body, z=ANKLE_Z):
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0.0, 0.0, z), plane_no=(0.0, 0.0, 1.0))
     bm.to_mesh(body.data)
     bm.free()
+    # bm.to_mesh setzt alle Shape-Key-Werte auf 1,0 → alle Körpertypen gleichzeitig aktiv
+    # (gemessen: Figur mit Bauch, Buckel, ohne Hals). Werte zurückschreiben.
+    for kb in body.data.shape_keys.key_blocks:
+        kb.value = values.get(kb.name, 0.0)
 
 
 def assign_zones(body, rig):
@@ -223,6 +229,7 @@ def build_figure(tag, proxy_name, gender):
         if (m, w) == (0.5, 0.5):
             continue
         kb = body.shape_key_add(name=key_name(m, w), from_mix=False)
+        kb.value = 0.0  # neue Shape-Keys starten mit 1,0 → sonst wirken alle Körpertypen zugleich
         for i, co in enumerate(coords):
             kb.data[i].co = co
 

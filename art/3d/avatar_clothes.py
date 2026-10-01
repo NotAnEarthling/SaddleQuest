@@ -259,6 +259,7 @@ def bind_to_body(garment, body, rig):
     for kb in bme.shape_keys.key_blocks[1:]:
         pos = np.array([d.co[:] for d in kb.data])
         gk = garment.shape_key_add(name=kb.name, from_mix=False)
+        gk.value = 0.0  # Shape-Keys starten mit 1,0 (gemessen) → explizit aus
         for d, co in zip(gk.data, place(pos, _vertex_normals(pos, tris))):
             d.co = co
 
