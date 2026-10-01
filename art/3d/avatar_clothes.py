@@ -692,16 +692,17 @@ def make_uvs(ob):
         layer.objects.active = previous
 
 
-def dress(rig, *cuts):
-    """Vorschau dessen, was die App tut: nur die genannten Schnitte zeigen und die von
-    ihnen bedeckten Haut-Zonen ausblenden (Alpha 0 auf SQ_Skin_<zone>)."""
+def dress(rig, *items):
+    """Vorschau dessen, was die App tut: nur die genannten Teile zeigen (Kleidung SQ_C_*,
+    Zubehör SQ_G_*) und die Haut-Zonen ausblenden, die sie laut ob["sq_hides"] bedecken
+    (Alpha 0 auf SQ_Skin_<zone>)."""
     hidden = set()
     for ob in rig.children:
-        if ob.name.startswith("SQ_C_"):
-            cut = ob.name[5:].rsplit("_", 1)[0]
-            ob.hide_render = ob.hide_viewport = cut not in cuts
-            if cut in cuts:
-                hidden.update(HIDES[cut])
+        if ob.name.startswith(("SQ_C_", "SQ_G_")):
+            item = ob.name[5:].rsplit("_", 1)[0]
+            ob.hide_render = ob.hide_viewport = item not in items
+            if item in items and "sq_hides" in ob:
+                hidden.update(json.loads(ob["sq_hides"]))
     for mat in bpy.data.materials:
         if mat.name.startswith("SQ_Skin_"):
             bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
