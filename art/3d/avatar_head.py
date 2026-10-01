@@ -244,6 +244,102 @@ def _join(base, extra):
     bpy.data.objects.remove(extra, do_unlink=True)
 
 
+# ---------------------------------------------------------------- Bart FH01–FH10
+# (Region, Abstand von der Haut in m, Deckkraft, Zusatz). Stoppeln sind halbtransparent,
+# echte Bärte haben Volumen. FH01 (Clean Shaven) = kein Objekt.
+BEARDS = {
+    "FH02": ("full", 0.0008, 0.35, None),     # Light Stubble
+    "FH03": ("full", 0.0010, 0.60, None),     # Heavy Stubble / 3-Day Beard
+    "FH04": ("full", 0.004, 1.0, None),       # Short Beard
+    "FH05": ("full_high", 0.008, 1.0, None),  # Full Beard
+    "FH06": ("full_high", 0.010, 1.0, "drop"),  # Long Full Beard
+    "FH07": ("mustache", 0.003, 1.0, None),   # Mustache
+    "FH08": ("mustache+chin", 0.004, 1.0, None),  # Mustache + Chin Beard
+    "FH09": ("goatee", 0.004, 1.0, None),     # Connected Goatee
+    "FH10": ("boxed", 0.005, 1.0, None),      # Short Boxed Beard
+}
+
+
+def face_landmarks(body, L):
+    """Nasenspitze, Kinn und Mundlinie aus der Kopf-Hautzone (Figur blickt nach -Y)."""
+    me = body.data
+    head_idx = next(i for i, m in enumerate(me.materials) if m and m.name == "SQ_Skin_head")
+    vids = {v for p in me.polygons if p.material_index == head_idx for v in p.vertices}
+    co = np.array([me.vertices[i].co[:] for i in vids])
+    center = np.abs(co[:, 0]) < 0.012
+    nose = co[center][np.argmin(co[center][:, 1])]
+    front_low = center & (co[:, 1] < L["y"] - 0.03) & (co[:, 2] < nose[2])
+    chin = co[front_low][np.argmin(co[front_low][:, 2])]
+    mouth_z = nose[2] - 0.38 * (nose[2] - chin[2])   # Mundlinie ≈ ein Drittel unter der Nase
+    return {"nose": nose, "chin": chin, "mouth_z": float(mouth_z)}
+
+
+def beard_region(P, L, F, kind):
+    x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+    nose_z, chin_z, mouth_z = F["nose"][2], F["chin"][2], F["mouth_z"]
+    front = (y < L["y"] + 0.015) & (z > chin_z - 0.05)
+    lips = (x < 0.024) & (z > mouth_z - 0.009) & (z < mouth_z + 0.007)
+    raise_by = {"full_high": 0.012, "boxed": -0.012}.get(kind, 0.0)
+    side_top = nose_z + 0.015 + raise_by                  # Koteletten-Höhe
+    corner = mouth_z + 0.02 + raise_by                     # Wangenlinie am Mundwinkel
+    cheek_line = corner + np.clip((x - 0.035) / 0.03, 0, 1) * (side_top - corner)
+    full = front & ~lips & (((x > 0.035) & (z < cheek_line)) | ((x <= 0.035) & (z < nose_z - 0.012)))
+    mustache = (y < L["y"]) & (x < 0.03) & (z > mouth_z + 0.004) & (z < nose_z - 0.012)
+    chin = (y < L["y"]) & (x < 0.022) & (z < mouth_z - 0.009) & (z > chin_z - 0.025)
+    connect = (y < L["y"]) & (x >= 0.02) & (x < 0.03) & (z > mouth_z - 0.014) & (z < mouth_z + 0.01)
+    return {"full": full, "full_high": full, "boxed": full, "mustache": mustache,
+            "mustache+chin": mustache | chin, "goatee": mustache | chin | connect}[kind]
+
+
+def make_beard(fh, body, rig, clothes_lib, L, F, coll):
+    import bmesh
+    kind, offset, opacity, extra = BEARDS[fh]
+    bm = clothes_lib["cut_from_body"](body, rig, {"head", "neck_01"}, [], offset=offset, rim=0.0)
+    # fein unterteilen, damit Schnurrbart/Kinnbart nicht aus zwei groben Quads bestehen
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
+    keep = beard_region(np.array([v.co[:] for v in bm.verts]), L, F, kind)
+    bmesh.ops.delete(bm, geom=[v for v, k in zip(bm.verts, keep) if not k], context="VERTS")
+    if extra == "drop":  # langer Vollbart: unterhalb des Munds nach unten/vorn verlängern
+        for v in bm.verts:
+            if v.co.z < F["mouth_z"]:
+                d = F["mouth_z"] - v.co.z
+                v.co.z = F["mouth_z"] - d * 1.8
+                v.co.y -= d * 0.06   # kaum nach vorn — mehr ergab einen abstehenden Keil
+    me = bpy.data.meshes.new(fh)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(fh, me)
+    for group in body.vertex_groups:  # geerbte Gewichte (Kopf/Hals) gelten
+        ob.vertex_groups.new(name=group.name)
+    coll.objects.link(ob)
+    mat = _hair_node_material(f"beard_{fh}", strand_texture("SQ_HairTex_beard", fine=True))
+    if opacity < 1.0:
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        next(s for s in bsdf.inputs if s.identifier == "Alpha").default_value = opacity
+    me.materials.append(mat)
+    return ob
+
+
+def load_eyebrows(gender, base_macro, asset="eyebrow001"):
+    """Augenbrauen: ein Asset reicht (auf der Karte sind Brauen-Formen nicht lesbar);
+    gleiche Material-Strategie wie die Haare, Farbe folgt der Haarfarbe (character.py)."""
+    basemesh = HS.create_human(macro_detail_dict=dict(base_macro, gender=gender))
+    folder = os.path.join(LS.get_user_data(), "eyebrows", asset)
+    ob = HS.add_mhclo_asset(os.path.join(folder, asset + ".mhclo"), basemesh,
+                            asset_type="Eyebrows", subdiv_levels=0, set_up_rigging=False)
+    ob.data.materials.clear()
+    tex = next(os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.endswith(".png"))
+    ob.data.materials.append(hair_material(asset, tex))
+    world = ob.matrix_world.copy()
+    ob.parent = None
+    ob.data.transform(world)
+    ob.matrix_world.identity()
+    for mod in list(ob.modifiers):
+        ob.modifiers.remove(mod)
+    bpy.data.objects.remove(basemesh, do_unlink=True)
+    return ob
+
+
 def make_style(hs, assets, body, rig, clothes_lib, L, coll):
     asset, scale, extra = HAIRSTYLES[hs]
     if asset == "buzz":
@@ -282,7 +378,8 @@ def build():
     out = {}
     for tag, (_, gender) in body_lib["FIGURES"].items():
         rig, body = bpy.data.objects[f"SQ_Rig_{tag}"], bpy.data.objects[f"SQ_Body_{tag}"]
-        for ob in [o for o in coll.objects if o.name.startswith("SQ_H_") and o.name.endswith(f"_{tag}")]:
+        for ob in [o for o in coll.objects
+                   if o.name.startswith(("SQ_H_", "SQ_B_", "SQ_Brows_")) and o.name.endswith(f"_{tag}")]:
             bpy.data.objects.remove(ob, do_unlink=True)
         body_lib["_activate"](coll)
         assets = load_hair_assets(gender, body_lib["BASE_MACRO"], body_lib["_activate"])
@@ -295,6 +392,15 @@ def build():
             out[ob.name] = len(ob.data.loop_triangles)
         for ob in assets.values():  # Roh-Assets nur als Vorlage
             bpy.data.objects.remove(ob, do_unlink=True)
+        brows = load_eyebrows(gender, body_lib["BASE_MACRO"])
+        brows.name = brows.data.name = f"SQ_Brows_{tag}"
+        clothes_lib["bind_to_body"](brows, body, rig)
+        F = face_landmarks(body, L)
+        for fh in BEARDS:
+            ob = make_beard(fh, body, rig, clothes_lib, L, F, coll)
+            ob.name = ob.data.name = f"SQ_B_{fh}_{tag}"
+            clothes_lib["bind_to_body"](ob, body, rig)
+            out[ob.name] = len(ob.data.vertices)
         body_lib["_activate"](bpy.context.scene.collection)
     return out
 
