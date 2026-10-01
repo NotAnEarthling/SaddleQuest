@@ -29,3 +29,12 @@ export const showFocusPicker = false;
 // 23.09.2026) — die Quests-Seite bleibt der Ort dafuer. Komponente + Route
 // bleiben unangetastet, bei Bedarf hier auf true.
 export const showDashboardQuest = false;
+
+// 3D-Charakter auf der Karte statt des Punkts (Nutzerwunsch, 01.10.2026):
+// steigt aufs Rad beim Fahren, schiebt es beim Laufen. Baustelle — Rad +
+// Animations-Zustandsmaschine stehen, der Rumpf ist noch ein Platzhalter-
+// Primitiv statt des echten Ready-Player-Me-Avatars (braucht erst eine
+// Subdomain, siehe components/CharacterRig3D.tsx). Erst auf true, wenn
+// beides steht und auf dem Pi geprüft ist (Gewicht! three.js kommt frisch
+// dazu).
+export const showMapAvatar3D = false;
