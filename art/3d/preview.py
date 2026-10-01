@@ -66,12 +66,12 @@ def setup(target=(0.1, 0.0, 0.55)):
     bg = next((n for n in world.node_tree.nodes if n.type == "BACKGROUND"), None)
     if bg is not None:
         bg.inputs[0].default_value = (*_lin("0c0c12"), 1.0)
-    for engine in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
-        try:
-            scn.render.engine = engine
-            break
-        except TypeError:
-            pass
+    # Cycles auf der CPU: EEVEE stürzte im NVIDIA-OpenGL-Treiber ab (nvoglv64.dll, Access
+    # Violation), sobald Haar-Texturen mit Alphakanal gezeichnet wurden — Cycles/CPU umgeht
+    # den Grafiktreiber komplett.
+    scn.render.engine = "CYCLES"
+    scn.cycles.device = "CPU"
+    scn.cycles.use_denoising = True
     transforms = [i.identifier for i in scn.view_settings.bl_rna.properties["view_transform"].enum_items]
     if "Standard" in transforms:
         scn.view_settings.view_transform = "Standard"  # nah an three.js, Neon brennt nicht weiß aus
@@ -85,10 +85,7 @@ def render(view, path, res=(1000, 620), target=(0.1, 0.0, 0.55), dist=3.0, lens=
     d = Vector((math.sin(yaw) * math.cos(pitch), -math.cos(yaw) * math.cos(pitch), math.sin(pitch)))
     _aim(cam, Vector(target) + d * dist, target)
     scn = bpy.context.scene
-    try:
-        scn.eevee.taa_render_samples = samples
-    except AttributeError:
-        pass
+    scn.cycles.samples = samples
     scn.render.resolution_x, scn.render.resolution_y = res
     scn.render.resolution_percentage = 100
     scn.render.filepath = path

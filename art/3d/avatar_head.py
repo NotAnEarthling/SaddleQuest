@@ -1,0 +1,303 @@
+# Kopf des 3D-Karten-Avatars: Frisuren (+ später Bart, Brauen). Ausführen NACH
+# avatar_body.py und avatar_clothes.py (nutzt dessen bind_to_body):
+#   p = r"C:\Users\enils\Desktop\Fahrrad RPG\art\3d\avatar_head.py"
+#   exec(compile(open(p, encoding="utf-8").read(), p, "exec"), {"__name__": "__main__"})
+#
+# Frisuren: Basis sind die 10 CC0-Haar-Assets aus dem MakeHuman-Paket, gefittet an eine
+# temporäre MPFB-Grundfigur mit DENSELBEN Makros wie der Körper (avatar_body.BASE_MACRO),
+# danach wie Kleidung an den Körper gebunden (Morphs + Skelett-Gewichte).
+#
+# WICHTIG — eigenes Haar-Material statt MPFB-MakeSkin: Das Zeichnen der Haar-Texturen mit
+# Alphakanal ließ Blender 5.2 im NVIDIA-OpenGL-Treiber abstürzen (nvoglv64.dll). Darum wird
+# das MPFB-Material sofort ersetzt, bevor irgendetwas gezeichnet wird; Vorschau rendert mit
+# Cycles/CPU (preview.py). Das eigene Material ist ohnehin nötig: die Textur wird zu einer
+# helligkeits-normierten Graustufen-Textur (+ Alpha), die die App mit der Haarfarbe aus der
+# festen Palette (HC01–HC10, character.py) multipliziert.
+
+import importlib
+import json
+import os
+
+import bpy
+import numpy as np
+
+MPFB = "bl_ext.blender_org.mpfb."
+HS = importlib.import_module(MPFB + "services.humanservice").HumanService
+LS = importlib.import_module(MPFB + "services.locationservice").LocationService
+
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else \
+    r"C:\Users\enils\Desktop\Fahrrad RPG\art\3d"
+COLLECTION = "SQ_Avatar"
+HAIR_ASSETS = ("afro01", "bob01", "bob02", "braid01", "long01", "ponytail01",
+               "short01", "short02", "short03", "short04")
+HAIR_TEX_SIZE = 512  # reicht für die Karte, hält das glTF klein
+
+
+def _lib(name):
+    g = {"__name__": "lib"}
+    p = os.path.join(HERE, name)
+    exec(compile(open(p, encoding="utf-8").read(), p, "exec"), g)
+    return g
+
+
+def hair_material(asset, tex_path):
+    """Graustufen-Textur (Helligkeit auf Mittelwert 0,75 normiert, Alpha bleibt) × Haarfarbe."""
+    src = bpy.data.images.load(tex_path, check_existing=False)
+    if max(src.size) > HAIR_TEX_SIZE:
+        src.scale(HAIR_TEX_SIZE, HAIR_TEX_SIZE)
+    w, h = src.size
+    px = np.array(src.pixels[:], np.float32).reshape(h, w, 4)
+    bpy.data.images.remove(src)
+    lum = px[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    alpha = px[..., 3]
+    covered = alpha > 0.5
+    mean = float(lum[covered].mean()) if covered.any() else 0.5
+    gray = np.clip(lum * (0.75 / max(mean, 1e-3)), 0.0, 1.0)
+
+    name = f"SQ_HairTex_{asset}"
+    img = bpy.data.images.get(name) or bpy.data.images.new(name, w, h, alpha=True)
+    if tuple(img.size) != (w, h):
+        img.scale(w, h)
+    img.pixels.foreach_set(np.stack([gray, gray, gray, alpha], -1).ravel())
+    img.update()
+    img.pack()
+    return _hair_node_material(asset, img, use_alpha=True)
+
+
+def load_hair_assets(gender, base_macro, activate):
+    """Alle Haar-Assets an eine temporäre Grundfigur fitten; liefert {asset: Objekt}."""
+    basemesh = HS.create_human(macro_detail_dict=dict(base_macro, gender=gender))
+    hair_dir = os.path.join(LS.get_user_data(), "hair")
+    out = {}
+    for asset in HAIR_ASSETS:
+        folder = os.path.join(hair_dir, asset)
+        ob = HS.add_mhclo_asset(os.path.join(folder, asset + ".mhclo"), basemesh,
+                                asset_type="Hair", subdiv_levels=0, set_up_rigging=False)
+        ob.data.materials.clear()  # MPFB-Material NIE zeichnen lassen (Treiber-Absturz)
+        tex = next(os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.endswith("_diffuse.png"))
+        ob.data.materials.append(hair_material(asset, tex))
+        world = ob.matrix_world.copy()
+        ob.parent = None
+        ob.data.transform(world)          # in Körper-Ruhekoordinaten backen
+        ob.matrix_world.identity()
+        for mod in list(ob.modifiers):
+            ob.modifiers.remove(mod)
+        out[asset] = ob
+    bpy.data.objects.remove(basemesh, do_unlink=True)
+    return out
+
+
+# ---------------------------------------------------------------- Frisuren HS01–HS16
+# Die IDs/Namen sind vom Designer eingefroren (character.py). Zuordnung nach SILHOUETTE —
+# das, was auf der Karte zählt: (Grund-Asset, Volumen-Skalierung, Zusatz).
+#   "buzz"  = eigene Haarkappe aus der Kopfhaut (kein Asset ist kurz genug)
+#   "+nape" = langes Asset hinten unten angesetzt (Mullet / lange Locken)
+#   "+bun"  = Haarknoten oben am Hinterkopf
+#   "+drop" = Volumen nach unten gezogen (lange Locken)
+HAIRSTYLES = {
+    "HS01": ("buzz", 1.0, None),          # Uniform Buzz
+    "HS02": ("afro01", 1.0, None),        # Close Coily Crop
+    "HS03": ("short04", 1.0, None),       # Tapered Micro Crop
+    "HS04": ("short02", 1.0, None),       # Soft Side Sweep
+    "HS05": ("bob02", 1.0, None),         # Compact Blunt Bob
+    "HS06": ("afro01", 1.12, None),       # Rounded Curl Crop
+    "HS07": ("short03", 1.0, None),       # Structured Fringe Crop
+    "HS08": ("short01", 1.0, None),       # Open Layered Wave (Standard)
+    "HS09": ("short01", 1.0, "+nape"),    # Modern Mullet
+    "HS10": ("afro01", 1.35, None),       # Coily Halo
+    "HS11": ("bob01", 1.0, None),         # Center-Part Collar Cut
+    "HS12": ("long01", 1.0, None),        # Long Straight Center Fall
+    "HS13": ("braid01", 1.0, None),       # Long Side-Part Waves
+    "HS14": ("afro01", 1.22, "+drop"),    # Long Coily Layers
+    "HS15": ("ponytail01", 1.0, None),    # Low Tie
+    "HS16": ("short04", 1.0, "+bun"),     # High Compact Bun
+}
+
+
+def head_landmarks(body):
+    """Kopfmaße aus der Haut-Zone „head“ (avatar_body.ZONES) des Körpers in Ruhe."""
+    me = body.data
+    head_idx = next(i for i, m in enumerate(me.materials) if m and m.name == "SQ_Skin_head")
+    vids = {v for p in me.polygons if p.material_index == head_idx for v in p.vertices}
+    co = np.array([me.vertices[i].co[:] for i in vids])
+    top, bottom = co[:, 2].max(), co[:, 2].min()
+    return {"top": float(top), "bottom": float(bottom), "y": float(co[:, 1].mean()),
+            "center": np.array([0.0, co[:, 1].mean(), (top + bottom) / 2 + 0.02])}
+
+
+def strand_texture(name, size=128, fine=False):
+    """Undurchsichtige Strähnen-Textur (Graustufen, Mittel ≈ 0,75) für selbst gebaute Teile."""
+    rng = np.random.default_rng(7)
+    noise = rng.random((size, 8 if fine else 24))
+    cols = np.repeat(noise, size // noise.shape[1] + 1, axis=1)[:, :size].T  # Strähnen längs v
+    gray = 0.55 + 0.4 * cols + 0.05 * rng.random((size, size))
+    img = bpy.data.images.get(name) or bpy.data.images.new(name, size, size, alpha=True)
+    img.pixels.foreach_set(np.stack([gray, gray, gray, np.ones_like(gray)], -1).astype(np.float32).ravel())
+    img.update()
+    img.pack()
+    return img
+
+
+def _hair_node_material(name, image, use_alpha=False):
+    """Haar-Material: Graustufen-Textur × Haarfarbe (Knoten „SQ_HairColor“ — dort setzt die
+    App HC01–HC10); Alpha nur bei den Asset-Texturen (Strähnenkarten)."""
+    mat = bpy.data.materials.get(f"SQ_Hair_{name}") or bpy.data.materials.new(f"SQ_Hair_{name}")
+    nt = mat.node_tree
+    for n in [n for n in nt.nodes if n.type not in ("BSDF_PRINCIPLED", "OUTPUT_MATERIAL")]:
+        nt.nodes.remove(n)
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    sock = {s.identifier: s for s in bsdf.inputs}
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    tint = nt.nodes.new("ShaderNodeRGB")
+    tint.name = tint.label = "SQ_HairColor"
+    tint.outputs[0].default_value = (0.11, 0.06, 0.035, 1.0)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+    ins = {s.identifier: s for s in mix.inputs}
+    ins["Factor_Float"].default_value = 1.0
+    nt.links.new(tex.outputs["Color"], ins["A_Color"])
+    nt.links.new(tint.outputs[0], ins["B_Color"])
+    nt.links.new(next(s for s in mix.outputs if s.identifier == "Result_Color"), sock["Base Color"])
+    if use_alpha:
+        nt.links.new(tex.outputs["Alpha"], sock["Alpha"])
+    sock["Roughness"].default_value = 0.5
+    return mat
+
+
+def buzz_cap(body, rig, clothes_lib, L):
+    """HS01: Haarkappe aus der Kopfhaut — Haaransatz vorn tief, seitlich über den Ohren,
+    hinten bis zum Nacken (verläuft je nach Richtung um die Kopfachse)."""
+    import math
+    from mathutils import Vector
+    top, y0 = L["top"], L["y"]
+    nape = L["bottom"] + 0.075
+
+    def hairline(az):  # az: 0 = Stirn, 90 = Ohr, 180 = Nacken (Grad)
+        pts = ((0, top - 0.072), (60, top - 0.085), (100, top - 0.11), (140, nape + 0.03), (180, nape))
+        for (a0, z0), (a1, z1) in zip(pts, pts[1:]):
+            if az <= a1:
+                return z0 + (z1 - z0) * (az - a0) / (a1 - a0)
+        return nape
+
+    bm = clothes_lib["cut_from_body"](body, rig, {"head"}, [], offset=0.0025, rim=0.0)
+    out = [v for v in bm.verts
+           if v.co.z < hairline(abs(math.degrees(math.atan2(v.co.x, -(v.co.y - y0))))) - 0.0025]
+    import bmesh
+    bmesh.ops.delete(bm, geom=out, context="VERTS")
+    me = bpy.data.meshes.new("buzz")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("buzz", me)
+    for group in body.vertex_groups:  # gleiche Reihenfolge → aus dem Körper geerbte Gewichte gelten
+        ob.vertex_groups.new(name=group.name)
+    return ob
+
+
+def bun(L, radius=0.042):
+    """HS16: Haarknoten oben am Hinterkopf (abgeflachte Kugel)."""
+    import bmesh
+    from mathutils import Matrix, Vector
+    bm = bmesh.new()
+    center = Vector((0.0, L["y"] + 0.045, L["top"] - 0.012))
+    m = Matrix.Translation(center) @ Matrix.Diagonal((1.0, 1.0, 0.82, 1.0))
+    bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=radius, matrix=m, calc_uvs=True)
+    me = bpy.data.meshes.new("bun")
+    bm.to_mesh(me)
+    bm.free()
+    return bpy.data.objects.new("bun", me)
+
+
+def nape_part(long_ob, L):
+    """Hinterer, unterer Teil eines langen Assets — für Mullet und lange Locken."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(long_ob.data)
+    cut_z = L["bottom"] + 0.10
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > cut_z or v.co.y < L["y"] + 0.01],
+                     context="VERTS")
+    me = bpy.data.meshes.new("nape")
+    bm.to_mesh(me)
+    bm.free()
+    for mat in long_ob.data.materials:
+        me.materials.append(mat)
+    return bpy.data.objects.new("nape", me)
+
+
+def _join(base, extra):
+    """extra-Mesh (eigene Materialien) an base anhängen, ohne Operatoren."""
+    import bmesh
+    offset = len(base.data.materials)
+    for mat in extra.data.materials:
+        base.data.materials.append(mat)
+    bm = bmesh.new()
+    bm.from_mesh(base.data)
+    bm.faces.ensure_lookup_table()
+    n0 = len(bm.faces)
+    extra.data.transform(extra.matrix_world)
+    bm.from_mesh(extra.data)
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces[n0:]:
+        f.material_index += offset
+    bm.to_mesh(base.data)
+    bm.free()
+    bpy.data.objects.remove(extra, do_unlink=True)
+
+
+def make_style(hs, assets, body, rig, clothes_lib, L, coll):
+    asset, scale, extra = HAIRSTYLES[hs]
+    if asset == "buzz":
+        ob = buzz_cap(body, rig, clothes_lib, L)
+        ob.data.materials.append(_hair_node_material("buzz", strand_texture("SQ_HairTex_buzz", fine=True)))
+    else:
+        src = assets[asset]
+        ob = bpy.data.objects.new(hs, src.data.copy())
+    coll.objects.link(ob)
+    me = ob.data
+    if scale != 1.0:  # Volumen um die Kopfmitte
+        c = L["center"]
+        for v in me.vertices:
+            v.co = c + (np.array(v.co) - c) * scale
+    if extra == "+drop":  # Locken nach unten länger: unterhalb der Kopfmitte strecken
+        cz = L["center"][2]
+        for v in me.vertices:
+            if v.co.z < cz:
+                v.co.z = cz - (cz - v.co.z) * 1.9
+    if extra == "+nape":
+        nape = nape_part(assets["long01"], L)
+        coll.objects.link(nape)
+        _join(ob, nape)
+    if extra == "+bun":
+        knot = bun(L)
+        coll.objects.link(knot)
+        knot.data.materials.append(_hair_node_material("bun", strand_texture("SQ_HairTex_bun")))
+        _join(ob, knot)
+    return ob
+
+
+def build():
+    body_lib = _lib("avatar_body.py")
+    clothes_lib = _lib("avatar_clothes.py")
+    coll = bpy.data.collections[COLLECTION]
+    out = {}
+    for tag, (_, gender) in body_lib["FIGURES"].items():
+        rig, body = bpy.data.objects[f"SQ_Rig_{tag}"], bpy.data.objects[f"SQ_Body_{tag}"]
+        for ob in [o for o in coll.objects if o.name.startswith("SQ_H_") and o.name.endswith(f"_{tag}")]:
+            bpy.data.objects.remove(ob, do_unlink=True)
+        body_lib["_activate"](coll)
+        assets = load_hair_assets(gender, body_lib["BASE_MACRO"], body_lib["_activate"])
+        L = head_landmarks(body)
+        for hs in HAIRSTYLES:
+            ob = make_style(hs, assets, body, rig, clothes_lib, L, coll)
+            ob.name = ob.data.name = f"SQ_H_{hs}_{tag}"
+            clothes_lib["bind_to_body"](ob, body, rig)
+            ob.data.calc_loop_triangles()
+            out[ob.name] = len(ob.data.loop_triangles)
+        for ob in assets.values():  # Roh-Assets nur als Vorlage
+            bpy.data.objects.remove(ob, do_unlink=True)
+        body_lib["_activate"](bpy.context.scene.collection)
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps(build(), indent=1))
