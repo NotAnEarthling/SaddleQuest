@@ -55,12 +55,12 @@ def hair_material(asset, tex_path):
     gray = np.clip(lum * (0.75 / max(mean, 1e-3)), 0.0, 1.0)
 
     name = f"SQ_HairTex_{asset}"
-    img = bpy.data.images.get(name) or bpy.data.images.new(name, w, h, alpha=True)
-    if tuple(img.size) != (w, h):
-        img.scale(w, h)
+    if bpy.data.images.get(name) is not None:
+        bpy.data.images.remove(bpy.data.images[name])
+    img = bpy.data.images.new(name, w, h, alpha=True)
     img.pixels.foreach_set(np.stack([gray, gray, gray, alpha], -1).ravel())
     img.update()
-    img.pack()
+    img = _lib("avatar_clothes.py")["image_to_file"](img)   # nicht packen: Cycles-Absturz
     return _hair_node_material(asset, img, use_alpha=True)
 
 
@@ -131,11 +131,15 @@ def strand_texture(name, size=128, fine=False):
     noise = rng.random((size, 8 if fine else 24))
     cols = np.repeat(noise, size // noise.shape[1] + 1, axis=1)[:, :size].T  # Strähnen längs v
     gray = 0.55 + 0.4 * cols + 0.05 * rng.random((size, size))
-    img = bpy.data.images.get(name) or bpy.data.images.new(name, size, size, alpha=True)
+    existing = bpy.data.images.get(name)
+    if existing is not None:                            # gleicher Seed → gleicher Inhalt
+        if existing.source == "FILE" and existing.packed_file is None:
+            return existing
+        return _lib("avatar_clothes.py")["image_to_file"](existing)   # alte gepackte umstellen
+    img = bpy.data.images.new(name, size, size, alpha=True)
     img.pixels.foreach_set(np.stack([gray, gray, gray, np.ones_like(gray)], -1).astype(np.float32).ravel())
     img.update()
-    img.pack()
-    return img
+    return _lib("avatar_clothes.py")["image_to_file"](img)   # nicht packen: Cycles-Absturz
 
 
 def _hair_node_material(name, image, use_alpha=False):

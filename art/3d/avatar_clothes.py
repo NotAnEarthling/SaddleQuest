@@ -619,15 +619,51 @@ def bake_mask(garment, pattern, L, size=512):
     return img
 
 
+TEX_DIR = r"C:\Users\enils\Desktop\Fahrrad RPG\art\3d\work\tex"   # gitignored, entsteht aus den Skripten
+
+
+def image_to_file(img, colorspace=None):
+    """Erzeugtes Bild als PNG-Datei (TEX_DIR) speichern und als Datei-Bild einbinden, statt es
+    in die .blend zu packen: die Arbeitsdatei bleibt klein, der Export bekommt echte Dateien.
+
+    Anlass war ein Cycles-Absturz in ccl::ImageManager::device_load_builtin (02.10.2026). Die
+    eigentliche Ursache war aber NICHT das Packen, sondern ein volles Windows-Commit-Limit
+    (Speicherleck im Dienst AppXSvc) — dann scheitert jede größere Allokation."""
+    import os
+    os.makedirs(TEX_DIR, exist_ok=True)
+    name = img.name
+    path = os.path.join(TEX_DIR, name + ".png")
+    # Über eine frische Kopie speichern: save() auf einem GEPACKTEN Bild schreibt ins Paket
+    # statt auf die Platte. pixels liefert bei 8-Bit-Bildern die Rohwerte → Kopie verlustfrei.
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    tmp = bpy.data.images.new(name + "_save", w, h, alpha=True)
+    tmp.pixels.foreach_set(px)
+    tmp.filepath_raw = path
+    tmp.file_format = "PNG"
+    tmp.save()
+    bpy.data.images.remove(tmp)
+    new = bpy.data.images.load(path, check_existing=False)
+    new.colorspace_settings.name = colorspace or img.colorspace_settings.name
+    img.user_remap(new)
+    bpy.data.images.remove(img)
+    new.name = name
+    return new
+
+
 def design_material(design, garment, rig, size=512):
     cut, pattern, colors = DESIGNS[design]
     name = f"SQ_Design_{design}_{garment.name.rsplit('_', 1)[1]}"
-    image = bpy.data.images.get(name) or bpy.data.images.new(name, size, size)
+    old = bpy.data.images.get(name)
+    if old is not None:
+        bpy.data.images.remove(old)
+    image = bpy.data.images.new(name, size, size)
     # Farbraum VOR den Pixeln setzen: das Umstellen erzeugt ein generiertes Bild neu (leer).
     image.colorspace_settings.name = "Non-Color"
     image.pixels.foreach_set(bake_mask(garment, pattern, _landmarks(rig), size).ravel())
     image.update()
-    image.pack()
+    image = image_to_file(image, "Non-Color")
 
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     nt = mat.node_tree

@@ -71,7 +71,11 @@ def setup(target=(0.1, 0.0, 0.55)):
     # den Grafiktreiber komplett.
     scn.render.engine = "CYCLES"
     scn.cycles.device = "CPU"
-    scn.cycles.use_denoising = True
+    # Rauschfilter AUS (spart Speicher), dafür mehr Samples — bei den kleinen Vorschaubildern
+    # kaum langsamer. Stürzt Blender beim Rendern ab oder meldet „Out of memory“, zuerst das
+    # Windows-Commit-Limit prüfen (02.10.2026: Speicherleck im Dienst AppXSvc, 9,6 GB, ließ
+    # Cycles in Embree/TBB/Image-Laden scheitern — die Szene selbst war unschuldig).
+    scn.cycles.use_denoising = False
     transforms = [i.identifier for i in scn.view_settings.bl_rna.properties["view_transform"].enum_items]
     if "Standard" in transforms:
         scn.view_settings.view_transform = "Standard"  # nah an three.js, Neon brennt nicht weiß aus
@@ -85,7 +89,7 @@ def render(view, path, res=(1000, 620), target=(0.1, 0.0, 0.55), dist=3.0, lens=
     d = Vector((math.sin(yaw) * math.cos(pitch), -math.cos(yaw) * math.cos(pitch), math.sin(pitch)))
     _aim(cam, Vector(target) + d * dist, target)
     scn = bpy.context.scene
-    scn.cycles.samples = samples
+    scn.cycles.samples = max(samples, 48)   # ohne Rauschfilter etwas mehr Samples
     scn.render.resolution_x, scn.render.resolution_y = res
     scn.render.resolution_percentage = 100
     scn.render.filepath = path
