@@ -65,7 +65,9 @@ VARIANTS = {
     "bar": ("drop", "flat", "riser", "bullhorn"),
     "brake": ("disc", "rim"),
 }
-DEFAULT = {"bar": "drop", "brake": "disc"}
+VARIANTS["wheel"] = ("deep", "shallow", "classic")   # Hochprofil · Alu-Flachprofil · Kastenfelge
+VARIANTS["tire"] = ("slick", "gravel", "knobby")
+DEFAULT = {"bar": "drop", "brake": "disc", "wheel": "deep", "tire": "gravel"}
 
 PIVOTS = {}  # Objektname → Welt-Drehpunkt (Ruhelage), für die Eltern-relative Platzierung
 
@@ -179,14 +181,17 @@ def wheel_point(center, r, angle, z=0.0):
     return Vector(center) + Vector((r * math.cos(angle), z, -r * math.sin(angle)))
 
 
-def lathe(part, center, profile, mat, segs=40, a0=0.0, a1=TAU):
+def lathe(part, center, profile, mat, segs=40, a0=0.0, a1=TAU, bump=None):
+    """bump(i, j) → radialer Zusatz für Segment i / Profilpunkt j (Reifenstollen)."""
     m = Matrix.Translation(part.local(center)) @ AXIS_Y
     full = abs((a1 - a0) - TAU) < 1e-9
     rings = []
     for i in range(segs if full else segs + 1):
         a = a0 + (a1 - a0) * i / segs
         ca, sa = math.cos(a), math.sin(a)
-        rings.append([part.bm.verts.new(m @ Vector((r * ca, r * sa, z))) for r, z in profile])
+        rings.append([part.bm.verts.new(m @ Vector(((r + (bump(i, j) if bump else 0.0)) * ca,
+                                                    (r + (bump(i, j) if bump else 0.0)) * sa, z)))
+                      for j, (r, z) in enumerate(profile)])
     faces = []
     n = len(profile)
     for i in range(segs):
@@ -533,27 +538,77 @@ def show_variants(**choice):
     return sel
 
 
+TIRE_W = 0.040  # Reifenbreite (Gravel 40 mm) — folgt später der Rahmen-Familie
+
+
+def flange_z(rear):
+    return -0.022 if rear else -0.032   # hinten Platz für die Kassette
+
+
+# Felgen: (Profil (r, z), Material, Speichenzahl, Kreuzung in Löchern, Neon-Bogen (r0, r1, z) | None)
+RIMS = {
+    "deep": ([(0.311, 0.0115), (0.300, 0.0130), (0.284, 0.0125), (0.270, 0.0085), (0.262, 0.0),
+              (0.270, -0.0085), (0.284, -0.0125), (0.300, -0.0130), (0.311, -0.0115)],
+             "black", 20, 0, (0.283, 0.294, 0.0127)),
+    "shallow": ([(0.311, 0.0115), (0.302, 0.0122), (0.292, 0.0105), (0.287, 0.0),
+                 (0.292, -0.0105), (0.302, -0.0122), (0.311, -0.0115)],
+                "black", 24, 2, (0.297, 0.305, 0.0123)),
+    "classic": ([(0.311, 0.011), (0.301, 0.0115), (0.294, 0.009), (0.292, 0.0),
+                 (0.294, -0.009), (0.301, -0.0115), (0.311, -0.011)],
+                "metal", 32, 3, None),
+}
+TIRES = {"slick": 0.0, "gravel": 0.0012, "knobby": 0.0035}  # Stollenhöhe in m
+
+
+def build_wheel_variants(M, coll, wheels):
+    """Felge+Speichen und Reifen als Baukasten-Varianten; wheels = {tag: (Laufrad, Achse, hinten?)}."""
+    rt = TIRE_W / 2
+    tire_center = 0.311 + rt * 0.95
+    for tag, (wheel, axle, rear) in wheels.items():
+        c = Vector(axle)
+        for name, (profile, mat, n_spokes, cross, neon) in RIMS.items():
+            part = Part(f"SQ_V_wheel_{name}_{tag}", c)
+            lathe(part, c, profile, M[mat], segs=36)
+            inner = min(r for r, _ in profile) + 0.001
+            step = TAU / n_spokes
+            for i in range(n_spokes):
+                a = step * i
+                z = 0.032 if i % 2 else flange_z(rear)
+                lead = 1 if (i // 2) % 2 else -1            # gekreuzt: abwechselnd vor-/nachlaufend
+                tube(part, wheel_point(c, 0.029, a, z), wheel_point(c, inner, a + lead * cross * step / 2, 0.0),
+                     0.0011, mat=M["metal"], segs=4, caps=False)
+            if neon:
+                r0, r1, z0 = neon
+                for side in (-1, 1):
+                    strip = [(r0, side * z0), (r1, side * (z0 + 0.0004)),
+                             (r1, side * (z0 + 0.0014)), (r0, side * (z0 + 0.001))]
+                    for k in range(3):
+                        a0 = math.radians(20 + 120 * k)
+                        lathe(part, c, strip, M["neon"], segs=8, a0=a0, a1=a0 + math.radians(50))
+            finish(part, coll, wheel)
+        for name, amp in TIRES.items():
+            part = Part(f"SQ_V_tire_{name}_{tag}", c)
+            prof = circle(tire_center, rt, 10)
+
+            def bump(i, j, amp=amp, name=name, prof=prof):
+                r, z = prof[j]
+                if not amp or r <= tire_center or i % 2:
+                    return 0.0
+                if name == "gravel":                     # feine Stollen nur an den Schultern
+                    return amp if abs(z) > 0.35 * rt else amp * 0.25
+                return amp                              # Stollenreifen: grobe Blöcke rundum
+            lathe(part, c, prof, M["rubber"], segs=36 if name == "slick" else 72, bump=bump)
+            finish(part, coll, wheel)
+
+
 def build_wheel(name, center, hub_half, M, coll, parent, rear):
+    """Laufrad-Grundkörper (Nabe, Flansche, Kassette) — Felge+Speichen und Reifen sind
+    Baukasten-Varianten (build_wheel_variants), die als Kinder mitdrehen."""
     w = Part(name, center)
     c = Vector(center)
-    # Segmentzahlen bewusst knapp: auf der Karte ist das Rad wenige Dutzend Pixel groß.
-    lathe(w, c, circle(0.330, 0.020, 8), M["rubber"], segs=36)                        # Reifen 40 mm
-    rim = [(0.311, 0.0115), (0.300, 0.0130), (0.284, 0.0125), (0.270, 0.0085), (0.262, 0.0),
-           (0.270, -0.0085), (0.284, -0.0125), (0.300, -0.0130), (0.311, -0.0115)]
-    lathe(w, c, rim, M["black"], segs=36)                                             # Hochprofil-Carbonfelge
-    for side in (-1, 1):                                                              # Cyan-Bögen auf der Flanke
-        strip = [(0.283, side * 0.0127), (0.294, side * 0.0131), (0.294, side * 0.0142), (0.283, side * 0.0138)]
-        for k in range(3):
-            a0 = math.radians(20 + 120 * k)
-            lathe(w, c, strip, M["neon"], segs=8, a0=a0, a1=a0 + math.radians(50))
     tube(w, c + Vector((0, -hub_half, 0)), c + Vector((0, hub_half, 0)), 0.019, mat=M["black"], segs=14)  # Nabe
-    flange_r = -0.022 if rear else -0.032
-    for z in (0.032, flange_r):
+    for z in (0.032, flange_z(rear)):
         lathe(w, c, ring(0.016, 0.030, z, 0.003), M["black"], segs=16)
-    for i in range(20):                                                               # 20 Speichen, radial
-        a = TAU * i / 20
-        z = 0.032 if i % 2 else flange_r
-        tube(w, wheel_point(c, 0.029, a, z), wheel_point(c, 0.263, a, 0.0), 0.0011, mat=M["metal"], segs=4, caps=False)
     if rear:                                                                          # Kassette (dreht mit dem Hinterrad)
         prof, z = [(0.016, -0.024)], -0.024
         for r in (0.062, 0.054, 0.047, 0.040, 0.034, 0.029, 0.025):
@@ -645,6 +700,7 @@ def build():
     steer = build_steer(P, M, coll, root)
     wheel_f = build_wheel("SQ_Wheel_F", P["fa"], G["front_hub_half"], M, coll, steer, rear=False)
     wheel_r = build_wheel("SQ_Wheel_R", P["ra"], G["rear_hub_half"], M, coll, root, rear=True)
+    build_wheel_variants(M, coll, {"F": (wheel_f, P["fa"], False), "R": (wheel_r, P["ra"], True)})
     build_bars(P, M, coll, steer)
     build_brakes(P, M, coll, steer, frame, wheel_f, wheel_r)
     build_crank(P, M, coll, root)

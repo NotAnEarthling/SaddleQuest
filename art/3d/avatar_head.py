@@ -248,8 +248,8 @@ def _join(base, extra):
 # (Region, Abstand von der Haut in m, Deckkraft, Zusatz). Stoppeln sind halbtransparent,
 # echte Bärte haben Volumen. FH01 (Clean Shaven) = kein Objekt.
 BEARDS = {
-    "FH02": ("full", 0.0008, 0.35, None),     # Light Stubble
-    "FH03": ("full", 0.0010, 0.60, None),     # Heavy Stubble / 3-Day Beard
+    "FH02": ("full", 0.0018, 0.35, None),     # Light Stubble
+    "FH03": ("full", 0.0020, 0.60, None),     # Heavy Stubble / 3-Day Beard
     "FH04": ("full", 0.004, 1.0, None),       # Short Beard
     "FH05": ("full_high", 0.008, 1.0, None),  # Full Beard
     "FH06": ("full_high", 0.010, 1.0, "drop"),  # Long Full Beard
@@ -274,21 +274,39 @@ def face_landmarks(body, L):
     return {"nose": nose, "chin": chin, "mouth_z": float(mouth_z)}
 
 
-def beard_region(P, L, F, kind):
+def _soft(v, width):
+    """Weicher Übergang um v = 0 (Breite `width`): 0 → 1."""
+    t = np.clip(0.5 + v / width, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def beard_density(P, L, F, kind):
+    """Bartbereich als weiche Dichte 0–1, die an Wangenlinie, Mund, Kinn und Hals ausläuft
+    (Feedback 02.10.2026: Stoppeln wirkten als fleckige Flächen mit harten Kanten)."""
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
     nose_z, chin_z, mouth_z = F["nose"][2], F["chin"][2], F["mouth_z"]
-    front = (y < L["y"] + 0.015) & (z > chin_z - 0.05)
-    lips = (x < 0.024) & (z > mouth_z - 0.009) & (z < mouth_z + 0.007)
+    # Seitlich bis zu den Koteletten vor dem Ohr: lag die Grenze nur 1,5 cm vor der Kopfmitte,
+    # schnitt sie mitten durch die seitliche Wange (heller Strich in den Stoppeln).
+    front = _soft((L["y"] + 0.045) - y, 0.025) * _soft(z - (chin_z - 0.05), 0.02)
+    lips = _soft(0.024 - x, 0.008) * _soft(z - (mouth_z - 0.009), 0.005) * _soft((mouth_z + 0.007) - z, 0.005)
     raise_by = {"full_high": 0.012, "boxed": -0.012}.get(kind, 0.0)
-    side_top = nose_z + 0.015 + raise_by                  # Koteletten-Höhe
-    corner = mouth_z + 0.02 + raise_by                     # Wangenlinie am Mundwinkel
-    cheek_line = corner + np.clip((x - 0.035) / 0.03, 0, 1) * (side_top - corner)
-    full = front & ~lips & (((x > 0.035) & (z < cheek_line)) | ((x <= 0.035) & (z < nose_z - 0.012)))
-    mustache = (y < L["y"]) & (x < 0.03) & (z > mouth_z + 0.004) & (z < nose_z - 0.012)
-    chin = (y < L["y"]) & (x < 0.022) & (z < mouth_z - 0.009) & (z > chin_z - 0.025)
-    connect = (y < L["y"]) & (x >= 0.02) & (x < 0.03) & (z > mouth_z - 0.014) & (z < mouth_z + 0.01)
+    side_top = nose_z + 0.015 + raise_by
+    corner = mouth_z + 0.02 + raise_by
+    nose_cap = nose_z - 0.012
+    # Bartlinie: über der Lippe bis knapp unter die Nase (nur Lippenbreite!), dann zum
+    # Mundwinkel hinab und über die Wange zur Koteletten-Höhe hinauf. War der Nasenbereich
+    # breiter, blieb zwischen ihm und der Wange ein heller Hautstreifen stehen.
+    limit = np.interp(x, [0.0, 0.026, 0.04, 0.065, 1.0], [nose_cap, nose_cap, corner, side_top, side_top])
+    edge = 0.006 if kind == "boxed" else 0.014           # Boxed Beard: bewusst scharfe Kante
+    full = front * _soft(limit - z, edge) * (1 - lips)
+    fr = _soft(L["y"] - y, 0.012)
+    mustache = fr * _soft(0.03 - x, 0.006) * _soft(z - (mouth_z + 0.004), 0.004) * _soft((nose_z - 0.012) - z, 0.004)
+    chin = fr * _soft(0.022 - x, 0.006) * _soft((mouth_z - 0.009) - z, 0.004) * _soft(z - (chin_z - 0.025), 0.01)
+    connect = fr * _soft(x - 0.02, 0.004) * _soft(0.03 - x, 0.004) * \
+        _soft(z - (mouth_z - 0.014), 0.004) * _soft((mouth_z + 0.01) - z, 0.004)
     return {"full": full, "full_high": full, "boxed": full, "mustache": mustache,
-            "mustache+chin": mustache | chin, "goatee": mustache | chin | connect}[kind]
+            "mustache+chin": np.maximum(mustache, chin),
+            "goatee": np.maximum.reduce([mustache, chin, connect])}[kind]
 
 
 def make_beard(fh, body, rig, clothes_lib, L, F, coll):
@@ -297,8 +315,16 @@ def make_beard(fh, body, rig, clothes_lib, L, F, coll):
     bm = clothes_lib["cut_from_body"](body, rig, {"head", "neck_01"}, [], offset=offset, rim=0.0)
     # fein unterteilen, damit Schnurrbart/Kinnbart nicht aus zwei groben Quads bestehen
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
-    keep = beard_region(np.array([v.co[:] for v in bm.verts]), L, F, kind)
-    bmesh.ops.delete(bm, geom=[v for v, k in zip(bm.verts, keep) if not k], context="VERTS")
+    # Die flachen Unterteilungs-Flächen tauchten stellenweise unter die Haut (Stoppeln mit
+    # 0,8 mm Abstand → Haut drückte als scharf umrandete Löcher durch) → Kollision.
+    # 3 mm: bei 1,5 mm stieß an einer Wangenkante der groben Proxy-Haut noch eine Nachbarfläche
+    # durch (Test: Bart allein lückenlos, mit Körper heller Strich).
+    clothes_lib["push_out"](bm, body, max(offset, 0.003))
+    dens = beard_density(np.array([v.co[:] for v in bm.verts]), L, F, kind)
+    layer = bm.verts.layers.float.new("sq_density")
+    for v, d in zip(bm.verts, dens):
+        v[layer] = float(d)
+    bmesh.ops.delete(bm, geom=[v for v, d in zip(bm.verts, dens) if d < 0.03], context="VERTS")
     if extra == "drop":  # langer Vollbart: unterhalb des Munds nach unten/vorn verlängern
         for v in bm.verts:
             if v.co.z < F["mouth_z"]:
@@ -308,14 +334,25 @@ def make_beard(fh, body, rig, clothes_lib, L, F, coll):
     me = bpy.data.meshes.new(fh)
     bm.to_mesh(me)
     bm.free()
+    # Dichte als Vertex-Farbe (glTF COLOR_0) — die App nutzt sie als Deckkraft
+    src = me.attributes["sq_density"]
+    col = me.color_attributes.new("SQ_Density", "FLOAT_COLOR", "POINT")
+    col.data.foreach_set("color", np.repeat([d.value for d in src.data], 4).astype(np.float32))
+    me.attributes.remove(me.attributes["sq_density"])
     ob = bpy.data.objects.new(fh, me)
     for group in body.vertex_groups:  # geerbte Gewichte (Kopf/Hals) gelten
         ob.vertex_groups.new(name=group.name)
     coll.objects.link(ob)
     mat = _hair_node_material(f"beard_{fh}", strand_texture("SQ_HairTex_beard", fine=True))
-    if opacity < 1.0:
-        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        next(s for s in bsdf.inputs if s.identifier == "Alpha").default_value = opacity
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    attr = nt.nodes.new("ShaderNodeVertexColor")
+    attr.layer_name = "SQ_Density"
+    alpha = nt.nodes.new("ShaderNodeMath")
+    alpha.operation = "MULTIPLY"
+    alpha.inputs[1].default_value = opacity          # Stoppeln halbtransparent, Bärte deckend
+    nt.links.new(attr.outputs["Color"], alpha.inputs[0])
+    nt.links.new(alpha.outputs[0], next(s for s in bsdf.inputs if s.identifier == "Alpha"))
     me.materials.append(mat)
     return ob
 
