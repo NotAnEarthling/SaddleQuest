@@ -60,7 +60,78 @@ def _cloth_material(name, color):
 
 # ---------------------------------------------------------------- 1. Schnitt
 
-def cut_from_body(body, rig, keep_bones, cuts, offset, collar=None, rim=0.0025):
+def drape_column(bm, center, z_ref, band, stiffness, exclude):
+    """Lockerer Fall am Rumpf: unterhalb von z_ref hängt der Stoff (fast) gerade herab, statt
+    sich an Taille/Bauch zu schmiegen — je Richtung um die Längsachse mindestens so weit
+    außen wie an der breitesten Stelle im Band [z_ref, z_ref + band]."""
+    import math
+    bins = 32
+    cx, cy = center
+
+    def polar(v):
+        dx, dy = v.co.x - cx, v.co.y - cy
+        return math.hypot(dx, dy), int((math.atan2(dx, -dy) + math.pi) / (2 * math.pi) * bins) % bins
+
+    ref = [0.0] * bins
+    for v in bm.verts:
+        if not exclude(v) and z_ref <= v.co.z <= z_ref + band:
+            r, b = polar(v)
+            ref[b] = max(ref[b], r)
+    ref = [max(ref[(b + k) % bins] for k in (-1, 0, 1)) for b in range(bins)]  # Lücken glätten
+    for v in bm.verts:
+        if exclude(v) or v.co.z >= z_ref:
+            continue
+        r, b = polar(v)
+        if 0 < r < ref[b]:
+            s = (r + (ref[b] - r) * stiffness) / r
+            v.co.x, v.co.y = cx + (v.co.x - cx) * s, cy + (v.co.y - cy) * s
+
+
+def push_out(bm, body, min_off):
+    """Kollision: jeden Stoffpunkt auf mindestens `min_off` vor die Körperoberfläche schieben.
+    Nötig nach dem Glätten — Laplace-Glätten schrumpft dünne Röhren (Beine, Ärmel) bei der
+    groben Proxy-Topologie um mehr als den Stoffabstand (gemessen: Haut drückte durch)."""
+    me = body.data
+    me.calc_loop_triangles()
+    bvh = BVHTree.FromPolygons([v.co.copy() for v in me.vertices],
+                               [t.vertices[:] for t in me.loop_triangles])
+    for v in bm.verts:
+        loc, nrm, _, _ = bvh.find_nearest(v.co)
+        if loc is not None:
+            d = (v.co - loc).dot(nrm)
+            if d < min_off:
+                v.co += nrm * (min_off - d)
+
+
+def flare_limb(bm, head, tail, t_from, amount, select, straight_from=None, side=0):
+    """Ärmel/Hosenbein zur Öffnung hin weiter (amount in m am Ende), optional ab
+    `straight_from` gerade fallend (Radius nicht kleiner als dort). Mit side=±1 bleibt die
+    Innenseite (zur Körpermitte) unverändert — sonst wächst der Stoff in Rumpf/anderes Bein."""
+    axis = tail - head
+    length2 = axis.dot(axis)
+    verts = [v for v in bm.verts if select(v)]
+    data = []
+    for v in verts:
+        t = (v.co - head).dot(axis) / length2
+        foot = head + axis * t
+        data.append((v, t, foot, v.co - foot))
+    floor = 0.0
+    if straight_from is not None:
+        rs = sorted(d[3].length for d in data if abs(d[1] - straight_from) < 0.06)
+        floor = rs[int(len(rs) * 0.8)] if rs else 0.0
+    for v, t, foot, radial in data:
+        r = radial.length
+        if r == 0 or (side and radial.x * side < -0.3 * r):
+            continue
+        target = r
+        if straight_from is not None and t > straight_from:
+            target = max(target, floor)
+        if t > t_from:
+            target += amount * min(1.0, (t - t_from) / max(1e-6, 1.0 - t_from))
+        v.co = foot + radial * (target / r)
+
+
+def cut_from_body(body, rig, keep_bones, cuts, offset, collar=None, rim=0.0025, shape=None, smooth=0):
     """Neues bmesh aus dem Körperbereich `keep_bones`.
 
     cuts: [(punkt, normale, knochen|None)] — alles VOR der Ebene (Seite der Normalen)
@@ -90,6 +161,13 @@ def cut_from_body(body, rig, keep_bones, cuts, offset, collar=None, rim=0.0025):
     bm.normal_update()
     for v in bm.verts:
         v.co += v.normal * offset
+    if shape:  # lockerer Fall (drape_column / flare_limb)
+        shape(bm)
+    for _ in range(smooth):  # Körperdetails aus lockerem Stoff glätten, Säume bleiben
+        inner = [v for v in bm.verts if not v.is_boundary]
+        bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    if shape or smooth:
+        push_out(bm, body, offset * 0.6)
 
     if collar:  # Stehkragen: Halsausschnitt nach oben ziehen
         height, z_min, center = collar
@@ -114,19 +192,51 @@ def cut_from_body(body, rig, keep_bones, cuts, offset, collar=None, rim=0.0025):
 
 # ---------------------------------------------------------------- 2. Anbinden
 
+def _dominant(vertex, names):
+    return names[max(vertex.groups, key=lambda g: g.weight).group] if len(vertex.groups) else None
+
+
 def bind_to_body(garment, body, rig):
-    """Morph-Ziele + Skelett-Gewichte vom Körper auf das Kleidungsstück übertragen."""
+    """Morph-Ziele (und, falls nicht geerbt, Skelett-Gewichte) vom Körper übertragen.
+
+    Aus dem Körper geschnittene Teile ERBEN ihre Gewichte (gleiche Gruppen-Reihenfolge) —
+    die bleiben. Das Bezugsdreieck wird nur auf demselben Körperteil (+ Nachbarknochen)
+    gesucht: bei lockerem Stoff liegt das nächste Dreieck sonst gern am falschen Teil
+    (Innenseite linkes Hosenbein → rechtes Bein) und der Stoff risse beim Gehen.
+    """
     bme = body.data
     bme.calc_loop_triangles()
     tris = np.array([t.vertices[:] for t in bme.loop_triangles])
     base = np.array([v.co[:] for v in bme.vertices])
     vn_base = _vertex_normals(base, tris)
-    bvh = BVHTree.FromPolygons([Vector(p) for p in base], tris.tolist())
+    points = [Vector(p) for p in base]
     one = (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
+    body_names = {g.index: g.name for g in body.vertex_groups}
+    body_dom = [_dominant(v, body_names) for v in bme.vertices]
+    tri_bone = [max(set(body_dom[i] for i in t), key=[body_dom[i] for i in t].count) for t in tris]
+    inherited = len(garment.vertex_groups) > 0
+    garment_names = {g.index: g.name for g in garment.vertex_groups}
+
+    def family(bone):
+        b = rig.data.bones.get(bone) if bone else None
+        if b is None:
+            return None
+        return frozenset([b.name] + ([b.parent.name] if b.parent else []) + [c.name for c in b.children])
+
+    trees = {}
+
+    def tree(fam):
+        if fam not in trees:
+            idx = [i for i, b in enumerate(tri_bone) if fam is None or b in fam]
+            trees[fam] = (BVHTree.FromPolygons(points, tris[idx].tolist()), idx) if idx else None
+        return trees[fam] or tree(None)
 
     binds = []
     for v in garment.data.vertices:
-        loc, _, ti, _ = bvh.find_nearest(v.co)
+        fam = family(_dominant(v, garment_names)) if inherited else None
+        bvh, idx = tree(fam)
+        loc, _, local_ti, _ = bvh.find_nearest(v.co)
+        ti = idx[local_ti]
         a, b, c = (Vector(base[i]) for i in tris[ti])
         bary = np.array(geometry.barycentric_transform(loc, a, b, c, *one))
         n = bary @ vn_base[tris[ti]]
@@ -152,11 +262,11 @@ def bind_to_body(garment, body, rig):
         for d, co in zip(gk.data, place(pos, _vertex_normals(pos, tris))):
             d.co = co
 
-    # Gewichte: baryzentrisch aus den drei Körperpunkten gemischt
-    names = {g.index: g.name for g in body.vertex_groups}
+    # Gewichte: geerbte behalten; sonst baryzentrisch aus den drei Körperpunkten gemischt
+    names = body_names
     body_w = [{names[g.group]: g.weight for g in v.groups} for v in bme.vertices]
     groups = {}
-    for gi, (ti, bary, _, _) in enumerate(binds):
+    for gi, (ti, bary, _, _) in enumerate([] if inherited else binds):
         mix = {}
         for k, vi in enumerate(tris[ti]):
             for name, w in body_w[vi].items():
@@ -205,10 +315,108 @@ def bibs(body, rig):
     return cut_from_body(body, rig, {"pelvis", "spine_01", "spine_02"} | THIGHS, cuts, offset=0.003)
 
 
+TEE_SLEEVE = 0.42      # T-Shirt-Ärmel bis knapp vor die Oberarmmitte
+TEE_HEM = 0.035        # T-Shirt-Saum so weit unter dem Becken-Gelenk (Mitte)
+SHIRT_SLEEVE = 0.40
+SHIRT_HEM = 0.02
+HEM_TILT = Vector((0, -0.2, -1)).normalized()  # vorn etwas kürzer — sonst hängt vorn ein Lappen in den Schritt
+
+
+def _hem_plane(pelvis_h, drop):
+    return pelvis_h - Vector((0, 0, drop)), HEM_TILT
+
+
+def _tee(body, rig, offset, stiffness, sleeve_t, flare, smooth, hem_drop):
+    """Rundhals-Shirt: gerader Saum, Ärmel weiten sich, Rumpf fällt ab der Brust gerade."""
+    neck_h, _ = _bone(rig, "neck_01")
+    pelvis_h, _ = _bone(rig, "pelvis")
+    chest_h, _ = _bone(rig, "spine_03")
+    arms = {s: _bone(rig, f"upperarm_{s}") for s in ("l", "r")}
+    shoulder_x = arms["l"][0].x - 0.01
+    cuts = []
+    for s, (h, t) in arms.items():
+        cuts.append((h + (t - h) * sleeve_t, (t - h).normalized(), {f"upperarm_{s}"}))
+    cuts.append((neck_h - Vector((0, 0, 0.012)), Vector((0, -0.45, 1)).normalized(), None))  # Rundhals, vorn tiefer
+    cuts.append((*_hem_plane(pelvis_h, hem_drop), None))                                   # Saum
+
+    def shape(bm):
+        drape_column(bm, (0.0, chest_h.y), chest_h.z + 0.06, 0.06, stiffness,
+                     lambda v: abs(v.co.x) > shoulder_x)
+        for s, sign in (("l", 1), ("r", -1)):
+            h, t = arms[s]
+            flare_limb(bm, h, t, sleeve_t * 0.4, flare, lambda v, sign=sign: v.co.x * sign > shoulder_x,
+                       side=sign)
+    return cut_from_body(body, rig, TORSO | UPPERARMS, cuts, offset=offset, shape=shape, smooth=smooth)
+
+
+def tshirt(body, rig):
+    return _tee(body, rig, offset=0.012, stiffness=0.85, sleeve_t=TEE_SLEEVE, flare=0.018, smooth=2,
+                hem_drop=TEE_HEM)
+
+
+def sportshirt(body, rig):
+    """Sportshirt: anliegender als das T-Shirt, kaum Fall."""
+    return _tee(body, rig, offset=0.007, stiffness=0.35, sleeve_t=SHIRT_SLEEVE, flare=0.006, smooth=1,
+                hem_drop=SHIRT_HEM)
+
+
+def _legwear(body, rig, offset, waist_dz, leg_t, calves, flare=0.0, straight=False, smooth=0):
+    """Hosen: Bund über `spine_01`, Beinende bei `leg_t` entlang Ober- bzw. Unterschenkel.
+    flare weitet die Beinöffnung, straight lässt das Bein ab dem Knie gerade fallen."""
+    spine_h, _ = _bone(rig, "spine_01")
+    hip_z = _bone(rig, "thigh_l")[0].z
+    keep = {"pelvis", "spine_01", "spine_02"} | THIGHS | ({"calf_l", "calf_r"} if calves else set())
+    legs = {s: f"{'calf' if calves else 'thigh'}_{s}" for s in ("l", "r")}
+    cuts = []
+    for s, bone in legs.items():
+        h, t = _bone(rig, bone)
+        cuts.append((h + (t - h) * leg_t, (t - h).normalized(), {bone}))
+    cuts.append((spine_h + Vector((0, 0, waist_dz)), Vector((0, 0, 1)), None))
+
+    def shape(bm):
+        for s, sign in (("l", 1), ("r", -1)):
+            h, t = _bone(rig, legs[s])
+            flare_limb(bm, h, t, leg_t * 0.5, flare,
+                       lambda v, sign=sign: v.co.x * sign > 0.015 and v.co.z < hip_z,
+                       straight_from=0.0 if straight else None, side=sign)
+    return cut_from_body(body, rig, keep, cuts, offset=offset,
+                         shape=shape if (flare or straight) else None, smooth=smooth)
+
+
+def shorts(body, rig):
+    return _legwear(body, rig, offset=0.013, waist_dz=0.005, leg_t=0.85, calves=False, flare=0.02, smooth=2)
+
+
+def pants(body, rig):
+    return _legwear(body, rig, offset=0.012, waist_dz=0.0, leg_t=0.9, calves=True, straight=True, smooth=2)
+
+
+def sport_tights(body, rig):
+    """Sporthose als lange, eng anliegende Tights (wie die Radhose, nur bis zum Knöchel)."""
+    return _legwear(body, rig, offset=0.003, waist_dz=0.025, leg_t=0.88, calves=True)
+
+
+# Körperzonen (avatar_body.ZONES), die ein Schnitt KOMPLETT bedeckt → die App blendet diese
+# Haut-Primitives aus, solange das Teil getragen wird (kein Durchstoßen, auch auf dem Rad).
+HIDES = {
+    "top_jersey": ("chest", "belly", "upperarm_hi"),
+    "top_tshirt": ("chest", "belly", "upperarm_hi"),
+    "top_shirt": ("chest", "belly", "upperarm_hi"),
+    "bottom_bibs": ("pelvis", "thigh_hi"),
+    "bottom_shorts": ("pelvis", "thigh_hi"),
+    "bottom_pants": ("pelvis", "thigh_hi", "thigh_lo", "calf_hi"),
+    "bottom_sport": ("pelvis", "thigh_hi", "thigh_lo", "calf_hi"),
+}
+
 GARMENTS = {
-    # Schnitt-id → (Schnittfunktion, Vorschau-Farbe)
+    # Schnitt-id (= Katalog-Item mit diesem Schnitt) → (Schnittfunktion, Vorschau-Farbe)
     "top_jersey": (jersey, (0.05, 0.06, 0.08)),
+    "top_tshirt": (tshirt, (0.2, 0.2, 0.22)),
+    "top_shirt": (sportshirt, (0.05, 0.06, 0.08)),
     "bottom_bibs": (bibs, (0.015, 0.015, 0.02)),
+    "bottom_shorts": (shorts, (0.1, 0.12, 0.16)),
+    "bottom_pants": (pants, (0.05, 0.06, 0.1)),
+    "bottom_sport": (sport_tights, (0.015, 0.015, 0.02)),
 }
 
 
@@ -221,7 +429,7 @@ GARMENTS = {
 
 def _landmarks(rig):
     L = {n: _bone(rig, n) for n in ("neck_01", "spine_01", "spine_03", "pelvis",
-                                    "upperarm_l", "upperarm_r", "thigh_l", "thigh_r")}
+                                    "upperarm_l", "upperarm_r", "thigh_l", "thigh_r", "calf_l", "calf_r")}
     L["spine_y"] = L["spine_03"][0].y
     return L
 
@@ -280,17 +488,29 @@ def design_jersey_techwear(P, L):
     return np.stack([side, edge | chevron | cuff_line, _jersey_trim(P, L)], 1)
 
 
-def design_bibs(P, L):
-    hip_z = L["thigh_l"][0].z
+def _leg_outward(P, L, calves=False):
+    """Seitlicher Abstand von der Beinachse (nach außen positiv) und Position entlang des
+    Oberschenkels (0 = Hüfte, 1 = Knie, >1 = Unterschenkel)."""
     out = np.zeros(len(P))
     t = np.zeros(len(P))
-    for side, sign in (("thigh_l", 1), ("thigh_r", -1)):
-        h, tail = L[side]
+    for s, sign in (("l", 1), ("r", -1)):
+        h, tail = L[f"thigh_{s}"]
         ts = _axis_t(P, h, tail)
         axis_x = h.x + np.clip(ts, 0, 1) * (tail.x - h.x)
+        if calves:
+            ch, ct = L[f"calf_{s}"]
+            tc = _axis_t(P, ch, ct)
+            axis_x = np.where(ts > 1, ch.x + np.clip(tc, 0, 1) * (ct.x - ch.x), axis_x)
+            ts = np.where(ts > 1, 1 + tc, ts)
         mine = np.sign(P[:, 0]) == sign
-        out = np.where(mine, (P[:, 0] - axis_x) * sign, out)   # nach außen positiv
+        out = np.where(mine, (P[:, 0] - axis_x) * sign, out)
         t = np.where(mine, ts, t)
+    return out, t
+
+
+def design_bibs(P, L):
+    hip_z = L["thigh_l"][0].z
+    out, t = _leg_outward(P, L)
     legs = P[:, 2] < hip_z
     stripe = legs & (out > 0.045)
     line = legs & (np.abs(out - 0.045) < 0.0035)
@@ -299,12 +519,71 @@ def design_bibs(P, L):
     return np.stack([stripe, line, grip | waist], 1)
 
 
+def design_sport(P, L):
+    """Tights: Seitenpaneel + Leuchtlinie über die ganze Beinlänge, Bund und Knöchelbündchen."""
+    hip_z = L["thigh_l"][0].z
+    out, t = _leg_outward(P, L, calves=True)
+    legs = P[:, 2] < hip_z
+    width = np.where(t > 1, 0.032, 0.045)                      # am Unterschenkel schmaler
+    stripe = legs & (out > width)
+    line = legs & (np.abs(out - width) < 0.0035)
+    cuff = legs & (t > 1.80)
+    waist = P[:, 2] > L["spine_01"][0].z + 0.01
+    return np.stack([stripe, line, cuff | waist], 1)
+
+
+def design_champion(P, L):
+    """Champion-Trikot (verdient): zwei schmale Brustringe + doppelte Ärmelstreifen, Kragen.
+    Bewusst KEINE Regenbogenstreifen (geschütztes Weltmeister-Symbol)."""
+    z0 = L["spine_03"][0].z + 0.06
+    z = P[:, 2]
+    rings = ((z > z0) & (z < z0 + 0.022)) | ((z > z0 + 0.036) & (z < z0 + 0.058))
+    s = _sleeve_t(P, L)
+    cuffs = ((s > 0.30) & (s < 0.34)) | ((s > 0.38) & (s < 0.42))
+    return np.stack([rings | cuffs, np.zeros(len(P), bool), _jersey_trim(P, L)], 1)
+
+
+def _neckband(P, L, width=0.012):
+    neck = L["neck_01"][0]
+    cut_z = neck.z - 0.012 + 0.45 * (P[:, 1] - neck.y)        # dieselbe Ebene wie der Rundhals-Schnitt
+    return P[:, 2] > cut_z - width
+
+
+def design_tshirt(P, L):
+    c, n = _hem_plane(L["pelvis"][0], TEE_HEM)
+    hem = (P - np.array(c)) @ np.array(n) > -0.018           # 1,8 cm Saumband an der Schnittebene
+    cuff = _sleeve_t(P, L) > TEE_SLEEVE - 0.035
+    return np.stack([np.zeros(len(P), bool), np.zeros(len(P), bool), _neckband(P, L) | hem | cuff], 1)
+
+
+def design_sportshirt(P, L):
+    """Raglan-Look: Ärmel + Schulterpartie in Zweitfarbe, Leuchtnaht an der Raglan-Kante."""
+    neck = L["neck_01"][0]
+    ax = np.abs(P[:, 0])
+    raglan_z = neck.z - 0.02 - (ax - 0.05) * 1.7               # Linie Halsansatz → Achsel
+    raglan = (_sleeve_t(P, L) >= 0) | ((ax > 0.05) & (P[:, 2] > raglan_z))
+    seam = (ax > 0.05) & (np.abs(P[:, 2] - raglan_z) < 0.004) & (_sleeve_t(P, L) < 0)
+    return np.stack([raglan, seam, _neckband(P, L, 0.01)], 1)
+
+
+def design_waistband(P, L, depth=0.03):
+    """Schlichte Hose: nur ein Bund in Besatzfarbe."""
+    waist = P[:, 2] > L["spine_01"][0].z - depth + 0.005
+    return np.stack([np.zeros(len(P), bool), np.zeros(len(P), bool), waist], 1)
+
+
 DESIGNS = {
     # Design-id (= item-id aus cosmetics.py) → (Schnitt, Musterfunktion, Vorschau-Farben
     # Haupt / Zweit / Besatz / Akzent). Die echten Farben kommen aus den Paletten.
     "top_jersey": ("top_jersey", design_jersey_classic, ("1f4fd6", "f2f2f2", "111318", "34d9ff")),
     "top_neon": ("top_jersey", design_jersey_techwear, ("121419", "2a3040", "0b0c0e", "34d9ff")),
+    "top_champion": ("top_jersey", design_champion, ("f4f4f6", "d4a72c", "1a1c22", "f0c23b")),
+    "top_tshirt": ("top_tshirt", design_tshirt, ("2b2f3a", "2b2f3a", "1a1d24", "34d9ff")),
+    "top_shirt": ("top_shirt", design_sportshirt, ("15171d", "2f6bff", "0b0c0e", "34d9ff")),
     "bottom_bibs": ("bottom_bibs", design_bibs, ("0d0e11", "1c1f27", "08090b", "34d9ff")),
+    "bottom_shorts": ("bottom_shorts", design_waistband, ("3a4256", "3a4256", "1a1d24", "34d9ff")),
+    "bottom_pants": ("bottom_pants", design_waistband, ("1d2433", "1d2433", "101219", "34d9ff")),
+    "bottom_sport": ("bottom_sport", design_sport, ("0d0e11", "1c1f27", "08090b", "34d9ff")),
 }
 
 
@@ -413,6 +692,24 @@ def make_uvs(ob):
         layer.objects.active = previous
 
 
+def dress(rig, *cuts):
+    """Vorschau dessen, was die App tut: nur die genannten Schnitte zeigen und die von
+    ihnen bedeckten Haut-Zonen ausblenden (Alpha 0 auf SQ_Skin_<zone>)."""
+    hidden = set()
+    for ob in rig.children:
+        if ob.name.startswith("SQ_C_"):
+            cut = ob.name[5:].rsplit("_", 1)[0]
+            ob.hide_render = ob.hide_viewport = cut not in cuts
+            if cut in cuts:
+                hidden.update(HIDES[cut])
+    for mat in bpy.data.materials:
+        if mat.name.startswith("SQ_Skin_"):
+            bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            next(s for s in bsdf.inputs if s.identifier == "Alpha").default_value = (
+                0.0 if mat.name[8:] in hidden else 1.0)
+    return sorted(hidden)
+
+
 def apply_design(garment, design, rig):
     garment.data.materials.clear()
     garment.data.materials.append(design_material(design, garment, rig))
@@ -438,12 +735,15 @@ def build():
             me.materials.append(_cloth_material(f"SQ_Cloth_{slot}", color))
             ob = bpy.data.objects.new(name, me)
             coll.objects.link(ob)
+            for group in body.vertex_groups:  # gleiche Reihenfolge → geerbte Gewichte gelten
+                ob.vertex_groups.new(name=group.name)
             make_uvs(ob)
             stats = bind_to_body(ob, body, rig)
             # Körpertyp-Vorschau mitziehen (gleiche Einflüsse wie am Körper)
             for kb in ob.data.shape_keys.key_blocks[1:]:
                 kb.value = body.data.shape_keys.key_blocks[kb.name].value
             apply_design(ob, item, rig)  # Standard-Design = gleichnamiges Katalog-Item
+            ob["sq_hides"] = json.dumps(HIDES[item])
             out[name] = {"verts": len(me.vertices), "offset": stats}
     return out
 

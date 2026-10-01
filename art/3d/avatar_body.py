@@ -120,14 +120,58 @@ def reset_collection(name):
     return coll
 
 
-def skin_material():
-    mat = bpy.data.materials.get("SQ_Skin") or bpy.data.materials.new("SQ_Skin")
+def skin_material(name="SQ_Skin"):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     sock = {s.identifier: s for s in bsdf.inputs}
     sock["Base Color"].default_value = (0.56, 0.36, 0.26, 1.0)  # Platzhalter, App färbt per Palette
     sock["Roughness"].default_value = 0.5
     mat.diffuse_color = (0.56, 0.36, 0.26, 1.0)
     return mat
+
+
+# Körperzonen: jede Zone ist ein eigenes Haut-Material (SQ_Skin_<zone>) → im glTF eine
+# eigene Primitive, die die App ausblendet, wenn Kleidung sie komplett bedeckt
+# (avatar_clothes.HIDES). Robust gegen Durchstoßen, auch in extremen Posen auf dem Rad.
+# Zonengrenzen liegen bewusst VOR den Kleidungs-Enden (Ärmel ab 0,40, Radhose 0,72 …),
+# damit nie sichtbare Haut mit ausgeblendet wird.
+ZONES = ("head", "neck", "chest", "belly", "pelvis", "upperarm_hi", "upperarm_lo", "forearm",
+         "hand", "thigh_hi", "thigh_lo", "calf_hi", "calf_lo", "foot")
+_ZONE_SPLITS = {"upperarm": 0.38, "thigh": 0.66, "calf": 0.8}
+
+
+def _zone(bone, t):
+    if bone is None:
+        return "chest"
+    base = bone.rsplit("_", 1)[0] if bone.endswith(("_l", "_r")) else bone
+    if base in _ZONE_SPLITS:
+        return f"{base}_{'hi' if t < _ZONE_SPLITS[base] else 'lo'}"
+    return {"head": "head", "neck_01": "neck", "spine_03": "chest", "clavicle": "chest",
+            "spine_01": "belly", "spine_02": "belly", "pelvis": "pelvis", "lowerarm": "forearm",
+            "foot": "foot", "ball": "foot"}.get(base, "hand")  # alles Übrige hängt an Hand/Fingern
+
+
+def assign_zones(body, rig):
+    names = {g.index: g.name for g in body.vertex_groups}
+    me = body.data
+    dom = [names[max(v.groups, key=lambda g: g.weight).group] if len(v.groups) else None
+           for v in me.vertices]
+    me.materials.clear()
+    for z in ZONES:
+        me.materials.append(skin_material(f"SQ_Skin_{z}"))
+    counts = dict.fromkeys(ZONES, 0)
+    for poly in me.polygons:
+        bones = [dom[i] for i in poly.vertices]
+        bone = max(set(bones), key=bones.count)
+        t = 0.0
+        if bone and bone in rig.data.bones:
+            b = rig.data.bones[bone]
+            axis = b.tail_local - b.head_local
+            t = (poly.center - b.head_local).dot(axis) / axis.dot(axis)
+        zone = _zone(bone, t)
+        poly.material_index = ZONES.index(zone)
+        counts[zone] += 1
+    return counts
 
 
 def build_figure(tag, proxy_name, gender):
@@ -162,8 +206,7 @@ def build_figure(tag, proxy_name, gender):
 
     bpy.data.objects.remove(basemesh, do_unlink=True)  # nur Generator, nicht Teil des Assets
     rig.name, body.name, eyes.name = f"SQ_Rig_{tag}", f"SQ_Body_{tag}", f"SQ_Eyes_{tag}"
-    body.data.materials.clear()
-    body.data.materials.append(skin_material())
+    assign_zones(body, rig)
     rig["sq_body"] = json.dumps({
         "morph_grid": {"muscle": GRID, "weight": GRID, "base": [0.5, 0.5]},
         "key_format": "M<muskel*100>_W<gewicht*100>",
