@@ -124,7 +124,7 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.map = null;
   }
 
-  render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: maplibregl.CustomRenderMethodInput) {
+  render(gl: WebGLRenderingContext | WebGL2RenderingContext, options: maplibregl.CustomRenderMethodInput) {
     if (!this.renderer || !this.lngLat || !this.built || !this.map) return;
 
     const merc = maplibregl.MercatorCoordinate.fromLngLat(
@@ -215,16 +215,24 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.camera.projectionMatrix = cameraMatrix.multiply(modelMatrix);
 
     this.renderer.resetState();
-    // clearDepth() wieder drin (02.10.2026, zweite Runde): kurz rausgenommen, weil es
-    // die Figur über nähere Gebäude legte — aber ohne das ist sie auf dem Pi mit
-    // echten Gebäude-Tiles komplett unsichtbar (vom Nutzer gegengetestet: raus → weg,
-    // rein → sichtbar, zweimal reproduziert). Tiefenpuffer-Verdeckung ist also ein
-    // echter Faktor, nicht nur das frühere Deploy-Timing-Problem — vermutlich liegt
-    // unsere errechnete Tiefe nicht exakt genug auf den echten Gebäude-/Boden-Ebenen,
-    // um normal dagegen zu testen. "Immer sichtbar" ist für eine Spielfigur wichtiger
-    // als korrekt verdeckt — mit SIZE_BOOST jetzt bei 6 statt 20 fällt das Obenauf-
-    // Liegen deutlich weniger auf, weil sie Gebäude nicht mehr überragt.
-    this.renderer.clearDepth();
+    // Nutzer-Report (02.10.2026, Runde G): mit clearDepth() wird die Figur IMMER
+    // obenauf gezeichnet, auch über Gebäuden, die eigentlich davor liegen — "scheint
+    // durch die Gebäude". clearDepth() löscht den gesamten Tiefenpuffer kurz vor dem
+    // Zeichnen, inklusive der von MapLibre bereits geschriebenen Gebäude-Tiefenwerte,
+    // wodurch die Figur jeden Tiefenvergleich automatisch gewinnt.
+    //
+    // clearDepth() wurde ursprünglich eingeführt, weil die Figur OHNE es komplett
+    // unsichtbar war (zweimal vom Nutzer bestätigt) — vermutlich war Tiefentest/-schreiben
+    // dabei nicht sauber aktiv (resetState() synchronisiert nur three.js' eigenen
+    // State-Cache mit dem echten GL-State, setzt aber nichts explizit). Jetzt also kein
+    // clearDepth() mehr, dafür Tiefentest/-schreiben explizit über den rohen GL-Kontext
+    // erzwingen, statt uns auf den impliziten State zu verlassen — falls das die
+    // eigentliche Ursache war, bleibt die Verdeckung durch Gebäude jetzt korrekt UND die
+    // Figur bleibt trotzdem sichtbar. Ungetestet gegen echte Gebäude-Tiles (Sandbox ohne
+    // PMTiles) — falls die Figur wieder unsichtbar wird, sofort zurückmelden.
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
     this.renderer.render(this.scene, this.camera);
     this.map.triggerRepaint();
   }
