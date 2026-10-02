@@ -11,8 +11,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
+// Bewusst NICHT @react-three/drei: Für die eine Drehsteuerung musste Rollup das ganze
+// drei-Paket einlesen — der Frontend-Build auf dem Pi (Heap 512 MB) lief damit in einen
+// Out-of-Memory (gemessen 02.10.2026). three bringt die Steuerung selbst mit.
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
@@ -244,6 +247,30 @@ function FitCamera({ object, from, to }: { object: THREE.Object3D | null; from: 
   return null;
 }
 
+// Editor: mit der Maus/dem Finger drehen; gezeichnet wird nur bei Bewegung (frameloop demand).
+function Orbit({ target }: { target: [number, number, number] }) {
+  const camera = useThree((s) => s.camera);
+  const dom = useThree((s) => s.gl.domElement);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const controls = new OrbitControls(camera, dom);
+    controls.target.set(...target);
+    controls.enablePan = false;
+    controls.minDistance = 1.4;
+    controls.maxDistance = 5;
+    controls.maxPolarAngle = Math.PI * 0.53;
+    controls.update();
+    const redraw = () => invalidate();
+    controls.addEventListener("change", redraw);
+    invalidate();
+    return () => {
+      controls.removeEventListener("change", redraw);
+      controls.dispose();
+    };
+  }, [camera, dom, invalidate, target]);
+  return null;
+}
+
 function Redraw({ token }: { token: unknown }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -320,13 +347,7 @@ export default function Avatar3D({ look, variant = "editor" }: { look: AvatarLoo
         <directionalLight position={[-1.8, 1.4, -1.2]} intensity={1.4} color="#34d9ff" />
         <directionalLight position={[-0.5, 0.4, 2.5]} intensity={0.6} color="#b16bff" />
         {variant === "editor" ? (
-          <OrbitControls
-            target={view.target}
-            enablePan={false}
-            minDistance={1.4}
-            maxDistance={5}
-            maxPolarAngle={Math.PI * 0.53}
-          />
+          <Orbit target={view.target} />
         ) : (
           <FitCamera object={built?.root ?? null} from={view.position} to={view.target} />
         )}
