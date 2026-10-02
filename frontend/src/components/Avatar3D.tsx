@@ -77,7 +77,12 @@ function Redraw({ token }: { token: unknown }) {
 
 const VIEW = {
   editor: { position: [1.5, 1.35, 2.85] as [number, number, number], fov: 34, target: [0, 0.82, 0.12] as [number, number, number] },
-  map: { position: [1.7, 2.35, 3.1] as [number, number, number], fov: 30, target: [0, 0.72, 0.15] as [number, number, number] },
+  // "map": Name ist historisch — der GPS-Marker auf der Karte rendert längst über
+  // AvatarMapLayer.ts (Welt-Raum-Layer), nicht mehr über dieses Canvas. Dieser Variant
+  // heißt weiter so, treibt aber nur noch die kleinen Ring-Badges (Spiegel-Kopf,
+  // Karten-HUD-Icon unten rechts) — darum frontal statt des alten Schrägblicks von
+  // schräg oben (Nutzerwunsch, 02.10.2026: "frontal, nicht schräg").
+  map: { position: [0, 1.3, 3] as [number, number, number], fov: 30, target: [0, 0.9, 0] as [number, number, number] },
 };
 
 export default function Avatar3D({ look, variant = "editor" }: { look: AvatarLook | null; variant?: "editor" | "map" }) {
