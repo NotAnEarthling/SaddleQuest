@@ -867,6 +867,7 @@ export default function MapHome() {
             background: "rgba(0,0,0,0.7)",
             borderRadius: 6,
             whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
             maxWidth: "80vw",
             pointerEvents: "none",
           }}

@@ -85,15 +85,19 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
   // live sichtbarer Zustand statt weiter blind an Konstanten drehen. Wieder raus,
   // sobald geklärt ist, woran es liegt.
   debugInfo(): string {
-    return JSON.stringify({
-      lngLat: this.lngLat,
-      hasRenderer: !!this.renderer,
-      hasBuilt: !!this.built,
-      zoom: this.map?.getZoom().toFixed(2) ?? null,
-      renderCalls: this.renderCalls,
-      lastRenderOk: this.lastRenderOk,
-      ...this.debugState,
-    });
+    return JSON.stringify(
+      {
+        lngLat: this.lngLat,
+        hasRenderer: !!this.renderer,
+        hasBuilt: !!this.built,
+        zoom: this.map?.getZoom().toFixed(2) ?? null,
+        renderCalls: this.renderCalls,
+        lastRenderOk: this.lastRenderOk,
+        ...this.debugState,
+      },
+      null,
+      1,
+    );
   }
   private renderCalls = 0;
   private lastRenderOk = false;
