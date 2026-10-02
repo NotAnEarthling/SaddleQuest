@@ -162,6 +162,15 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.camera.projectionMatrix = cameraMatrix.multiply(modelMatrix);
 
     this.renderer.resetState();
+    // Tiefenpuffer vor uns leeren: die Gebäude-Fill-Extrusion-Ebenen der echten
+    // Vektor-Kacheln (noLabels-Stil, unter uns im Layer-Stack) haben zu diesem
+    // Zeitpunkt schon in den Tiefenpuffer geschrieben. Ohne das hier würde die Figur
+    // hinter/in einem Gebäude an derselben Stelle einfach verschwinden (auf dem Pi mit
+    // echten Gebäude-Tiles beobachtet — in dieser Sandbox ohne echte Tiles nicht
+    // reproduzierbar, darum nur aus der Analyse des MapLibre-Renderpfads geschlossen,
+    // nicht per Screenshot verifiziert). Als Spielfigur soll man ohnehin nie hinter
+    // einem Haus verschwinden, nicht nur technisch korrekt verdeckt sein.
+    this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
     this.map.triggerRepaint();
   }
