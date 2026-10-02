@@ -1169,6 +1169,18 @@ th {
 }
 /* Die vorhandene Figur fuellt den Innenkreis, statt auf ihren 160 px zu beharren. */
 .sq-mirror-ring-inner .mirror-figure { flex: none; width: 92%; height: 92%; }
+/* showAvatar3D: 3D-Figur statt der 2D-SVG, Mana-Aura/Skill-Kulisse/Rang-Emblem
+   bleiben als Backdrop dahinter sichtbar (§18, CharacterFigure.tsx MirrorStatusBackdrop). */
+.sq-mirror-ring-inner .sq-dash-figure-3d {
+  flex: none;
+  position: relative;
+  width: 92%;
+  height: 92%;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.sq-dash-figure-3d-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sq-dash-figure-3d .sq-avatar3d { position: absolute; inset: 0; height: 100%; }
 .sq-mirror-level {
   position: absolute;
   bottom: -6px;

@@ -15,19 +15,21 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import * as api from "../api";
+import Avatar3D from "../components/Avatar3D";
 import FocusPicker from "../components/FocusPicker";
 import ManaBar from "../components/ManaBar";
-import CharacterFigure from "../components/CharacterFigure";
+import CharacterFigure, { MirrorStatusBackdrop, mirrorFigureLabel } from "../components/CharacterFigure";
 import MirrorRing from "../components/MirrorRing";
 import QuestHero from "../components/QuestHero";
 import SkillTree from "../components/SkillTree";
 import StallPanel from "../components/StallPanel";
 import StatBar from "../components/StatBar";
 import { useCurrentUser } from "../hooks/useAuth";
+import { useAvatarLook } from "../hooks/useAvatarLook";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
-import { showDashboardQuest, showFocusPicker } from "../features";
+import { showAvatar3D, showDashboardQuest, showFocusPicker } from "../features";
 import { ROEMISCH, STUFEN_REIHE, formStufeLabel, stufenNamen } from "../labels";
 import type { MonthRef, Status } from "../types";
 
@@ -38,6 +40,8 @@ export default function Dashboard() {
   const u = useUnits();
   const [error, setError] = useState<string | null>(null);
   const ridesWord = (n: number) => t(n === 1 ? "common.rides.one" : "common.rides.other");
+  // Nur geladen, wenn der Flag an ist — kein unnötiger /me/character-Request sonst.
+  const look3d = useAvatarLook(showAvatar3D ? {} : { config: null, registry: null, slots: null });
 
   async function handleFocus(tree: string) {
     setError(null);
@@ -89,7 +93,20 @@ export default function Dashboard() {
       <div className="sq-dash-grid">
         <div className="sq-dash-figure">
           <MirrorRing percent={levelProzent} level={status.level}>
-            <CharacterFigure status={status} bike={activeBike} />
+            {showAvatar3D ? (
+              <div
+                className="sq-dash-figure-3d"
+                role="img"
+                aria-label={mirrorFigureLabel(t, status)}
+              >
+                <svg viewBox="0 0 200 200" className="sq-dash-figure-3d-backdrop" aria-hidden="true">
+                  <MirrorStatusBackdrop status={status} />
+                </svg>
+                <Avatar3D look={look3d} variant="map" />
+              </div>
+            ) : (
+              <CharacterFigure status={status} bike={activeBike} />
+            )}
           </MirrorRing>
           {/* Der Stall (§13): direkt unter dem Charakter — das gewählte Rad nimmt
               die Figur oben in die Hand. */}

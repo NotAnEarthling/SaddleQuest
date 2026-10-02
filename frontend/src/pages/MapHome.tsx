@@ -18,7 +18,7 @@ import * as api from "../api";
 import { isNative } from "../lib/geo";
 import { NAV } from "../components/AppShell";
 import Avatar3D from "../components/Avatar3D";
-import CharacterFigure from "../components/CharacterFigure";
+import CharacterFigure, { MirrorStatusBackdrop } from "../components/CharacterFigure";
 import { showMapAvatar3D } from "../features";
 import { useAvatarLook } from "../hooks/useAvatarLook";
 import MirrorRing from "../components/MirrorRing";
@@ -1135,7 +1135,16 @@ export default function MapHome() {
           <Link to="/dashboard" className="sq-map-avatar" aria-label="Zum Spiegel" data-tutorial="tut-avatar">
             <MirrorRing percent={levelPct} level={status?.level ?? null}>
               {status ? (
-                <CharacterFigure status={status} bike={activeBike} />
+                showMapAvatar3D ? (
+                  <div className="sq-dash-figure-3d">
+                    <svg viewBox="0 0 200 200" className="sq-dash-figure-3d-backdrop" aria-hidden="true">
+                      <MirrorStatusBackdrop status={status} />
+                    </svg>
+                    <Avatar3D look={look3d} variant="map" />
+                  </div>
+                ) : (
+                  <CharacterFigure status={status} bike={activeBike} />
+                )
               ) : (
                 <div className="sq-map-avatar-load">🚴</div>
               )}

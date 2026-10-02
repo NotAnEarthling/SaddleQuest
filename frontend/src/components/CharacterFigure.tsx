@@ -18,7 +18,7 @@
 import { useEffect, useState } from "react";
 import * as api from "../api";
 import { hexOf } from "../character";
-import { useT } from "../i18n";
+import { useT, type TFunc } from "../i18n";
 import { figureColor, stufeColor, stufeColorFallback, stufeColorUnranked } from "../theme";
 import type { Appearance, Bike, CharacterConfig, CharacterRegistry, Status } from "../types";
 
@@ -79,6 +79,60 @@ function pick(app: Appearance | null, name: string, defId: string | null, defTin
   return { id: defId, tint: defTint };
 }
 
+// Barrierefreier Name der Spiegel-Figur — eigene Funktion, damit Dashboard sie
+// auch für den Avatar3D-Wrapper (showAvatar3D) wiederverwenden kann.
+export function mirrorFigureLabel(t: TFunc, status: Status): string {
+  const eingestuft = status.form_stufe !== null;
+  return eingestuft
+    ? t("mirrorFigure.ranked", { level: status.level, stufe: t(`terms.stufe.${status.form_stufe}`) })
+    : status.is_ebike
+      ? t("mirrorFigure.explorer", { level: status.level })
+      : t("mirrorFigure.unranked");
+}
+
+// VERDIENT (§18): Mana-Aura + Skill-Kulisse + Rang-Emblem — bewusst aus der
+// Figur herausgelöst, damit Dashboard dieselbe Statusdarstellung auch hinter
+// dem 3D-Avatar zeigen kann (showAvatar3D) statt sie beim Umstieg zu verlieren.
+// Erwartet denselben viewBox-Raum (0..200) wie CharacterFigure selbst.
+export function MirrorStatusBackdrop({ status }: { status: Status }) {
+  const eingestuft = status.form_stufe !== null;
+  const stufenfarbe = eingestuft
+    ? stufeColor[status.form_stufe ?? ""] ?? stufeColorFallback
+    : stufeColorUnranked;
+  const mana = status.freshness;
+  const aura = mana === null ? null : mana >= 0 ? figureColor.auraOk : figureColor.auraLow;
+  const totalSkills =
+    (status.skills.climber ?? 0) + (status.skills.sprinter ?? 0) + (status.skills.rouleur ?? 0);
+  const share = (k: string) => (totalSkills > 0 ? (status.skills[k] ?? 0) / totalSkills : 0);
+
+  return (
+    <>
+      {aura && <circle cx="100" cy="100" r="90" fill={aura} />}
+      <path
+        d="M20 152 L44 110 L70 152 Z"
+        fill={figureColor.mountain}
+        opacity={share("climber") > 0 ? 0.85 : 0.2}
+      />
+      <path
+        d="M18 166 C60 156 140 156 182 166"
+        fill="none"
+        stroke={figureColor.road}
+        strokeWidth={2 + 6 * share("rouleur")}
+        strokeLinecap="round"
+        opacity={share("rouleur") > 0 ? 0.8 : 0.25}
+      />
+      <path
+        d="M92 8 L108 8 L108 20 Q108 28 100 31 Q92 28 92 20 Z"
+        fill={stufenfarbe}
+        stroke="#00000022"
+        strokeWidth="1"
+        opacity={eingestuft ? 1 : 0.55}
+      />
+      <path d="M100 12 L101.6 16.5 L106 16.5 L102.3 19 L103.7 23.5 L100 21 L96.3 23.5 L97.7 19 L94 16.5 L98.4 16.5 Z" fill="#ffffffcc" />
+    </>
+  );
+}
+
 export default function CharacterFigure({
   status,
   bike,
@@ -119,18 +173,6 @@ export default function CharacterFigure({
 
   const app = appearance !== undefined ? appearance : fetched;
 
-  const eingestuft = status.form_stufe !== null;
-  const stufenfarbe = eingestuft
-    ? stufeColor[status.form_stufe ?? ""] ?? stufeColorFallback
-    : stufeColorUnranked;
-
-  const mana = status.freshness;
-  const aura = mana === null ? null : mana >= 0 ? figureColor.auraOk : figureColor.auraLow;
-
-  const totalSkills =
-    (status.skills.climber ?? 0) + (status.skills.sprinter ?? 0) + (status.skills.rouleur ?? 0);
-  const share = (k: string) => (totalSkills > 0 ? (status.skills[k] ?? 0) / totalSkills : 0);
-
   const base = app?.resolved_figure_base ?? "male";
   const skin = identity ? (hexOf(identity.registry, "skin_tone", identity.config.skin_tone) ?? DEFAULT_SKIN) : DEFAULT_SKIN;
   const hairColor = identity ? (hexOf(identity.registry, "hair_color", identity.config.hair_color) ?? DEFAULT_HAIR) : DEFAULT_HAIR;
@@ -149,42 +191,12 @@ export default function CharacterFigure({
   const female = base === "female";
   const shoulder = female ? 18 : 22; // Halbbreite der Schultern
 
-  const label = eingestuft
-    ? t("mirrorFigure.ranked", {
-        level: status.level,
-        stufe: t(`terms.stufe.${status.form_stufe}`),
-      })
-    : status.is_ebike
-      ? t("mirrorFigure.explorer", { level: status.level })
-      : t("mirrorFigure.unranked");
+  const label = mirrorFigureLabel(t, status);
 
   return (
     <svg viewBox="0 0 200 200" className="mirror-figure" role="img" aria-label={label}>
-      {/* — VERDIENT: Aura (Mana) + Kulisse (Skills) — */}
-      {aura && <circle cx="100" cy="100" r="90" fill={aura} />}
-      <path
-        d="M20 152 L44 110 L70 152 Z"
-        fill={figureColor.mountain}
-        opacity={share("climber") > 0 ? 0.85 : 0.2}
-      />
-      <path
-        d="M18 166 C60 156 140 156 182 166"
-        fill="none"
-        stroke={figureColor.road}
-        strokeWidth={2 + 6 * share("rouleur")}
-        strokeLinecap="round"
-        opacity={share("rouleur") > 0 ? 0.8 : 0.25}
-      />
-
-      {/* — Rang-Emblem (Form-Stufe) oben mittig — */}
-      <path
-        d="M92 8 L108 8 L108 20 Q108 28 100 31 Q92 28 92 20 Z"
-        fill={stufenfarbe}
-        stroke="#00000022"
-        strokeWidth="1"
-        opacity={eingestuft ? 1 : 0.55}
-      />
-      <path d="M100 12 L101.6 16.5 L106 16.5 L102.3 19 L103.7 23.5 L100 21 L96.3 23.5 L97.7 19 L94 16.5 L98.4 16.5 Z" fill="#ffffffcc" />
+      {/* — VERDIENT: Aura (Mana) + Kulisse (Skills) + Rang-Emblem — */}
+      <MirrorStatusBackdrop status={status} />
 
       {/* — FAHRER hinter dem Rad: Bib + Beine + Schuhe — */}
       <path d="M92 116 L108 116 L106 138 L94 138 Z" fill={bottom.tint} />
