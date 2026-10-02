@@ -136,12 +136,11 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     // (skaliert korrekt mit, per Playwright-Zoomtest 02.10.2026 bestätigt), statt auf
     // eine feste Bildschirmgröße geklammert zu sein. ×SIZE_BOOST: 1:1 real-weltgroß ist
     // bei Stadt-Zoom (~16-18) nur 2-3 Bildschirmpixel hoch — technisch korrekt, aber als
-    // Spielfigur unbrauchbar klein. Standardmäßig so groß wie die Häuser nebenan
-    // (Nutzerwunsch, 02.10.2026) — beim Hineinzoomen bleiben die Details sichtbar, weil
-    // nur dieser eine Faktor hochskaliert wurde, nicht die Zoom-Mechanik selbst.
-    // Fundierter Startwert (ohne reale Gebäude-Tiles in dieser Umgebung nicht exakt
-    // gegenkalibrierbar) — auf dem Pi mit echten 3D-Gebäuden ggf. nachjustieren.
-    const SIZE_BOOST = 20;
+    // Spielfigur unbrauchbar klein. Höchstens so groß wie die Häuser nebenan, nicht
+    // größer (Nutzerwunsch, 02.10.2026 — 20 war zu groß, auf dem Pi gegen echte
+    // Gebäude gegengeprüft). Fundierter Wert, kein exakt vermessener — bei Bedarf
+    // weiter nachjustieren.
+    const SIZE_BOOST = 6;
     const metersToWorld = merc.meterInMercatorCoordinateUnits() * worldSize * SIZE_BOOST;
 
     // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + optionale Blickrichtung um die
@@ -162,15 +161,12 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.camera.projectionMatrix = cameraMatrix.multiply(modelMatrix);
 
     this.renderer.resetState();
-    // Tiefenpuffer vor uns leeren: die Gebäude-Fill-Extrusion-Ebenen der echten
-    // Vektor-Kacheln (noLabels-Stil, unter uns im Layer-Stack) haben zu diesem
-    // Zeitpunkt schon in den Tiefenpuffer geschrieben. Ohne das hier würde die Figur
-    // hinter/in einem Gebäude an derselben Stelle einfach verschwinden (auf dem Pi mit
-    // echten Gebäude-Tiles beobachtet — in dieser Sandbox ohne echte Tiles nicht
-    // reproduzierbar, darum nur aus der Analyse des MapLibre-Renderpfads geschlossen,
-    // nicht per Screenshot verifiziert). Als Spielfigur soll man ohnehin nie hinter
-    // einem Haus verschwinden, nicht nur technisch korrekt verdeckt sein.
-    this.renderer.clearDepth();
+    // KEIN clearDepth() mehr (kurz drin, 02.10.2026): das ließ die Figur immer über
+    // allem liegen, auch über Gebäuden davor — genau falsch (Nutzer-Feedback, auf dem
+    // Pi mit echten Gebäude-Tiles beobachtet). War ohnehin nur eine Vermutung gegen
+    // ein "Figur verschwindet komplett"-Problem, das sich später als Deploy-Timing
+    // herausstellte, nicht als echte Tiefenpuffer-Verdeckung — normaler Tiefentest
+    // reicht, die Figur soll sich wie jedes andere 3D-Objekt der Karte verhalten.
     this.renderer.render(this.scene, this.camera);
     this.map.triggerRepaint();
   }
