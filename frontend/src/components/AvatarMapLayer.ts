@@ -193,28 +193,34 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     //
     // Jetzt (Runde C): kein Live-Messen mehr — die Welt-Pixel-GRÖSSE wird schlicht ab
     // einem Referenz-Zoom eingefroren (worldSize für die Größenberechnung gekappt, NICHT
-    // für die Position — die Figur bleibt an ihrer echten GPS-Position). Bis ZOOM_CAP
-    // wächst/schrumpft sie proportional mit (Nutzerwunsch: kein starres Sprite), danach
-    // bleibt ihre Welt-Pixel-Größe konstant statt weiter zu wachsen — monoton, keine
-    // Matrix-Messung, kann nicht mehr verkehrt herum reagieren.
+    // für die Position — die Figur bleibt an ihrer echten GPS-Position). Bis
+    // WORLD_SIZE_CAP_ZOOM wächst/schrumpft sie proportional mit (Nutzerwunsch: kein
+    // starres Sprite), danach bleibt ihre Welt-Pixel-Größe konstant statt weiter zu
+    // wachsen — monoton, keine Matrix-Messung, kann nicht mehr verkehrt herum reagieren.
     const SIZE_BOOST = 6;
-    const ZOOM_CAP = 17; // Stadt-Zoom, "etwa Gebäudegröße" kalibriert — Startwert, bei Bedarf nachjustieren.
-    const cappedWorldSize = Math.min(worldSize, TILE_SIZE * Math.pow(2, ZOOM_CAP));
+    // Nutzer-Report (02.10.2026, Runde F): zwischen Zoom 17 und 19 wirkte die Figur
+    // komplett eingefroren (keine Größenänderung beim Zoomen) UND insgesamt zu klein —
+    // "kann gut doppelt so groß sein und wird breiter/schmaler beim raus und rein
+    // zoomen". WORLD_SIZE_CAP_ZOOM war mit 17 zu niedrig für den Bereich, in dem
+    // tatsächlich getestet wird — auf 19 angehoben, damit die Gesamtgröße über den
+    // ganzen typischen Zoom-Bereich hinweg weiter mitwächst/-schrumpft (bei Zoom 19 jetzt
+    // automatisch ~4× größer als vorher, mehr als die gewünschte Verdopplung). Erst
+    // jenseits von Zoom 19 wird die Welt-Pixel-GRÖSSE eingefroren (verhindert weiterhin,
+    // dass die Figur bei extremem Zoom größer als Gebäude wird).
+    const WORLD_SIZE_CAP_ZOOM = 19;
+    const cappedWorldSize = Math.min(worldSize, TILE_SIZE * Math.pow(2, WORLD_SIZE_CAP_ZOOM));
     const metersToWorld = merc.meterInMercatorCoordinateUnits() * cappedWorldSize * SIZE_BOOST;
 
-    // Runde E (verworfen): feste HEIGHT_RATIO=0,25 bei JEDEM Zoom angewendet, weil das
-    // bei Zoom 19 gut aussah. Per Debug-Overlay widerlegt: bei Zoom 16.87 (unter
-    // ZOOM_CAP, wo die Nahfeld-Verzerrung der Kamera noch kaum wirkt) stauchte dieselbe
-    // feste Ratio die Höhe künstlich auf nur 3.76 — viel zu kurz/klein, obwohl bei diesem
-    // Zoom (nahe 17, vorher per Screenshot bestätigt gut aussehend) kaum Dämpfung nötig
-    // gewesen wäre. Die Verzerrung, die kompensiert werden soll, IST selbst zoomabhängig
-    // (stärkere Nahfeld-Perspektive bei höherem Zoom) — eine konstante Ratio kann sie
-    // darum nicht bei jedem Zoom gleich gut ausgleichen. Zurück zu Runde D: Dämpfung
-    // wächst mit dem Abstand zu ZOOM_CAP, dadurch bei Zoom 17 praktisch keine Dämpfung
-    // (volle Höhe, wie vom Nutzer dort bestätigt) UND bei Zoom 19 Ratio ≈0,25 (ebenfalls
-    // vom Nutzer dort bestätigt) — beides war schon richtig, nur eben nicht konstant.
-    const zoomBeyondCap = Math.max(0, this.map.getZoom() - ZOOM_CAP);
-    const heightMetersToWorld = metersToWorld * Math.pow(2, -zoomBeyondCap);
+    // Höhen-Dämpfung (Runde D) bleibt an Zoom 17 als Referenz hängen, UNABHÄNGIG vom
+    // (jetzt höheren) WORLD_SIZE_CAP_ZOOM oben — die Nahfeld-Perspektiv-Verzerrung der
+    // gekippten Kamera hängt an der tatsächlichen Kameranähe (= Zoom), nicht daran, ob
+    // die Gesamtgröße gerade noch wächst oder schon eingefroren ist. Bei Zoom 17 praktisch
+    // keine Dämpfung (vom Nutzer dort bestätigt), bei Zoom 19 Ratio ≈0,25 (ebenfalls dort
+    // bestätigt) — das bleibt so, nur die Gesamtgröße (metersToWorld oben) wächst jetzt
+    // zusätzlich bis Zoom 19 mit, statt schon bei 17 einzufrieren.
+    const HEIGHT_DAMPING_REF_ZOOM = 17;
+    const zoomBeyondHeightRef = Math.max(0, this.map.getZoom() - HEIGHT_DAMPING_REF_ZOOM);
+    const heightMetersToWorld = metersToWorld * Math.pow(2, -zoomBeyondHeightRef);
 
     // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + Blickrichtung um die (noch Y-up-)
     // Hochachse des Modells.
