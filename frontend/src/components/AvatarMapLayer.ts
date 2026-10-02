@@ -78,6 +78,24 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.map?.triggerRepaint();
   }
 
+  // TEMP-DEBUG (02.10.2026): Figur bleibt auf dem Pi trotz clearDepth() unsichtbar —
+  // live sichtbarer Zustand statt weiter blind an Konstanten drehen. Wieder raus,
+  // sobald geklärt ist, woran es liegt.
+  debugInfo(): string {
+    return JSON.stringify({
+      lngLat: this.lngLat,
+      hasRenderer: !!this.renderer,
+      hasBuilt: !!this.built,
+      zoom: this.map?.getZoom().toFixed(2) ?? null,
+      renderCalls: this.renderCalls,
+      lastRenderOk: this.lastRenderOk,
+      ...this.debugState,
+    });
+  }
+  private renderCalls = 0;
+  private lastRenderOk = false;
+  private debugState: Record<string, unknown> = {};
+
   /** Aussehen setzen/ändern — lädt bei Bedarf neu, verwirft alte GLB-Instanzen sauber. */
   setLook(look: AvatarLook | null) {
     if (!look) return;
@@ -120,7 +138,12 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
   }
 
   render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: maplibregl.CustomRenderMethodInput) {
-    if (!this.renderer || !this.lngLat || !this.built || !this.map) return;
+    this.renderCalls++;
+    if (!this.renderer || !this.lngLat || !this.built || !this.map) {
+      this.lastRenderOk = false;
+      return;
+    }
+    this.lastRenderOk = true;
 
     const merc = maplibregl.MercatorCoordinate.fromLngLat(
       { lng: this.lngLat[0], lat: this.lngLat[1] },
@@ -158,6 +181,19 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
       .multiply(rotateHeading);
 
     const cameraMatrix = new THREE.Matrix4().fromArray(options.modelViewProjectionMatrix);
+    // TEMP-DEBUG: wo landet die reine Position (ohne Modell-Rotation/-Skalierung) in
+    // NDC? Außerhalb [-1,1] x/y → Figur ist schlicht nicht im Bild, egal was sonst
+    // stimmt. screenPt = Referenz über die öffentliche map.project()-API.
+    const posOnly = new THREE.Vector4(tx, ty, tz, 1).applyMatrix4(cameraMatrix);
+    const screenPt = this.map.project({ lng: this.lngLat[0], lat: this.lngLat[1] });
+    const canvas = this.map.getCanvas();
+    this.debugState = {
+      ndc: { x: +(posOnly.x / posOnly.w).toFixed(2), y: +(posOnly.y / posOnly.w).toFixed(2) },
+      screenPt: { x: Math.round(screenPt.x), y: Math.round(screenPt.y) },
+      canvas: { w: canvas.width, h: canvas.height },
+      metersToWorld: +metersToWorld.toExponential(2),
+    };
+
     this.camera.projectionMatrix = cameraMatrix.multiply(modelMatrix);
 
     this.renderer.resetState();
