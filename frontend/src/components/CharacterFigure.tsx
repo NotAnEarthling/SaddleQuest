@@ -1,10 +1,15 @@
 // Die Spiegel-Figur als anpassbarer Charakter (§ docs/charakter.md).
 //
-// Rendert das gewählte Aussehen aus /me/appearance slot-basiert: Basis-Silhouette
-// (m/w), Haut/Haare/Trikot-Farbe, Bart, Helm & Brille (mit „keiner"), und das im
-// Stall aktive Rad. Bewusst MODULAR (ein SVG-Teil je Slot, feste Layer-Reihen-
-// folge): Die aktuellen Formen sind Platzhalter — ein Designer tauscht die Grafik
-// je Slot, ohne dass sich Datenmodell oder diese Verdrahtung ändern.
+// ZWEI Quellen, bewusst getrennt: Identität (Hautton, Frisur+-farbe, Bart,
+// Augenfarbe) kommt aus /me/character — dem freien Character Creator
+// (character.py CharacterConfig) —, Ausrüstung (Helm, Brille, Trikot, Hose,
+// Schuhe) + Basis-Silhouette aus /me/appearance (Garderobe). Vorher lasen
+// Haut/Haare/Bart/Augen fälschlich ebenfalls aus /me/appearance — eine zweite,
+// nie synchronisierte Quelle, die den Character Creator wirkungslos machte.
+// Die 16 Frisuren/10 Bart-Stile der Identität sind feiner als die paar simplen
+// SVG-Formen hier — HAIR_BUCKET/BEARD_BUCKET bilden sie auf das ab, was die
+// aktuelle Platzhalter-Grafik darstellen kann (ein Designer tauscht die Grafik
+// später je Slot, ohne dass sich diese Verdrahtung ändert).
 //
 // Verdient bleibt sichtbar (§18): Mana-Aura + Skill-Kulisse aus dem Status, und die
 // Form-Stufe als Rang-Emblem (statt wie früher über die Trikot-Farbe — die ist
@@ -12,18 +17,56 @@
 
 import { useEffect, useState } from "react";
 import * as api from "../api";
+import { hexOf } from "../character";
 import { useT } from "../i18n";
 import { figureColor, stufeColor, stufeColorFallback, stufeColorUnranked } from "../theme";
-import type { Appearance, Bike, Status } from "../types";
+import type { Appearance, Bike, CharacterConfig, CharacterRegistry, Status } from "../types";
 
 const WHEEL_TIRE: Record<string, number> = { road: 3, gravel: 4.5, mtb: 6.5 };
 
-// Standard-Look für einen frischen Nutzer (leeres Aussehen): sinnvoller Starter.
+// Standard-Look, solange die Identität noch lädt oder ein frischer Nutzer noch
+// keine Konfiguration hat: sinnvoller Starter.
 const DEFAULT_SKIN = "#e8b88f";
 const DEFAULT_HAIR = "#6b4f34";
 const DEFAULT_JERSEY = "#f0f0f0";
 const DEFAULT_HELMET = "#efefef";
 const DEFAULT_EYES = "#3a2f27";
+
+// Frisur (HS01-16, character.py) -> eine der 3 Platzhalter-Formen unten.
+// Nicht gelistete IDs (die meisten kurzen/mittleren Schnitte) fallen auf "short".
+const HAIR_BUCKET: Record<string, "hair_long" | "hair_curly"> = {
+  HS02: "hair_curly", // Close Coily Crop
+  HS06: "hair_curly", // Rounded Curl Crop
+  HS10: "hair_curly", // Coily Halo
+  HS09: "hair_long", // Modern Mullet
+  HS11: "hair_long", // Center-Part Collar Cut
+  HS12: "hair_long", // Long Straight Center Fall
+  HS13: "hair_long", // Long Side-Part Waves
+  HS14: "hair_long", // Long Coily Layers
+  HS15: "hair_long", // Low Tie
+  HS16: "hair_long", // High Compact Bun
+};
+
+// Bart (FH01-10, character.py) -> eine der 3 Platzhalter-Formen unten. FH01
+// (Clean Shaven) = kein Bart. Nicht gelistete IDs fallen auf "stubble".
+const BEARD_BUCKET: Record<string, "beard_full" | "beard_goatee"> = {
+  FH04: "beard_full", // Short Beard
+  FH05: "beard_full", // Full Beard
+  FH06: "beard_full", // Long Full Beard
+  FH10: "beard_full", // Short Boxed Beard
+  FH07: "beard_goatee", // Mustache
+  FH08: "beard_goatee", // Mustache + Chin Beard
+  FH09: "beard_goatee", // Connected Goatee
+};
+
+function hairBucket(hairstyle: string | undefined): "hair_long" | "hair_curly" | "hair_short" {
+  return (hairstyle && HAIR_BUCKET[hairstyle]) || "hair_short";
+}
+
+function beardBucket(facialHair: string | undefined): "beard_stubble" | "beard_full" | "beard_goatee" | null {
+  if (!facialHair || facialHair === "FH01") return null;
+  return BEARD_BUCKET[facialHair] ?? "beard_stubble";
+}
 
 interface Slot {
   id: string | null;
@@ -50,6 +93,7 @@ export default function CharacterFigure({
 }) {
   const t = useT();
   const [fetched, setFetched] = useState<Appearance | null>(null);
+  const [identity, setIdentity] = useState<{ config: CharacterConfig; registry: CharacterRegistry } | null>(null);
 
   useEffect(() => {
     if (appearance !== undefined) return; // gesteuert: der Aufrufer liefert es
@@ -59,6 +103,19 @@ export default function CharacterFigure({
       alive = false;
     };
   }, [appearance]);
+
+  // Identität (Hautton/Frisur/Bart/Augen) ist NIE gesteuert — sie wird in der
+  // Umkleide nicht bearbeitet, also lädt die Figur sie immer selbst, auch wenn
+  // `appearance` (Garderobe) vom Aufrufer kommt.
+  useEffect(() => {
+    let alive = true;
+    Promise.all([api.getCharacter(), api.getCharacterRegistry()])
+      .then(([state, registry]) => alive && setIdentity({ config: state.config, registry }))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const app = appearance !== undefined ? appearance : fetched;
 
@@ -75,10 +132,12 @@ export default function CharacterFigure({
   const share = (k: string) => (totalSkills > 0 ? (status.skills[k] ?? 0) / totalSkills : 0);
 
   const base = app?.resolved_figure_base ?? "male";
-  const skin = pick(app, "skin", "skin_default", DEFAULT_SKIN).tint;
-  const hair = pick(app, "hair", "hair_short", DEFAULT_HAIR);
-  const eyes = pick(app, "eyes", "eyes_default", DEFAULT_EYES).tint;
-  const beard = pick(app, "beard", null, DEFAULT_HAIR);
+  const skin = identity ? (hexOf(identity.registry, "skin_tone", identity.config.skin_tone) ?? DEFAULT_SKIN) : DEFAULT_SKIN;
+  const hairColor = identity ? (hexOf(identity.registry, "hair_color", identity.config.hair_color) ?? DEFAULT_HAIR) : DEFAULT_HAIR;
+  const hair: Slot = { id: hairBucket(identity?.config.hairstyle), tint: hairColor };
+  const eyes = identity ? (hexOf(identity.registry, "eye_color", identity.config.eye_color) ?? DEFAULT_EYES) : DEFAULT_EYES;
+  // Bartfarbe folgt der Haarfarbe — kein eigener Regler (character.py derive_facial_hair_color).
+  const beard: Slot = { id: beardBucket(identity?.config.facial_hair), tint: hairColor };
   const helmet = pick(app, "helmet", "helmet_aero", DEFAULT_HELMET);
   const glasses = pick(app, "glasses", "glasses_sport", "#23272e");
   const top = pick(app, "top", "top_jersey", DEFAULT_JERSEY);

@@ -927,11 +927,14 @@ class TempPasswordOut(BaseModel):
 # --- Aussehen (§ docs/charakter.md) + Gold (§11) ------------------------------
 
 #: Erlaubte Aussehen-Slots. Bewusst geschlossen: unbekannte Slots werden
-#: abgelehnt, damit der gespeicherte Blob nicht wuchert.
+#: abgelehnt, damit der gespeicherte Blob nicht wuchert. Hautton/Haare/Augenfarbe/
+#: Bart sind bewusst NICHT hier — die gehören zur freien Identität (character.py,
+#: CharacterConfig), nicht zur Garderobe. Zwei Quellen für dieselbe Farbe wäre
+#: genau die Dopplung, die wir vermeiden wollen.
 APPEARANCE_SLOTS = frozenset(
     {
-        "figure_base", "skin", "hair", "brows", "eyes", "nose", "mouth", "ears",
-        "beard", "helmet", "glasses", "top", "bottom", "shoes",
+        "figure_base", "brows", "nose", "mouth", "ears",
+        "helmet", "glasses", "top", "bottom", "shoes",
     }
 )
 #: Gültige Werte des figure_base-Slots (Basis-Silhouette).

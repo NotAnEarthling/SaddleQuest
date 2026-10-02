@@ -20,7 +20,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 #: Slots, die den Wert „keiner" (item_id=None, ausgeblendet) tragen dürfen.
-NULLABLE_SLOTS = frozenset({"helmet", "glasses", "beard"})
+NULLABLE_SLOTS = frozenset({"helmet", "glasses"})
 
 
 @dataclass(frozen=True)
@@ -44,24 +44,12 @@ CATALOG: tuple[CosmeticItem, ...] = (
     # Basis-Silhouette (immer frei; Default kommt aus user.sex)
     CosmeticItem("male", "figure_base", "Männlich", "common", "free"),
     CosmeticItem("female", "figure_base", "Weiblich", "common", "free"),
-    # Haut (frei; Farbe via tint)
-    CosmeticItem("skin_default", "skin", "Haut", "common", "free"),
-    # Haare
-    CosmeticItem("hair_short", "hair", "Kurz", "common", "free"),
-    CosmeticItem("hair_long", "hair", "Lang", "common", "free"),
-    CosmeticItem("hair_curly", "hair", "Lockig", "rare", "earned", unlock_level=3),
     # Augenbrauen
     CosmeticItem("brows_default", "brows", "Augenbrauen", "common", "free"),
-    # Augen (Form frei; Farbe via tint)
-    CosmeticItem("eyes_default", "eyes", "Augen", "common", "free"),
     # Gesichtsformen (Platzhalter-Defaults; Varianten kommen mit der Grafik)
     CosmeticItem("nose_default", "nose", "Nase", "common", "free"),
     CosmeticItem("mouth_default", "mouth", "Mund", "common", "free"),
     CosmeticItem("ears_default", "ears", "Ohren", "common", "free"),
-    # Bart (darf „keiner" sein)
-    CosmeticItem("beard_stubble", "beard", "Drei-Tage-Bart", "common", "free"),
-    CosmeticItem("beard_full", "beard", "Vollbart", "rare", "earned", unlock_level=3),
-    CosmeticItem("beard_goatee", "beard", "Kinnbart", "rare", "gold", price=120),
     # Helm (darf „keiner" sein)
     CosmeticItem("helmet_road", "helmet", "Rennhelm", "common", "free"),
     CosmeticItem("helmet_aero", "helmet", "Aero-Helm", "common", "free"),

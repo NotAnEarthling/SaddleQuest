@@ -1,4 +1,8 @@
-// Umkleide (/umkleide) — der Charakter-Editor (§ docs/charakter.md, Schritt 3).
+// Umkleide (/umkleide) — die GARDEROBE (§ docs/charakter.md, Schritt 3): echte
+// Ausrüstung (Helm, Brille, Trikot, Hose, Schuhe), nie Identität. Hautton, Frisur
+// + -farbe, Bart und Augenfarbe/-form gehören zum Character Creator (/charakter,
+// character.py CharacterConfig) — die sind dort kostenlos und frei, eine zweite
+// Quelle hier wäre genau die Dopplung, die wir vermeiden wollen.
 //
 // Man wählt je Slot aus den BESESSENEN Teilen (Farbe / An-Aus), mit Live-Vorschau
 // derselben CharacterFigure, und speichert übers /me/appearance. Gesperrte Teile
@@ -25,10 +29,6 @@ interface SlotConf {
 
 const SLOTS: SlotConf[] = [
   { key: "figure_base", label: "Figur" },
-  { key: "skin", label: "Hautton", tint: true, colorOnly: true },
-  { key: "hair", label: "Haare", tint: true },
-  { key: "eyes", label: "Augenfarbe", tint: true, colorOnly: true },
-  { key: "beard", label: "Bart", nullable: true },
   { key: "helmet", label: "Helm", nullable: true, tint: true },
   { key: "glasses", label: "Brille", nullable: true },
   { key: "top", label: "Oberteil", tint: true },
@@ -38,9 +38,6 @@ const SLOTS: SlotConf[] = [
 
 const DEFAULT_ITEM: Record<string, string> = {
   figure_base: "male",
-  skin: "skin_default",
-  hair: "hair_short",
-  eyes: "eyes_default",
   helmet: "helmet_aero",
   glasses: "glasses_sport",
   top: "top_jersey",
@@ -48,9 +45,6 @@ const DEFAULT_ITEM: Record<string, string> = {
   shoes: "shoes_cycling",
 };
 const DEFAULT_TINT: Record<string, string> = {
-  skin: "#e8b88f",
-  hair: "#6b4f34",
-  eyes: "#3a2f27",
   helmet: "#efefef",
   top: "#f0f0f0",
   bottom: "#2b2b2b",
@@ -157,6 +151,9 @@ export default function Umkleide() {
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>👕 Umkleide</div>
         <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
           Gestalte deinen Charakter. Gold: <b>🪙 {cosmetics.gold}</b> · Level {cosmetics.level}
+        </div>
+        <div style={{ color: "var(--color-neutral-700)", marginTop: 4, fontSize: 13 }}>
+          Hautton, Frisur, Bart und Augen stellst du im <Link to="/charakter">🧬 Character Creator</Link> ein.
         </div>
       </div>
 

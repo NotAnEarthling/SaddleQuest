@@ -88,18 +88,27 @@ def test_appearance_put_roundtrip_mit_keiner_und_override(app):
     client, _ = _register(app, "u@e.com", "usr", sex="male")
     payload = {
         "slots": {
-            "hair": {"item_id": "hair_short", "tint": "#3A2F27"},  # freies Teil
+            "top": {"item_id": "top_jersey", "tint": "#3A2F27"},  # freies Teil
             "helmet": {"item_id": None},  # „keiner" (Helm aus)
             "figure_base": {"item_id": "female"},  # kosmetischer Override
         }
     }
     body = client.put("/me/appearance", json=payload).json()
     assert body["resolved_figure_base"] == "female"
-    assert body["slots"]["hair"]["tint"] == "#3a2f27"  # normalisiert (lowercase)
+    assert body["slots"]["top"]["tint"] == "#3a2f27"  # normalisiert (lowercase)
     assert body["slots"]["helmet"]["item_id"] is None  # „keiner" bleibt erhalten
     # persistiert
     again = client.get("/me/appearance").json()
-    assert again["slots"]["hair"]["item_id"] == "hair_short"
+    assert again["slots"]["top"]["item_id"] == "top_jersey"
+
+
+def test_appearance_lehnt_identitaets_slots_ab(app):
+    # Hautton/Haare/Augenfarbe/Bart gehören zur freien Identität (/me/character),
+    # nicht zur Garderobe — doppelte Quelle für dieselbe Farbe wäre genau die
+    # Dopplung, die wir vermeiden wollen.
+    client, _ = _register(app, "u@e.com", "usr")
+    for slot in ("skin", "hair", "eyes", "beard"):
+        assert client.put("/me/appearance", json={"slots": {slot: {"item_id": "x"}}}).status_code == 422
 
 
 def test_appearance_lehnt_unbekannten_slot_ab(app):

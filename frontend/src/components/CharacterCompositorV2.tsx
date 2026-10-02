@@ -47,6 +47,11 @@ export default function CharacterCompositorV2({ config }: { config: CharacterCon
     if (!ctx) return;
     const { width, height } = CHARACTER_V2_CANVAS;
 
+    // Sofort leeren statt erst nach dem Laden: sonst bleibt der alte Composite
+    // bis dahin sichtbar stehen ("altes Modell über dem neuen") — derselbe
+    // Canvas-Knoten überlebt Config-Änderungen, nur sein Inhalt soll wechseln.
+    ctx.clearRect(0, 0, width, height);
+
     void Promise.all(layers.map((layer) => loadImage(layer.url))).then((images) => {
       if (cancelled) return;
       ctx.clearRect(0, 0, width, height);

@@ -2,7 +2,7 @@
 // Sie ist bewusst ein Renderer-Adapter: finale modulare Art kann später hinter
 // derselben Props-Grenze eingesetzt werden, ohne Creator, Save/Load oder IDs anzufassen.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { hexOf } from "../character";
 import { REFERENCE_ASSET_URL, isReferenceDefault } from "../characterAssets";
 import type { CharacterRenderPlan } from "../characterRenderer";
@@ -56,6 +56,14 @@ export default function CharacterPreview({
   const [referenceMissing, setReferenceMissing] = useState(false);
   const effectiveMode: PreviewMode =
     mode ?? (isReferenceDefault(config) ? "full-body-reference" : "live-fallback");
+
+  // referenceMissing darf nicht "kleben" bleiben: ohne Reset zeigt die Vorschau
+  // nach einem einzigen fehlgeschlagenen Ladeversuch für immer den Fallback,
+  // selbst wenn man später (z. B. über "↺ Default") erneut in den Full-Body-
+  // Modus wechselt — wirkt dann wie ein eingefrorenes "altes Modell".
+  useEffect(() => {
+    setReferenceMissing(false);
+  }, [effectiveMode]);
 
   // FULL-BODY REFERENCE: freigestellter Referenz-Render (Character + Bike). Fehlt
   // die PNG → onError → prozedurale Vorschau unten.
