@@ -202,18 +202,19 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     const cappedWorldSize = Math.min(worldSize, TILE_SIZE * Math.pow(2, ZOOM_CAP));
     const metersToWorld = merc.meterInMercatorCoordinateUnits() * cappedWorldSize * SIZE_BOOST;
 
-    // Runde D (verworfen): Höhen-Achse zoomabhängig gedämpft (stärker bei höherem Zoom),
-    // um die Nahfeld-Verzerrung der gekippten Kamera (pitch 48°) zu kompensieren — eine
-    // stehende Figur wird davon beim Näherkommen in der Höhe stärker vergrößert als in
-    // der Breite. Funktionierte, aber die Proportion änderte sich dadurch WEITER mit dem
-    // Zoom (nur eben anders verzerrt). Nutzerwunsch (02.10.2026, Runde E): keine
-    // zoomabhängige Formel mehr — die Proportion bei Zoom 19 (dort per Debug-Overlay
-    // bestätigt: metersToWorld 16.5, heightMetersToWorld 4.12 → Verhältnis ≈0,25) fest
-    // einfrieren und IMMER verwenden. Nur die GESAMTGRÖSSE soll noch mit dem Zoom
-    // mitgehen (kleiner beim Rauszoomen, größer beim Reinzoomen bis ZOOM_CAP), die Form
-    // selbst bleibt überall gleich.
-    const HEIGHT_RATIO = 0.25; // Bei Zoom 19 vom Nutzer bestätigt — bei Bedarf nachjustieren.
-    const heightMetersToWorld = metersToWorld * HEIGHT_RATIO;
+    // Runde E (verworfen): feste HEIGHT_RATIO=0,25 bei JEDEM Zoom angewendet, weil das
+    // bei Zoom 19 gut aussah. Per Debug-Overlay widerlegt: bei Zoom 16.87 (unter
+    // ZOOM_CAP, wo die Nahfeld-Verzerrung der Kamera noch kaum wirkt) stauchte dieselbe
+    // feste Ratio die Höhe künstlich auf nur 3.76 — viel zu kurz/klein, obwohl bei diesem
+    // Zoom (nahe 17, vorher per Screenshot bestätigt gut aussehend) kaum Dämpfung nötig
+    // gewesen wäre. Die Verzerrung, die kompensiert werden soll, IST selbst zoomabhängig
+    // (stärkere Nahfeld-Perspektive bei höherem Zoom) — eine konstante Ratio kann sie
+    // darum nicht bei jedem Zoom gleich gut ausgleichen. Zurück zu Runde D: Dämpfung
+    // wächst mit dem Abstand zu ZOOM_CAP, dadurch bei Zoom 17 praktisch keine Dämpfung
+    // (volle Höhe, wie vom Nutzer dort bestätigt) UND bei Zoom 19 Ratio ≈0,25 (ebenfalls
+    // vom Nutzer dort bestätigt) — beides war schon richtig, nur eben nicht konstant.
+    const zoomBeyondCap = Math.max(0, this.map.getZoom() - ZOOM_CAP);
+    const heightMetersToWorld = metersToWorld * Math.pow(2, -zoomBeyondCap);
 
     // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + Blickrichtung um die (noch Y-up-)
     // Hochachse des Modells.
