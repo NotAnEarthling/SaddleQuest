@@ -2684,21 +2684,10 @@ th {
 }
 
 /* — 3D-Avatar (components/Avatar3D.tsx, features.ts showAvatar3D/showMapAvatar3D) — */
-/* Karte: Figur statt Punkt; Marker ist unten verankert (Füße = Standort). Kein Pointer,
-   damit man die Karte durch die Figur hindurch ziehen kann. */
-.sq-map-char.sq-map-char-3d {
-  position: relative;
-  width: 120px; height: 150px; border-radius: 0;
-  background: none; box-shadow: none; animation: none;
-  pointer-events: none;
-}
-.sq-map-char-3d::before { /* Standort-Glimmen unter den Füßen */
-  content: ""; position: absolute; left: 50%; bottom: 4px;
-  width: 54px; height: 16px; transform: translateX(-50%); border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(60,220,255,0.6), rgba(60,220,255,0) 70%);
-  animation: sqMapGlow 1.8s ease-out infinite;
-}
-@keyframes sqMapGlow { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.4; } }
+/* Der Karten-Charakter lebt jetzt als echter Welt-Raum-Layer (AvatarMapLayer.ts,
+   direkt auf dem MapLibre-Canvas) statt als DOM-Marker — kein eigenes CSS mehr nötig,
+   nur noch der Fallback-Punkt .sq-map-char oben und die DOM-Avatar3D-Stellen (Editor/
+   Umkleide/Mirror-HUD-Icon) unten. */
 .sq-avatar3d { position: relative; width: 100%; }
 .sq-avatar3d canvas { display: block; }
 .sq-avatar3d-editor { height: 380px; }

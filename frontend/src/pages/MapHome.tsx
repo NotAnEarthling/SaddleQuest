@@ -10,7 +10,6 @@
 // (Gold/EXP beim Hinfahren) und Quests-als-Punkte/Touren kommen als Nächstes.
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -18,6 +17,7 @@ import * as api from "../api";
 import { isNative } from "../lib/geo";
 import { NAV } from "../components/AppShell";
 import Avatar3D from "../components/Avatar3D";
+import { AvatarMapLayer } from "../components/AvatarMapLayer";
 import CharacterFigure, { MirrorStatusBackdrop } from "../components/CharacterFigure";
 import { showMapAvatar3D } from "../features";
 import { useAvatarLook } from "../hooks/useAvatarLook";
@@ -79,16 +79,12 @@ const USE_VECTOR_TILES = true;
 // Erkundungs-Seite (/erkundung, pages/Erkundung.tsx). Die Home-Karte zeigt Karte +
 // Charakter + POIs + Route, ungetrübt.
 
+// Nur noch der Fallback-Punkt (showMapAvatar3D aus): der echte 3D-Avatar lebt jetzt
+// in AvatarMapLayer.ts (Welt-Raum, kein DOM-Marker mehr — vgl. dessen Kopfkommentar).
 function characterEl(): HTMLElement {
   const el = document.createElement("div");
-  el.className = showMapAvatar3D ? "sq-map-char sq-map-char-3d" : "sq-map-char";
+  el.className = "sq-map-char";
   return el;
-}
-
-// Die 3D-Figur (Avatar3D, per Portal ins Marker-Element) steht mit den Füßen auf dem
-// Standort → unten verankern; der Punkt bleibt mittig.
-function charMarkerOptions(): maplibregl.MarkerOptions {
-  return showMapAvatar3D ? { element: characterEl(), anchor: "bottom" } : { element: characterEl() };
 }
 
 function poiEl(poi: Poi): HTMLElement {
@@ -160,8 +156,9 @@ export default function MapHome() {
   const poiMarkersRef = useRef<maplibregl.Marker[]>([]);
   const charMarkerRef = useRef<maplibregl.Marker | null>(null);
   const charPosRef = useRef<[number, number] | null>(null); // [lat, lon]
-  // Marker-Element des Charakters — Ziel des Portals für die 3D-Figur (showMapAvatar3D)
-  const [charEl, setCharEl] = useState<HTMLElement | null>(null);
+  // Welt-Raum-Layer des Charakters (showMapAvatar3D) — ersetzt den früheren DOM-Marker,
+  // s. AvatarMapLayer.ts. Auch für das Mirror-HUD-Icon unten rechts (Avatar3D direkt).
+  const avatarLayerRef = useRef<AvatarMapLayer | null>(null);
   const look3d = useAvatarLook(showMapAvatar3D ? {} : { config: null, registry: null, slots: null });
   const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
   // Echter Gerätekompass beim Aufzeichnen: aktuelle Blickrichtung, Pause-Flag
@@ -336,11 +333,12 @@ export default function MapHome() {
           setLocating(false);
           if (!m) return;
           m.easeTo({ center: [here[1], here[0]], zoom: 17, duration: 800 });
-          if (!charMarkerRef.current) {
-            charMarkerRef.current = new maplibregl.Marker(charMarkerOptions())
+          if (showMapAvatar3D) {
+            avatarLayerRef.current?.setPosition([here[1], here[0]]);
+          } else if (!charMarkerRef.current) {
+            charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
               .setLngLat([here[1], here[0]])
               .addTo(m);
-            setCharEl(charMarkerRef.current.getElement());
           } else {
             charMarkerRef.current.setLngLat([here[1], here[0]]);
           }
@@ -400,6 +398,17 @@ export default function MapHome() {
         paint: { "line-color": "#34d9ff", "line-width": 5, "line-opacity": 0.95 },
       });
 
+      // Welt-Raum-Avatar (AvatarMapLayer.ts) statt des flachen DOM-Markers — ein
+      // echtes custom "3d"-Layer, teilt sich MapLibres eigene Kamera/Projektion mit
+      // den extrudierten Gebäuden, skaliert/perspektiviert darum korrekt mit.
+      if (showMapAvatar3D && !avatarLayerRef.current) {
+        const layer = new AvatarMapLayer();
+        avatarLayerRef.current = layer;
+        map.addLayer(layer);
+        if (look3d) layer.setLook(look3d);
+        if (charPosRef.current) layer.setPosition([charPosRef.current[1], charPosRef.current[0]]);
+      }
+
       // KEINE automatische Ortung (iOS würde die Freigabe still verweigern) —
       // erst der „Mein Standort"-Button löst sie per Nutzer-Geste aus. Bis dahin
       // die Fallback-Sicht laden.
@@ -440,12 +449,18 @@ export default function MapHome() {
       poiMarkersRef.current.forEach((mk) => mk.remove());
       poiMarkersRef.current = [];
       charMarkerRef.current = null;
+      avatarLayerRef.current = null; // map.remove() ruft bereits AvatarMapLayer.onRemove()
       loadPoisRef.current = null;
       locateRef.current = null;
       map.remove();
       mapRef.current = null;
     };
   }, []);
+
+  // Aussehen geändert (Identität/Garderobe) → der Welt-Raum-Layer baut sich neu.
+  useEffect(() => {
+    if (showMapAvatar3D && look3d) avatarLayerRef.current?.setLook(look3d);
+  }, [look3d]);
 
   // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann Punkte nachladen;
   // frisch verloren (theoretisch) → Marker + Ring leeren.
@@ -475,11 +490,12 @@ export default function MapHome() {
     trackSrc?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } });
     const last = rec.points[rec.points.length - 1];
     charPosRef.current = [last.lat, last.lon];
-    if (!charMarkerRef.current) {
-      charMarkerRef.current = new maplibregl.Marker(charMarkerOptions())
+    if (showMapAvatar3D) {
+      avatarLayerRef.current?.setPosition([last.lon, last.lat]);
+    } else if (!charMarkerRef.current) {
+      charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
         .setLngLat([last.lon, last.lat])
         .addTo(map);
-      setCharEl(charMarkerRef.current.getElement());
     } else {
       charMarkerRef.current.setLngLat([last.lon, last.lat]);
     }
@@ -823,7 +839,6 @@ export default function MapHome() {
   return (
     <div className="sq-map-home">
       <div ref={mapDivRef} className="sq-map-canvas" />
-      {showMapAvatar3D && charEl && createPortal(<Avatar3D look={look3d} variant="map" />, charEl)}
       <div className="sq-map-scanlines" aria-hidden="true" />
       <div className="sq-map-vignette" aria-hidden="true" />
 
