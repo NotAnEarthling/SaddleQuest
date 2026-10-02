@@ -30,11 +30,12 @@ export const showFocusPicker = false;
 // bleiben unangetastet, bei Bedarf hier auf true.
 export const showDashboardQuest = false;
 
-// 3D-Charakter auf der Karte statt des Punkts (Nutzerwunsch, 01.10.2026):
-// steigt aufs Rad beim Fahren, schiebt es beim Laufen. Baustelle — Rad +
-// Animations-Zustandsmaschine stehen, der Rumpf ist noch ein Platzhalter-
-// Primitiv statt des echten Ready-Player-Me-Avatars (braucht erst eine
-// Subdomain, siehe components/CharacterRig3D.tsx). Erst auf true, wenn
-// beides steht und auf dem Pi geprüft ist (Gewicht! three.js kommt frisch
-// dazu).
-export const showMapAvatar3D = false;
+// 3D-Ansicht der Figur im Charakter-Editor und in der Umkleide (components/Avatar3D.tsx,
+// Assets aus art/3d/export_glb.py). An seit 02.10.2026 (Nutzerwunsch: „schon mal was zum
+// Zeigen"). Stand: Standpose hinter dem Rad; Fahren/Schieben folgen.
+export const showAvatar3D = true;
+
+// 3D-Figur auf der Karte statt des Punkts (Nutzerwunsch, 01.10.2026). An seit 02.10.2026
+// mit der Standpose — die Zustände Fahren/Schieben (nach GPS-Tempo) kommen mit den
+// Animationen. Gewicht: Grundausstattung ≈ 2,6 MB GLB, nur getragene Teile werden geladen.
+export const showMapAvatar3D = true;

@@ -10,13 +10,17 @@
 // (Gold/EXP beim Hinfahren) und Quests-als-Punkte/Touren kommen als Nächstes.
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as api from "../api";
 import { isNative } from "../lib/geo";
 import { NAV } from "../components/AppShell";
+import Avatar3D from "../components/Avatar3D";
 import CharacterFigure from "../components/CharacterFigure";
+import { showMapAvatar3D } from "../features";
+import { useAvatarLook } from "../hooks/useAvatarLook";
 import MirrorRing from "../components/MirrorRing";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
@@ -77,8 +81,14 @@ const USE_VECTOR_TILES = true;
 
 function characterEl(): HTMLElement {
   const el = document.createElement("div");
-  el.className = "sq-map-char";
+  el.className = showMapAvatar3D ? "sq-map-char sq-map-char-3d" : "sq-map-char";
   return el;
+}
+
+// Die 3D-Figur (Avatar3D, per Portal ins Marker-Element) steht mit den Füßen auf dem
+// Standort → unten verankern; der Punkt bleibt mittig.
+function charMarkerOptions(): maplibregl.MarkerOptions {
+  return showMapAvatar3D ? { element: characterEl(), anchor: "bottom" } : { element: characterEl() };
 }
 
 function poiEl(poi: Poi): HTMLElement {
@@ -150,6 +160,9 @@ export default function MapHome() {
   const poiMarkersRef = useRef<maplibregl.Marker[]>([]);
   const charMarkerRef = useRef<maplibregl.Marker | null>(null);
   const charPosRef = useRef<[number, number] | null>(null); // [lat, lon]
+  // Marker-Element des Charakters — Ziel des Portals für die 3D-Figur (showMapAvatar3D)
+  const [charEl, setCharEl] = useState<HTMLElement | null>(null);
+  const look3d = useAvatarLook(showMapAvatar3D ? {} : { config: null, registry: null, slots: null });
   const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
   // Echter Gerätekompass beim Aufzeichnen: aktuelle Blickrichtung, Pause-Flag
   // (an, sobald man die Karte selbst bewegt), ob der Sensor läuft, Drossel-Zeit
@@ -324,9 +337,10 @@ export default function MapHome() {
           if (!m) return;
           m.easeTo({ center: [here[1], here[0]], zoom: 17, duration: 800 });
           if (!charMarkerRef.current) {
-            charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
+            charMarkerRef.current = new maplibregl.Marker(charMarkerOptions())
               .setLngLat([here[1], here[0]])
               .addTo(m);
+            setCharEl(charMarkerRef.current.getElement());
           } else {
             charMarkerRef.current.setLngLat([here[1], here[0]]);
           }
@@ -462,9 +476,10 @@ export default function MapHome() {
     const last = rec.points[rec.points.length - 1];
     charPosRef.current = [last.lat, last.lon];
     if (!charMarkerRef.current) {
-      charMarkerRef.current = new maplibregl.Marker({ element: characterEl() })
+      charMarkerRef.current = new maplibregl.Marker(charMarkerOptions())
         .setLngLat([last.lon, last.lat])
         .addTo(map);
+      setCharEl(charMarkerRef.current.getElement());
     } else {
       charMarkerRef.current.setLngLat([last.lon, last.lat]);
     }
@@ -808,6 +823,7 @@ export default function MapHome() {
   return (
     <div className="sq-map-home">
       <div ref={mapDivRef} className="sq-map-canvas" />
+      {showMapAvatar3D && charEl && createPortal(<Avatar3D look={look3d} variant="map" />, charEl)}
       <div className="sq-map-scanlines" aria-hidden="true" />
       <div className="sq-map-vignette" aria-hidden="true" />
 

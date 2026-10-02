@@ -8,7 +8,10 @@ import {
   setCharacterOption,
   validateCharacterConfig,
 } from "../character";
+import Avatar3D from "../components/Avatar3D";
 import CharacterPreview from "../components/CharacterPreview";
+import { showAvatar3D } from "../features";
+import { useAvatarLook } from "../hooks/useAvatarLook";
 import { REFERENCE_ASSET_URL, isReferenceDefault } from "../characterAssets";
 import { V2_COMPOSITE_ENABLED } from "../characterAssetsV2";
 import { buildCharacterRenderPlan } from "../characterRenderer";
@@ -104,6 +107,8 @@ export default function CharacterCreator() {
   const assetStatus = useCharacterV2AssetStatus(renderPlan);
   const fullBodyAvailable = useImageAvailable(REFERENCE_ASSET_URL);
   const errors = registry && config ? validateCharacterConfig(config, registry) : [];
+  // 3D-Ansicht folgt dem UNGESPEICHERTEN Stand; Figur + Outfit kommen aus der Umkleide.
+  const look3d = useAvatarLook({ config, registry });
 
   if (!registry || !config) {
     return <div className="sq-character-loading">Character Creator wird geladen…</div>;
@@ -209,6 +214,17 @@ export default function CharacterCreator() {
               <span>{config.eye_shape}</span>
             </div>
           </div>
+
+          {showAvatar3D && (
+            <div className="sq-character-preview-card sq-character-3d-card">
+              <div className="sq-character-preview-mark">SQ // 3D · SO SIEHT MAN DICH AUF DER KARTE</div>
+              <Avatar3D look={look3d} />
+              <small className="sq-character-3d-hint">
+                Ziehen zum Drehen. Frisur, Bart, Haar- und Hautfarbe kommen von hier, Figur und Outfit aus der{" "}
+                <Link to="/umkleide">Umkleide</Link>.
+              </small>
+            </div>
+          )}
 
           <div className="sq-character-render-status">
             <span>{previewModeLabel(previewMode)}</span>
