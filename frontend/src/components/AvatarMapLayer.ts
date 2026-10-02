@@ -202,20 +202,18 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     const cappedWorldSize = Math.min(worldSize, TILE_SIZE * Math.pow(2, ZOOM_CAP));
     const metersToWorld = merc.meterInMercatorCoordinateUnits() * cappedWorldSize * SIZE_BOOST;
 
-    // Nutzer-Report (02.10.2026, Runde D): bei gleichem metersToWorld (bestätigt per
-    // Debug-Overlay: identisch bei Zoom 17.73 UND 19.00) wirkt die Figur bei höherem Zoom
-    // trotzdem sichtbar höher/schmaler. Grund: die gekippte Kamera (pitch 48°) rückt beim
-    // Reinzoomen über ZOOM_CAP hinaus weiter heran, und eine STEHENDE Figur (mit echter
-    // Höhen-Ausdehnung über dem Boden) wird davon im Nahfeld der Perspektive in der HÖHE
-    // stärker vergrößert als in der Breite (ihr oberer Teil liegt der Kamera näher als
-    // ihr unterer) — die eingefrorene Welt-Pixel-GRÖSSE verhindert das nicht, weil nur
-    // die Größe, nicht die Kameranähe selbst eingefroren wird. Live aus der Kameramatrix
-    // messen (Runde B) war dafür bereits einmal numerisch zu fragil (s. Kommentar oben) —
-    // darum hier bewusst nur eine einfache, zoombasierte Dämpfung NUR der Höhen-Achse,
-    // ohne Matrix-Messung. Exponent geschätzt, nicht exakt vermessen — Startwert zum
-    // Nachjustieren anhand des nächsten Live-Tests.
-    const zoomBeyondCap = Math.max(0, this.map.getZoom() - ZOOM_CAP);
-    const heightMetersToWorld = metersToWorld * Math.pow(2, -zoomBeyondCap);
+    // Runde D (verworfen): Höhen-Achse zoomabhängig gedämpft (stärker bei höherem Zoom),
+    // um die Nahfeld-Verzerrung der gekippten Kamera (pitch 48°) zu kompensieren — eine
+    // stehende Figur wird davon beim Näherkommen in der Höhe stärker vergrößert als in
+    // der Breite. Funktionierte, aber die Proportion änderte sich dadurch WEITER mit dem
+    // Zoom (nur eben anders verzerrt). Nutzerwunsch (02.10.2026, Runde E): keine
+    // zoomabhängige Formel mehr — die Proportion bei Zoom 19 (dort per Debug-Overlay
+    // bestätigt: metersToWorld 16.5, heightMetersToWorld 4.12 → Verhältnis ≈0,25) fest
+    // einfrieren und IMMER verwenden. Nur die GESAMTGRÖSSE soll noch mit dem Zoom
+    // mitgehen (kleiner beim Rauszoomen, größer beim Reinzoomen bis ZOOM_CAP), die Form
+    // selbst bleibt überall gleich.
+    const HEIGHT_RATIO = 0.25; // Bei Zoom 19 vom Nutzer bestätigt — bei Bedarf nachjustieren.
+    const heightMetersToWorld = metersToWorld * HEIGHT_RATIO;
 
     // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + Blickrichtung um die (noch Y-up-)
     // Hochachse des Modells.
