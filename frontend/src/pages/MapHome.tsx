@@ -242,6 +242,13 @@ export default function MapHome() {
     mapRef.current = map;
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
 
+    // Nutzerwunsch (02.10.2026): Zoomen/Drehen soll um die Figur (= Kartenmitte)
+    // passieren, nicht um die Finger/den Mauszeiger (MapLibre-Standard). Wegziehen
+    // (dragPan) bleibt bewusst aktiv — zum Erkunden von POIs/Quests abseits der
+    // eigenen Position.
+    map.scrollZoom.enable({ around: "center" });
+    map.touchZoomRotate.enable({ around: "center" });
+
     // Während der Aufnahme folgt die Karte dem Fahrer — dann NICHT bei jedem
     // Schwenk die POIs neu laden (spart Requests und Neuaufbau).
     const onMove = () => {
