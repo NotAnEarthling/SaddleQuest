@@ -78,37 +78,8 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.map?.triggerRepaint();
   }
 
-  // TEMP-DEBUG (02.10.2026): Figur bleibt auf dem Pi trotz clearDepth() unsichtbar —
-  // live sichtbarer Zustand statt weiter blind an Konstanten drehen. Wieder raus,
-  // sobald geklärt ist, woran es liegt.
-  debugInfo(): string {
-    return JSON.stringify(
-      {
-        lngLat: this.lngLat,
-        hasRenderer: !!this.renderer,
-        hasBuilt: !!this.built,
-        setLookCalls: this.setLookCalls,
-        loading: !!this.loadingKey,
-        lastLoadError: this.lastLoadError,
-        zoom: this.map?.getZoom().toFixed(2) ?? null,
-        renderCalls: this.renderCalls,
-        lastRenderOk: this.lastRenderOk,
-        ...this.debugState,
-      },
-      null,
-      1,
-    );
-  }
-  private renderCalls = 0;
-  private lastRenderOk = false;
-  private debugState: Record<string, unknown> = {};
-  // TEMP-DEBUG: letzter Lade-Fehlschlag im Klartext, statt nur hasBuilt:false ohne Grund.
-  private setLookCalls = 0;
-  private lastLoadError: string | null = null;
-
   /** Aussehen setzen/ändern — lädt bei Bedarf neu, verwirft alte GLB-Instanzen sauber. */
   setLook(look: AvatarLook | null) {
-    this.setLookCalls++;
     if (!look) return;
     const key = JSON.stringify(look);
     if (key === this.loadingKey) return;
@@ -125,11 +96,9 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
         this.built = built;
         this.modelGroup.clear();
         this.modelGroup.add(built.root);
-        this.lastLoadError = null;
         this.map?.triggerRepaint();
       })
       .catch((e) => {
-        this.lastLoadError = String(e?.message ?? e);
         console.error("[AvatarMapLayer] Avatar konnte nicht geladen werden:", e);
         // Fehlgeschlagen → loadingKey wieder frei, damit ein späterer setLook-Aufruf mit
         // demselben Look (z. B. Re-Render) es erneut versuchen kann statt für immer zu hängen.
@@ -156,12 +125,7 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
   }
 
   render(_gl: WebGLRenderingContext | WebGL2RenderingContext, options: maplibregl.CustomRenderMethodInput) {
-    this.renderCalls++;
-    if (!this.renderer || !this.lngLat || !this.built || !this.map) {
-      this.lastRenderOk = false;
-      return;
-    }
-    this.lastRenderOk = true;
+    if (!this.renderer || !this.lngLat || !this.built || !this.map) return;
 
     const merc = maplibregl.MercatorCoordinate.fromLngLat(
       { lng: this.lngLat[0], lat: this.lngLat[1] },
@@ -247,22 +211,6 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
       .scale(new THREE.Vector3(metersToWorld, -metersToWorld, heightMetersToWorld))
       .multiply(rotateUp)
       .multiply(rotateHeading);
-
-    // TEMP-DEBUG: wo landet die reine Position (ohne Modell-Rotation/-Skalierung) in
-    // NDC? Außerhalb [-1,1] x/y → Figur ist schlicht nicht im Bild, egal was sonst
-    // stimmt. screenPt = Referenz über die öffentliche map.project()-API.
-    const posOnly = new THREE.Vector4(tx, ty, tz, 1).applyMatrix4(cameraMatrix);
-    const screenPt = this.map.project({ lng: this.lngLat[0], lat: this.lngLat[1] });
-    const canvas = this.map.getCanvas();
-    this.debugState = {
-      ndc: { x: +(posOnly.x / posOnly.w).toFixed(2), y: +(posOnly.y / posOnly.w).toFixed(2) },
-      screenPt: { x: Math.round(screenPt.x), y: Math.round(screenPt.y) },
-      canvas: { w: canvas.width, h: canvas.height },
-      bearing: +bearing.toFixed(1),
-      zoomCapActive: worldSize > cappedWorldSize,
-      metersToWorld: +metersToWorld.toExponential(2),
-      heightMetersToWorld: +heightMetersToWorld.toExponential(2),
-    };
 
     this.camera.projectionMatrix = cameraMatrix.multiply(modelMatrix);
 

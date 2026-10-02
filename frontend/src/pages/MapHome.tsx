@@ -161,10 +161,6 @@ export default function MapHome() {
   const avatarLayerRef = useRef<AvatarMapLayer | null>(null);
   const [avatarLayerReady, setAvatarLayerReady] = useState(false);
   const look3d = useAvatarLook(showMapAvatar3D ? {} : { config: null, registry: null, slots: null });
-  // TEMP-DEBUG (02.10.2026): Figur bleibt auf dem Pi unsichtbar trotz clearDepth() —
-  // sichtbarer Live-Zustand statt weiter blind an Konstanten drehen. Wieder raus,
-  // sobald geklärt ist, woran es liegt (s. AvatarMapLayer.ts debugInfo()).
-  const [avatarDebug, setAvatarDebug] = useState("");
   const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
   // Echter Gerätekompass beim Aufzeichnen: aktuelle Blickrichtung, Pause-Flag
   // (an, sobald man die Karte selbst bewegt), ob der Sensor läuft, Drossel-Zeit
@@ -474,16 +470,6 @@ export default function MapHome() {
   // laufen, sobald der Layer bereit ist — sonst bleibt die Figur für immer ohne Aussehen.
   useEffect(() => {
     if (showMapAvatar3D && look3d) avatarLayerRef.current?.setLook(look3d);
-  }, [look3d, avatarLayerReady]);
-
-  // TEMP-DEBUG: s. Kommentar bei avatarDebug weiter oben.
-  useEffect(() => {
-    if (!showMapAvatar3D) return;
-    const id = setInterval(() => {
-      const layerInfo = avatarLayerRef.current?.debugInfo() ?? '"kein Layer"';
-      setAvatarDebug(`{"hasLook3d":${!!look3d},"avatarLayerReady":${avatarLayerReady},"layer":${layerInfo}}`);
-    }, 500);
-    return () => clearInterval(id);
   }, [look3d, avatarLayerReady]);
 
   // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann Punkte nachladen;
@@ -863,29 +849,6 @@ export default function MapHome() {
   return (
     <div className="sq-map-home">
       <div ref={mapDivRef} className="sq-map-canvas" />
-      {showMapAvatar3D && avatarDebug && (
-        <pre
-          style={{
-            position: "fixed",
-            top: 72,
-            left: 8,
-            zIndex: 50,
-            margin: 0,
-            padding: "6px 8px",
-            fontSize: 10,
-            lineHeight: 1.3,
-            color: "#9effa0",
-            background: "rgba(0,0,0,0.7)",
-            borderRadius: 6,
-            whiteSpace: "pre-wrap",
-            overflowWrap: "anywhere",
-            maxWidth: "80vw",
-            pointerEvents: "none",
-          }}
-        >
-          {avatarDebug}
-        </pre>
-      )}
       <div className="sq-map-scanlines" aria-hidden="true" />
       <div className="sq-map-vignette" aria-hidden="true" />
 
