@@ -133,12 +133,15 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     const ty = merc.y * worldSize;
     const tz = (merc.z ?? 0) * worldSize;
     // Meter → Welt-Pixel an dieser Breite: macht die Figur in jedem Zoom real-weltgroß
-    // (skaliert jetzt korrekt mit, per Playwright-Zoomtest 02.10.2026 bestätigt), statt
-    // auf eine feste Bildschirmgröße geklammert zu sein. ×SIZE_BOOST: 1:1 real-weltgroß
-    // ist bei Stadt-Zoom (~16-18) nur 2-3 Bildschirmpixel hoch — technisch korrekt, aber
-    // als Spielfigur unbrauchbar klein. Bewusste Überhöhung (wie Pokémon-Go-artige Spiele
-    // das auch machen), kein Anspruch auf echte Maßstabstreue.
-    const SIZE_BOOST = 8;
+    // (skaliert korrekt mit, per Playwright-Zoomtest 02.10.2026 bestätigt), statt auf
+    // eine feste Bildschirmgröße geklammert zu sein. ×SIZE_BOOST: 1:1 real-weltgroß ist
+    // bei Stadt-Zoom (~16-18) nur 2-3 Bildschirmpixel hoch — technisch korrekt, aber als
+    // Spielfigur unbrauchbar klein. Standardmäßig so groß wie die Häuser nebenan
+    // (Nutzerwunsch, 02.10.2026) — beim Hineinzoomen bleiben die Details sichtbar, weil
+    // nur dieser eine Faktor hochskaliert wurde, nicht die Zoom-Mechanik selbst.
+    // Fundierter Startwert (ohne reale Gebäude-Tiles in dieser Umgebung nicht exakt
+    // gegenkalibrierbar) — auf dem Pi mit echten 3D-Gebäuden ggf. nachjustieren.
+    const SIZE_BOOST = 20;
     const metersToWorld = merc.meterInMercatorCoordinateUnits() * worldSize * SIZE_BOOST;
 
     // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + optionale Blickrichtung um die
