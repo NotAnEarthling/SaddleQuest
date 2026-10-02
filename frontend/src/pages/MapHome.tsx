@@ -159,6 +159,7 @@ export default function MapHome() {
   // Welt-Raum-Layer des Charakters (showMapAvatar3D) — ersetzt den früheren DOM-Marker,
   // s. AvatarMapLayer.ts. Auch für das Mirror-HUD-Icon unten rechts (Avatar3D direkt).
   const avatarLayerRef = useRef<AvatarMapLayer | null>(null);
+  const [avatarLayerReady, setAvatarLayerReady] = useState(false);
   const look3d = useAvatarLook(showMapAvatar3D ? {} : { config: null, registry: null, slots: null });
   // TEMP-DEBUG (02.10.2026): Figur bleibt auf dem Pi unsichtbar trotz clearDepth() —
   // sichtbarer Live-Zustand statt weiter blind an Konstanten drehen. Wieder raus,
@@ -411,6 +412,11 @@ export default function MapHome() {
         map.addLayer(layer);
         if (look3d) layer.setLook(look3d);
         if (charPosRef.current) layer.setPosition([charPosRef.current[1], charPosRef.current[0]]);
+        // look3d löst oft schneller auf als MapLibre fertig lädt (eigene API-Calls,
+        // unabhängig vom Kartenstil) — dann lief obiges "if (look3d)" bereits ins Leere,
+        // BEVOR der Layer hier existierte. setAvatarLayerReady stößt den [look3d]-Effekt
+        // unten nochmal an, sobald der Layer da ist, statt dass der Look für immer fehlt.
+        setAvatarLayerReady(true);
       }
 
       // KEINE automatische Ortung (iOS würde die Freigabe still verweigern) —
@@ -454,6 +460,7 @@ export default function MapHome() {
       poiMarkersRef.current = [];
       charMarkerRef.current = null;
       avatarLayerRef.current = null; // map.remove() ruft bereits AvatarMapLayer.onRemove()
+      setAvatarLayerReady(false);
       loadPoisRef.current = null;
       locateRef.current = null;
       map.remove();
@@ -462,18 +469,22 @@ export default function MapHome() {
   }, []);
 
   // Aussehen geändert (Identität/Garderobe) → der Welt-Raum-Layer baut sich neu.
+  // Hängt zusätzlich an avatarLayerReady: löst look3d auf, bevor der Map-Layer existiert
+  // (häufiger Fall, s. Kommentar bei setAvatarLayerReady), muss dieser Effekt erneut
+  // laufen, sobald der Layer bereit ist — sonst bleibt die Figur für immer ohne Aussehen.
   useEffect(() => {
     if (showMapAvatar3D && look3d) avatarLayerRef.current?.setLook(look3d);
-  }, [look3d]);
+  }, [look3d, avatarLayerReady]);
 
   // TEMP-DEBUG: s. Kommentar bei avatarDebug weiter oben.
   useEffect(() => {
     if (!showMapAvatar3D) return;
     const id = setInterval(() => {
-      setAvatarDebug(avatarLayerRef.current?.debugInfo() ?? "kein Layer");
+      const layerInfo = avatarLayerRef.current?.debugInfo() ?? '"kein Layer"';
+      setAvatarDebug(`{"hasLook3d":${!!look3d},"avatarLayerReady":${avatarLayerReady},"layer":${layerInfo}}`);
     }, 500);
     return () => clearInterval(id);
-  }, []);
+  }, [look3d, avatarLayerReady]);
 
   // Aufnahmeprüfung bestanden, während die Karte offen ist? Dann Punkte nachladen;
   // frisch verloren (theoretisch) → Marker + Ring leeren.
