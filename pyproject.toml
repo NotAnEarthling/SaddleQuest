@@ -9,7 +9,12 @@ dependencies = [
     "defusedxml>=0.7",
     "fastapi>=0.115",
     "uvicorn>=0.30",
-    "sqlalchemy>=2.0",
+    # <2.1: SQLAlchemy 2.1 ändert den Default-Type-Annotation-Map für `Mapped[float]`
+    # von Float auf Double — die bestehenden Alembic-Migrationen (sa.Float) und
+    # Base.metadata liefen dann für ~25 Spalten auseinander (test_migrations.py rot,
+    # reproduziert + verifiziert 02.10.2026). Hochziehen erst mit einer neuen
+    # Migration, die die Spalten bewusst auf Double umstellt.
+    "sqlalchemy>=2.0,<2.1",
     "alembic>=1.13",
     "python-multipart>=0.0.9",
 ]
