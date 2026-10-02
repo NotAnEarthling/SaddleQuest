@@ -5,7 +5,7 @@
 // Quelle hier wäre genau die Dopplung, die wir vermeiden wollen.
 //
 // Man wählt je Slot aus den BESESSENEN Teilen (Farbe / An-Aus), mit Live-Vorschau
-// derselben CharacterFigure, und speichert übers /me/appearance. Gesperrte Teile
+// im 3D-Modell (Avatar3D), und speichert übers /me/appearance. Gesperrte Teile
 // (kaufbar/erspielbar) erscheinen mit Schloss — das Freischalten/Kaufen kommt in
 // Schritt 4. Bewusst vorerst deutsch (Werkzeug-Charakter); i18n folgt mit dem
 // Design-Feinschliff.
@@ -21,13 +21,9 @@ import {
   type BodyPreset,
 } from "../avatar3d";
 import Avatar3D from "../components/Avatar3D";
-import CharacterFigure from "../components/CharacterFigure";
-import MirrorRing from "../components/MirrorRing";
 import { showAvatar3D } from "../features";
 import { useAvatarLook } from "../hooks/useAvatarLook";
-import { useCurrentUser } from "../hooks/useAuth";
-import { useDash } from "../hooks/useDash";
-import type { Appearance, CosmeticItem, Cosmetics, SlotValue } from "../types";
+import type { CosmeticItem, Cosmetics, SlotValue } from "../types";
 
 interface SlotConf {
   key: string;
@@ -62,8 +58,6 @@ const DEFAULT_TINT: Record<string, string> = {
 };
 
 export default function Umkleide() {
-  const user = useCurrentUser();
-  const { status } = useDash();
   const [cosmetics, setCosmetics] = useState<Cosmetics | null>(null);
   const [slots, setSlots] = useState<Record<string, SlotValue>>({});
   const [resolvedBase, setResolvedBase] = useState("male");
@@ -107,14 +101,7 @@ export default function Umkleide() {
     return m;
   }, [cosmetics]);
 
-  if (!status || !cosmetics) return <p>Lade…</p>;
-
-  const activeBikes = (user.bikes ?? []).filter((b) => !b.archived);
-  const activeBike = activeBikes.find((b) => b.is_default) ?? activeBikes[0] ?? null;
-  const base = slots.figure_base?.item_id ?? resolvedBase;
-  const preview: Appearance = { slots, resolved_figure_base: base };
-  const levelProzent =
-    status.xp_for_next_level > 0 ? (status.xp_into_level / status.xp_for_next_level) * 100 : 0;
+  if (!cosmetics) return <p>Lade…</p>;
 
   function setItem(slot: string, itemId: string | null) {
     setMsg(null);
@@ -175,11 +162,15 @@ export default function Umkleide() {
       </div>
 
       <div className="sq-umkleide">
-        {/* Live-Vorschau im Level-Ring */}
+        {/* Live-Vorschau: nur noch das 3D-Modell (die alte 2D-Platzhalterfigur im
+            Level-Ring ist raus — redundant, sobald die echte 3D-Vorschau läuft). */}
         <div className="sq-umkleide-preview">
-          <MirrorRing percent={levelProzent} level={status.level}>
-            <CharacterFigure status={status} bike={activeBike} appearance={preview} />
-          </MirrorRing>
+          {showAvatar3D && (
+            <div className="sq-umkleide-3d">
+              <Avatar3D look={look3d} />
+              <small>3D · so stehst du auf der Karte (Farben der Kleidung folgen mit den Paletten)</small>
+            </div>
+          )}
           <button
             type="button"
             className="btn btn-primary"
@@ -193,12 +184,6 @@ export default function Umkleide() {
             <p className={msg.ok ? "sq-ok" : "error"} style={{ marginTop: 8 }}>
               {msg.text}
             </p>
-          )}
-          {showAvatar3D && (
-            <div className="sq-umkleide-3d">
-              <Avatar3D look={look3d} />
-              <small>3D · so stehst du auf der Karte (Farben der Kleidung folgen mit den Paletten)</small>
-            </div>
           )}
         </div>
 

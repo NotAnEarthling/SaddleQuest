@@ -9,15 +9,8 @@ import {
   validateCharacterConfig,
 } from "../character";
 import Avatar3D from "../components/Avatar3D";
-import CharacterPreview from "../components/CharacterPreview";
 import { showAvatar3D } from "../features";
 import { useAvatarLook } from "../hooks/useAvatarLook";
-import { REFERENCE_ASSET_URL, isReferenceDefault } from "../characterAssets";
-import { V2_COMPOSITE_ENABLED } from "../characterAssetsV2";
-import { buildCharacterRenderPlan } from "../characterRenderer";
-import { decidePreviewMode, previewModeLabel } from "../characterPreviewMode";
-import { useCharacterV2AssetStatus } from "../hooks/useCharacterV2AssetStatus";
-import { useImageAvailable } from "../hooks/useImageAvailable";
 import type { CharacterConfig, CharacterParam, CharacterRegistry } from "../types";
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -103,9 +96,6 @@ export default function CharacterCreator() {
   );
 
   const totalParams = registry ? flatParams(registry).length : 0;
-  const renderPlan = config ? buildCharacterRenderPlan(config) : null;
-  const assetStatus = useCharacterV2AssetStatus(renderPlan);
-  const fullBodyAvailable = useImageAvailable(REFERENCE_ASSET_URL);
   const errors = registry && config ? validateCharacterConfig(config, registry) : [];
   // 3D-Ansicht folgt dem UNGESPEICHERTEN Stand; Figur + Outfit kommen aus der Umkleide.
   const look3d = useAvatarLook({ config, registry });
@@ -113,17 +103,6 @@ export default function CharacterCreator() {
   if (!registry || !config) {
     return <div className="sq-character-loading">Character Creator wird geladen…</div>;
   }
-
-  // Vorschau-Modus zentral entscheiden (Source of Truth): Default+Full-Body →
-  // Referenz; sonst v2 wenn alle Layer ready UND freigeschaltet; sonst prozedural.
-  // Der graue v2-Composite ist bis zur Reife (Farben + Brauen/Nase/Mund) per Schalter
-  // ausgeblendet — dann bleibt es hier bei der farbigen prozeduralen Vorschau.
-  const v2Ready = V2_COMPOSITE_ENABLED && assetStatus.allReady && assetStatus.total > 0;
-  const previewMode = decidePreviewMode({
-    isDefault: isReferenceDefault(config),
-    fullBodyAvailable,
-    v2Ready,
-  });
 
   function applyConfig(next: CharacterConfig) {
     if (!config || JSON.stringify(next) === JSON.stringify(config)) return;
@@ -204,17 +183,6 @@ export default function CharacterCreator() {
 
       <div className="sq-character-shell">
         <aside className="sq-character-stage">
-          <div className="sq-character-preview-card">
-            <div className="sq-character-preview-grid" aria-hidden="true" />
-            <div className="sq-character-preview-mark">SQ // IDENTITY</div>
-            <CharacterPreview config={config} registry={registry} mode={previewMode} plan={renderPlan} />
-            <div className="sq-character-preview-meta">
-              <span>{config.base_face}</span>
-              <span>{config.hairstyle}</span>
-              <span>{config.eye_shape}</span>
-            </div>
-          </div>
-
           {showAvatar3D && (
             <div className="sq-character-preview-card sq-character-3d-card">
               <div className="sq-character-preview-mark">SQ // 3D · SO SIEHT MAN DICH AUF DER KARTE</div>
@@ -227,29 +195,8 @@ export default function CharacterCreator() {
           )}
 
           <div className="sq-character-render-status">
-            <span>{previewModeLabel(previewMode)}</span>
-            <strong>
-              {totalParams}/17 Parameter aktiv
-              {V2_COMPOSITE_ENABLED
-                ? ` · v2-Layer ${assetStatus.pending ? "prüft…" : `${assetStatus.ready}/${assetStatus.total}`}`
-                : ""}
-            </strong>
-            <small>
-              {V2_COMPOSITE_ENABLED
-                ? "Modus wird live gewählt: Full-Body-Referenz → v2-Compositor → prozedurale Vorschau."
-                : "Vorschau: Full-Body-Referenz bei Default, sonst schnelle Live-Vorschau. Finale modulare Grafik folgt."}
-            </small>
+            <strong>{totalParams}/17 Parameter aktiv</strong>
           </div>
-
-          {V2_COMPOSITE_ENABLED &&
-            !assetStatus.pending &&
-            !assetStatus.allReady &&
-            assetStatus.missing.length > 0 && (
-              <details className="sq-character-asset-status">
-                <summary>Fehlende v2 Raster-Assets ({assetStatus.missing.length})</summary>
-                {assetStatus.missing.map((key) => <code key={key}>{key}</code>)}
-              </details>
-            )}
 
           <div className="sq-character-actions">
             <button type="button" className="btn btn-primary" disabled={busy || !dirty || errors.length > 0} onClick={() => void save()}>
@@ -281,19 +228,6 @@ export default function CharacterCreator() {
 
           {msg && <div className={`sq-character-message${msg.ok ? " ok" : " error"}`}>{msg.text}</div>}
           {errors.length > 0 && <div className="sq-character-message error">{errors.join(" · ")}</div>}
-
-          {renderPlan && (
-            <details className="sq-character-render-debug">
-              <summary>Renderer-State</summary>
-              <code>{renderPlan.headKey}</code>
-              <code>{renderPlan.hairFrontKey}</code>
-              <code>{renderPlan.eyesInkKey}</code>
-              <code>{renderPlan.eyebrowsKey}</code>
-              <code>{renderPlan.noseKey}</code>
-              <code>{renderPlan.mouthKey}</code>
-              <code>{renderPlan.facialHairKey ?? "facialHair: null (FH01)"}</code>
-            </details>
-          )}
         </aside>
 
         <main className="sq-character-editor">
