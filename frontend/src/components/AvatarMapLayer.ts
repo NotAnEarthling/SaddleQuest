@@ -87,6 +87,9 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
         lngLat: this.lngLat,
         hasRenderer: !!this.renderer,
         hasBuilt: !!this.built,
+        setLookCalls: this.setLookCalls,
+        loading: !!this.loadingKey,
+        lastLoadError: this.lastLoadError,
         zoom: this.map?.getZoom().toFixed(2) ?? null,
         renderCalls: this.renderCalls,
         lastRenderOk: this.lastRenderOk,
@@ -99,9 +102,13 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
   private renderCalls = 0;
   private lastRenderOk = false;
   private debugState: Record<string, unknown> = {};
+  // TEMP-DEBUG: letzter Lade-Fehlschlag im Klartext, statt nur hasBuilt:false ohne Grund.
+  private setLookCalls = 0;
+  private lastLoadError: string | null = null;
 
   /** Aussehen setzen/ändern — lädt bei Bedarf neu, verwirft alte GLB-Instanzen sauber. */
   setLook(look: AvatarLook | null) {
+    this.setLookCalls++;
     if (!look) return;
     const key = JSON.stringify(look);
     if (key === this.loadingKey) return;
@@ -118,9 +125,16 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
         this.built = built;
         this.modelGroup.clear();
         this.modelGroup.add(built.root);
+        this.lastLoadError = null;
         this.map?.triggerRepaint();
       })
-      .catch((e) => console.error("[AvatarMapLayer] Avatar konnte nicht geladen werden:", e));
+      .catch((e) => {
+        this.lastLoadError = String(e?.message ?? e);
+        console.error("[AvatarMapLayer] Avatar konnte nicht geladen werden:", e);
+        // Fehlgeschlagen → loadingKey wieder frei, damit ein späterer setLook-Aufruf mit
+        // demselben Look (z. B. Re-Render) es erneut versuchen kann statt für immer zu hängen.
+        if (this.loadingKey === key) this.loadingKey = "";
+      });
   }
 
   onAdd(map: maplibregl.Map, gl: WebGLRenderingContext | WebGL2RenderingContext) {
