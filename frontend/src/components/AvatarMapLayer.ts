@@ -202,12 +202,24 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     const cappedWorldSize = Math.min(worldSize, TILE_SIZE * Math.pow(2, ZOOM_CAP));
     const metersToWorld = merc.meterInMercatorCoordinateUnits() * cappedWorldSize * SIZE_BOOST;
 
-    // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + optionale Blickrichtung um die
-    // (noch Y-up-) Hochachse des Modells.
+    // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + Blickrichtung um die (noch Y-up-)
+    // Hochachse des Modells.
+    //
+    // Nutzer-Report (02.10.2026): Figur wirkt bei starkem Zoom "schmal/2D" — headingDeg
+    // war bisher immer 0 (setHeading() wird nirgends aufgerufen), also eine FESTE
+    // Welt-Ausrichtung. Dreht sich beim Pinch-Zoomen auf dem Handy nebenbei die
+    // Kartenausrichtung (map.getBearing(), auf Touchscreens leicht unbeabsichtigt), zeigt
+    // die Kamera die Figur plötzlich von vorne/hinten statt von der Seite — ein Rad wirkt
+    // von vorne gesehen extrem schmal. Darum jetzt bearing hier gegenrechnen, damit die
+    // Figur dem Betrachter unabhängig von der Kartendrehung immer dieselbe Seite zeigt
+    // (bis echte Fahrtrichtung per setHeading() verdrahtet ist). Vorzeichen ungetestet
+    // (kein echtes Vektor-Tile-Rendering im Sandbox) — ggf. umdrehen, falls es stattdessen
+    // verstärkt statt kompensiert.
     const rotateUp = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+    const bearing = this.map.getBearing();
     const rotateHeading = new THREE.Matrix4().makeRotationAxis(
       new THREE.Vector3(0, 1, 0),
-      THREE.MathUtils.degToRad(this.headingDeg),
+      THREE.MathUtils.degToRad(this.headingDeg + bearing),
     );
 
     const modelMatrix = new THREE.Matrix4()
@@ -226,6 +238,7 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
       ndc: { x: +(posOnly.x / posOnly.w).toFixed(2), y: +(posOnly.y / posOnly.w).toFixed(2) },
       screenPt: { x: Math.round(screenPt.x), y: Math.round(screenPt.y) },
       canvas: { w: canvas.width, h: canvas.height },
+      bearing: +bearing.toFixed(1),
       zoomCapActive: worldSize > cappedWorldSize,
       metersToWorld: +metersToWorld.toExponential(2),
     };
