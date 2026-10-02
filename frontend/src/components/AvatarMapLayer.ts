@@ -51,6 +51,9 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
   private built: Built | null = null;
   private pendingLook: AvatarLook | null = null;
   private loadingKey = "";
+  // Echte Modellhöhe in Metern (Box3 übers geladene GLB, Y-up/unrotiert) — Fallback
+  // bis zum ersten geladenen Modell. Braucht's für die Bildschirm-Pixel-Obergrenze unten.
+  private modelHeightMeters = 1.8;
 
   constructor() {
     this.scene.add(this.modelGroup);
@@ -114,6 +117,8 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
         this.built = built;
         this.modelGroup.clear();
         this.modelGroup.add(built.root);
+        const height = new THREE.Box3().setFromObject(built.root).getSize(new THREE.Vector3()).y;
+        if (height > 0) this.modelHeightMeters = height;
         this.map?.triggerRepaint();
       })
       .catch((e) => console.error("[AvatarMapLayer] Avatar konnte nicht geladen werden:", e));
@@ -155,16 +160,38 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     const tx = merc.x * worldSize;
     const ty = merc.y * worldSize;
     const tz = (merc.z ?? 0) * worldSize;
+    const cameraMatrix = new THREE.Matrix4().fromArray(options.modelViewProjectionMatrix);
+
     // Meter → Welt-Pixel an dieser Breite: macht die Figur in jedem Zoom real-weltgroß
-    // (skaliert korrekt mit, per Playwright-Zoomtest 02.10.2026 bestätigt), statt auf
-    // eine feste Bildschirmgröße geklammert zu sein. ×SIZE_BOOST: 1:1 real-weltgroß ist
-    // bei Stadt-Zoom (~16-18) nur 2-3 Bildschirmpixel hoch — technisch korrekt, aber als
-    // Spielfigur unbrauchbar klein. Höchstens so groß wie die Häuser nebenan, nicht
-    // größer (Nutzerwunsch, 02.10.2026 — 20 war zu groß, auf dem Pi gegen echte
-    // Gebäude gegengeprüft). Fundierter Wert, kein exakt vermessener — bei Bedarf
-    // weiter nachjustieren.
+    // (skaliert korrekt mit), statt auf eine feste Bildschirmgröße geklammert zu sein.
+    // 1:1 real-weltgroß ist bei Stadt-Zoom (~16-18) nur 2-3 Bildschirmpixel hoch —
+    // technisch korrekt, aber als Spielfigur unbrauchbar klein. ×SIZE_BOOST vergrößert
+    // sie dafür.
+    //
+    // Problem (Nutzer-Report 02.10.2026): weil SIZE_BOOST strikt proportional zu
+    // worldSize (also zu 2^zoom) skaliert, wuchs die Figur beim Reinzoomen auf dem
+    // Bildschirm SCHNELLER als Gebäude nebenan — die gekippte Kamera (pitch 48°)
+    // vergrößert ein hohes, aufrecht stehendes Objekt beim Näherrücken überproportional
+    // stärker als einen flachen Gebäude-Grundriss (Perspektiv-/Dolly-Effekt). Statt das
+    // über eine weitere geratene Konstante zu kompensieren: wir messen direkt aus der
+    // echten Kameramatrix, wie viele Bildschirm-Pixel ein Meter HIER/JETZT ergibt
+    // (lokale Ableitung der Projektion über einen 1-Meter-Testpunkt) und kappen danach
+    // hart auf eine Bildschirm-Pixel-Obergrenze — das greift unabhängig davon, warum die
+    // Perspektive nichtlinear ist, und bleibt beim Rauszoomen weiterhin proportional
+    // kleiner (SIZE_BOOST bleibt dann meist unter der Kappung).
     const SIZE_BOOST = 6;
-    const metersToWorld = merc.meterInMercatorCoordinateUnits() * worldSize * SIZE_BOOST;
+    const oneMeterWorld = merc.meterInMercatorCoordinateUnits() * worldSize;
+    const probeBase = new THREE.Vector4(tx, ty, tz, 1).applyMatrix4(cameraMatrix);
+    const probeUp = new THREE.Vector4(tx, ty, tz + oneMeterWorld, 1).applyMatrix4(cameraMatrix);
+    const canvas = this.map.getCanvas();
+    const ndcYBase = probeBase.w !== 0 ? probeBase.y / probeBase.w : 0;
+    const ndcYUp = probeUp.w !== 0 ? probeUp.y / probeUp.w : 0;
+    const pxPerMeter = Math.abs(ndcYUp - ndcYBase) * 0.5 * canvas.height;
+
+    const MAX_AVATAR_PX = 70; // höchstens so groß wie das Gebäude daneben (Nutzervorgabe 02.10.2026) — Startwert, bei Bedarf nachjustieren.
+    const estimatedPx = this.modelHeightMeters * SIZE_BOOST * pxPerMeter;
+    const effectiveBoost = estimatedPx > MAX_AVATAR_PX ? SIZE_BOOST * (MAX_AVATAR_PX / estimatedPx) : SIZE_BOOST;
+    const metersToWorld = oneMeterWorld * effectiveBoost;
 
     // Y-up (glTF/three) → Z-up (Mercator-Weltraum) + optionale Blickrichtung um die
     // (noch Y-up-) Hochachse des Modells.
@@ -180,17 +207,17 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
       .multiply(rotateUp)
       .multiply(rotateHeading);
 
-    const cameraMatrix = new THREE.Matrix4().fromArray(options.modelViewProjectionMatrix);
     // TEMP-DEBUG: wo landet die reine Position (ohne Modell-Rotation/-Skalierung) in
     // NDC? Außerhalb [-1,1] x/y → Figur ist schlicht nicht im Bild, egal was sonst
     // stimmt. screenPt = Referenz über die öffentliche map.project()-API.
-    const posOnly = new THREE.Vector4(tx, ty, tz, 1).applyMatrix4(cameraMatrix);
     const screenPt = this.map.project({ lng: this.lngLat[0], lat: this.lngLat[1] });
-    const canvas = this.map.getCanvas();
     this.debugState = {
-      ndc: { x: +(posOnly.x / posOnly.w).toFixed(2), y: +(posOnly.y / posOnly.w).toFixed(2) },
+      ndcY: +ndcYBase.toFixed(2),
       screenPt: { x: Math.round(screenPt.x), y: Math.round(screenPt.y) },
       canvas: { w: canvas.width, h: canvas.height },
+      pxPerMeter: +pxPerMeter.toFixed(2),
+      estimatedPx: +estimatedPx.toFixed(1),
+      effectiveBoost: +effectiveBoost.toFixed(2),
       metersToWorld: +metersToWorld.toExponential(2),
     };
 
