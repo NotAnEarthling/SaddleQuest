@@ -161,12 +161,16 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.camera.projectionMatrix = cameraMatrix.multiply(modelMatrix);
 
     this.renderer.resetState();
-    // KEIN clearDepth() mehr (kurz drin, 02.10.2026): das ließ die Figur immer über
-    // allem liegen, auch über Gebäuden davor — genau falsch (Nutzer-Feedback, auf dem
-    // Pi mit echten Gebäude-Tiles beobachtet). War ohnehin nur eine Vermutung gegen
-    // ein "Figur verschwindet komplett"-Problem, das sich später als Deploy-Timing
-    // herausstellte, nicht als echte Tiefenpuffer-Verdeckung — normaler Tiefentest
-    // reicht, die Figur soll sich wie jedes andere 3D-Objekt der Karte verhalten.
+    // clearDepth() wieder drin (02.10.2026, zweite Runde): kurz rausgenommen, weil es
+    // die Figur über nähere Gebäude legte — aber ohne das ist sie auf dem Pi mit
+    // echten Gebäude-Tiles komplett unsichtbar (vom Nutzer gegengetestet: raus → weg,
+    // rein → sichtbar, zweimal reproduziert). Tiefenpuffer-Verdeckung ist also ein
+    // echter Faktor, nicht nur das frühere Deploy-Timing-Problem — vermutlich liegt
+    // unsere errechnete Tiefe nicht exakt genug auf den echten Gebäude-/Boden-Ebenen,
+    // um normal dagegen zu testen. "Immer sichtbar" ist für eine Spielfigur wichtiger
+    // als korrekt verdeckt — mit SIZE_BOOST jetzt bei 6 statt 20 fällt das Obenauf-
+    // Liegen deutlich weniger auf, weil sie Gebäude nicht mehr überragt.
+    this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
     this.map.triggerRepaint();
   }
