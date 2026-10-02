@@ -53,6 +53,11 @@ export function useCharacterV2AssetStatus(plan: CharacterRenderPlan | null): Cha
     missing: [],
   });
 
+  // `plan` ist bei jedem Render ein neues Objekt (CharacterCreator baut es inline) → am
+  // INHALT festmachen. Mit [assets] lief der Effekt bei jedem Render, setStatus löste den
+  // nächsten aus: Endlosschleife („Maximum update depth exceeded", gemessen 02.10.2026).
+  const assetKey = assets.map((a) => a.url).join("|");
+
   useEffect(() => {
     let cancelled = false;
     if (!assets.length) {
@@ -69,7 +74,8 @@ export function useCharacterV2AssetStatus(plan: CharacterRenderPlan | null): Cha
     return () => {
       cancelled = true;
     };
-  }, [assets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assetKey]);
 
   return status;
 }

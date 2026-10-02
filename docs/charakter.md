@@ -125,6 +125,29 @@ Master: **Gravelbike** (neutral dunkel, keine Marken/Logos, realistische Geometr
 Später: Rennrad · Gravel · City · E-Bike · MTB · Fixie · Trekking/Touren. Neue Typen =
 neue `BikeType` im Stall, kein Aussehen-Slot.
 
+### Rad-Baukasten 3D (festgezurrt mit dem Product-Owner, 01.10.2026)
+Der 3D-Karten-Avatar fährt ein Rad aus einem **Baukasten**: Quelle ist
+`art/3d/bike_gravel.py` (Blender-Skript, reproduzierbar), Ausgabe ein glTF, in dem
+**alle** Varianten liegen (`SQ_V_<slot>_<variante>`); die App blendet je Slot genau
+eine ein. Griff-Ankerpunkte hängen an der Lenker-Variante (die Hände folgen dem Lenker).
+
+- **Rahmen = Stall-Radtyp, kein Kosmetik-Slot.** Der Radtyp bestimmt die Physik (CdA,
+  `core/constants.py`), also zeigt die Figur die Rahmen-Familie des echten Rads.
+  Familien: Gravel (gebaut) · Rennrad · MTB Hardtail · City/Trekking · Fixie/Singlespeed.
+  **City/Trekking und Fixie gibt es als `BikeType` noch nicht** — sie brauchen einen
+  neuen Typ samt Physik-Werten (CdA/Position), bevor der Stall sie anbieten kann.
+- **Teile = Kosmetik-Slots** (frei wählbar, nie ein Vorteil):
+  | Slot | Varianten | Status |
+  |---|---|---|
+  | `bar` | drop · flat · riser · bullhorn | gebaut |
+  | `brake` | disc · rim | gebaut |
+  | `wheel` | Hochprofil · Flachprofil · klassisch gespeicht | als Nächstes |
+  | `tire` | slick · gravel · Stollen (Breite folgt der Rahmen-Familie) | als Nächstes |
+  | später | Antrieb (1×/2×/Singlespeed) · Sattel · Extras (Schutzbleche, Träger, Flaschenhalter, Licht) | offen |
+- **Farbe: feste Paletten** wie beim Creator — diskrete IDs mit festem Hex, je eine
+  Palette für **Rahmenlack** und **Leucht-Akzent** (kein freier Farbwähler).
+- Offen: welche Teile gratis, welche über Gold/Shop (§6) — Datenmodell trägt beides.
+
 ### Weiter offen (Katalog wächst, Schema nicht)
 Handschuhe, Socken/Überschuhe, Sommersprossen/Make-up, Regen-/Winter-Sets, Titel/Rahmen/
 Abzeichen (§11), Kollektionen mit **rein kosmetischen** Set-Boni, Pose-/Animations-Varianten.

@@ -13,8 +13,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
+import {
+  BODY_PRESET_LABEL,
+  BODY_PRESETS,
+  loadBodyPreset,
+  saveBodyPreset,
+  type BodyPreset,
+} from "../avatar3d";
+import Avatar3D from "../components/Avatar3D";
 import CharacterFigure from "../components/CharacterFigure";
 import MirrorRing from "../components/MirrorRing";
+import { showAvatar3D } from "../features";
+import { useAvatarLook } from "../hooks/useAvatarLook";
 import { useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import type { Appearance, CosmeticItem, Cosmetics, SlotValue } from "../types";
@@ -59,6 +69,13 @@ export default function Umkleide() {
   const [resolvedBase, setResolvedBase] = useState("male");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Körperbau gibt es (noch) nicht im Konto — nur lokal pro Gerät (avatar3d.ts).
+  const [body, setBody] = useState<BodyPreset>(() => loadBodyPreset());
+  const look3d = useAvatarLook({
+    slots,
+    resolvedBase: slots.figure_base?.item_id ?? resolvedBase,
+    body,
+  });
 
   useEffect(() => {
     Promise.all([api.getCosmetics(), api.getAppearance()])
@@ -177,10 +194,37 @@ export default function Umkleide() {
               {msg.text}
             </p>
           )}
+          {showAvatar3D && (
+            <div className="sq-umkleide-3d">
+              <Avatar3D look={look3d} />
+              <small>3D · so stehst du auf der Karte (Farben der Kleidung folgen mit den Paletten)</small>
+            </div>
+          )}
         </div>
 
         {/* Slot-Auswahl */}
         <div className="sq-umkleide-controls">
+          {showAvatar3D && (
+            <section className="card sq-settings" style={{ gap: 10 }}>
+              <h3 style={{ margin: 0 }}>Körperbau (3D)</h3>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {(Object.keys(BODY_PRESETS) as BodyPreset[]).map((preset) => (
+                  <OptionChip
+                    key={preset}
+                    label={BODY_PRESET_LABEL[preset]}
+                    active={body === preset}
+                    onClick={() => {
+                      setBody(preset);
+                      saveBodyPreset(preset);
+                    }}
+                  />
+                ))}
+              </div>
+              <small style={{ color: "var(--color-neutral-700)" }}>
+                Wird vorerst nur auf diesem Gerät gemerkt.
+              </small>
+            </section>
+          )}
           {SLOTS.map((conf) => {
             const current = slots[conf.key];
             const items = bySlot[conf.key] ?? [];

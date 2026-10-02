@@ -2671,6 +2671,40 @@ th {
   100% { box-shadow: 0 0 0 3px rgba(24,196,230,0.0), 0 0 14px 3px rgba(60,220,255,0.7); }
 }
 
+/* — 3D-Avatar (components/Avatar3D.tsx, features.ts showAvatar3D/showMapAvatar3D) — */
+/* Karte: Figur statt Punkt; Marker ist unten verankert (Füße = Standort). Kein Pointer,
+   damit man die Karte durch die Figur hindurch ziehen kann. */
+.sq-map-char.sq-map-char-3d {
+  position: relative;
+  width: 120px; height: 150px; border-radius: 0;
+  background: none; box-shadow: none; animation: none;
+  pointer-events: none;
+}
+.sq-map-char-3d::before { /* Standort-Glimmen unter den Füßen */
+  content: ""; position: absolute; left: 50%; bottom: 4px;
+  width: 54px; height: 16px; transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(60,220,255,0.6), rgba(60,220,255,0) 70%);
+  animation: sqMapGlow 1.8s ease-out infinite;
+}
+@keyframes sqMapGlow { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.4; } }
+.sq-avatar3d { position: relative; width: 100%; }
+.sq-avatar3d canvas { display: block; }
+.sq-avatar3d-editor { height: 380px; }
+.sq-avatar3d-map { height: 100%; }
+.sq-avatar3d-status {
+  position: absolute; left: 0; right: 0; bottom: 14px; text-align: center;
+  font: 700 11px/1.3 monospace; letter-spacing: .06em; color: rgba(255,255,255,.6); pointer-events: none;
+}
+.sq-character-preview-card.sq-character-3d-card { display: block; aspect-ratio: auto; padding: 0; margin-top: 14px; }
+.sq-character-3d-card .sq-avatar3d-editor { touch-action: none; }
+.sq-character-3d-hint { display: block; padding: 0 16px 14px; color: rgba(255,255,255,.55); font-size: 11px; line-height: 1.4; }
+.sq-character-3d-hint a { color: #20dceb; }
+.sq-umkleide-3d {
+  margin-top: 16px; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(145deg, #121824, #0c111a); border: 1px solid rgba(32,220,235,.28);
+}
+.sq-umkleide-3d small { display: block; padding: 0 14px 12px; color: rgba(255,255,255,.55); font-size: 11px; }
+
 /* POI-Marker */
 .sq-map-poi-divicon { background: none; border: none; }
 .sq-map-poi {

@@ -1,0 +1,513 @@
+{
+ "version": 1,
+ "figures": {
+  "M": {
+   "base": "avatar/M/base.glb",
+   "items": {
+    "FH02": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH03": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH04": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH05": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH06": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH07": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH08": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH09": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH10": {
+     "slot": "beard",
+     "hides": []
+    },
+    "bottom_bibs": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi"
+     ]
+    },
+    "bottom_pants": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi",
+      "thigh_lo",
+      "calf_hi"
+     ]
+    },
+    "bottom_shorts": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi"
+     ]
+    },
+    "bottom_sport": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi",
+      "thigh_lo",
+      "calf_hi"
+     ]
+    },
+    "top_jersey": {
+     "slot": "top",
+     "hides": [
+      "chest",
+      "belly",
+      "upperarm_hi"
+     ]
+    },
+    "top_shirt": {
+     "slot": "top",
+     "hides": [
+      "chest",
+      "belly",
+      "upperarm_hi"
+     ]
+    },
+    "top_tshirt": {
+     "slot": "top",
+     "hides": [
+      "chest",
+      "belly",
+      "upperarm_hi"
+     ]
+    },
+    "glasses_mirror": {
+     "slot": "glasses",
+     "hides": []
+    },
+    "glasses_shield": {
+     "slot": "glasses",
+     "hides": []
+    },
+    "glasses_sport": {
+     "slot": "glasses",
+     "hides": []
+    },
+    "helmet_aero": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "helmet_aero_gold": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "helmet_pro": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "helmet_road": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "shoes_boa": {
+     "slot": "shoes",
+     "hides": [
+      "foot"
+     ]
+    },
+    "shoes_cycling": {
+     "slot": "shoes",
+     "hides": [
+      "foot"
+     ]
+    },
+    "shoes_sneaker": {
+     "slot": "shoes",
+     "hides": [
+      "foot"
+     ]
+    },
+    "HS01": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS02": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS03": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS04": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS05": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS06": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS07": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS08": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS09": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS10": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS11": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS12": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS13": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS14": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS15": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS16": {
+     "slot": "hair",
+     "hides": []
+    }
+   },
+   "stand_bike": {
+    "bike_offset": [
+     -0.15808431804180145,
+     -0.29640811681747437,
+     0.0
+    ],
+    "bike_scale": 0.988,
+    "bar": "drop",
+    "action": "SQ_Pose_StandBike_M"
+   }
+  },
+  "F": {
+   "base": "avatar/F/base.glb",
+   "items": {
+    "FH02": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH03": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH04": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH05": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH06": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH07": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH08": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH09": {
+     "slot": "beard",
+     "hides": []
+    },
+    "FH10": {
+     "slot": "beard",
+     "hides": []
+    },
+    "bottom_bibs": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi"
+     ]
+    },
+    "bottom_pants": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi",
+      "thigh_lo",
+      "calf_hi"
+     ]
+    },
+    "bottom_shorts": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi"
+     ]
+    },
+    "bottom_sport": {
+     "slot": "bottom",
+     "hides": [
+      "pelvis",
+      "thigh_hi",
+      "thigh_lo",
+      "calf_hi"
+     ]
+    },
+    "top_jersey": {
+     "slot": "top",
+     "hides": [
+      "chest",
+      "belly",
+      "upperarm_hi"
+     ]
+    },
+    "top_shirt": {
+     "slot": "top",
+     "hides": [
+      "chest",
+      "belly",
+      "upperarm_hi"
+     ]
+    },
+    "top_tshirt": {
+     "slot": "top",
+     "hides": [
+      "chest",
+      "belly",
+      "upperarm_hi"
+     ]
+    },
+    "glasses_mirror": {
+     "slot": "glasses",
+     "hides": []
+    },
+    "glasses_shield": {
+     "slot": "glasses",
+     "hides": []
+    },
+    "glasses_sport": {
+     "slot": "glasses",
+     "hides": []
+    },
+    "helmet_aero": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "helmet_aero_gold": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "helmet_pro": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "helmet_road": {
+     "slot": "helmet",
+     "hides": []
+    },
+    "shoes_boa": {
+     "slot": "shoes",
+     "hides": [
+      "foot"
+     ]
+    },
+    "shoes_cycling": {
+     "slot": "shoes",
+     "hides": [
+      "foot"
+     ]
+    },
+    "shoes_sneaker": {
+     "slot": "shoes",
+     "hides": [
+      "foot"
+     ]
+    },
+    "HS01": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS02": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS03": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS04": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS05": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS06": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS07": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS08": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS09": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS10": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS11": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS12": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS13": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS14": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS15": {
+     "slot": "hair",
+     "hides": []
+    },
+    "HS16": {
+     "slot": "hair",
+     "hides": []
+    }
+   },
+   "stand_bike": {
+    "bike_offset": [
+     -0.14581164717674255,
+     -0.2733968496322632,
+     0.0
+    ],
+    "bike_scale": 0.911,
+    "bar": "drop",
+    "action": "SQ_Pose_StandBike_F"
+   }
+  }
+ },
+ "bike": {
+  "file": "bike/gravel.glb",
+  "variants": {
+   "slots": {
+    "bar": [
+     "drop",
+     "flat",
+     "riser",
+     "bullhorn"
+    ],
+    "brake": [
+     "disc",
+     "rim"
+    ],
+    "wheel": [
+     "deep",
+     "shallow",
+     "classic"
+    ],
+    "tire": [
+     "slick",
+     "gravel",
+     "knobby"
+    ]
+   },
+   "default": {
+    "bar": "drop",
+    "brake": "disc",
+    "wheel": "deep",
+    "tire": "gravel"
+   }
+  }
+ },
+ "body": {
+  "morph_grid": {
+   "muscle": [
+    0.0,
+    0.5,
+    1.0
+   ],
+   "weight": [
+    0.0,
+    0.5,
+    1.0
+   ],
+   "base": [
+    0.5,
+    0.5
+   ]
+  },
+  "key_format": "M<muskel*100>_W<gewicht*100>",
+  "presets": {
+   "schlank": [
+    0.4,
+    0.1
+   ],
+   "athletisch": [
+    0.8,
+    0.3
+   ],
+   "durchschnitt": [
+    0.5,
+    0.5
+   ],
+   "muskuloes": [
+    1.0,
+    0.65
+   ],
+   "kraeftig": [
+    0.2,
+    0.95
+   ]
+  }
+ }
+}
