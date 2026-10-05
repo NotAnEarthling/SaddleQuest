@@ -390,10 +390,14 @@ def glasses(kind, H):
                       edge_path(ol, S_END, -S_END, "bot", n=20, dz=-0.0016, dr=0.0008)[:-1]
             frame_f += _sweep(bm, pts, rw, rd, lambda i, t, pts=pts: surf_axes(i, t, pts),
                               closed=spec["rim"] == "full")
-            xa, top, bot = ol(1.0)
             # Scharnier an der OBEREN Außenecke (bei s=1 laufen Ober-/Unterkante auf halber
-            # Glashöhe zusammen — dort angesetzt hing der Bügel unten, Feedback 05.10.2026)
-            hinges.append(at(xa + 0.003 * out, ol(0.92)[1] - 0.0025, -0.002))
+            # Glashöhe zusammen — dort angesetzt hing der Bügel unten) und GENAU auf dem
+            # Rahmen, damit Endstück und Rahmen überlappen (Feedback 05.10.2026: Lücke)
+            if spec["rim"] == "top":
+                hinges.append(pts[-2])                    # Ende der Oberkante (s = 0,97)
+            else:
+                xa, top, _ = ol(0.92)
+                hinges.append(at(xa, top + 0.0016, 0.0008))   # Punkt auf dem Ring
         # Steg über der Nase: verbindet die inneren oberen Ecken
         (xl, tl, _), (xr, tr, _) = outlines[0](-S_END), outlines[1](-S_END)
         bridge = [at(xl + (xr - xl) * k / 8, max(tl, tr) - 0.003 + 0.002 * math.sin(math.pi * k / 8), 0.0012)
@@ -406,15 +410,13 @@ def glasses(kind, H):
         for s0, s1 in ((-S_END, -0.5), (0.5, S_END)):
             pts = edge_path(ol, s0, s1, "top", n=10, dz=0.0012, dr=0.0008)
             frame_f += _sweep(bm, pts, rw, rd, lambda i, t, pts=pts: surf_axes(i, t, pts))
+            hinges.append(pts[0] if s0 < 0 else pts[-1])   # äußeres Ende des Eckstücks
         nose = edge_path(ol, -0.32, 0.32, "bot", n=16, dz=0.0, dr=0.0006)
         frame_f += _sweep(bm, nose, rw * 0.9, rd, lambda i, t, pts=nose: surf_axes(i, t, pts))
         for s in (-0.88, 0.88):
             xa, top, bot = ol(s)
             clip = [at(xa - 0.004, bot + 0.002, 0.0008), at(xa + 0.004, bot + 0.002, 0.0008)]
             frame_f += _sweep(bm, clip, 0.003, rd, lambda i, t, pts=clip: surf_axes(i, t, pts))
-        for side in (-1, 1):
-            xa, top, bot = ol(side * 1.0)
-            hinges.append(at(xa, ol(side * 0.92)[1] - 0.003, -0.002))   # obere Außenecke
 
     # --- Endstück: vom Glasrand entlang der Wölbung bis an die Schläfe (sonst springt der
     #     Bügel wie ein Flügel seitlich ab), dann Bügel dicht am Kopf über das Ohr
@@ -433,7 +435,7 @@ def glasses(kind, H):
         end = [hinge]
         while abs(end[-1].x) < tw + 0.003 and len(end) < 14:
             xa += sgn * 0.003
-            end.append(at(xa, z, -0.002))
+            end.append(at(xa, z, 0.0))
         if len(end) > 1:
             frame_f += _sweep(bm, end, th0 / 2, spec["temple_t"] / 2,
                               lambda i, t, pts=end: surf_axes(i, t, pts))
