@@ -6,8 +6,9 @@
 # Benennung SQ_G_<item>_<g> (z. B. SQ_G_helmet_aero_M). Helme/Brillen hängen starr am
 # Kopfknochen, Schuhe an Fuß-/Ballenknochen. Materialien tragen eine Rolle
 # (mat["sq_role"]: main / second / accent / sole / lens / frame / strap), die die App mit
-# Paletten-Farben belegt. „Aero-Helm Gold“ / „Verspiegelt“ teilen sich das Mesh und
-# unterscheiden sich nur im Material.
+# Paletten-Farben belegt. „Aero-Helm Gold“ teilt sich das Mesh mit dem Aero-Helm und
+# unterscheidet sich nur im Material. Brillen v3 (05.10.2026): drei eigene Modelle nach
+# Nils' Fotos, siehe Abschnitt „Brillen“.
 #
 # v2 (Feedback 02.10.2026: Helme „komisch“, Brillen nicht zu finden, Schuhe offen/klobig):
 # - Helm-Schale als Raster vom GLATTEN Helmrand bis zum Scheitel (statt grob
@@ -127,12 +128,19 @@ def head_frame(body, eyes, head_lib):
     co = np.array([me.vertices[i].co[:] for i in vids])
     upper = co[co[:, 2] > F["nose"][2]]                 # Schädel oberhalb der Nase
     ec = np.array([v.co[:] for v in eyes.data.vertices])
+    eye_y, eye_z = float(ec[:, 1].min()), float(ec[:, 2].mean())
+    y_front, y_back = float(upper[:, 1].min()), float(upper[:, 1].max())
+    yc = (y_front + y_back) / 2
+    # Kopfbreite an der Schläfe (Augenhöhe, hinter den Augen, VOR den Ohren) — dort laufen
+    # die Brillenbügel. half_w misst über die Ohren und ist dafür ~1,5 cm zu breit.
+    band = co[(np.abs(co[:, 2] - eye_z) < 0.008) & (co[:, 1] > eye_y + 0.03) & (co[:, 1] < yc - 0.01)]
     return {
         "L": L, "F": F,
         "half_w": float(np.abs(upper[:, 0]).max()),
-        "y_front": float(upper[:, 1].min()), "y_back": float(upper[:, 1].max()),
+        "temple_w": float(np.abs(band[:, 0]).max()) if len(band) else float(np.abs(upper[:, 0]).max()) - 0.015,
+        "y_front": y_front, "y_back": y_back,
         "top": L["top"],
-        "eye_y": float(ec[:, 1].min()), "eye_z": float(ec[:, 2].mean()),
+        "eye_y": eye_y, "eye_z": eye_z,
     }
 
 
@@ -216,51 +224,246 @@ def helmet(kind, H, body, clothes_lib):
     return me
 
 
-# ---------------------------------------------------------------- Brillen
+# ---------------------------------------------------------------- Brillen (v3, nach Fotos)
+# Vorlagen: Beispiele/brille/ (Nils, 02.10.2026). Feedback zu v2: „zu viel Visier, zu wenig
+# Gestell und Bügel“ — darum sind Gläser, Rahmen und Bügel jetzt eigene Teile mit Dicke.
+# Auf Kartengröße bewusst etwas kräftiger als echt, sonst verschwinden Rahmen und Bügel.
+#   sport  = brille-3-alpina-sport: Halbrand (Rahmen nur oben), randlos unten, Unterkante
+#            nach außen ansteigend, gummierte Nasenpads, gerade Bügel — mattschwarz
+#   shield = brille-1-alpina: EIN Schildglas mit Nasenausschnitt, Rahmen nur als obere
+#            Eckstücke + Nasensteg + Eckclips unten, kräftige flache Bügel — mattschwarz
+#   mirror = brille-2-newyorker: Vollrand, zwei stark gewölbte Gläser, dicker glänzender
+#            Gunmetal-Rahmen mit breitem Steg und breiten Bügeln, Gläser silbern verspiegelt
+# n_top / n_in / n_out: Superellipsen-Exponenten der Kanten (2 = rund, 8 = fast eckig);
+# n_in gilt unten zur Nase hin, n_out unten außen.
+GLASSES = {
+    "sport": {"lenses": 2, "width": 0.060, "height": 0.040, "gap": 0.018, "rise": 0.5,
+              "n_top": 5.0, "n_in": 2.0, "n_out": 2.4,
+              "rim": "top", "rim_w": 0.0045, "rim_d": 0.0042, "temple_h": (0.010, 0.0065),
+              "temple_t": 0.0032, "pads": True},
+    "mirror": {"lenses": 2, "width": 0.056, "height": 0.032, "gap": 0.017, "rise": 0.1,
+               "n_top": 4.2, "n_in": 3.0, "n_out": 3.6,
+               "rim": "full", "rim_w": 0.0062, "rim_d": 0.0052, "temple_h": (0.013, 0.0085),
+               "temple_t": 0.0042, "pads": False},
+    "shield": {"lenses": 1, "width": 0.152, "height": 0.050, "notch_w": 0.026, "notch_h": 0.021,
+               "n_top": 4.5, "n_in": 2.6, "n_out": 2.6,
+               "rim": "shield", "rim_w": 0.0052, "rim_d": 0.0046, "temple_h": (0.011, 0.007),
+               "temple_t": 0.0036, "pads": False},
+}
+LENS_T = 0.0016            # Glasdicke
+WRAP_K = 0.0125            # Radius-Abnahme je rad²: Gläser umgreifen zur Schläfe hin das Gesicht
+S_END = 0.985              # Glas-Abtastung endet knapp vor ±1 (dort laufen Ober-/Unterkante zusammen)
+
+
+def _superellipse(s, n):
+    return max(0.0, 1.0 - abs(s) ** n) ** (1.0 / n)
+
+
+def _sweep(bm, pts, half_w, half_d, axes, closed=False):
+    """Rechteck-Profil entlang `pts` (Liste Vector). axes(i, tangente) → (Breiten-, Tiefen-
+    Achse); half_w/half_d dürfen Listen je Punkt sein (Verjüngung). Liefert die Flächen."""
+    n = len(pts)
+    hw = half_w if isinstance(half_w, (list, tuple)) else [half_w] * n
+    hd = half_d if isinstance(half_d, (list, tuple)) else [half_d] * n
+    rings = []
+    for i, p in enumerate(pts):
+        a = pts[(i + 1) % n] if closed else pts[min(i + 1, n - 1)]
+        b = pts[(i - 1) % n] if closed else pts[max(i - 1, 0)]
+        w_ax, d_ax = axes(i, (a - b).normalized())
+        rings.append([bm.verts.new(p + w_ax * sw * hw[i] + d_ax * sd * hd[i])
+                      for sw, sd in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+    faces = []
+    for i in range(n if closed else n - 1):
+        r0, r1 = rings[i], rings[(i + 1) % n]
+        for k in range(4):
+            faces.append(bm.faces.new((r0[k], r0[(k + 1) % 4], r1[(k + 1) % 4], r1[k])))
+    if not closed:
+        faces.append(bm.faces.new(rings[0][::-1]))
+        faces.append(bm.faces.new(rings[-1]))
+    return faces
+
 
 def glasses(kind, H):
-    """Sportbrille: Glas um das Gesicht gewölbt, zu den Schläfen schmaler, mit Nasen-
-    ausschnitt; Halbrahmen oben, Bügel bis zu den Ohren."""
+    spec = GLASSES[kind]
     yc = (H["y_front"] + H["y_back"]) / 2
-    r0 = yc - H["eye_y"] + 0.017
-    sport = kind == "sport"
-    span = math.radians(64 if sport else 78)
-    h0 = 0.031 if sport else 0.048
-    notch_h = 0.017 if sport else 0.010   # tiefer Nasenausschnitt → liest sich als zwei Gläser
-    zc = H["eye_z"] + (0.004 if sport else 0.007)
-    na, nh = 28, 6
+    r0 = yc - H["eye_y"] + 0.017                     # Glas ~17 mm vor dem Auge
+    zc = H["eye_z"] + 0.003
     bm = bmesh.new()
-    rows = []
-    for j in range(nh + 1):
-        row = []
-        for i in range(na + 1):
-            a = -span + 2 * span * i / na
-            u = a / span
-            top = zc + h0 / 2 - 0.002 * u * u
-            bottom = top - h0 * (1 - 0.38 * u * u) + notch_h * math.exp(-(u / 0.17) ** 2)
-            z = bottom + (top - bottom) * j / nh
-            vb = (j / nh) * 2 - 1
-            rr = r0 - 0.008 * u * u                      # umgreift das Gesicht
-            bow = 0.003 * (1 - vb * vb)                  # vertikale Wölbung
-            row.append(bm.verts.new((rr * math.sin(a), yc - (rr + bow) * math.cos(a), z)))
-        rows.append(row)
-    for j in range(nh):
-        for i in range(na):
-            bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i])).material_index = 0
-    frame = set()
-    top_edge = [v.co.copy() + Vector((0, 0, 0.0012)) for v in rows[-1]]
-    for p, q in zip(top_edge, top_edge[1:]):             # Halbrahmen oben
-        frame |= tube(bm, p, q, 0.0024 if sport else 0.0014, segs=5)
-    for s, end in ((1, top_edge[-1]), (-1, top_edge[0])):  # Bügel zum Ohr
-        ear = Vector((s * (H["half_w"] + 0.005), yc + 0.03, H["eye_z"] - 0.002))
-        frame |= tube(bm, end, ear, 0.0019, segs=5)
-    for f in frame:
+    lens_f, frame_f, pad_f = [], [], []
+
+    def radius(a):
+        return r0 - WRAP_K * a * a
+
+    def at(xa, z, dr=0.0):
+        """Punkt auf der Glasfläche: xa = Bogenlänge ab Gesichtsmitte (m), dr = radialer
+        Versatz (+ nach vorn)."""
+        a = xa / r0
+        r = radius(a) + dr
+        return Vector((r * math.sin(a), yc - r * math.cos(a), z))
+
+    def radial(p):
+        return Vector((p.x, p.y - yc, 0.0)).normalized()
+
+    # --- Umriss je Glas: ol(s) → (xa, top, bottom) für s ∈ [-1, 1], innen → außen
+    outlines = []
+    if spec["lenses"] == 2:
+        w, h, gap = spec["width"], spec["height"], spec["gap"]
+        for side in (-1, 1):
+            xc = side * (gap / 2 + w / 2)
+
+            def ol(s, side=side, xc=xc):
+                xa = xc + side * s * w / 2
+                top = zc + h * 0.5 * _superellipse(s, spec["n_top"])
+                lift = spec["rise"] * (s + 1) / 2         # Unterkante steigt nach außen an
+                n_b = spec["n_in"] if s < 0 else spec["n_out"]
+                bot = zc - h * 0.5 * _superellipse(s, n_b) * (1 - lift)
+                return xa, top, bot
+            outlines.append(ol)
+    else:
+        w, h = spec["width"], spec["height"]
+        n0 = spec["notch_w"] / w * 0.55
+        n1 = spec["notch_w"] / w * 1.25
+
+        def ol(s):
+            xa = s * w / 2
+            top = zc + 0.004 + h * 0.5 * _superellipse(s, spec["n_top"]) + 0.002 * (1 - s * s)
+            notch = spec["notch_h"] * min(1.0, max(0.0, (n1 - abs(s)) / (n1 - n0)))
+            bot = zc + 0.004 - h * 0.5 * _superellipse(s, spec["n_out"]) + notch
+            return xa, top, bot
+        outlines.append(ol)
+
+    # --- Gläser als Scheiben (vorn + hinten + Rand), damit sie Dicke haben
+    na, nh = 24, 6
+    for ol in outlines:
+        grids = []
+        for dr in (0.0, -LENS_T):
+            grid = []
+            for j in range(nh + 1):
+                row = []
+                for i in range(na + 1):
+                    s = -S_END + 2 * S_END * i / na
+                    xa, top, bot = ol(s)
+                    v = j / nh
+                    bow = 0.0045 * (1 - (2 * v - 1) ** 2)   # senkrechte Wölbung (torisches Glas)
+                    row.append(bm.verts.new(at(xa, bot + (top - bot) * v, dr + bow)))
+                grid.append(row)
+            grids.append(grid)
+        for g in grids:
+            for j in range(nh):
+                for i in range(na):
+                    lens_f.append(bm.faces.new((g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i])))
+        front, back = grids
+
+        def ring(g):
+            return [g[0][i] for i in range(na + 1)] + [g[j][na] for j in range(1, nh + 1)] + \
+                   [g[nh][i] for i in range(na - 1, -1, -1)] + [g[j][0] for j in range(nh - 1, 0, -1)]
+        rf, rb = ring(front), ring(back)
+        for k in range(len(rf)):
+            k2 = (k + 1) % len(rf)
+            lens_f.append(bm.faces.new((rf[k], rf[k2], rb[k2], rb[k])))
+
+    def surf_axes(i, t, pts):
+        d = radial(pts[i])
+        return d.cross(t).normalized(), d
+
+    def edge_path(ol, s0, s1, which, n=18, dz=0.0, dr=0.0):
+        pts = []
+        for k in range(n + 1):
+            s = s0 + (s1 - s0) * k / n
+            xa, top, bot = ol(s)
+            pts.append(at(xa, (top if which == "top" else bot) + dz, dr))
+        return pts
+
+    rw, rd = spec["rim_w"] / 2, spec["rim_d"] / 2
+    hinges = []
+    if spec["rim"] in ("top", "full"):
+        for idx, ol in enumerate(outlines):
+            out = 1 if idx else -1
+            if spec["rim"] == "top":
+                # Halbrand: oben entlang + um die Außenecke ein Stück nach unten
+                pts = edge_path(ol, -S_END, 0.97, "top", dz=0.0012, dr=0.0008)
+                xa, top, bot = ol(1.0)
+                pts.append(at(xa + 0.002 * out, top - 0.006, 0.0008))
+            else:
+                # Vollrand: geschlossener Ring um das Glas
+                pts = edge_path(ol, -S_END, S_END, "top", n=20, dz=0.0016, dr=0.0008)[:-1] + \
+                      edge_path(ol, S_END, -S_END, "bot", n=20, dz=-0.0016, dr=0.0008)[:-1]
+            frame_f += _sweep(bm, pts, rw, rd, lambda i, t, pts=pts: surf_axes(i, t, pts),
+                              closed=spec["rim"] == "full")
+            xa, top, bot = ol(1.0)
+            hinges.append(at(xa + 0.003 * out, top - 0.004, -0.002))
+        # Steg über der Nase: verbindet die inneren oberen Ecken
+        (xl, tl, _), (xr, tr, _) = outlines[0](-S_END), outlines[1](-S_END)
+        bridge = [at(xl + (xr - xl) * k / 8, max(tl, tr) - 0.003 + 0.002 * math.sin(math.pi * k / 8), 0.0012)
+                  for k in range(9)]
+        frame_f += _sweep(bm, bridge, rw * (1.25 if spec["rim"] == "full" else 1.0), rd,
+                          lambda i, t, pts=bridge: surf_axes(i, t, pts))
+    else:
+        ol = outlines[0]
+        # obere Eckstücke (außen), Nasensteg entlang des Ausschnitts, Clips an den unteren Ecken
+        for s0, s1 in ((-S_END, -0.5), (0.5, S_END)):
+            pts = edge_path(ol, s0, s1, "top", n=10, dz=0.0012, dr=0.0008)
+            frame_f += _sweep(bm, pts, rw, rd, lambda i, t, pts=pts: surf_axes(i, t, pts))
+        nose = edge_path(ol, -0.32, 0.32, "bot", n=16, dz=0.0, dr=0.0006)
+        frame_f += _sweep(bm, nose, rw * 0.9, rd, lambda i, t, pts=nose: surf_axes(i, t, pts))
+        for s in (-0.88, 0.88):
+            xa, top, bot = ol(s)
+            clip = [at(xa - 0.004, bot + 0.002, 0.0008), at(xa + 0.004, bot + 0.002, 0.0008)]
+            frame_f += _sweep(bm, clip, 0.003, rd, lambda i, t, pts=clip: surf_axes(i, t, pts))
+        for side in (-1, 1):
+            xa, top, bot = ol(side * 1.0)
+            hinges.append(at(xa, top - 0.006, -0.002))
+
+    # --- Endstück: vom Glasrand entlang der Wölbung bis an die Schläfe (sonst springt der
+    #     Bügel wie ein Flügel seitlich ab), dann Bügel dicht am Kopf über das Ohr
+    th0, th1 = spec["temple_h"]
+    tw = H["temple_w"]
+
+    def temple_axes(i, t):
+        up = Vector((0, 0, 1)) - t * t.z
+        up.normalize()
+        return up, t.cross(up).normalized()
+
+    for hinge in hinges:
+        sgn = 1 if hinge.x > 0 else -1
+        a = math.atan2(hinge.x, -(hinge.y - yc))
+        xa, z = a * r0, hinge.z
+        end = [hinge]
+        while abs(end[-1].x) < tw + 0.003 and len(end) < 14:
+            xa += sgn * 0.003
+            end.append(at(xa, z, -0.002))
+        if len(end) > 1:
+            frame_f += _sweep(bm, end, th0 / 2, spec["temple_t"] / 2,
+                              lambda i, t, pts=end: surf_axes(i, t, pts))
+        start = end[-1]
+        path = [start,
+                Vector((sgn * (tw + 0.005), yc - 0.020, z - 0.002)),
+                Vector((sgn * (tw + 0.007), yc + 0.012, H["eye_z"] - 0.004)),
+                Vector((sgn * (tw + 0.005), yc + 0.034, H["eye_z"] - 0.011)),
+                Vector((sgn * (tw + 0.002), yc + 0.050, H["eye_z"] - 0.026))]
+        n = len(path)
+        heights = [th0 / 2 + (th1 / 2 - th0 / 2) * min(1.0, k / (n - 2)) for k in range(n)]
+        frame_f += _sweep(bm, path, heights, spec["temple_t"] / 2, temple_axes)
+
+    # --- Nasenpads (Sportbrille): gummierte Blöcke innen unten an jedem Glas
+    if spec["pads"]:
+        for ol in outlines:
+            xa, top, bot = ol(-0.82)
+            pad = [at(xa, bot + 0.012, -0.005), at(xa, bot + 0.003, -0.006)]
+            pad_f += _sweep(bm, pad, 0.0026, 0.0018, lambda i, t, pts=pad: surf_axes(i, t, pts))
+
+    for f in lens_f:
+        f.material_index = 0
+    for f in frame_f:
         f.material_index = 1
+    for f in pad_f:
+        f.material_index = 2
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(f"glasses_{kind}")
     bm.to_mesh(me)
     bm.free()
     for p in me.polygons:
-        p.use_smooth = True
+        p.use_smooth = p.material_index == 0          # Rahmen kantig, Glas glatt
     return me
 
 
@@ -379,10 +582,15 @@ def gear_materials():
         "helmet_aero_gold": [m("SQ_Gear_gold", "main", "#d4a72c", 1.0, 0.18),
                              m("SQ_Gear_neon_gold", "accent", "#f0c23b", 0.0, 0.4, emission=3.0), strap],
         "helmet_pro": [m("SQ_Gear_carbon", "main", "#101217", 0.4, 0.3), neon, strap],
-        # Gläser schimmern farbig (leicht emissiv), sonst verschwinden sie auf der dunklen Karte
-        "glasses_sport": [m("SQ_Gear_lens_sport", "lens", "#5a3cff", 0.6, 0.08, emission=0.35), frame],
-        "glasses_shield": [m("SQ_Gear_lens_shield", "lens", "#1fb6d8", 0.6, 0.06, emission=0.35), frame],
-        "glasses_mirror": [m("SQ_Gear_mirror", "lens", "#d9b24a", 1.0, 0.05, emission=0.15), frame],
+        # Glasfarben nach den Fotos (Beispiele/brille/); ein Hauch Eigenleuchten, damit die
+        # Gläser auf der dunklen Karte nicht schwarz absaufen. Rahmen = Rolle „main“.
+        "glasses_sport": [m("SQ_Gear_lens_smoke", "lens", "#363a44", 0.7, 0.06, emission=0.12),
+                          m("SQ_Gear_frame_matte", "main", "#141519", 0.1, 0.62),
+                          m("SQ_Gear_pad_rubber", "second", "#2b2d33", 0.0, 0.9)],
+        "glasses_shield": [m("SQ_Gear_lens_bronze", "lens", "#6e4128", 0.85, 0.05, emission=0.12),
+                           m("SQ_Gear_frame_matte", "main", "#141519", 0.1, 0.62)],
+        "glasses_mirror": [m("SQ_Gear_lens_silver", "lens", "#c9ced8", 1.0, 0.04, emission=0.06),
+                           m("SQ_Gear_frame_gunmetal", "main", "#5c5f67", 0.9, 0.18)],
         "shoes_sneaker": [m("SQ_Gear_shoe_main", "main", "#e6e8ee", 0.0, 0.6),
                           m("SQ_Gear_shoe_second", "second", "#2f6bff", 0.0, 0.6),
                           m("SQ_Gear_sole_white", "sole", "#f4f4f4", 0.0, 0.7)],
@@ -410,9 +618,8 @@ def build():
         for kind in ("road", "aero", "pro"):
             meshes[f"helmet_{kind}"] = helmet(kind, H, body, clothes_lib)
         meshes["helmet_aero_gold"] = meshes["helmet_aero"].copy()
-        for kind in ("sport", "shield"):
+        for kind in GLASSES:
             meshes[f"glasses_{kind}"] = glasses(kind, H)
-        meshes["glasses_mirror"] = meshes["glasses_sport"].copy()
         for item in SHOES:
             meshes[item], weights[item] = shoe(item, rig)
         for item, me in meshes.items():
@@ -429,8 +636,7 @@ def build():
                 solidify(ob, 0.012, rim_material=2)   # Schnittkante dunkel wie Polster/Riemen
                 rigid_to(ob, rig, "head")
             elif item.startswith("glasses"):
-                solidify(ob, 0.0018)
-                rigid_to(ob, rig, "head")
+                rigid_to(ob, rig, "head")             # Dicke steckt schon im Mesh (v3)
             else:
                 rigid_to(ob, rig, weights[item])
                 ob["sq_hides"] = json.dumps(HIDES[item])
