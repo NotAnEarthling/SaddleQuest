@@ -13,6 +13,7 @@ import type { CosmeticItem, Cosmetics } from "../types";
 const SLOT_LABEL: Record<string, string> = {
   helmet: "Helm",
   glasses: "Brille",
+  lens: "Brillengläser",
   top: "Oberteil",
   bottom: "Unterteil",
   shoes: "Schuhe",
@@ -21,7 +22,7 @@ const SLOT_LABEL: Record<string, string> = {
 };
 // Nur Slots mit etwas zum Freischalten (Gold/erspielbar) — freie Basis-Slots
 // (Haut, Augen, Nase …) gehören in die Umkleide, nicht in den Shop.
-const SLOT_ORDER = ["helmet", "glasses", "top", "bottom", "shoes", "beard", "hair"];
+const SLOT_ORDER = ["helmet", "glasses", "lens", "top", "bottom", "shoes", "beard", "hair"];
 
 const RARITY_COLOR: Record<string, string> = {
   common: "var(--color-neutral-500)",
@@ -52,7 +53,7 @@ export default function Shop() {
     try {
       await api.buyCosmetic(item.id);
       setCos(await api.getCosmetics());
-      setMsg({ ok: true, text: `„${item.name}" freigeschaltet — anlegen kannst du es in der Umkleide.` });
+      setMsg({ ok: true, text: `„${item.name}" freigeschaltet — anlegen kannst du es im Charakter-Editor.` });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -70,7 +71,7 @@ export default function Shop() {
         <div>
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 26 }}>🛒 Shop</div>
           <div style={{ color: "var(--color-neutral-700)", marginTop: 4 }}>
-            Kosmetik freischalten. Angelegt wird in der <Link to="/umkleide">Umkleide</Link>.
+            Kosmetik freischalten. Angelegt wird im <Link to="/charakter">Charakter-Editor</Link>.
           </div>
         </div>
         <span

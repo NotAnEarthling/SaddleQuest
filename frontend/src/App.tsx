@@ -23,7 +23,7 @@ import { I18nProvider } from "./i18n";
 import { UnitsProvider } from "./units";
 import Abzeichen from "./pages/Abzeichen";
 import Ausfahrten from "./pages/Ausfahrten";
-import CharacterCreator from "./pages/CharacterCreator";
+import CharacterEditor from "./pages/CharacterEditor";
 import Dashboard from "./pages/Dashboard";
 import Door from "./pages/Door";
 import Einstellungen from "./pages/Einstellungen";
@@ -42,7 +42,6 @@ import RideAnalysis from "./pages/RideAnalysis";
 import Rides from "./pages/Rides";
 import Rueckblick from "./pages/Rueckblick";
 import Shop from "./pages/Shop";
-import Umkleide from "./pages/Umkleide";
 
 export default function App() {
   return (
@@ -96,8 +95,10 @@ export default function App() {
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/rueckblick" element={<Rueckblick />} />
                 <Route path="/profil" element={<Profil />} />
-                <Route path="/charakter" element={<CharacterCreator />} />
-                <Route path="/umkleide" element={<Umkleide />} />
+                {/* EIN mobiler Editor für Identität + Ausrüstung (05.10.2026); die frühere
+                    Umkleide-Adresse führt dorthin, damit alte Links weiter tragen. */}
+                <Route path="/charakter" element={<CharacterEditor />} />
+                <Route path="/umkleide" element={<Navigate to="/charakter" replace />} />
                 <Route path="/shop" element={<Shop />} />
               </Route>
             </Route>

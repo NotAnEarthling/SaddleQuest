@@ -41,10 +41,7 @@ export default function Profil() {
       </dl>
       <p style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
         <Link to="/charakter" className="btn btn-primary">
-          🧑 Charakter
-        </Link>
-        <Link to="/umkleide" className="btn btn-secondary">
-          👕 Kleiderschrank
+          🧍 Charakter & Ausrüstung
         </Link>
         <Link to="/shop" className="btn btn-secondary">
           🛒 Shop

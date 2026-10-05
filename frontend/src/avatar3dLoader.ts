@@ -11,7 +11,9 @@ import {
   BODY_PRESETS,
   bodyInfluences,
   designColorsFor,
+  gearTint,
   hiddenZones,
+  LENS_LOOK,
   variantVisible,
   wornItems,
   type AvatarLook,
@@ -197,6 +199,23 @@ export function buildAvatar(
     } else if (kind === "design") {
       const colors = designColorsFor(look, String(o.userData.sqItem));
       if (colors) applyDesign(mat, colors);
+    } else if (mat.userData.sq_role === "main") {
+      // Zubehör (Helm-Schale, Schuh-Obermaterial, Brillenrahmen): gewählte Palettenfarbe
+      const tint = gearTint(look, String(o.userData.sqItem));
+      if (tint) mat.color.set(tint);
+    } else if (mat.userData.sq_role === "lens" && look.lens && LENS_LOOK[look.lens]) {
+      // Glastönung aus dem eigenen Kosmetik-Slot „lens“ (sonst Originalglas des Modells)
+      const l = LENS_LOOK[look.lens];
+      mat.color.set(l.color);
+      mat.metalness = l.metalness;
+      mat.roughness = l.roughness;
+      mat.emissive.set(l.emissive);
+      mat.emissiveIntensity = l.emissiveIntensity;
+      if (l.opacity !== undefined && l.opacity < 1) {
+        mat.transparent = true;
+        mat.opacity = l.opacity;
+        mat.depthWrite = false;
+      }
     }
   });
 

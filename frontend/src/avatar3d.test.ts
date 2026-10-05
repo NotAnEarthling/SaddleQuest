@@ -3,10 +3,17 @@ import {
   blenderToThree,
   BODY_PRESETS,
   bodyInfluences,
+  CLOTHING_PALETTE,
   DEFAULT_OUTFIT,
   designColorsFor,
   DESIGN_COLORS,
+  EDITOR_TABS,
+  gearTint,
   hiddenZones,
+  LENS_LOOK,
+  OUTFIT_SLOTS,
+  sameHex,
+  thumbs,
   loadBodyPreset,
   lookFrom,
   morphKey,
@@ -196,5 +203,82 @@ describe("Körperbau lokal speichern", () => {
     };
     expect(loadBodyPreset(throwing)).toBe("durchschnitt");
     expect(() => saveBodyPreset("schlank", throwing)).not.toThrow();
+  });
+});
+
+describe("Kleidungsfarben (feste Palette → 3D)", () => {
+  const look = lookFrom({
+    config: null,
+    registry: null,
+    slots: {
+      top: { item_id: "top_jersey", tint: "#7A3CFF" },
+      bottom: { item_id: "bottom_bibs", tint: null },
+      helmet: { item_id: "helmet_road", tint: "#d43a3a" },
+      shoes: { item_id: "shoes_cycling", tint: "kein-hex" },
+    },
+    resolvedBase: "male",
+    body: "durchschnitt",
+  });
+
+  it("Tints werden normalisiert, Unsinn wird ignoriert", () => {
+    expect(look.tints.top).toBe("#7a3cff");
+    expect(look.tints.bottom).toBeNull();
+    expect(look.tints.shoes).toBeNull();
+  });
+
+  it("die Palettenfarbe ersetzt nur die HAUPTfarbe des Designs", () => {
+    expect(designColorsFor(look, "top_jersey")).toEqual({ ...DESIGN_COLORS.top_jersey, main: "#7a3cff" });
+    expect(designColorsFor(look, "bottom_bibs")).toEqual(DESIGN_COLORS.bottom_bibs);
+  });
+
+  it("Zubehör (Helm, Schuhe, Brille) bekommt die Farbe als Hauptfarbe", () => {
+    expect(gearTint(look, "helmet_road")).toBe("#d43a3a");
+    expect(gearTint(look, "shoes_cycling")).toBeNull();
+    expect(gearTint(look, "glasses_sport")).toBeNull(); // nicht getragen
+  });
+});
+
+describe("Glastönung (Slot lens)", () => {
+  it("lookFrom übernimmt die gewählte Tönung, ohne Wahl bleibt das Originalglas", () => {
+    const base = { config: null, registry: null, resolvedBase: "male", body: "durchschnitt" as const };
+    expect(lookFrom({ ...base, slots: { lens: { item_id: "lens_mirror_blue" } } }).lens).toBe("lens_mirror_blue");
+    expect(lookFrom({ ...base, slots: { lens: { item_id: null } } }).lens).toBeNull();
+    expect(lookFrom({ ...base, slots: null }).lens).toBeNull();
+  });
+
+  it("jede Tönung aus cosmetics.py hat ein 3D-Aussehen und ein Kachel-Farbfeld", () => {
+    const catalog = ["lens_smoke", "lens_bronze", "lens_clear", "lens_mirror_blue", "lens_mirror_red",
+                     "lens_neon_violet", "lens_neon_cyan", "lens_mirror_gold"];
+    for (const id of catalog) {
+      expect(LENS_LOOK[id], id).toBeDefined();
+      expect(LENS_LOOK[id].swatch.length).toBeGreaterThan(0);
+    }
+    expect(LENS_LOOK.lens_clear.opacity).toBeLessThan(1); // klares Glas ist durchsichtig
+  });
+});
+
+describe("Editor-Modell", () => {
+  it("jede Ausrüstungs-Kategorie hat genau einen Reiter, Schlüssel eindeutig", () => {
+    const keys = EDITOR_TABS.map((t) => t.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const slot of OUTFIT_SLOTS) expect(keys).toContain(slot);
+  });
+
+  it("Palette: gültige, eindeutige Hex-Farben", () => {
+    const hexes = CLOTHING_PALETTE.map((c) => c.hex);
+    expect(new Set(hexes).size).toBe(hexes.length);
+    for (const h of hexes) expect(h).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("sameHex vergleicht ohne Rücksicht auf Groß-/Kleinschreibung, null nie gleich", () => {
+    expect(sameHex("#ABCDEF", "#abcdef")).toBe(true);
+    expect(sameHex(null, "#abcdef")).toBe(false);
+  });
+
+  it("Vorschaubild-Pfade passen zu art/3d/thumbs.py", () => {
+    expect(thumbs.hair("HS08", "F")).toMatch(/models\/thumbs\/hair\/HS08_F\.webp$/);
+    expect(thumbs.beard("FH05")).toMatch(/models\/thumbs\/beard\/FH05\.webp$/);
+    expect(thumbs.item("top_neon")).toMatch(/models\/thumbs\/item\/top_neon\.webp$/);
+    expect(thumbs.body("kraeftig", "M")).toMatch(/models\/thumbs\/body\/kraeftig_M\.webp$/);
   });
 });

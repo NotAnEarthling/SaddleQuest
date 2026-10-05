@@ -145,9 +145,37 @@ export interface AvatarLook {
   skinTone: string;
   /** Katalog-ID je Slot (cosmetics.py) oder null. */
   outfit: Record<OutfitSlot, string | null>;
-  /** Farbe aus der Umkleide je Slot (#rrggbb) oder null = Farbe des Designs. */
+  /** Gewählte Palettenfarbe je Slot (#rrggbb) oder null = Originalfarbe des Designs. */
   tints: Record<OutfitSlot, string | null>;
+  /** Glastönung (Katalog-ID aus Slot „lens“) oder null = Originalglas des Brillenmodells. */
+  lens: string | null;
 }
+
+/** Wie eine Glastönung in 3D aussieht + Farbfeld für die Editor-Kachel (cosmetics.py lens_*). */
+export interface LensLook {
+  color: string;
+  metalness: number;
+  roughness: number;
+  emissive: string;
+  emissiveIntensity: number;
+  /** < 1: durchsichtiges Glas */
+  opacity?: number;
+  swatch: string;
+}
+
+const mirror = (c: string) => `linear-gradient(135deg, ${c} 0%, #ffffff 42%, ${c} 58%, ${c} 100%)`;
+const neon = (c: string) => `radial-gradient(circle at 40% 35%, #ffffff 0%, ${c} 35%, ${c} 100%)`;
+
+export const LENS_LOOK: Record<string, LensLook> = {
+  lens_smoke: { color: "#2f333c", metalness: 0.6, roughness: 0.08, emissive: "#1a1d24", emissiveIntensity: 0.2, swatch: "linear-gradient(135deg, #4a505c, #1c1f26)" },
+  lens_bronze: { color: "#6e4128", metalness: 0.7, roughness: 0.06, emissive: "#3a1f10", emissiveIntensity: 0.3, swatch: "linear-gradient(135deg, #a8643a, #4a2716)" },
+  lens_clear: { color: "#d8e6f0", metalness: 0.0, roughness: 0.05, emissive: "#000000", emissiveIntensity: 0, opacity: 0.35, swatch: "linear-gradient(135deg, #f2f7fb, #b9c9d6)" },
+  lens_mirror_blue: { color: "#2a6cff", metalness: 0.85, roughness: 0.05, emissive: "#1f4fd6", emissiveIntensity: 0.35, swatch: mirror("#2a6cff") },
+  lens_mirror_red: { color: "#d43a3a", metalness: 0.85, roughness: 0.05, emissive: "#a01f1f", emissiveIntensity: 0.35, swatch: mirror("#d43a3a") },
+  lens_neon_violet: { color: "#7a3cff", metalness: 0.4, roughness: 0.1, emissive: "#7a3cff", emissiveIntensity: 0.9, swatch: neon("#7a3cff") },
+  lens_neon_cyan: { color: "#34d9ff", metalness: 0.4, roughness: 0.1, emissive: "#34d9ff", emissiveIntensity: 0.9, swatch: neon("#34d9ff") },
+  lens_mirror_gold: { color: "#d4a72c", metalness: 0.95, roughness: 0.05, emissive: "#8a6512", emissiveIntensity: 0.35, swatch: mirror("#d4a72c") },
+};
 
 // Stand der Umkleide ohne gespeicherte Wahl (wie Umkleide.tsx DEFAULT_ITEM — außer Helm/
 // Brille: die sind hier aus, damit man das Gesicht sieht).
@@ -188,6 +216,7 @@ export function lookFrom(input: {
     skinTone: (registry && config && hexOf(registry, "skin_tone", config.skin_tone)) || FALLBACK_SKIN_HEX,
     outfit,
     tints,
+    lens: slots?.lens?.item_id ?? null,
   };
 }
 
@@ -213,7 +242,7 @@ function slotWearing(look: AvatarLook, meshKey: string): OutfitSlot | null {
 
 /**
  * Design-Farben eines getragenen Teils: Muster/Zweitfarbe/Akzent vom Design (Katalog-ID),
- * die HAUPTFARBE aus dem Farbwähler der Umkleide, falls dort eine gesetzt ist.
+ * die HAUPTFARBE aus der gewählten Palettenfarbe, falls eine gesetzt ist.
  */
 export function designColorsFor(look: AvatarLook, meshKey: string): DesignColors | null {
   const slot = slotWearing(look, meshKey);
@@ -223,7 +252,7 @@ export function designColorsFor(look: AvatarLook, meshKey: string): DesignColors
   return base && tint ? { ...base, main: tint } : base;
 }
 
-/** Hauptfarbe für Zubehör (Helm, Schuhe …) aus der Umkleide — oder null = Modellfarbe. */
+/** Hauptfarbe für Zubehör (Helm-Schale, Schuh, Brillenrahmen) — oder null = Modellfarbe. */
 export function gearTint(look: AvatarLook, meshKey: string): string | null {
   const slot = slotWearing(look, meshKey);
   return slot ? look.tints[slot] : null;
@@ -234,6 +263,67 @@ export function hiddenZones(items: Record<string, AvatarItemInfo>, worn: string[
   const out = new Set<string>();
   for (const key of worn) for (const zone of items[key]?.hides ?? []) out.add(zone);
   return out;
+}
+
+// ---------------------------------------------------------------- mobiler Charakter-Editor
+// Ein Editor statt Character Creator + Umkleide (Entscheidung Nils, 05.10.2026). Gezeigt wird
+// nur, was man an der 3D-Figur auch SIEHT; die übrigen Identitäts-IDs (Gesichtsform, Nase …)
+// bleiben im Datenmodell (character.py, frozen) und werden unverändert mitgespeichert.
+
+/** Identitäts-Parameter, die der Editor zeigt (Rest: ausgeblendet, siehe oben). */
+export const EDITOR_IDENTITY_KEYS = ["skin_tone", "hairstyle", "hair_color", "facial_hair"] as const;
+
+/** Feste Palette für Kleidung, Helm, Schuhe, Brillenrahmen (statt freiem Farbwähler). */
+export const CLOTHING_PALETTE: { id: string; label: string; hex: string }[] = [
+  { id: "weiss", label: "Weiß", hex: "#f2f2f2" },
+  { id: "graphit", label: "Graphit", hex: "#2b2f3a" },
+  { id: "schwarz", label: "Schwarz", hex: "#111318" },
+  { id: "blau", label: "Blau", hex: "#1f4fd6" },
+  { id: "cyan", label: "Neon-Cyan", hex: "#34d9ff" },
+  { id: "violett", label: "Violett", hex: "#7a3cff" },
+  { id: "pink", label: "Pink", hex: "#e0457b" },
+  { id: "rot", label: "Rot", hex: "#d43a3a" },
+  { id: "orange", label: "Orange", hex: "#ff6b1a" },
+  { id: "gelb", label: "Gelb", hex: "#f2b705" },
+  { id: "lime", label: "Neon-Grün", hex: "#b6f03c" },
+  { id: "gruen", label: "Grün", hex: "#2e9e5b" },
+];
+
+/** Worauf die Kamera springt, wenn eine Kategorie offen ist. */
+export type EditorFocus = "full" | "head" | "torso" | "legs" | "feet";
+
+export interface EditorTab {
+  key: "body" | "hair" | "beard" | OutfitSlot;
+  label: string;
+  focus: EditorFocus;
+}
+
+export const EDITOR_TABS: EditorTab[] = [
+  { key: "body", label: "Körper", focus: "full" },
+  { key: "hair", label: "Haare", focus: "head" },
+  { key: "beard", label: "Bart", focus: "head" },
+  { key: "top", label: "Oberteil", focus: "torso" },
+  { key: "bottom", label: "Hose", focus: "legs" },
+  { key: "shoes", label: "Schuhe", focus: "feet" },
+  { key: "helmet", label: "Helm", focus: "head" },
+  { key: "glasses", label: "Brille", focus: "head" },
+];
+
+/** Slots, die „ohne“ getragen werden dürfen (wie cosmetics.NULLABLE_SLOTS). */
+export const NULLABLE_OUTFIT: ReadonlySet<OutfitSlot> = new Set(["helmet", "glasses"]);
+
+// Vorschaubilder aus art/3d/thumbs.py (frontend/public/models/thumbs/)
+const THUMBS = `${import.meta.env?.BASE_URL ?? "/"}models/thumbs/`;
+export const thumbs = {
+  hair: (hs: string, figure: Figure) => `${THUMBS}hair/${hs}_${figure}.webp`,
+  beard: (fh: string) => `${THUMBS}beard/${fh}.webp`,
+  item: (id: string) => `${THUMBS}item/${id}.webp`,
+  body: (preset: BodyPreset, figure: Figure) => `${THUMBS}body/${preset}_${figure}.webp`,
+};
+
+/** Ist eine Palettenfarbe die aktuell getragene? (Groß-/Kleinschreibung egal) */
+export function sameHex(a: string | null | undefined, b: string | null | undefined): boolean {
+  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
 }
 
 // ---------------------------------------------------------------- lokale 3D-Wahl (Körperbau)
