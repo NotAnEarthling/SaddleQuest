@@ -934,7 +934,7 @@ class TempPasswordOut(BaseModel):
 APPEARANCE_SLOTS = frozenset(
     {
         "figure_base", "brows", "nose", "mouth", "ears",
-        "helmet", "glasses", "top", "bottom", "shoes",
+        "helmet", "glasses", "lens", "top", "bottom", "shoes",
     }
 )
 #: Gültige Werte des figure_base-Slots (Basis-Silhouette).

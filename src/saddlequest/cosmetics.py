@@ -20,7 +20,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 #: Slots, die den Wert „keiner" (item_id=None, ausgeblendet) tragen dürfen.
-NULLABLE_SLOTS = frozenset({"helmet", "glasses"})
+#: Bei ``lens`` heißt „keiner": das Originalglas des jeweiligen Brillenmodells.
+NULLABLE_SLOTS = frozenset({"helmet", "glasses", "lens"})
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,16 @@ CATALOG: tuple[CosmeticItem, ...] = (
     CosmeticItem("glasses_sport", "glasses", "Sportbrille", "common", "free"),
     CosmeticItem("glasses_shield", "glasses", "Shield-Brille", "common", "free"),
     CosmeticItem("glasses_mirror", "glasses", "Verspiegelt", "rare", "gold", price=150),
+    # Brillengläser — Tönung unabhängig vom Gestell (Nils, 05.10.2026); „keiner" =
+    # Originalglas des Modells. Drei frei, Verspiegelungen/Neon kaufbar, Gold erspielt.
+    CosmeticItem("lens_smoke", "lens", "Rauchgrau", "common", "free"),
+    CosmeticItem("lens_bronze", "lens", "Bronze", "common", "free"),
+    CosmeticItem("lens_clear", "lens", "Klar", "common", "free"),
+    CosmeticItem("lens_mirror_blue", "lens", "Verspiegelt Blau", "rare", "gold", price=120),
+    CosmeticItem("lens_mirror_red", "lens", "Verspiegelt Rot", "rare", "gold", price=120),
+    CosmeticItem("lens_neon_violet", "lens", "Neon-Violett", "epic", "gold", price=200),
+    CosmeticItem("lens_neon_cyan", "lens", "Neon-Cyan", "epic", "gold", price=200),
+    CosmeticItem("lens_mirror_gold", "lens", "Verspiegelt Gold", "epic", "earned", unlock_level=8),
     # Oberteil (Typ + Farbe via tint)
     CosmeticItem("top_jersey", "top", "Radtrikot", "common", "free"),
     CosmeticItem("top_shirt", "top", "Sportshirt", "common", "free"),

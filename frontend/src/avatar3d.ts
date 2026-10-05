@@ -145,6 +145,8 @@ export interface AvatarLook {
   skinTone: string;
   /** Katalog-ID je Slot (cosmetics.py) oder null. */
   outfit: Record<OutfitSlot, string | null>;
+  /** Farbe aus der Umkleide je Slot (#rrggbb) oder null = Farbe des Designs. */
+  tints: Record<OutfitSlot, string | null>;
 }
 
 // Stand der Umkleide ohne gespeicherte Wahl (wie Umkleide.tsx DEFAULT_ITEM — außer Helm/
@@ -170,9 +172,11 @@ export function lookFrom(input: {
   const { config, registry, slots } = input;
   const base = slots?.figure_base?.item_id ?? input.resolvedBase ?? "male";
   const outfit = { ...DEFAULT_OUTFIT };
+  const tints: Record<OutfitSlot, string | null> = { top: null, bottom: null, shoes: null, helmet: null, glasses: null };
   for (const slot of OUTFIT_SLOTS) {
     const v = slots?.[slot];
     if (v !== undefined) outfit[slot] = v.item_id ?? null;
+    if (v?.tint && /^#[0-9a-fA-F]{6}$/.test(v.tint)) tints[slot] = v.tint.toLowerCase();
   }
   const facial = config?.facial_hair ?? "FH01";
   return {
@@ -183,6 +187,7 @@ export function lookFrom(input: {
     hairColor: (registry && config && hexOf(registry, "hair_color", config.hair_color)) || FALLBACK_HAIR_HEX,
     skinTone: (registry && config && hexOf(registry, "skin_tone", config.skin_tone)) || FALLBACK_SKIN_HEX,
     outfit,
+    tints,
   };
 }
 
@@ -198,10 +203,30 @@ export function wornItems(look: AvatarLook, items: Record<string, AvatarItemInfo
   return out;
 }
 
-/** Design-Farben eines getragenen Teils (Katalog-ID, nicht Mesh-Schlüssel). */
+/** Slot, in dem ein getragenes Teil (Mesh-Schlüssel) steckt — oder null. */
+function slotWearing(look: AvatarLook, meshKey: string): OutfitSlot | null {
+  return OUTFIT_SLOTS.find((s) => {
+    const id = look.outfit[s];
+    return id !== null && (ITEM_MESH[id] ?? id) === meshKey;
+  }) ?? null;
+}
+
+/**
+ * Design-Farben eines getragenen Teils: Muster/Zweitfarbe/Akzent vom Design (Katalog-ID),
+ * die HAUPTFARBE aus dem Farbwähler der Umkleide, falls dort eine gesetzt ist.
+ */
 export function designColorsFor(look: AvatarLook, meshKey: string): DesignColors | null {
-  const id = OUTFIT_SLOTS.map((s) => look.outfit[s]).find((i) => i && (ITEM_MESH[i] ?? i) === meshKey);
-  return (id && DESIGN_COLORS[id]) || DESIGN_COLORS[meshKey] || null;
+  const slot = slotWearing(look, meshKey);
+  const id = slot ? look.outfit[slot] : null;
+  const base = (id && DESIGN_COLORS[id]) || DESIGN_COLORS[meshKey] || null;
+  const tint = slot ? look.tints[slot] : null;
+  return base && tint ? { ...base, main: tint } : base;
+}
+
+/** Hauptfarbe für Zubehör (Helm, Schuhe …) aus der Umkleide — oder null = Modellfarbe. */
+export function gearTint(look: AvatarLook, meshKey: string): string | null {
+  const slot = slotWearing(look, meshKey);
+  return slot ? look.tints[slot] : null;
 }
 
 /** Von getragenen Teilen verdeckte Haut-Zonen. */

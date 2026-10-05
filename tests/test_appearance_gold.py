@@ -189,3 +189,33 @@ def test_appearance_prueft_besitz_und_nullbarkeit(app, monkeypatch):
     assert user.put(
         "/me/appearance", json={"slots": {"glasses": {"item_id": "glasses_mirror"}}}
     ).status_code == 200
+
+
+def test_glastoenung_eigener_slot(app, monkeypatch):
+    """Brillengläser (Slot lens): frei, „Original" (keiner), kaufbar, erspielbar."""
+    monkeypatch.setenv(ADMIN_EMAILS_ENV, ADMIN_EMAIL)
+    admin, _ = _register(app, ADMIN_EMAIL, "chef")
+    user, ub = _register(app, "l@e.com", "lens")
+
+    def put_lens(item_id):
+        return user.put(
+            "/me/appearance",
+            json={"slots": {"glasses": {"item_id": "glasses_sport"}, "lens": {"item_id": item_id}}},
+        )
+
+    assert put_lens("lens_bronze").status_code == 200        # frei
+    assert put_lens(None).status_code == 200                 # Originalglas des Modells
+    assert put_lens("lens_mirror_blue").status_code == 403   # Gold, noch nicht gekauft
+    assert put_lens("lens_mirror_gold").status_code == 403   # erspielbar erst ab Level 8
+    assert put_lens("glasses_sport").status_code == 422      # gehört nicht in den Slot
+
+    admin.post(f"/door/users/{ub['id']}/gold", json={"amount": 150})
+    assert user.post("/me/cosmetics/lens_mirror_blue/buy").status_code == 200
+    assert put_lens("lens_mirror_blue").status_code == 200
+    assert user.get("/me/appearance").json()["slots"]["lens"]["item_id"] == "lens_mirror_blue"
+
+    # Der Katalog zeigt die Gläser mit Sperrgrund — Grundlage für Editor und Shop.
+    by_id = {i["id"]: i for i in user.get("/me/cosmetics").json()["items"]}
+    assert by_id["lens_smoke"]["owned"] is True
+    assert by_id["lens_neon_cyan"]["locked_reason"] == "gold"
+    assert by_id["lens_mirror_gold"]["locked_reason"] == "level"
