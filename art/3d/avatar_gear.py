@@ -391,7 +391,9 @@ def glasses(kind, H):
             frame_f += _sweep(bm, pts, rw, rd, lambda i, t, pts=pts: surf_axes(i, t, pts),
                               closed=spec["rim"] == "full")
             xa, top, bot = ol(1.0)
-            hinges.append(at(xa + 0.003 * out, top - 0.004, -0.002))
+            # Scharnier an der OBEREN Außenecke (bei s=1 laufen Ober-/Unterkante auf halber
+            # Glashöhe zusammen — dort angesetzt hing der Bügel unten, Feedback 05.10.2026)
+            hinges.append(at(xa + 0.003 * out, ol(0.92)[1] - 0.0025, -0.002))
         # Steg über der Nase: verbindet die inneren oberen Ecken
         (xl, tl, _), (xr, tr, _) = outlines[0](-S_END), outlines[1](-S_END)
         bridge = [at(xl + (xr - xl) * k / 8, max(tl, tr) - 0.003 + 0.002 * math.sin(math.pi * k / 8), 0.0012)
@@ -412,7 +414,7 @@ def glasses(kind, H):
             frame_f += _sweep(bm, clip, 0.003, rd, lambda i, t, pts=clip: surf_axes(i, t, pts))
         for side in (-1, 1):
             xa, top, bot = ol(side * 1.0)
-            hinges.append(at(xa, top - 0.006, -0.002))
+            hinges.append(at(xa, ol(side * 0.92)[1] - 0.003, -0.002))   # obere Außenecke
 
     # --- Endstück: vom Glasrand entlang der Wölbung bis an die Schläfe (sonst springt der
     #     Bügel wie ein Flügel seitlich ab), dann Bügel dicht am Kopf über das Ohr
@@ -437,10 +439,11 @@ def glasses(kind, H):
                               lambda i, t, pts=end: surf_axes(i, t, pts))
         start = end[-1]
         path = [start,
+                # auf Höhe des Oberrahmens nach hinten, erst hinter dem Ohr nach unten
                 Vector((sgn * (tw + 0.005), yc - 0.020, z - 0.002)),
-                Vector((sgn * (tw + 0.007), yc + 0.012, H["eye_z"] - 0.004)),
-                Vector((sgn * (tw + 0.005), yc + 0.034, H["eye_z"] - 0.011)),
-                Vector((sgn * (tw + 0.002), yc + 0.050, H["eye_z"] - 0.026))]
+                Vector((sgn * (tw + 0.007), yc + 0.012, z - 0.006)),
+                Vector((sgn * (tw + 0.005), yc + 0.034, z - 0.014)),
+                Vector((sgn * (tw + 0.002), yc + 0.050, z - 0.030))]
         n = len(path)
         heights = [th0 / 2 + (th1 / 2 - th0 / 2) * min(1.0, k / (n - 2)) for k in range(n)]
         frame_f += _sweep(bm, path, heights, spec["temple_t"] / 2, temple_axes)
