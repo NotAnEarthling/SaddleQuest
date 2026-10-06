@@ -237,9 +237,11 @@ export default function Avatar3D({
         }}
         style={{ background: "transparent" }}
       >
-        <hemisphereLight args={["#c9d2ff", "#1a1a24", 1.1]} />
+        {/* Cyan-Gegenlicht gedämpft (1,4 → 0,7) und Himmelslicht neutraler: auf blondem Haar
+            und heller Haut mischte sich das zu Grün (Feedback 06.10.2026). */}
+        <hemisphereLight args={["#dfe3f5", "#1a1a24", 1.1]} />
         <directionalLight position={[1.2, 2.2, 1.6]} intensity={2.2} color="#fff2e6" />
-        <directionalLight position={[-1.8, 1.4, -1.2]} intensity={1.4} color="#34d9ff" />
+        <directionalLight position={[-1.8, 1.4, -1.2]} intensity={0.7} color="#34d9ff" />
         <directionalLight position={[-0.5, 0.4, 2.5]} intensity={0.6} color="#b16bff" />
         {variant === "editor" ? (
           <Orbit root={built?.root ?? null} focus={focus} />

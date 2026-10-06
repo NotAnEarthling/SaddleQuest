@@ -406,12 +406,16 @@ def _legwear(body, rig, offset, leg_t, calves, flare=0.0, straight=False, smooth
     Unterschenkel. flare weitet die Beinöffnung, straight lässt das Bein ab dem Knie gerade
     fallen."""
     hip_z = _bone(rig, "thigh_l")[0].z
-    keep = {"pelvis", "spine_01", "spine_02"} | THIGHS | ({"calf_l", "calf_r"} if calves else set())
+    # Lange Hosen: Fuß-Flächen mitnehmen und mitschneiden — vorne innen am Knöchel hängen die
+    # Flächen schon überwiegend am Fuß-Knochen; ohne sie fehlte dort ein Stück Hosenbein
+    # (Feedback 06.10.2026: „unten vorne kaputt“), jetzt bestimmt allein die Schnittebene den Saum.
+    feet = {"foot_l", "foot_r"} if calves else set()
+    keep = {"pelvis", "spine_01", "spine_02"} | THIGHS | ({"calf_l", "calf_r"} if calves else set()) | feet
     legs = {s: f"{'calf' if calves else 'thigh'}_{s}" for s in ("l", "r")}
     cuts = []
     for s, bone in legs.items():
         h, t = _bone(rig, bone)
-        cuts.append((h + (t - h) * leg_t, (t - h).normalized(), {bone}))
+        cuts.append((h + (t - h) * leg_t, (t - h).normalized(), {bone} | ({f"foot_{s}"} if calves else set())))
     cuts.append(_waist_cut(rig))
 
     def shape(bm):
@@ -441,7 +445,7 @@ def sport_tights(body, rig):
 # Körperzonen (avatar_body.ZONES), die ein Schnitt KOMPLETT bedeckt → die App blendet diese
 # Haut-Primitives aus, solange das Teil getragen wird (kein Durchstoßen, auch auf dem Rad).
 HIDES = {
-    "top_jersey": ("chest", "belly", "upperarm_hi"),
+    "top_jersey": ("chest", "collar", "belly", "upperarm_hi"),   # Stehkragen deckt auch den Ausschnitt
     "top_tshirt": ("chest", "belly", "upperarm_hi"),
     "top_shirt": ("chest", "belly", "upperarm_hi"),
     "bottom_bibs": ("pelvis", "thigh_hi"),
@@ -550,28 +554,63 @@ def _leg_outward(P, L, calves=False):
     return out, t
 
 
+def _leg_frame(P, L):
+    """Lage um das Bein: Winkel (Grad) von der Außenseite aus, Abstand zur Beinachse und
+    Position entlang des Beins (0 = Hüfte, 1 = Knie, 2 = Knöchel). Die Achse ist der
+    durchgehende Linienzug Hüfte → Knie → Knöchel — ein Seitenstreifen als Winkel läuft so
+    ohne Sprung über das Knie (Feedback 06.10.2026: als seitlicher x-Abstand gerechnet sprang
+    er am Knie, wo die Achse vom Ober- auf den Unterschenkel wechselt)."""
+    theta = np.zeros(len(P))
+    radius = np.ones(len(P))
+    s = np.zeros(len(P))
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        (h, k), (_, a) = L[f"thigh_{side}"], L[f"calf_{side}"]
+        mine = np.sign(P[:, 0]) == sign
+        best = np.full(len(P), np.inf)
+        for i, (p0, p1) in enumerate(((h, k), (k, a))):
+            p0, p1 = np.array(p0), np.array(p1)
+            d = p1 - p0
+            u = np.clip((P - p0) @ d / d.dot(d), 0.0, 1.0)
+            A = p0 + u[:, None] * d
+            r = P - A
+            dist = np.linalg.norm(r, axis=1)
+            use = mine & (dist < best)
+            best = np.where(use, dist, best)
+            dn = d / np.linalg.norm(d)
+            r_perp = r - (r @ dn)[:, None] * dn
+            out = np.array([sign, 0.0, 0.0]) - dn * (sign * dn[0])
+            out /= np.linalg.norm(out)
+            fwd = np.cross(dn, out)
+            ang = np.degrees(np.arctan2(r_perp @ fwd, r_perp @ out))
+            theta = np.where(use, ang, theta)
+            radius = np.where(use, np.maximum(np.linalg.norm(r_perp, axis=1), 1e-3), radius)
+            s = np.where(use, i + u, s)
+    return theta, radius, s
+
+
+def _side_stripe(P, L, half_deg, line_m=0.0035):
+    """Seitenpaneel (|Winkel| < half_deg) + Leuchtlinie gleicher Breite an beiden Kanten."""
+    theta, radius, s = _leg_frame(P, L)
+    a = np.abs(theta)
+    line_deg = np.degrees(line_m / radius)
+    return a < half_deg, np.abs(a - half_deg) < line_deg, s
+
+
 def design_bibs(P, L):
-    hip_z = L["thigh_l"][0].z
-    out, t = _leg_outward(P, L)
-    legs = P[:, 2] < hip_z
-    stripe = legs & (out > 0.045)
-    line = legs & (np.abs(out - 0.045) < 0.0035)
-    grip = legs & (t > 0.64)                                   # Beinabschluss (Silikonband)
+    legs = P[:, 2] < L["thigh_l"][0].z
+    stripe, line, s = _side_stripe(P, L, 34.0)
+    grip = legs & (s > 0.64)                                   # Beinabschluss (Silikonband)
     waist = P[:, 2] > L["spine_01"][0].z + 0.012
-    return np.stack([stripe, line, grip | waist], 1)
+    return np.stack([legs & stripe, legs & line, grip | waist], 1)
 
 
 def design_sport(P, L):
     """Tights: Seitenpaneel + Leuchtlinie über die ganze Beinlänge, Bund und Knöchelbündchen."""
-    hip_z = L["thigh_l"][0].z
-    out, t = _leg_outward(P, L, calves=True)
-    legs = P[:, 2] < hip_z
-    width = np.where(t > 1, 0.032, 0.045)                      # am Unterschenkel schmaler
-    stripe = legs & (out > width)
-    line = legs & (np.abs(out - width) < 0.0035)
-    cuff = legs & (t > 1.80)
+    legs = P[:, 2] < L["thigh_l"][0].z
+    stripe, line, s = _side_stripe(P, L, 30.0)
+    cuff = legs & (s > 1.80)
     waist = P[:, 2] > L["spine_01"][0].z + 0.01
-    return np.stack([stripe, line, cuff | waist], 1)
+    return np.stack([legs & stripe, legs & line, cuff | waist], 1)
 
 
 def design_champion(P, L):

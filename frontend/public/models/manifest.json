@@ -76,6 +76,7 @@
      "slot": "top",
      "hides": [
       "chest",
+      "collar",
       "belly",
       "upperarm_hi"
      ]
@@ -315,6 +316,7 @@
      "slot": "top",
      "hides": [
       "chest",
+      "collar",
       "belly",
       "upperarm_hi"
      ]

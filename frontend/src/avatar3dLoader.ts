@@ -217,7 +217,11 @@ export function buildAvatar(
       // Brauen (SQ_Brows_<g> in base.glb) haben dasselbe Haar-Material, aber eigene Farbe
       mat.color.set(o.name.startsWith("SQ_Brows") ? look.browColor : look.hairColor);
       mat.transparent = false; // Alpha-Test statt Blending: keine Sortierfehler zwischen Strähnen
-      mat.alphaTest = 0.45;
+      // 0,45 schnitt die weichen Strähnen-Ränder weg — übrig blieben dünne Fäden über der
+      // Haarkappe („man sieht nur die Haarmaske“, 06.10.2026). Niedrigere Schwelle + Alpha-to-
+      // Coverage (mit MSAA im Editor/Spiegel) glätten die Kanten statt sie hart abzuschneiden.
+      mat.alphaTest = 0.25;
+      mat.alphaToCoverage = true;
       mat.side = THREE.DoubleSide;
     } else if (kind === "design") {
       const colors = designColorsFor(look, String(o.userData.sqItem));

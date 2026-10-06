@@ -261,6 +261,22 @@ def extend_nape(ob, L, body, clothes_lib):
     bm.free()
 
 
+def cap_texture(name="SQ_HairTex_capbase", size=64):
+    """Textur der Haarkappe: fast gleichmäßig und dunkler als die Strähnen (Mittel ≈ 0,53
+    statt 0,75) — liest sich als Haaransatz/Tiefe unter den Strähnen. Mit der gestreiften
+    Strähnen-Textur sah man in der App vor allem die Kappe („nur die Haarmaske“, 06.10.2026),
+    weil three.js die dünnen Strähnen-Ränder per Alpha-Test wegschneidet."""
+    existing = bpy.data.images.get(name)
+    if existing is not None and existing.source == "FILE":
+        return existing
+    rng = np.random.default_rng(11)
+    gray = 0.5 + 0.06 * rng.random((size, size))
+    img = bpy.data.images.new(name, size, size, alpha=True)
+    img.pixels.foreach_set(np.stack([gray, gray, gray, np.ones_like(gray)], -1).astype(np.float32).ravel())
+    img.update()
+    return _lib("avatar_clothes.py")["image_to_file"](img)
+
+
 def hair_cap(ob, body, rig, clothes_lib):
     """Haarkappe UNTER den Strähnen (Feedback 06.10.2026: Haare „durchsichtig/löchrig“ —
     zwischen den Alpha-Strähnenkarten schien die Kopfhaut durch, beim gestreckten Mullet
@@ -287,7 +303,7 @@ def hair_cap(ob, body, rig, clothes_lib):
     bm.to_mesh(cap_me)
     n = len(bm.faces)
     bm.free()
-    cap_me.materials.append(_hair_node_material("cap", strand_texture("SQ_HairTex_cap", fine=True)))
+    cap_me.materials.append(_hair_node_material("cap", cap_texture()))
     cap = bpy.data.objects.new("cap", cap_me)
     bpy.context.scene.collection.objects.link(cap)
     _join(ob, cap)

@@ -136,7 +136,12 @@ def skin_material(name="SQ_Skin"):
 # Zonengrenzen liegen bewusst VOR den Kleidungs-Enden (Ärmel ab 0,40, Radhose 0,72 …),
 # damit nie sichtbare Haut mit ausgeblendet wird.
 ZONES = ("head", "neck", "chest", "belly", "pelvis", "upperarm_hi", "upperarm_lo", "forearm",
-         "hand", "thigh_hi", "thigh_lo", "calf_hi", "calf_lo", "ankle", "foot")
+         "hand", "thigh_hi", "thigh_lo", "calf_hi", "calf_lo", "ankle", "foot", "collar")
+# „collar“ = Brust-Flächen am Rundhals-Ausschnitt (T-Shirt/Sportshirt schneiden vorn tiefer als
+# das Trikot mit Stehkragen): nur das Trikot blendet sie aus — beim Rundhals blieb sonst vorn am
+# Ausschnitt ein Loch in den Körper (06.10.2026). Ebene wie avatar_clothes._tee (Halsansatz
+# − 1,2 cm, vorn tiefer), 2 cm Sicherheitsabstand darunter.
+COLLAR_PLANE = (-0.012, (0.0, -0.45, 1.0), 0.02)
 _ZONE_SPLITS = {"upperarm": 0.38, "thigh": 0.66, "calf": 0.8}
 # Fuß-Flächen oberhalb dieser Höhe sind „ankle“ und bleiben mit Schuhen sichtbar: blendete
 # der Schuh den ganzen Fuß bis über den Knöchel aus, klaffte zwischen Schuhkragen (≈ 7–8 cm)
@@ -184,6 +189,10 @@ def assign_zones(body, rig):
     for z in ZONES:
         me.materials.append(skin_material(f"SQ_Skin_{z}"))
     counts = dict.fromkeys(ZONES, 0)
+    from mathutils import Vector
+    dz, normal, margin = COLLAR_PLANE
+    neck_c = rig.data.bones["neck_01"].head_local + Vector((0.0, 0.0, dz))
+    neck_n = Vector(normal).normalized()
     for poly in me.polygons:
         bones = [dom[i] for i in poly.vertices]
         bone = max(set(bones), key=bones.count)
@@ -191,8 +200,14 @@ def assign_zones(body, rig):
         if bone and bone in rig.data.bones:
             b = rig.data.bones[bone]
             axis = b.tail_local - b.head_local
-            t = (poly.center - b.head_local).dot(axis) / axis.dot(axis)
+            # Weiteste Ecke statt Flächenmitte (Feedback 06.10.2026: Löcher unter Ärmeln und
+            # am Hosenbein): beim groben Proxy reichte eine Fläche mit Mitte knapp vor der
+            # Zonengrenze oft über das Ärmel-/Beinende hinaus — ausgeblendet sah man durch
+            # den Körper. Jetzt liegt eine „hi“-Fläche mit ALLEN Ecken vor der Grenze.
+            t = max((me.vertices[i].co - b.head_local).dot(axis) / axis.dot(axis) for i in poly.vertices)
         zone = _zone(bone, t)
+        if zone == "chest" and any((me.vertices[i].co - neck_c).dot(neck_n) > -margin for i in poly.vertices):
+            zone = "collar"
         if poly.center.z < ANKLE_Z and zone in ("foot", "calf_lo", "calf_hi"):
             zone = "foot"                       # unterhalb der sauberen Knöchelkante (cut_ankles)
         elif zone == "foot":

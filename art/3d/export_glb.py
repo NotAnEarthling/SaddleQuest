@@ -238,6 +238,13 @@ def export_bases():
         manifest["figures"][g]["stand_bike"] = json.loads(rig["sq_stand_bike"])
         manifest["figures"][g]["clips"] = clips_of(rig)
         manifest["figures"][g]["poses"] = poses_of(rig)
+        # Haut-Zonen gehören zum Körper (base.glb) — welche ein Teil verdeckt, mit auffrischen
+        # (z. B. „collar“, 06.10.2026), sonst blendet die App alte Zonen aus
+        items = manifest["figures"][g]["items"]
+        for ob in rig.children:
+            _, key = item_key(ob.name, g)
+            if key in items and "sq_hides" in ob:
+                items[key]["hides"] = json.loads(ob["sq_hides"])
     with open(path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
     return sizes
