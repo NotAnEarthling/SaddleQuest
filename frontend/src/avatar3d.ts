@@ -77,6 +77,68 @@ export interface AvatarFigureInfo {
   items: Record<string, AvatarItemInfo>;
   /** Rad-Platzierung der Standpose, Blender-Koordinaten (Z oben) relativ zum Rig. */
   stand_bike: { bike_offset: [number, number, number]; bike_scale: number; bar: string; action: string };
+  /** Animations-Clips in base.glb (art/3d/avatar_anim.py); fehlt in älteren Exporten. */
+  clips?: Partial<Record<Motion, ClipInfo>>;
+}
+
+// ---------------------------------------------------------------- Bewegung (Karte)
+/** Zustand der Figur auf der Karte — wählt den Clip aus base.glb. */
+export type Motion = "idle" | "push" | "ride";
+
+export interface ClipInfo {
+  clip: string;
+  frames: number;
+  fps: number;
+  /** ride: Trittfrequenz, mit der der Clip gebacken ist (eine Kurbelumdrehung je Schleife). */
+  rpm?: number;
+  /** push: Gehtempo (m/s), zu dem die Schrittlänge des Clips passt. */
+  speed?: number;
+}
+
+// Schwellen in m/s mit Hysterese, damit die Figur an der Grenze nicht hin- und herspringt:
+// Schieben ab ~2,5 km/h, Fahren ab ~8 km/h; zurück erst deutlich darunter.
+export const MOTION_THRESHOLDS = { pushOn: 0.7, pushOff: 0.4, rideOn: 2.2, rideOff: 1.7 } as const;
+
+/** Nächster Bewegungszustand aus dem GPS-Tempo (m/s). */
+export function nextMotion(prev: Motion, speed: number): Motion {
+  const t = MOTION_THRESHOLDS;
+  const v = Number.isFinite(speed) && speed > 0 ? speed : 0;
+  if (prev === "ride") return v >= t.rideOff ? "ride" : v >= t.pushOff ? "push" : "idle";
+  if (prev === "push") return v >= t.rideOn ? "ride" : v >= t.pushOff ? "push" : "idle";
+  return v >= t.rideOn ? "ride" : v >= t.pushOn ? "push" : "idle";
+}
+
+/** Trittfrequenz (U/min) zum Tempo: langsam/bergauf leichte Gänge, schnell ~95. */
+export function cadenceRpm(speed: number): number {
+  const kmh = Math.max(0, speed) * 3.6;
+  return Math.min(100, Math.max(50, 45 + 1.6 * kmh));
+}
+
+/** Abspieltempo eines Clips (1 = wie gebacken) — Treten nach Trittfrequenz, Gehen nach Tempo. */
+export function clipTimeScale(motion: Motion, clip: ClipInfo | undefined, speed: number): number {
+  if (!clip) return 1;
+  if (motion === "ride") return cadenceRpm(speed) / (clip.rpm ?? 60);
+  if (motion === "push") return Math.min(1.6, Math.max(0.5, Math.max(0, speed) / (clip.speed ?? 1)));
+  return 1;
+}
+
+/**
+ * Drehung des Modells (rad, um seine Hochachse) auf der Karte (AvatarMapLayer.ts).
+ * In Bewegung zeigt das Rad in Fahrtrichtung: Blender-+X = Fahrtrichtung (avatar_anim.py),
+ * Kurs 0° = Nord → 90°. Im Stand schaut die Figur zur Kamera (Blickrichtung = Karten-Bearing).
+ * Herleitung: Modellmatrix = T·S(m,−m,h)·Rx(90°)·Ry(θ) → Rad-Vorn = Ost·cosθ + Nord·sinθ,
+ * Figur-Vorn = Ost·sinθ + Süd·cosθ.
+ */
+export function mapYawRad(motion: Motion, headingDeg: number | null, bearingDeg: number): number {
+  const deg = motion !== "idle" && headingDeg != null ? 90 - headingDeg : -bearingDeg;
+  return (deg * Math.PI) / 180;
+}
+
+/** Winkel `cur` um den Anteil k (0…1) auf dem kürzeren Weg Richtung `target` bewegen. */
+export function approachAngle(cur: number, target: number, k: number): number {
+  const tau = 2 * Math.PI;
+  const d = ((((target - cur + Math.PI) % tau) + tau) % tau) - Math.PI;
+  return cur + d * Math.min(1, Math.max(0, k));
 }
 
 export interface AvatarManifest {

@@ -5,6 +5,8 @@
 #
 # Aufteilung (damit Karte und Handy nur laden, was die Figur gerade trägt):
 #   avatar/<g>/base.glb      Skelett + Körper (Morph-Ziele) + Augen + Brauen + Standpose-Clip
+#                            + Animations-Clips Idle/Ride/Push (avatar_anim.py; nur Basis neu:
+#                            export_bases())
 #   avatar/<g>/<teil>.glb    je Frisur (HSxx), Bart (FHxx), Kleidungsstück, Zubehör — mit
 #                            demselben Skelett; die App bindet das Mesh ans Skelett der Basis
 #   bike/gravel.glb          das ganze Rad mit allen Varianten (SQ_V_<slot>_<variante>)
@@ -129,7 +131,11 @@ def _gltf(path, animations):
         export_extras=True, export_yup=True, export_apply=False,
         export_skins=True, export_influence_nb=4, export_def_bones=False, export_leaf_bone=False,
         export_morph=True, export_morph_normal=False, export_morph_animation=False,
-        export_animations=animations, export_animation_mode="ACTIVE_ACTIONS",
+        # NLA_TRACKS: je NLA-Spur eine glTF-Animation unter dem Spur-Namen (Standpose + Clips
+        # aus avatar_anim.py, siehe _export_base). Nicht ACTIONS: das nimmt JEDE Action mit
+        # passenden Knochen — M bekäme auch alle Clips von F. Jeder Clip beginnt bei t = 0,
+        # sonst hält three.js beim Schleifen ein Bild lang die erste Pose.
+        export_animations=animations, export_animation_mode="NLA_TRACKS", export_anim_slide_to_zero=True,
         export_vertex_color="ACTIVE", export_image_format="AUTO", export_materials="EXPORT",
     )
     return os.path.getsize(path)
@@ -165,10 +171,72 @@ def export_objects(objs, path, animations=False):
             ob.hide_viewport = True
 
 
+CLIP_KINDS = {"SQ_Idle_": "idle", "SQ_Ride_": "ride", "SQ_Push_": "push"}
+
+
+def clips_of(rig):
+    """Animations-Clips der Figur (NLA-Spuren aus avatar_anim.py) für manifest.json:
+    Zustand → Clip-Name + Schleifenlänge + Bezugstempo (ride: U/min, push: m/s)."""
+    out = {}
+    ad = rig.animation_data
+    for tr in ad.nla_tracks if ad else []:
+        for st in tr.strips:
+            a = st.action
+            kind = next((k for p, k in CLIP_KINDS.items() if a and a.name.startswith(p)), None)
+            if kind is None:
+                continue
+            clip = {"clip": a.name, "frames": int(a["sq_loop_frames"]), "fps": int(a["sq_fps"])}
+            if "sq_rpm" in a:
+                clip["rpm"] = float(a["sq_rpm"])
+            if "sq_speed" in a:
+                clip["speed"] = float(a["sq_speed"])
+            out[kind] = clip
+    return out
+
+
+def _export_base(g):
+    """Basis-GLB: die Standpose kommt für den Export vorübergehend als eigene NLA-Spur
+    dazu (NLA_TRACKS exportiert nur Spuren), die aktive Action ruht so lange."""
+    rig = bpy.data.objects[f"SQ_Rig_{g}"]
+    stand = bpy.data.actions[json.loads(rig["sq_stand_bike"])["action"]]
+    ad = rig.animation_data
+    ad.action = stand
+    bpy.context.scene.frame_set(1)
+    ad.action = None
+    track = ad.nla_tracks.new()
+    track.name = stand.name
+    track.strips.new(stand.name, 1, stand)
+    track.mute = True
+    base = [rig] + [bpy.data.objects[n.format(g=g)] for n in BASE_PARTS]
+    try:
+        return base, export_objects(base, os.path.join(OUT, "avatar", g, "base.glb"), animations=True)
+    finally:
+        ad.nla_tracks.remove(track)
+        ad.action = stand
+        bpy.context.scene.frame_set(1)
+
+
+def export_bases():
+    """Nur Basis-GLBs (Skelett, Körper, Clips) + Manifest-Einträge stand_bike/clips neu —
+    für Animations-Änderungen, ohne alle Kleidungs-GLBs neu zu schreiben."""
+    path = os.path.join(OUT, "manifest.json")
+    with open(path, encoding="utf-8") as f:
+        manifest = json.load(f)
+    sizes = {}
+    for g in FIGURES:
+        rig = bpy.data.objects[f"SQ_Rig_{g}"]
+        sizes[g] = _export_base(g)[1]
+        manifest["figures"][g]["stand_bike"] = json.loads(rig["sq_stand_bike"])
+        manifest["figures"][g]["clips"] = clips_of(rig)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=1)
+    return sizes
+
+
 def export_figure(g, manifest):
     rig = bpy.data.objects[f"SQ_Rig_{g}"]
-    base = [rig] + [bpy.data.objects[n.format(g=g)] for n in BASE_PARTS]
-    sizes = {"base": export_objects(base, os.path.join(OUT, "avatar", g, "base.glb"), animations=True)}
+    base, size = _export_base(g)
+    sizes = {"base": size}
     items = {}
     for ob in sorted(rig.children, key=lambda o: o.name):
         if ob in base or ob.type != "MESH":
@@ -182,6 +250,7 @@ def export_figure(g, manifest):
         "base": f"avatar/{g}/base.glb",
         "items": items,
         "stand_bike": json.loads(rig["sq_stand_bike"]),
+        "clips": clips_of(rig),
     }
     manifest["body"] = json.loads(rig["sq_body"])
     return sizes

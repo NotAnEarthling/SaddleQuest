@@ -526,6 +526,9 @@ export default function MapHome() {
         // Fallback-Kurs aus der Fahrtrichtung (falls kein Kompass läuft).
         if (movedM >= 4) headingRef.current = bearingDeg(prev, last);
       }
+      // Karten-Avatar: Stehen/Schieben/Fahren nach Tempo, Rad in Fahrtrichtung
+      avatarLayerRef.current?.setHeading(headingRef.current);
+      avatarLayerRef.current?.setSpeed(currentSpeedMps(rec.points));
       if (compassOnRef.current) {
         // Kamera steuert der Kompass-Handler (Blickrichtung oben). Ist er pausiert
         // (man schaut sich um), die Karte bewusst in Ruhe lassen.
@@ -545,6 +548,8 @@ export default function MapHome() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
+    // Außerhalb einer laufenden Aufnahme gibt es kein Tempo → Figur steht.
+    if (rec.state !== "recording") avatarLayerRef.current?.setSpeed(0);
     if (rec.state === "recording" && charPosRef.current) {
       const [lat, lon] = charPosRef.current;
       map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 16) });

@@ -1,9 +1,16 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import {
+  approachAngle,
   blenderToThree,
   BODY_PRESETS,
   bodyInfluences,
+  cadenceRpm,
+  clipTimeScale,
   CLOTHING_PALETTE,
+  mapYawRad,
+  nextMotion,
+  type Motion,
   DEFAULT_OUTFIT,
   designColorsFor,
   DESIGN_COLORS,
@@ -70,6 +77,84 @@ describe("Rad-Varianten", () => {
     expect(variantVisible("SQ_V_bar_flat", choice)).toBe(false);
     expect(variantVisible("SQ_V_tire_slick_R", choice)).toBe(false);
     expect(variantVisible("SQ_Frame", choice)).toBe(true);
+  });
+});
+
+describe("Bewegung auf der Karte", () => {
+  it("Hysterese: Schwellen zum Einsteigen höher als zum Aussteigen", () => {
+    expect(nextMotion("idle", 0.5)).toBe("idle");
+    expect(nextMotion("idle", 0.8)).toBe("push");
+    expect(nextMotion("idle", 3)).toBe("ride");
+    expect(nextMotion("push", 0.5)).toBe("push"); // bleibt, obwohl unter pushOn
+    expect(nextMotion("push", 2.0)).toBe("push");
+    expect(nextMotion("ride", 2.0)).toBe("ride"); // bleibt, obwohl unter rideOn
+    expect(nextMotion("ride", 1.0)).toBe("push");
+    expect(nextMotion("ride", 0.2)).toBe("idle");
+  });
+
+  it("kaputtes Tempo zählt als Stillstand", () => {
+    for (const prev of ["idle", "push", "ride"] as Motion[]) {
+      expect(nextMotion(prev, Number.NaN)).toBe("idle");
+      expect(nextMotion(prev, -3)).toBe("idle");
+    }
+  });
+
+  it("Trittfrequenz steigt mit dem Tempo und bleibt in 50…100 U/min", () => {
+    expect(cadenceRpm(0)).toBe(50);
+    expect(cadenceRpm(20 / 3.6)).toBeCloseTo(77, 0);
+    expect(cadenceRpm(30 / 3.6)).toBeCloseTo(93, 0);
+    expect(cadenceRpm(60 / 3.6)).toBe(100);
+  });
+
+  it("Clip-Tempo: Treten nach Trittfrequenz, Gehen nach Tempo (gedeckelt)", () => {
+    const ride = { clip: "SQ_Ride_M", frames: 32, fps: 24, rpm: 60 };
+    const push = { clip: "SQ_Push_M", frames: 28, fps: 24, speed: 1.0 };
+    expect(clipTimeScale("ride", ride, 20 / 3.6)).toBeCloseTo(77 / 60, 1);
+    expect(clipTimeScale("push", push, 1.2)).toBeCloseTo(1.2);
+    expect(clipTimeScale("push", push, 5)).toBe(1.6);
+    expect(clipTimeScale("push", push, 0.1)).toBe(0.5);
+    expect(clipTimeScale("idle", undefined, 3)).toBe(1);
+  });
+
+  // Gegen die echte Modellmatrix aus AvatarMapLayer.ts gerechnet (Mercator: x Ost, y Süd).
+  function mercatorDir(theta: number, modelDir: THREE.Vector3): [number, number] {
+    const m = new THREE.Matrix4()
+      .makeScale(1, -1, 1)
+      .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), Math.PI / 2))
+      .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 1, 0), theta));
+    const d = modelDir.clone().transformDirection(m);
+    return [d.x, -d.y]; // [Ost, Nord]
+  }
+  const BIKE_FWD = new THREE.Vector3(1, 0, 0); // Blender +X → three +X
+  const RIDER_FACE_STAND = new THREE.Vector3(0, 0, 1); // Blender −Y → three +Z
+
+  it("in Bewegung zeigt das Rad in Fahrtrichtung", () => {
+    for (const heading of [0, 45, 90, 180, 270]) {
+      const [e, n] = mercatorDir(mapYawRad("ride", heading, 123), BIKE_FWD);
+      const h = (heading * Math.PI) / 180;
+      expect(e).toBeCloseTo(Math.sin(h));
+      expect(n).toBeCloseTo(Math.cos(h));
+    }
+  });
+
+  it("im Stand schaut die Figur zur Kamera, egal wie die Karte gedreht ist", () => {
+    for (const bearing of [0, 30, 90, 200]) {
+      const [e, n] = mercatorDir(mapYawRad("idle", 77, bearing), RIDER_FACE_STAND);
+      const b = (bearing * Math.PI) / 180;
+      expect(e).toBeCloseTo(-Math.sin(b)); // entgegen der Blickrichtung der Kamera
+      expect(n).toBeCloseTo(-Math.cos(b));
+    }
+  });
+
+  it("ohne bekannte Fahrtrichtung bleibt auch in Bewegung die Kamera-Ausrichtung", () => {
+    expect(mapYawRad("ride", null, 40)).toBeCloseTo(mapYawRad("idle", null, 40));
+  });
+
+  it("approachAngle nimmt den kürzeren Weg über ±180°", () => {
+    const a = approachAngle((170 * Math.PI) / 180, (-170 * Math.PI) / 180, 0.5);
+    expect((a * 180) / Math.PI).toBeCloseTo(180);
+    expect(approachAngle(0, 1, 1)).toBeCloseTo(1);
+    expect(approachAngle(0, 1, 0)).toBe(0);
   });
 });
 

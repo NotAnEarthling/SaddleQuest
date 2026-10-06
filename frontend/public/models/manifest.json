@@ -216,6 +216,25 @@
     "bike_scale": 0.988,
     "bar": "drop",
     "action": "SQ_Pose_StandBike_M"
+   },
+   "clips": {
+    "idle": {
+     "clip": "SQ_Idle_M",
+     "frames": 96,
+     "fps": 24
+    },
+    "ride": {
+     "clip": "SQ_Ride_M",
+     "frames": 32,
+     "fps": 24,
+     "rpm": 60.0
+    },
+    "push": {
+     "clip": "SQ_Push_M",
+     "frames": 28,
+     "fps": 24,
+     "speed": 1.027
+    }
    }
   },
   "F": {
@@ -426,13 +445,32 @@
    },
    "stand_bike": {
     "bike_offset": [
-     -0.14581164717674255,
-     -0.2733968496322632,
+     -0.1404503434896469,
+     -0.263344407081604,
      0.0
     ],
-    "bike_scale": 0.911,
+    "bike_scale": 0.878,
     "bar": "drop",
     "action": "SQ_Pose_StandBike_F"
+   },
+   "clips": {
+    "idle": {
+     "clip": "SQ_Idle_F",
+     "frames": 96,
+     "fps": 24
+    },
+    "ride": {
+     "clip": "SQ_Ride_F",
+     "frames": 32,
+     "fps": 24,
+     "rpm": 60.0
+    },
+    "push": {
+     "clip": "SQ_Push_F",
+     "frames": 28,
+     "fps": 24,
+     "speed": 0.913
+    }
    }
   }
  },

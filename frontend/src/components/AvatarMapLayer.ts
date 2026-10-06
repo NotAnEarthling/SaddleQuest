@@ -31,7 +31,7 @@
 import * as THREE from "three";
 import * as maplibregl from "maplibre-gl";
 import { loadAvatar, type Built } from "../avatar3dLoader";
-import type { AvatarLook } from "../avatar3d";
+import { approachAngle, mapYawRad, nextMotion, type AvatarLook, type Motion } from "../avatar3d";
 
 const TILE_SIZE = 512; // MapLibre-Konstante (Transform._tileSize) — worldSize = TILE_SIZE × 2^zoom.
 
@@ -47,7 +47,11 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
   private readonly modelGroup = new THREE.Group();
 
   private lngLat: [number, number] | null = null; // [lng, lat]
-  private headingDeg = 0;
+  private headingDeg: number | null = null;
+  private motion: Motion = "idle";
+  private speed = 0;
+  private yaw: number | null = null; // aktuelle (geglättete) Modell-Drehung, rad
+  private readonly clock = new THREE.Clock();
   private built: Built | null = null;
   private pendingLook: AvatarLook | null = null;
   private loadingKey = "";
@@ -72,9 +76,18 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     this.map?.triggerRepaint();
   }
 
-  /** Fahrtrichtung (° von Nord) fürs spätere Ausrichten der Figur — optional. */
-  setHeading(deg: number) {
+  /** Fahrtrichtung (° von Nord, im Uhrzeigersinn) — null = unbekannt. In Bewegung zeigt das
+   *  Rad dorthin; im Stand schaut die Figur zur Kamera (mapYawRad in avatar3d.ts). */
+  setHeading(deg: number | null) {
     this.headingDeg = deg;
+    this.map?.triggerRepaint();
+  }
+
+  /** GPS-Tempo (m/s) → Stehen / Schieben / Fahren (mit Hysterese) + Clip-Tempo. */
+  setSpeed(speed: number) {
+    this.speed = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+    this.motion = nextMotion(this.motion, this.speed);
+    this.built?.setMotion(this.motion, this.speed);
     this.map?.triggerRepaint();
   }
 
@@ -96,6 +109,10 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
         this.built = built;
         this.modelGroup.clear();
         this.modelGroup.add(built.root);
+        // Drehpunkt = Tretlager: so dreht sich das Rad um sich selbst statt um die Füße
+        // der Standpose (die stehen ~30 cm daneben, mit SIZE_BOOST fast 2 m).
+        this.modelGroup.position.set(-built.pivot.x, 0, -built.pivot.z); // Höhe bleibt: Räder am Boden
+        built.setMotion(this.motion, this.speed);
         this.map?.triggerRepaint();
       })
       .catch((e) => {
@@ -199,12 +216,18 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     // (bis echte Fahrtrichtung per setHeading() verdrahtet ist). Vorzeichen ungetestet
     // (kein echtes Vektor-Tile-Rendering im Sandbox) — ggf. umdrehen, falls es stattdessen
     // verstärkt statt kompensiert.
+    //
+    // 06.10.2026: Mit den Bewegungs-Clips gibt es jetzt echte Fahrtrichtung (setHeading aus
+    // MapHome). In Bewegung zeigt das Rad in Fahrtrichtung (welt-fest), im Stand schaut die
+    // Figur zur Kamera — Vorzeichen nachgerechnet statt geraten (mapYawRad in avatar3d.ts:
+    // die Spiegelung S(m,−m,h) dreht den Drehsinn um, darum −bearing statt +bearing).
+    // Zwischen beiden wird weich übergeblendet, sonst springt die Figur beim Anhalten.
+    const dt = Math.min(0.1, this.clock.getDelta());
+    this.built.update(dt);
     const rotateUp = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), Math.PI / 2);
-    const bearing = this.map.getBearing();
-    const rotateHeading = new THREE.Matrix4().makeRotationAxis(
-      new THREE.Vector3(0, 1, 0),
-      THREE.MathUtils.degToRad(this.headingDeg + bearing),
-    );
+    const target = mapYawRad(this.motion, this.headingDeg, this.map.getBearing());
+    this.yaw = this.yaw === null ? target : approachAngle(this.yaw, target, 1 - Math.exp(-dt * 6));
+    const rotateHeading = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 1, 0), this.yaw);
 
     const modelMatrix = new THREE.Matrix4()
       .makeTranslation(tx, ty, tz)

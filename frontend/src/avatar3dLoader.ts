@@ -10,6 +10,7 @@ import {
   blenderToThree,
   BODY_PRESETS,
   bodyInfluences,
+  clipTimeScale,
   designColorsFor,
   gearTint,
   hiddenZones,
@@ -18,7 +19,9 @@ import {
   wornItems,
   type AvatarLook,
   type AvatarManifest,
+  type ClipInfo,
   type DesignColors,
+  type Motion,
 } from "./avatar3d";
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
@@ -92,7 +95,17 @@ function applyDesign(mat: THREE.MeshStandardMaterial, colors: DesignColors) {
 export interface Built {
   root: THREE.Group;
   dispose: () => void;
+  /** Bewegungszustand + Tempo (m/s): blendet zum passenden Clip über (Standpose bleibt,
+   *  solange das nie aufgerufen wird — Editor/Spiegel). */
+  setMotion: (motion: Motion, speed: number) => void;
+  /** Clips + Kurbel/Räder um dt Sekunden weiterdrehen. */
+  update: (dt: number) => void;
+  /** Tretlager in root-Koordinaten — Drehpunkt fürs Ausrichten auf der Karte. */
+  pivot: THREE.Vector3;
 }
+
+const FADE_S = 0.5; // Überblendung zwischen Clips (Stand → Fahren: Figur schwingt aufs Rad)
+const WHEEL_R = 0.35; // Rad-Radius in Blender-Metern (art/3d/bike_gravel.py)
 
 export async function loadAvatar(look: AvatarLook): Promise<Built> {
   const manifest = await loadManifest();
@@ -219,12 +232,18 @@ export function buildAvatar(
     }
   });
 
-  // Standpose aus dem Clip (ein Schlüsselbild) — die Teile hängen am selben Skelett.
-  const clip = base.animations[0];
-  const mixer = clip ? new THREE.AnimationMixer(avatar) : null;
-  if (mixer && clip) {
-    mixer.clipAction(clip).play();
-    mixer.update(0);
+  // Standpose (Clip mit einem Schlüsselbild) + Bewegungs-Clips — die Teile hängen am selben
+  // Skelett. base.glb enthält je Figur Standpose, Idle, Ride, Push (art/3d/export_glb.py).
+  const byName = new Map(base.animations.map((c) => [c.name, c]));
+  const standClip = byName.get(fig.stand_bike.action) ?? base.animations[0];
+  const mixer = new THREE.AnimationMixer(avatar);
+  const stand = standClip ? mixer.clipAction(standClip) : null;
+  stand?.play();
+  mixer.update(0);
+  const actions: Partial<Record<Motion, THREE.AnimationAction>> = {};
+  for (const [m, info] of Object.entries(fig.clips ?? {}) as [Motion, ClipInfo][]) {
+    const c = byName.get(info.clip);
+    if (c) actions[m] = mixer.clipAction(c);
   }
 
   // Rad: Standard-Varianten, Lenker passend zur Pose (die Hand greift dessen Griff)
@@ -236,11 +255,54 @@ export function buildAvatar(
   bikeScene.position.set(...blenderToThree(fig.stand_bike.bike_offset));
   bikeScene.scale.setScalar(fig.stand_bike.bike_scale);
   root.add(bikeScene);
+  root.updateMatrixWorld(true);
+
+  // Drehteile: Blender dreht sie um ihre lokale Y-Achse (vorwärts = +), glTF/three ist
+  // Y-oben → dieselbe Achse ist dort lokal −Z. Pedale drehen gegen, damit sie waagrecht bleiben.
+  const crank = bikeScene.getObjectByName("SQ_Crank") ?? null;
+  const pedals = ["SQ_Pedal_L", "SQ_Pedal_R"].map((n) => bikeScene.getObjectByName(n)).filter(Boolean) as THREE.Object3D[];
+  const wheels = ["SQ_Wheel_R", "SQ_Wheel_F"].map((n) => bikeScene.getObjectByName(n)).filter(Boolean) as THREE.Object3D[];
+  const pivot = crank ? root.worldToLocal(crank.getWorldPosition(new THREE.Vector3())) : new THREE.Vector3();
+  const wheelR = WHEEL_R * fig.stand_bike.bike_scale;
+
+  let motion: Motion | null = null;
+  let speed = 0;
+  let current: THREE.AnimationAction | null = stand;
+  let crankAngle = 0;
+  let wheelAngle = 0;
+
+  const setMotion = (m: Motion, v: number) => {
+    speed = Math.max(0, v);
+    const next = actions[m] ?? stand;
+    if (next && next !== current) {
+      next.reset().play();
+      if (current) current.crossFadeTo(next, FADE_S, false);
+      current = next;
+    }
+    motion = m;
+    current?.setEffectiveTimeScale(clipTimeScale(m, fig.clips?.[m], speed));
+  };
+
+  const update = (dt: number) => {
+    mixer.update(dt);
+    const ride = actions.ride;
+    if (motion === "ride" && ride && current === ride) {
+      // Kurbel synchron zum Treten: eine Clip-Schleife = eine Umdrehung
+      crankAngle = (2 * Math.PI * ride.time) / ride.getClip().duration;
+    }
+    if (motion === "ride" || motion === "push") wheelAngle += (speed / wheelR) * dt;
+    if (crank) crank.rotation.z = -crankAngle;
+    for (const p of pedals) p.rotation.z = crankAngle;
+    for (const w of wheels) w.rotation.z = -wheelAngle;
+  };
 
   return {
     root,
+    setMotion,
+    update,
+    pivot,
     dispose: () => {
-      mixer?.stopAllAction();
+      mixer.stopAllAction();
       owned.forEach((m) => m.dispose());
     },
   };
