@@ -25,14 +25,19 @@ GRIP = {"bar": (60, 70, 45), "saddle": (4, 14, 10)}   # Sattel: Finger flach, so
 # Rad-Wurzel relativ zum Rig (Figur blickt nach -Y): Rad 30 cm vor dem Fahrer, so verschoben,
 # dass Sattel und Lenker links/rechts neben den Hüften liegen.
 BIKE_OFFSET = Vector((-0.16, -0.30, 0.0))
-# Das Rad (Rahmengröße M) passt zu ~1,75 m; kleinere/größere Fahrer bekommen ein entsprechend
+# Das Rad (Rahmengröße M) passt zur Figur M; kleinere/größere Fahrer bekommen ein entsprechend
 # skaliertes Rad — sonst muss die 1,60-m-Figur den Arm fast waagrecht zum Sattel heben.
-BIKE_REF_HEIGHT = 1.75
+# Maßstab nach BEINLÄNGE (Hüft- bis Fußgelenk, Knochenlängen der Ruhelage), nicht nach
+# Körperhöhe (06.10.2026): die Sattelhöhe hängt an der Schrittlänge — mit der Höhe kam F beim
+# Treten unten nicht ans Pedal (relativ kürzere Beine). Nebenbei posenunabhängig: die alte
+# Messung über body.dimensions schrumpfte das Rad, wenn die Figur gerade saß.
+BIKE_REF_LEG = 0.8725        # Beinlänge, zu der Maßstab 1 passt (M: 0,862 m → 0,988 wie bisher)
 
 
 def bike_scale(rig):
-    body = bpy.data.objects[f"SQ_Body_{rig.name[-1]}"]
-    return max(0.85, min(1.1, body.dimensions.z / BIKE_REF_HEIGHT))
+    b = rig.data.bones
+    leg = b["thigh_l"].length + b["calf_l"].length
+    return max(0.85, min(1.1, leg / BIKE_REF_LEG))
 
 
 def _empty(name, loc):
