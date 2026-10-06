@@ -261,6 +261,40 @@ def extend_nape(ob, L, body, clothes_lib):
     bm.free()
 
 
+def hair_cap(ob, body, rig, clothes_lib):
+    """Haarkappe UNTER den Strähnen (Feedback 06.10.2026: Haare „durchsichtig/löchrig“ —
+    zwischen den Alpha-Strähnenkarten schien die Kopfhaut durch, beim gestreckten Mullet
+    besonders). Die Kopf-/Nackenhaut, über der (entlang der Hautnormalen) Haar liegt, wird
+    knapp über der Haut als deckende Fläche mit feiner Strähnen-Textur in Haarfarbe
+    angelegt; ein Ring Abstand zum Rand, damit am Haaransatz keine harte Kante vorsteht."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    me = ob.data
+    me.calc_loop_triangles()
+    hair = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [t.vertices[:] for t in me.loop_triangles])
+    bm = clothes_lib["cut_from_body"](body, rig, {"head", "neck_01"}, [], offset=0.0015, rim=0.0)
+    bm.normal_update()
+    covered = {v for v in bm.verts if hair.ray_cast(v.co + v.normal * 0.0005, v.normal, 0.15)[0] is not None}
+    inner = {v for v in covered if all(e.other_vert(v) in covered for e in v.link_edges)}   # Rand-Ring weg
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(v in inner for v in f.verts)], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    if not bm.faces:
+        bm.free()
+        return 0
+    for f in bm.faces:   # Flächen trugen noch die Haut-Zonen-Materialnummer des Körpers
+        f.material_index = 0
+    cap_me = bpy.data.meshes.new("cap")
+    bm.to_mesh(cap_me)
+    n = len(bm.faces)
+    bm.free()
+    cap_me.materials.append(_hair_node_material("cap", strand_texture("SQ_HairTex_cap", fine=True)))
+    cap = bpy.data.objects.new("cap", cap_me)
+    bpy.context.scene.collection.objects.link(cap)
+    _join(ob, cap)
+    ob.data.validate()   # nach dem bmesh-Anfügen sonst „Mesh is not valid“ beim glTF-Export
+    return n
+
+
 def _join(base, extra):
     """extra-Mesh (eigene Materialien) an base anhängen, ohne Operatoren."""
     import bmesh
@@ -440,6 +474,8 @@ def make_style(hs, assets, body, rig, clothes_lib, L, coll):
         coll.objects.link(knot)
         knot.data.materials.append(_hair_node_material("bun", strand_texture("SQ_HairTex_bun")))
         _join(ob, knot)
+    if asset != "buzz":   # die Buzz-Kappe IST schon eine deckende Fläche
+        hair_cap(ob, body, rig, clothes_lib)
     return ob
 
 
