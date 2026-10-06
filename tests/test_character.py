@@ -19,6 +19,9 @@ EXPECTED: dict[str, list[str]] = {
     "hairstyle": [f"HS{i:02d}" for i in range(1, 17)],
     "hair_color": [f"HC{i:02d}" for i in range(1, 11)],
     "facial_hair": [f"FH{i:02d}" for i in range(1, 11)],
+    # Seit 06.10.2026 eigene Regler (Nils): 00 = „wie Haarfarbe“, 01–10 = Haar-Palette
+    "facial_hair_color": [f"FC{i:02d}" for i in range(0, 11)],
+    "eyebrow_color": [f"BR{i:02d}" for i in range(0, 11)],
     "eye_shape": [f"ES{i:02d}" for i in range(1, 7)],
     "eye_color": [f"EC{i:02d}" for i in range(1, 9)],
     "eyebrow_shape": [f"EB{i:02d}" for i in range(1, 7)],
@@ -40,6 +43,7 @@ SPEC_DEFAULT = {
     "nose_size": "NZ02", "mouth_shape": "MS01", "mouth_width": "MW02", "lip_height": "LH02",
     "lip_projection": "LP02", "lip_ratio": "LR02", "chin_shape": "CS01", "hairstyle": "HS08",
     "hair_color": "HC03", "facial_hair": "FH01",
+    "facial_hair_color": "FC00", "eyebrow_color": "BR00",
 }
 
 
@@ -108,14 +112,34 @@ def test_set_option_aendert_nur_einen_parameter():
     assert base.hair_color == "HC03"
 
 
-def test_abgeleitete_brauenfarbe_folgt_haarfarbe():
+def test_brauenfarbe_folgt_haarfarbe_solange_wie_haare():
     cfg = ch.set_option(ch.default_config(), "hair_color", "HC07")
     assert ch.derive_eyebrow_color(cfg) == "HC07"
 
 
-def test_abgeleitete_bartfarbe_folgt_haarfarbe():
+def test_bartfarbe_folgt_haarfarbe_solange_wie_haare():
     cfg = ch.set_option(ch.default_config(), "hair_color", "HC01")
     assert ch.derive_facial_hair_color(cfg) == "HC01"
+
+
+def test_bart_und_brauen_eigene_farbe_unabhaengig_von_haaren():
+    # Entscheidung Nils 06.10.2026: eigene Regler statt fest an die Haarfarbe gekoppelt
+    cfg = ch.set_option(ch.default_config(), "hair_color", "HC06")
+    cfg = ch.set_option(cfg, "facial_hair_color", "FC07")
+    cfg = ch.set_option(cfg, "eyebrow_color", "BR02")
+    assert ch.derive_facial_hair_color(cfg) == "HC07"
+    assert ch.derive_eyebrow_color(cfg) == "HC02"
+    # gleiche Palette wie die Haare (01–10 ↔ HC01–HC10)
+    hc = {o.id[2:]: o.hex for o in ch._BY_KEY["hair_color"].options}
+    for key in ("facial_hair_color", "eyebrow_color"):
+        for o in ch._BY_KEY[key].options[1:]:
+            assert o.hex == hc[o.id[2:]], o.id
+
+
+def test_alter_stand_ohne_bart_und_brauenfarbe_bleibt_wie_haare():
+    cfg = ch.sanitize({"hair_color": "HC06", "facial_hair": "FH05"})
+    assert cfg.facial_hair_color == "FC00" and cfg.eyebrow_color == "BR00"
+    assert ch.derive_facial_hair_color(cfg) == "HC06"
 
 
 def test_sanitize_faellt_sicher_auf_default_zurueck():
@@ -131,10 +155,10 @@ def test_sanitize_faellt_sicher_auf_default_zurueck():
 def test_farb_parameter_tragen_hex_andere_nicht():
     for p in ch.REGISTRY:
         for o in p.options:
-            if p.is_color:
+            if p.is_color and o.id not in ch.FOLLOW_HAIR:
                 assert o.hex and o.hex.startswith("#") and len(o.hex) == 7, o.id
             else:
-                assert o.hex is None, o.id
+                assert o.hex is None, o.id  # auch „wie Haarfarbe“ hat keine eigene Farbe
 
 
 def test_registry_payload_deckt_alle_kategorien_und_parameter():

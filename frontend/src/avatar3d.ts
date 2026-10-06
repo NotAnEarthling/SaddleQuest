@@ -206,6 +206,9 @@ export interface AvatarLook {
   /** FHxx oder null (FH01 = glatt rasiert). */
   facialHair: string | null;
   hairColor: string;
+  /** Bart- und Brauenfarbe — eigene Regler seit 06.10.2026, Default „wie Haarfarbe“. */
+  beardColor: string;
+  browColor: string;
   skinTone: string;
   /** Katalog-ID je Slot (cosmetics.py) oder null. */
   outfit: Record<OutfitSlot, string | null>;
@@ -271,12 +274,17 @@ export function lookFrom(input: {
     if (v?.tint && /^#[0-9a-fA-F]{6}$/.test(v.tint)) tints[slot] = v.tint.toLowerCase();
   }
   const facial = config?.facial_hair ?? "FH01";
+  const hairColor = (registry && config && hexOf(registry, "hair_color", config.hair_color)) || FALLBACK_HAIR_HEX;
+  // „wie Haarfarbe“ (FC00/BR00) hat kein eigenes Hex → fällt auf die Haarfarbe zurück
+  const own = (key: string) => (registry && config?.[key] ? hexOf(registry, key, config[key]) : null);
   return {
     figure: base === "female" ? "F" : "M",
     body: input.body,
     hairstyle: config?.hairstyle ?? "HS08",
     facialHair: facial === "FH01" ? null : facial,
-    hairColor: (registry && config && hexOf(registry, "hair_color", config.hair_color)) || FALLBACK_HAIR_HEX,
+    hairColor,
+    beardColor: own("facial_hair_color") ?? hairColor,
+    browColor: own("eyebrow_color") ?? hairColor,
     skinTone: (registry && config && hexOf(registry, "skin_tone", config.skin_tone)) || FALLBACK_SKIN_HEX,
     outfit,
     tints,

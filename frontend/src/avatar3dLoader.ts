@@ -209,12 +209,13 @@ export function buildAvatar(
       o.visible = !hidden.has(mat.name.slice("SQ_Skin_".length));
     } else if (o.userData.sqSlot === "beard") {
       // Dichte steckt im Vertex-Alpha (COLOR_0) → weich auslaufende Stoppeln
-      mat.color.set(look.hairColor);
+      mat.color.set(look.beardColor);
       mat.vertexColors = true;
       mat.transparent = true;
       mat.depthWrite = false;
     } else if (kind === "hair") {
-      mat.color.set(look.hairColor);
+      // Brauen (SQ_Brows_<g> in base.glb) haben dasselbe Haar-Material, aber eigene Farbe
+      mat.color.set(o.name.startsWith("SQ_Brows") ? look.browColor : look.hairColor);
       mat.transparent = false; // Alpha-Test statt Blending: keine Sortierfehler zwischen Strähnen
       mat.alphaTest = 0.45;
       mat.side = THREE.DoubleSide;

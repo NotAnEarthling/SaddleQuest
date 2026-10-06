@@ -178,8 +178,11 @@ export default function CharacterFigure({
   const hairColor = identity ? (hexOf(identity.registry, "hair_color", identity.config.hair_color) ?? DEFAULT_HAIR) : DEFAULT_HAIR;
   const hair: Slot = { id: hairBucket(identity?.config.hairstyle), tint: hairColor };
   const eyes = identity ? (hexOf(identity.registry, "eye_color", identity.config.eye_color) ?? DEFAULT_EYES) : DEFAULT_EYES;
-  // Bartfarbe folgt der Haarfarbe — kein eigener Regler (character.py derive_facial_hair_color).
-  const beard: Slot = { id: beardBucket(identity?.config.facial_hair), tint: hairColor };
+  // Bartfarbe: eigener Regler seit 06.10.2026, „wie Haarfarbe“ (FC00, ohne Hex) → Haarfarbe
+  const beardColor = identity?.config.facial_hair_color
+    ? hexOf(identity.registry, "facial_hair_color", identity.config.facial_hair_color)
+    : null;
+  const beard: Slot = { id: beardBucket(identity?.config.facial_hair), tint: beardColor ?? hairColor };
   const helmet = pick(app, "helmet", "helmet_aero", DEFAULT_HELMET);
   const glasses = pick(app, "glasses", "glasses_sport", "#23272e");
   const top = pick(app, "top", "top_jersey", DEFAULT_JERSEY);

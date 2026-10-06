@@ -49,7 +49,10 @@ export function resetCharacter(defaults: CharacterConfig): CharacterConfig {
 export function randomizeCharacter(registry: CharacterRegistry): CharacterConfig {
   const cfg: CharacterConfig = {};
   for (const p of flatParams(registry)) {
-    cfg[p.key] = p.options[Math.floor(Math.random() * p.options.length)].id;
+    // Bart-/Brauenfarbe meist „wie Haarfarbe“ (Option ohne Hex) — sonst würfelt der Zufall
+    // ständig bunte Bärte zu blonden Haaren
+    const follow = p.is_color ? p.options.find((o) => !o.hex) : undefined;
+    cfg[p.key] = follow && Math.random() < 0.75 ? follow.id : p.options[Math.floor(Math.random() * p.options.length)].id;
   }
   return cfg;
 }

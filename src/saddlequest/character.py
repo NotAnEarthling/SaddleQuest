@@ -8,8 +8,10 @@ nie Vorteil); der Shop verkauft nur Kleidung.
 Der Parameter-Satz ist **festgezurrt** („frozen", vom Product-Owner/Designer):
 IDs werden **nicht** umbenannt, es kommen **keine** Varianten oder Zusatz-Systeme
 dazu. Farben sind **feste Paletten** (diskrete IDs mit Hex), kein freier Wähler.
-Zwei Werte sind **abgeleitet**, keine eigenen Regler:
-``eyebrow_color`` und ``facial_hair_color`` folgen der aktiven Haarfarbe (HC).
+``eyebrow_color`` und ``facial_hair_color`` sind seit 06.10.2026 **eigene Regler**
+(Entscheidung Nils; vorher fest an die Haarfarbe gekoppelt): dieselbe Palette wie die
+Haare (01–10 ↔ HC01–HC10) plus ``00`` = „wie Haarfarbe“ (Default — alte Stände ohne
+diese Felder sehen darum unverändert aus).
 
 Architektur (wie ``cosmetics.py``): rein funktional, **keine** FastAPI-/DB-
 Abhängigkeit — der bestgetestete Teil (Moat, CLAUDE.md). Es gibt EINE autoritative
@@ -66,6 +68,26 @@ def _opts(*rows: tuple[str, str] | tuple[str, str, str]) -> tuple[Option, ...]:
     return tuple(out)
 
 
+# Haar-Palette (Designer, frozen) — auch Grundlage der Bart- und Brauenfarbe.
+_HAIR_PALETTE: tuple[tuple[str, str], ...] = (
+    ("Soft Black", "#1a1a1a"), ("Dark Brown", "#3a2a1e"), ("Medium Brown", "#5c4433"),
+    ("Light Brown", "#8a6a49"), ("Dark Blonde", "#b28b57"), ("Light Blonde", "#e0c07a"),
+    ("Auburn", "#8a3b24"), ("Copper", "#b5652d"), ("Grey", "#9a9a9a"), ("White / Silver", "#e8e8e8"),
+)
+
+
+def _hair_palette(prefix: str, follow: bool = False) -> tuple[Option, ...]:
+    """Haar-Palette unter eigenem ID-Präfix (IDs sind global eindeutig); mit ``follow``
+    vorneweg ``<prefix>00`` = „wie Haarfarbe“ (ohne eigenes Hex)."""
+    rows: list[tuple[str, str] | tuple[str, str, str]] = [(f"{prefix}00", "Wie Haarfarbe")] if follow else []
+    rows += [(f"{prefix}{i:02d}", name, hex_) for i, (name, hex_) in enumerate(_HAIR_PALETTE, start=1)]
+    return _opts(*rows)
+
+
+#: Die „wie Haarfarbe“-Optionen von Bart- und Brauenfarbe.
+FOLLOW_HAIR: frozenset[str] = frozenset({"FC00", "BR00"})
+
+
 # --- Kategorien (feste Reihenfolge im Creator) --------------------------------
 
 CATEGORIES: tuple[str, ...] = ("Character", "Hair", "Eyes", "Nose", "Mouth", "Chin")
@@ -119,13 +141,7 @@ REGISTRY: tuple[Parameter, ...] = (
     # Autoritative Palette (Designer, frozen). Hex folgt dem Namen.
     Parameter(
         "hair_color", "Hair", "Haarfarbe", 2,
-        _opts(
-            ("HC01", "Soft Black", "#1a1a1a"), ("HC02", "Dark Brown", "#3a2a1e"),
-            ("HC03", "Medium Brown", "#5c4433"), ("HC04", "Light Brown", "#8a6a49"),
-            ("HC05", "Dark Blonde", "#b28b57"), ("HC06", "Light Blonde", "#e0c07a"),
-            ("HC07", "Auburn", "#8a3b24"), ("HC08", "Copper", "#b5652d"),
-            ("HC09", "Grey", "#9a9a9a"), ("HC10", "White / Silver", "#e8e8e8"),
-        ),
+        _hair_palette("HC"),
         default="HC03", is_color=True,
     ),
     # Autoritative Namen (Designer, frozen). FH09 = Connected Goatee (verbundener
@@ -140,6 +156,11 @@ REGISTRY: tuple[Parameter, ...] = (
             ("FH09", "Connected Goatee"), ("FH10", "Short Boxed Beard"),
         ),
         default="FH01",
+    ),
+    Parameter(
+        "facial_hair_color", "Hair", "Bartfarbe", 4,
+        _hair_palette("FC", follow=True),
+        default="FC00", is_color=True,
     ),
     # ---- Eyes ---------------------------------------------------------------
     Parameter(
@@ -173,6 +194,11 @@ REGISTRY: tuple[Parameter, ...] = (
         "eyebrow_thickness", "Eyes", "Augenbrauen-Dicke", 4,
         _opts(("ET01", "Fine"), ("ET02", "Medium"), ("ET03", "Strong")),
         default="ET02",
+    ),
+    Parameter(
+        "eyebrow_color", "Eyes", "Augenbrauen-Farbe", 5,
+        _hair_palette("BR", follow=True),
+        default="BR00", is_color=True,
     ),
     # ---- Nose ---------------------------------------------------------------
     Parameter(
@@ -249,10 +275,12 @@ class CharacterConfig:
     hairstyle: str = "HS08"
     hair_color: str = "HC03"
     facial_hair: str = "FH01"
+    facial_hair_color: str = "FC00"
     eye_shape: str = "ES01"
     eye_color: str = "EC02"
     eyebrow_shape: str = "EB01"
     eyebrow_thickness: str = "ET02"
+    eyebrow_color: str = "BR00"
     nose_shape: str = "NS01"
     nose_size: str = "NZ02"
     mouth_shape: str = "MS01"
@@ -348,14 +376,19 @@ def sanitize(data: Mapping[str, object] | None) -> CharacterConfig:
     return deserialize(data, strict=False)
 
 
+def _follow_or_own(value: str, config: CharacterConfig) -> str:
+    """„wie Haarfarbe“ (…00) → aktive Haarfarbe, sonst dieselbe Palettenstelle als HC-ID."""
+    return config.hair_color if value in FOLLOW_HAIR else "HC" + value[2:]
+
+
 def derive_eyebrow_color(config: CharacterConfig) -> str:
-    """Augenbrauenfarbe = aktive Haarfarbe (HC) — kein eigener Regler."""
-    return config.hair_color
+    """Augenbrauenfarbe als HC-ID: eigene Wahl oder (Default) die aktive Haarfarbe."""
+    return _follow_or_own(config.eyebrow_color, config)
 
 
 def derive_facial_hair_color(config: CharacterConfig) -> str:
-    """Bartfarbe = aktive Haarfarbe (HC) — kein eigener Regler."""
-    return config.hair_color
+    """Bartfarbe als HC-ID: eigene Wahl oder (Default) die aktive Haarfarbe."""
+    return _follow_or_own(config.facial_hair_color, config)
 
 
 def registry_payload() -> list[dict]:

@@ -90,12 +90,14 @@ function initialSlots(app: { slots: Record<string, SlotValue>; resolved_figure_b
 
 const tabOf = (key: EditorTab["key"]) => EDITOR_TABS.find((t) => t.key === key) ?? EDITOR_TABS[0];
 
-function Swatches({ options, current, onPick, original }: {
+function Swatches({ options, current, onPick, original, originalLabel = "Originalfarbe" }: {
   options: Swatch[];
   /** gewählte Options-ID oder Hex; null = Original */
   current: string | null;
   onPick: (id: string | null, hex: string | null) => void;
   original?: boolean;
+  /** Bedeutung des ↺-Felds (Kleidung: Originalfarbe; Bart/Brauen: wie Haarfarbe) */
+  originalLabel?: string;
 }) {
   return (
     <div className="sq-ced-swatches" role="list">
@@ -104,9 +106,9 @@ function Swatches({ options, current, onPick, original }: {
           type="button"
           role="listitem"
           className={`sq-ced-swatch sq-ced-swatch-original${current === null ? " on" : ""}`}
-          aria-label="Originalfarbe"
+          aria-label={originalLabel}
           aria-pressed={current === null}
-          title="Original"
+          title={originalLabel}
           onClick={() => onPick(null, null)}
         >
           ↺
@@ -397,7 +399,19 @@ export default function CharacterEditor() {
   }
 
   const paletteOf = (key: string): Swatch[] =>
-    (params[key]?.options ?? []).map((o) => ({ id: o.id, label: o.label, hex: o.hex ?? "#888888" }));
+    (params[key]?.options ?? []).filter((o) => o.hex).map((o) => ({ id: o.id, label: o.label, hex: o.hex as string }));
+
+  /** Bart-/Brauenfarbe: ↺ = „wie Haarfarbe“ (die Option ohne eigenes Hex, …00). */
+  function followColor(key: "facial_hair_color" | "eyebrow_color", tabKey: EditorTab["key"]) {
+    if (!config) return null;
+    const follow = (params[key]?.options ?? []).find((o) => !o.hex)?.id;
+    if (!follow) return null; // ältere Registry ohne eigenen Regler
+    const cur = config[key] ?? follow;
+    return (
+      <Swatches options={paletteOf(key)} current={cur === follow ? null : cur} original originalLabel="Wie Haarfarbe"
+                onPick={(id) => { touch(tabKey); setIdentity(key, id ?? follow); }} />
+    );
+  }
 
   function outfitPanel(slot: OutfitSlot) {
     const cur = slots[slot];
@@ -507,21 +521,34 @@ export default function CharacterEditor() {
               <Swatches options={paletteOf("hair_color")} current={config.hair_color}
                         onPick={(id) => { touch("hair"); if (id) setIdentity("hair_color", id); }} />
             </section>
+            {params.eyebrow_color && (
+              <section>
+                <h3 className="sq-ced-h">Augenbrauen</h3>
+                {followColor("eyebrow_color", "hair")}
+              </section>
+            )}
           </>
         );
       case "beard":
         return (
-          <section>
-            <h3 className="sq-ced-h">Bart</h3>
-            <div className="sq-ced-tiles">
-              {(params.facial_hair?.options ?? []).map((o) => (
-                <Tile key={o.id} img={o.id === "FH01" ? undefined : thumbs.beard(o.id)}
-                      label={o.id === "FH01" ? "Ohne" : o.label} on={config.facial_hair === o.id}
-                      onClick={() => { touch("beard"); setIdentity("facial_hair", o.id); }} />
-              ))}
-            </div>
-            <p className="sq-ced-note">Die Bartfarbe folgt der Haarfarbe.</p>
-          </section>
+          <>
+            <section>
+              <h3 className="sq-ced-h">Bart</h3>
+              <div className="sq-ced-tiles">
+                {(params.facial_hair?.options ?? []).map((o) => (
+                  <Tile key={o.id} img={o.id === "FH01" ? undefined : thumbs.beard(o.id)}
+                        label={o.id === "FH01" ? "Ohne" : o.label} on={config.facial_hair === o.id}
+                        onClick={() => { touch("beard"); setIdentity("facial_hair", o.id); }} />
+                ))}
+              </div>
+            </section>
+            {config.facial_hair !== "FH01" && params.facial_hair_color && (
+              <section>
+                <h3 className="sq-ced-h">Bartfarbe</h3>
+                {followColor("facial_hair_color", "beard")}
+              </section>
+            )}
+          </>
         );
       default:
         return outfitPanel(key as OutfitSlot);

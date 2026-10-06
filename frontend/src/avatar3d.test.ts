@@ -224,6 +224,25 @@ const REGISTRY: CharacterRegistry = [
         key: "hair_color", label: "Haarfarbe", order: 2, default: "HC03", is_color: true,
         options: [{ id: "HC07", label: "Auburn", order: 7, hex: "#8a3b24" }],
       },
+      {
+        key: "facial_hair_color", label: "Bartfarbe", order: 4, default: "FC00", is_color: true,
+        options: [
+          { id: "FC00", label: "Wie Haarfarbe", order: 1, hex: null },
+          { id: "FC09", label: "Grey", order: 10, hex: "#9a9a9a" },
+        ],
+      },
+    ],
+  },
+  {
+    category: "Eyes",
+    params: [
+      {
+        key: "eyebrow_color", label: "Augenbrauen-Farbe", order: 5, default: "BR00", is_color: true,
+        options: [
+          { id: "BR00", label: "Wie Haarfarbe", order: 1, hex: null },
+          { id: "BR01", label: "Soft Black", order: 2, hex: "#1a1a1a" },
+        ],
+      },
     ],
   },
 ];
@@ -246,6 +265,19 @@ describe("lookFrom", () => {
     expect(look.outfit.helmet).toBe("helmet_road");
     expect(look.outfit.top).toBe("top_shirt");
     expect(look.outfit.bottom).toBe(DEFAULT_OUTFIT.bottom);
+  });
+
+  it("Bart- und Brauenfarbe folgen den Haaren, bis man sie selbst wählt", () => {
+    const base = { registry: REGISTRY, slots: null, resolvedBase: "male", body: "durchschnitt" as const };
+    const follow = lookFrom({ ...base, config: { hair_color: "HC07", facial_hair_color: "FC00", eyebrow_color: "BR00" } });
+    expect(follow.beardColor).toBe("#8a3b24");
+    expect(follow.browColor).toBe("#8a3b24");
+    const own = lookFrom({ ...base, config: { hair_color: "HC07", facial_hair_color: "FC09", eyebrow_color: "BR01" } });
+    expect(own.hairColor).toBe("#8a3b24");
+    expect(own.beardColor).toBe("#9a9a9a");
+    expect(own.browColor).toBe("#1a1a1a");
+    // alter Stand ohne die beiden Felder → wie Haare
+    expect(lookFrom({ ...base, config: { hair_color: "HC07" } }).beardColor).toBe("#8a3b24");
   });
 
   it("FH01 (glatt rasiert) heißt: kein Bart; ohne Daten greifen die Defaults", () => {
