@@ -91,7 +91,7 @@ def load_hair_assets(gender, base_macro, activate):
 # Die IDs/Namen sind vom Designer eingefroren (character.py). Zuordnung nach SILHOUETTE —
 # das, was auf der Karte zählt: (Grund-Asset, Volumen-Skalierung, Zusatz).
 #   "buzz"  = eigene Haarkappe aus der Kopfhaut (kein Asset ist kurz genug)
-#   "+nape" = langes Asset hinten unten angesetzt (Mullet / lange Locken)
+#   "+nape" = Kappe hinten bis auf Schulterhöhe verlängert (Mullet, extend_nape)
 #   "+bun"  = Haarknoten oben am Hinterkopf
 #   "+drop" = Volumen nach unten gezogen (lange Locken)
 HAIRSTYLES = {
@@ -212,20 +212,35 @@ def bun(L, radius=0.042):
     return bpy.data.objects.new("bun", me)
 
 
-def nape_part(long_ob, L):
-    """Hinterer, unterer Teil eines langen Assets — für Mullet und lange Locken."""
+def extend_nape(ob, L, body, clothes_lib):
+    """Mullet: die Kurzhaar-Kappe hinten bis auf Schulterhöhe verlängern — die Strähnen im
+    Nacken werden nach unten gestreckt, zu den Ohren hin immer weniger (Seiten bleiben kurz).
+    Feedback 06.10.2026: vorher hing ein angesetztes Stück des langen Assets ~60 cm bis zur
+    Taille; gestaucht stand der Schnitt als Kante/Krempe unter der Kappe heraus. Aus der
+    Kappe selbst gestreckt gibt es keinen Übergang, der sichtbar werden kann."""
+    import math
     import bmesh
+    co = np.array([v.co[:] for v in body.data.vertices])
+    shoulder = co[(np.abs(co[:, 0]) > 0.10) & (np.abs(co[:, 0]) < 0.16) & (np.abs(co[:, 1]) < 0.06)]
+    z_end = float(shoulder[:, 2].max()) - 0.01             # Spitzen auf Schulterhöhe
+    z_s = L["bottom"] + 0.11 * (L["top"] - L["bottom"]) / 0.24   # ab hier nach unten gestreckt
     bm = bmesh.new()
-    bm.from_mesh(long_ob.data)
-    cut_z = L["bottom"] + 0.10
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > cut_z or v.co.y < L["y"] + 0.01],
-                     context="VERTS")
-    me = bpy.data.meshes.new("nape")
-    bm.to_mesh(me)
+    bm.from_mesh(ob.data)
+    z_min = min(v.co.z for v in bm.verts if v.co.y > L["y"] + 0.02)
+    stretch = (z_s - z_end) / (z_s - z_min)
+    for v in bm.verts:
+        if v.co.z >= z_s:
+            continue
+        ang = math.degrees(math.atan2(abs(v.co.x), v.co.y - L["y"]))   # 0° = hinten, 90° = Ohr
+        w = float(_soft(np.array(57.5 - ang), 35.0))          # bis ±40° voll, ab ±75° gar nicht
+        if w <= 0:
+            continue
+        d = (z_s - v.co.z) * (1.0 + (stretch - 1.0) * w)
+        v.co.z = z_s - d
+        v.co.y += 0.012 * w * min(1.0, d / 0.1)               # Spitzen leicht vom Nacken weg
+    clothes_lib["push_out"](bm, body, 0.012)                   # nicht in Hals/Trikotkragen
+    bm.to_mesh(ob.data)
     bm.free()
-    for mat in long_ob.data.materials:
-        me.materials.append(mat)
-    return bpy.data.objects.new("nape", me)
 
 
 def _join(base, extra):
@@ -401,9 +416,7 @@ def make_style(hs, assets, body, rig, clothes_lib, L, coll):
             if v.co.z < cz:
                 v.co.z = cz - (cz - v.co.z) * 1.9
     if extra == "+nape":
-        nape = nape_part(assets["long01"], L)
-        coll.objects.link(nape)
-        _join(ob, nape)
+        extend_nape(ob, L, body, clothes_lib)
     if extra == "+bun":
         knot = bun(L)
         coll.objects.link(knot)
@@ -442,6 +455,35 @@ def build():
             ob.name = ob.data.name = f"SQ_B_{fh}_{tag}"
             clothes_lib["bind_to_body"](ob, body, rig)
             out[ob.name] = len(ob.data.vertices)
+        body_lib["_activate"](bpy.context.scene.collection)
+    return out
+
+
+def rebuild_styles(styles):
+    """Nur einzelne Frisuren neu bauen (z. B. ("HS09",)) — Bärte, Brauen und die übrigen
+    Frisuren bleiben, wie sie sind."""
+    body_lib = _lib("avatar_body.py")
+    clothes_lib = _lib("avatar_clothes.py")
+    coll = bpy.data.collections[COLLECTION]
+    out = {}
+    for tag, (_, gender) in body_lib["FIGURES"].items():
+        rig, body = bpy.data.objects[f"SQ_Rig_{tag}"], bpy.data.objects[f"SQ_Body_{tag}"]
+        body_lib["_activate"](coll)
+        assets = load_hair_assets(gender, body_lib["BASE_MACRO"], body_lib["_activate"])
+        L = head_landmarks(body)
+        for hs in styles:
+            old = bpy.data.objects.get(f"SQ_H_{hs}_{tag}")
+            hidden = old.hide_get() if old else True
+            if old is not None:
+                bpy.data.objects.remove(old, do_unlink=True)
+            ob = make_style(hs, assets, body, rig, clothes_lib, L, coll)
+            ob.name = ob.data.name = f"SQ_H_{hs}_{tag}"
+            clothes_lib["bind_to_body"](ob, body, rig)
+            ob.hide_set(hidden)
+            ob.data.calc_loop_triangles()
+            out[ob.name] = len(ob.data.loop_triangles)
+        for ob in assets.values():
+            bpy.data.objects.remove(ob, do_unlink=True)
         body_lib["_activate"](bpy.context.scene.collection)
     return out
 
