@@ -2707,8 +2707,9 @@ th {
 .sq-umkleide-3d small { display: block; padding: 0 14px 12px; color: rgba(255,255,255,.55); font-size: 11px; }
 
 /* — Charakter-Editor (pages/CharacterEditor.tsx), mobile-first —
-   Oben klebt die 3D-Bühne, darunter die wischbare Kategorie-Leiste; die Kacheln scrollen
-   darunter weg, Speichern klebt unten (Daumenreichweite). Ab 900 px: Bühne links, Auswahl rechts. */
+   Oben klebt die 3D-Bühne, darunter die wischbare Kategorie-Leiste (im Assistenten der
+   Schrittkopf); die Kacheln scrollen darunter weg, Speicher-Status bzw. Zurück/Weiter kleben
+   unten (Daumenreichweite). Ab 900 px: Bühne links, Auswahl rechts. */
 .sq-ced { --ced-stage-h: min(44vh, 400px); display: flex; flex-direction: column; max-width: 1100px; width: 100%; margin: 0 auto; }
 .sq-ced-loading { padding: 40px 0; text-align: center; color: var(--color-neutral-700); }
 .sq-ced-stage {
@@ -2767,14 +2768,43 @@ th {
   padding: 10px 2px calc(10px + env(safe-area-inset-bottom));
   background: var(--color-bg); border-top: 1px solid var(--color-neutral-200);
 }
-.sq-ced-bar .btn { flex: 0 0 auto; min-width: 150px; }
+.sq-ced-bar .btn { flex: 0 0 auto; min-width: 110px; }
 .sq-ced-msg { flex: 1; font-size: 13px; color: var(--color-neutral-700); }
 .sq-ced-msg.ok { color: #56b978; }
 .sq-ced-msg.error { color: #d64c4c; }
+.sq-ced-retry { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.sq-ced-shop { flex: 0 0 auto; font-size: 13px; }
+.sq-ced-nav { display: flex; gap: 8px; }
+/* Gesperrtes Teil: anprobierbar, Kachel nur leicht gedämpft (Anprobe-Leiste erklärt den Rest) */
+.sq-ced-tile.locked img, .sq-ced-tile.locked .sq-ced-none { filter: saturate(.75) brightness(.9); }
+/* Anprobe-Leiste: gesperrtes Teil an der Figur → wird nicht gespeichert, Kaufen/Ablegen */
+.sq-ced-tryon {
+  position: sticky; top: calc(var(--ced-stage-h) + 64px); z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 6px; padding: 8px 10px;
+  border-radius: 12px; border: 1px solid #b8892a; background: color-mix(in srgb, #ffd36b 12%, var(--color-bg));
+  font-size: 12.5px;
+}
+.sq-ced-tryon-text { flex: 1 1 180px; }
+.sq-ced-tryon-lvl { font-size: 12px; color: #ffd36b; }
+.sq-ced-tryon .btn { min-width: 0; padding: 6px 12px; }
+/* Assistent (erstes Gestalten): Schrittkopf statt Reiterleiste */
+.sq-ced-steps { position: sticky; top: var(--ced-stage-h); z-index: 3; padding: 10px 2px 8px; background: var(--color-bg); }
+.sq-ced-steps-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--color-neutral-700); }
+.sq-ced-steps-head b { color: var(--color-text); font-size: 15px; }
+.sq-ced-skip { padding: 4px 0; border: 0; background: none; color: var(--color-neutral-700); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+.sq-ced-dots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.sq-ced-dots button {
+  width: 100%; padding: 6px 4px 4px; border: 0; border-top: 4px solid var(--color-neutral-300); background: none;
+  color: var(--color-neutral-700); font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.sq-ced-dots button.done { border-top-color: color-mix(in srgb, var(--color-accent) 55%, transparent); }
+.sq-ced-dots button.on { border-top-color: var(--color-accent); color: var(--color-accent-800); font-weight: 600; }
 @media (min-width: 900px) {
-  .sq-ced { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 24px; }
-  .sq-ced-stage { grid-column: 1; grid-row: 1 / span 3; top: 16px; height: calc(100vh - 160px); min-height: 420px; }
+  .sq-ced { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: 24px; }
+  .sq-ced-stage { grid-column: 1; grid-row: 1 / span 4; top: 16px; height: calc(100vh - 160px); min-height: 420px; }
   .sq-ced-tabs { grid-column: 2; top: 0; flex-wrap: wrap; }
+  .sq-ced-steps { grid-column: 2; top: 0; }
+  .sq-ced-tryon { grid-column: 2; top: 0; position: static; }
   .sq-ced-panel { grid-column: 2; }
   .sq-ced-bar { grid-column: 2; }
 }

@@ -1,32 +1,44 @@
 // Charakter-Editor (/charakter) — EIN mobiler Editor für Identität UND Ausrüstung
 // (Entscheidung Nils, 05.10.2026; ersetzt Character Creator + Umkleide).
 //
-// Aufbau fürs Handy: oben steht die 3D-Figur fest (die Kamera fährt je Kategorie auf Kopf,
-// Oberkörper, Beine oder Füße), darunter eine wischbare Kategorie-Leiste, Kacheln mit
-// Vorschaubild (art/3d/thumbs.py) und feste Farbpaletten; unten fest Speichern, oben an der
-// Figur Rückgängig/Zufall. Gezeigt wird nur, was man an der 3D-Figur sieht — die übrigen
+// Aufbau fürs Handy: oben steht die 3D-Figur fest (ohne Rad, locker stehend — das Rad wird
+// künftig im Stall bearbeitet; die Kamera fährt je Kategorie auf Kopf, Oberkörper, Beine
+// oder Füße), darunter Kategorien, Kacheln mit Vorschaubild (art/3d/thumbs.py) und feste
+// Farbpaletten. Gezeigt wird nur, was man an der 3D-Figur sieht — die übrigen
 // Identitäts-IDs (Gesichtsform, Nase …, character.py frozen) bleiben unverändert erhalten.
+//
+// Entscheidungen Nils 06.10.2026:
+// - Beim ERSTEN Gestalten (Figur nie gespeichert, /me/character → created=false) führt ein
+//   Assistent in 4 Schritten durch (Figur → Kopf → Outfit → Zubehör); danach öffnet der
+//   Editor mit Reitern.
+// - Gespeichert wird AUTOMATISCH (kurz nach jeder Änderung), Rückgängig bleibt.
+// - Gesperrte Teile (Gold/Level) darf man anprobieren; gespeichert wird nur Freigeschaltetes
+//   (avatar3d.savableSlots), die Anprobe-Leiste bietet Kaufen bzw. Ablegen an.
 //
 // Gespeichert wird in die bestehenden Quellen: Identität → /me/character, Figur + Outfit
 // (+ Palettenfarbe als tint) → /me/appearance. Körperbau: vorerst nur lokal pro Gerät.
 
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import * as api from "../api";
 import {
   BODY_PRESET_LABEL,
   BODY_PRESETS,
   CLOTHING_PALETTE,
   DEFAULT_OUTFIT,
+  EDITOR_STEPS,
   EDITOR_TABS,
   LENS_LOOK,
   NULLABLE_OUTFIT,
   OUTFIT_SLOTS,
   loadBodyPreset,
   sameHex,
+  savableSlots,
   saveBodyPreset,
   thumbs,
+  tryOnSlots,
   type BodyPreset,
+  type EditorFocus,
   type EditorTab,
   type Figure,
   type OutfitSlot,
@@ -47,6 +59,8 @@ const TAB_ICON: Record<EditorTab["key"], string> = {
   glasses: "🕶️",
 };
 
+const SAVE_DELAY_MS = 600; // so lange nach der letzten Änderung, dann wird gespeichert
+
 interface Snapshot {
   config: CharacterConfig;
   slots: Record<string, SlotValue>;
@@ -58,6 +72,8 @@ interface Swatch {
   label: string;
   hex: string;
 }
+
+type SaveState = "idle" | "saving" | "saved" | "error";
 
 function initialSlots(app: { slots: Record<string, SlotValue>; resolved_figure_base: string }) {
   const next: Record<string, SlotValue> = {
@@ -71,6 +87,8 @@ function initialSlots(app: { slots: Record<string, SlotValue>; resolved_figure_b
   next.lens = { item_id: app.slots.lens?.item_id ?? null, tint: null };
   return next;
 }
+
+const tabOf = (key: EditorTab["key"]) => EDITOR_TABS.find((t) => t.key === key) ?? EDITOR_TABS[0];
 
 function Swatches({ options, current, onPick, original }: {
   options: Swatch[];
@@ -125,7 +143,8 @@ function Tile({ img, swatch, label, on, onClick, lock, disabled }: {
   disabled?: boolean;
 }) {
   return (
-    <button type="button" className={`sq-ced-tile${on ? " on" : ""}`} aria-pressed={on} disabled={disabled} onClick={onClick}>
+    <button type="button" className={`sq-ced-tile${on ? " on" : ""}${lock ? " locked" : ""}`} aria-pressed={on}
+            disabled={disabled} onClick={onClick}>
       {lock && <span className="sq-ced-lock">{lock}</span>}
       {img ? (
         <img src={img} alt="" loading="lazy" />
@@ -139,7 +158,12 @@ function Tile({ img, swatch, label, on, onClick, lock, disabled }: {
   );
 }
 
+const lockLabel = (it: CosmeticItem) =>
+  it.owned ? undefined : it.locked_reason === "gold" ? `🪙 ${it.price}` : `🔒 Lvl ${it.unlock_level}`;
+
 export default function CharacterEditor() {
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
   const [registry, setRegistry] = useState<CharacterRegistry | null>(null);
   const [config, setConfig] = useState<CharacterConfig | null>(null);
   const [savedConfig, setSavedConfig] = useState<CharacterConfig | null>(null);
@@ -151,6 +175,12 @@ export default function CharacterEditor() {
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  // Assistent (erstes Gestalten) — Schritt, und worauf die Kamera nach dem letzten Tippen zeigt
+  const [wizard, setWizard] = useState(false);
+  const [step, setStep] = useState(0);
+  const [focusPick, setFocusPick] = useState<EditorFocus | null>(null);
+  const createdRef = useRef(true);
 
   useEffect(() => {
     let alive = true;
@@ -160,6 +190,8 @@ export default function CharacterEditor() {
         setRegistry(reg);
         setConfig(state.config);
         setSavedConfig(state.config);
+        createdRef.current = state.created !== false;
+        setWizard(state.created === false || search.get("neu") === "1");
         setCosmetics(cos);
         const s = initialSlots(app);
         setSlots(s);
@@ -169,6 +201,7 @@ export default function CharacterEditor() {
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const figure: Figure = slots.figure_base?.item_id === "female" ? "F" : "M";
@@ -183,20 +216,94 @@ export default function CharacterEditor() {
     for (const it of cosmetics?.items ?? []) (m[it.slot] ??= []).push(it);
     return m;
   }, [cosmetics]);
+  const itemsById = useMemo(() => new Map((cosmetics?.items ?? []).map((it) => [it.id, it])), [cosmetics]);
+  // Unbekannte IDs (nicht im Katalog) blockieren das Speichern nicht
+  const owned = useCallback((id: string) => itemsById.get(id)?.owned ?? true, [itemsById]);
+
+  // ---- automatisch speichern ------------------------------------------------------------
+  const toSave = useMemo(() => savableSlots(slots, savedSlots, owned), [slots, savedSlots, owned]);
+  const configKey = JSON.stringify(config);
+  const toSaveKey = JSON.stringify(toSave);
+  const dirty = config !== null && (configKey !== JSON.stringify(savedConfig) || toSaveKey !== JSON.stringify(savedSlots));
+  const latest = useRef({ config, toSave, savedConfig, savedSlots, registry, dirty });
+  latest.current = { config, toSave, savedConfig, savedSlots, registry, dirty };
+  const inflight = useRef<Promise<void> | null>(null);
+  const pending = useRef(false);
+
+  // Speichert den NEUESTEN Stand (über latest, nicht den Stand beim Rendern); kommt während
+  // eines Speicherns eine Änderung, läuft danach sofort noch eine Runde.
+  const persist = useCallback((): Promise<void> => {
+    if (inflight.current) {
+      pending.current = true;
+      return inflight.current;
+    }
+    const run = (async () => {
+      setSaveState("saving");
+      try {
+        do {
+          pending.current = false;
+          const cur = latest.current;
+          if (!cur.config || !cur.registry) break;
+          const errors = validateCharacterConfig(cur.config, cur.registry);
+          if (errors.length) throw new Error(`Ungültig: ${errors.join(", ")}`);
+          if (JSON.stringify(cur.config) !== JSON.stringify(cur.savedConfig)) {
+            const sent = cur.config;
+            await api.setCharacter(sent);
+            createdRef.current = true;
+            latest.current.savedConfig = sent;
+            setSavedConfig(sent);
+          }
+          if (JSON.stringify(cur.toSave) !== JSON.stringify(cur.savedSlots)) {
+            const sent = cur.toSave;
+            await api.setAppearance(sent);
+            latest.current.savedSlots = sent;
+            setSavedSlots(sent);
+          }
+        } while (pending.current);
+        setSaveState("saved");
+      } catch (e) {
+        setSaveState("error");
+        setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+      }
+    })().finally(() => {
+      inflight.current = null;
+    });
+    inflight.current = run;
+    return run;
+  }, []);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const t = window.setTimeout(() => void persist(), SAVE_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [dirty, configKey, toSaveKey, persist]);
+
+  // Seite verlassen, bevor die Wartezeit um ist → trotzdem speichern
+  useEffect(
+    () => () => {
+      if (latest.current.dirty) void persist();
+    },
+    [persist],
+  );
 
   if (!registry || !config || !cosmetics) {
     return <div className="sq-ced-loading">{msg ? msg.text : "Charakter wird geladen…"}</div>;
   }
 
-  const configDirty = JSON.stringify(config) !== JSON.stringify(savedConfig);
-  const slotsDirty = JSON.stringify(slots) !== JSON.stringify(savedSlots);
-  const dirty = configDirty || slotsDirty;
-  const activeTab = EDITOR_TABS.find((t) => t.key === tab) ?? EDITOR_TABS[0];
+  const activeTab = tabOf(tab);
+  const currentStep = EDITOR_STEPS[step];
+  const focus: EditorFocus = focusPick ?? (wizard ? currentStep.focus : activeTab.focus);
+  const tryOn = tryOnSlots(slots, owned);
+  const tryItem = tryOn.length ? itemsById.get(slots[tryOn[0]].item_id as string) ?? null : null;
 
   function remember() {
     if (!config) return;
     setHistory((h) => [...h.slice(-29), { config, slots, body }]);
     setMsg(null);
+  }
+  // Im Assistenten zeigt die Kamera auf das, was man gerade antippt (Schuhe → Füße)
+  function touch(key: EditorTab["key"]) {
+    if (wizard) setFocusPick(tabOf(key).focus);
   }
   function setIdentity(key: string, id: string) {
     if (!config || config[key] === id) return;
@@ -206,6 +313,10 @@ export default function CharacterEditor() {
   function setSlot(slot: string, patch: Partial<SlotValue>) {
     remember();
     setSlots((s) => ({ ...s, [slot]: { item_id: s[slot]?.item_id ?? null, tint: s[slot]?.tint ?? null, ...patch } }));
+  }
+  function takeOff(slot: string) {
+    remember();
+    setSlots((s) => ({ ...s, [slot]: savedSlots[slot] ?? { item_id: null, tint: null } }));
   }
   function chooseBody(preset: BodyPreset) {
     if (preset === body) return;
@@ -233,9 +344,9 @@ export default function CharacterEditor() {
     setSlots((s) => {
       const next = { ...s };
       for (const slot of OUTFIT_SLOTS) {
-        const owned: (string | null)[] = (itemsBySlot[slot] ?? []).filter((it) => it.owned).map((it) => it.id);
-        if (NULLABLE_OUTFIT.has(slot)) owned.push(null);
-        if (owned.length) next[slot] = { item_id: pick(owned), tint: Math.random() < 0.5 ? null : pick(CLOTHING_PALETTE).hex };
+        const ownedIds: (string | null)[] = (itemsBySlot[slot] ?? []).filter((it) => it.owned).map((it) => it.id);
+        if (NULLABLE_OUTFIT.has(slot)) ownedIds.push(null);
+        if (ownedIds.length) next[slot] = { item_id: pick(ownedIds), tint: Math.random() < 0.5 ? null : pick(CLOTHING_PALETTE).hex };
       }
       const lenses: (string | null)[] = [null, ...(itemsBySlot.lens ?? []).filter((it) => it.owned).map((it) => it.id)];
       next.lens = { item_id: pick(lenses), tint: null };
@@ -243,7 +354,7 @@ export default function CharacterEditor() {
     });
   }
 
-  async function buy(item: CosmeticItem, slot: string) {
+  async function buy(item: CosmeticItem) {
     if (!cosmetics) return;
     if (cosmetics.gold < item.price) {
       setMsg({ ok: false, text: `Zu wenig Gold: „${item.name}“ kostet ${item.price}, du hast ${cosmetics.gold}.` });
@@ -253,8 +364,7 @@ export default function CharacterEditor() {
     setBusy(true);
     try {
       await api.buyCosmetic(item.id);
-      setCosmetics(await api.getCosmetics());
-      setSlot(slot, { item_id: item.id });
+      setCosmetics(await api.getCosmetics()); // jetzt freigeschaltet → das Anprobierte wird gespeichert
       setMsg({ ok: true, text: `„${item.name}“ freigeschaltet.` });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
@@ -263,27 +373,22 @@ export default function CharacterEditor() {
     }
   }
 
-  async function save() {
-    if (!config || !registry) return;
-    const errors = validateCharacterConfig(config, registry);
-    if (errors.length) {
-      setMsg({ ok: false, text: `Ungültig: ${errors.join(", ")}` });
-      return;
-    }
+  function goStep(i: number) {
+    setStep(Math.max(0, Math.min(EDITOR_STEPS.length - 1, i)));
+    setFocusPick(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  async function finishWizard() {
     setBusy(true);
-    setMsg(null);
     try {
-      if (configDirty) {
-        const state = await api.setCharacter(config);
-        setConfig(state.config);
-        setSavedConfig(state.config);
+      await persist();
+      // Nichts geändert? Trotzdem einmal speichern — sonst käme der Assistent beim nächsten
+      // Öffnen wieder (created hängt am ersten Speichern).
+      if (!createdRef.current && latest.current.config) {
+        await api.setCharacter(latest.current.config);
+        createdRef.current = true;
       }
-      if (slotsDirty) {
-        await api.setAppearance(slots);
-        setSavedSlots(slots);
-      }
-      setHistory([]);
-      setMsg({ ok: true, text: "Gespeichert" });
+      navigate("/map");
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -300,61 +405,47 @@ export default function CharacterEditor() {
     return (
       <>
         <section>
-          <h3 className="sq-ced-h">{activeTab.label}</h3>
+          <h3 className="sq-ced-h">{tabOf(slot).label}</h3>
           <div className="sq-ced-tiles">
             {NULLABLE_OUTFIT.has(slot) && (
-              <Tile label="Ohne" on={cur?.item_id === null} onClick={() => setSlot(slot, { item_id: null })} />
+              <Tile label="Ohne" on={cur?.item_id === null} onClick={() => { touch(slot); setSlot(slot, { item_id: null }); }} />
             )}
-            {items.map((it) => {
-              const goldLocked = !it.owned && it.locked_reason === "gold";
-              const levelLocked = !it.owned && it.locked_reason === "level";
-              return (
-                <Tile
-                  key={it.id}
-                  img={thumbs.item(it.id)}
-                  label={it.name}
-                  on={cur?.item_id === it.id}
-                  disabled={levelLocked || busy}
-                  lock={goldLocked ? `🪙 ${it.price}` : levelLocked ? `🔒 Lvl ${it.unlock_level}` : undefined}
-                  onClick={() => {
-                    if (it.owned) setSlot(slot, { item_id: it.id });
-                    else if (goldLocked) void buy(it, slot);
-                  }}
-                />
-              );
-            })}
+            {items.map((it) => (
+              <Tile
+                key={it.id}
+                img={thumbs.item(it.id)}
+                label={it.name}
+                on={cur?.item_id === it.id}
+                disabled={busy}
+                lock={lockLabel(it)}
+                onClick={() => { touch(slot); setSlot(slot, { item_id: it.id }); }}
+              />
+            ))}
           </div>
         </section>
         {cur?.item_id !== null && (
           <section>
-            <h3 className="sq-ced-h">{slot === "glasses" ? "Gestell" : "Farbe"}</h3>
+            <h3 className="sq-ced-h">{slot === "glasses" ? "Gestell" : `Farbe ${tabOf(slot).label}`}</h3>
             <Swatches options={CLOTHING_PALETTE} current={cur?.tint ?? null} original
-                      onPick={(_id, hex) => setSlot(slot, { tint: hex })} />
+                      onPick={(_id, hex) => { touch(slot); setSlot(slot, { tint: hex }); }} />
           </section>
         )}
         {slot === "glasses" && cur?.item_id !== null && (
           <section>
             <h3 className="sq-ced-h">Gläser</h3>
             <div className="sq-ced-tiles">
-              <Tile label="Original" on={!slots.lens?.item_id} onClick={() => setSlot("lens", { item_id: null })} />
-              {(itemsBySlot.lens ?? []).map((it) => {
-                const goldLocked = !it.owned && it.locked_reason === "gold";
-                const levelLocked = !it.owned && it.locked_reason === "level";
-                return (
-                  <Tile
-                    key={it.id}
-                    swatch={LENS_LOOK[it.id]?.swatch ?? "#555"}
-                    label={it.name}
-                    on={slots.lens?.item_id === it.id}
-                    disabled={levelLocked || busy}
-                    lock={goldLocked ? `🪙 ${it.price}` : levelLocked ? `🔒 Lvl ${it.unlock_level}` : undefined}
-                    onClick={() => {
-                      if (it.owned) setSlot("lens", { item_id: it.id });
-                      else if (goldLocked) void buy(it, "lens");
-                    }}
-                  />
-                );
-              })}
+              <Tile label="Original" on={!slots.lens?.item_id} onClick={() => { touch("glasses"); setSlot("lens", { item_id: null }); }} />
+              {(itemsBySlot.lens ?? []).map((it) => (
+                <Tile
+                  key={it.id}
+                  swatch={LENS_LOOK[it.id]?.swatch ?? "#555"}
+                  label={it.name}
+                  on={slots.lens?.item_id === it.id}
+                  disabled={busy}
+                  lock={lockLabel(it)}
+                  onClick={() => { touch("glasses"); setSlot("lens", { item_id: it.id }); }}
+                />
+              ))}
             </div>
           </section>
         )}
@@ -362,9 +453,9 @@ export default function CharacterEditor() {
     );
   }
 
-  function panel() {
+  function panelFor(key: EditorTab["key"]) {
     if (!config) return null;
-    switch (tab) {
+    switch (key) {
       case "body":
         return (
           <>
@@ -377,7 +468,7 @@ export default function CharacterEditor() {
                     img={thumbs.body("durchschnitt", it.id === "female" ? "F" : "M")}
                     label={it.name}
                     on={slots.figure_base?.item_id === it.id}
-                    onClick={() => setSlot("figure_base", { item_id: it.id })}
+                    onClick={() => { touch("body"); setSlot("figure_base", { item_id: it.id }); }}
                   />
                 ))}
               </div>
@@ -386,7 +477,8 @@ export default function CharacterEditor() {
               <h3 className="sq-ced-h">Körperbau</h3>
               <div className="sq-ced-tiles">
                 {(Object.keys(BODY_PRESETS) as BodyPreset[]).map((p) => (
-                  <Tile key={p} img={thumbs.body(p, figure)} label={BODY_PRESET_LABEL[p]} on={body === p} onClick={() => chooseBody(p)} />
+                  <Tile key={p} img={thumbs.body(p, figure)} label={BODY_PRESET_LABEL[p]} on={body === p}
+                        onClick={() => { touch("body"); chooseBody(p); }} />
                 ))}
               </div>
               <p className="sq-ced-note">Der Körperbau wird vorerst nur auf diesem Gerät gemerkt.</p>
@@ -394,7 +486,7 @@ export default function CharacterEditor() {
             <section>
               <h3 className="sq-ced-h">Hautton</h3>
               <Swatches options={paletteOf("skin_tone")} current={config.skin_tone}
-                        onPick={(id) => id && setIdentity("skin_tone", id)} />
+                        onPick={(id) => { touch("body"); if (id) setIdentity("skin_tone", id); }} />
             </section>
           </>
         );
@@ -406,14 +498,14 @@ export default function CharacterEditor() {
               <div className="sq-ced-tiles">
                 {(params.hairstyle?.options ?? []).map((o) => (
                   <Tile key={o.id} img={thumbs.hair(o.id, figure)} label={o.label} on={config.hairstyle === o.id}
-                        onClick={() => setIdentity("hairstyle", o.id)} />
+                        onClick={() => { touch("hair"); setIdentity("hairstyle", o.id); }} />
                 ))}
               </div>
             </section>
             <section>
               <h3 className="sq-ced-h">Haarfarbe</h3>
               <Swatches options={paletteOf("hair_color")} current={config.hair_color}
-                        onPick={(id) => id && setIdentity("hair_color", id)} />
+                        onPick={(id) => { touch("hair"); if (id) setIdentity("hair_color", id); }} />
             </section>
           </>
         );
@@ -425,21 +517,30 @@ export default function CharacterEditor() {
               {(params.facial_hair?.options ?? []).map((o) => (
                 <Tile key={o.id} img={o.id === "FH01" ? undefined : thumbs.beard(o.id)}
                       label={o.id === "FH01" ? "Ohne" : o.label} on={config.facial_hair === o.id}
-                      onClick={() => setIdentity("facial_hair", o.id)} />
+                      onClick={() => { touch("beard"); setIdentity("facial_hair", o.id); }} />
               ))}
             </div>
             <p className="sq-ced-note">Die Bartfarbe folgt der Haarfarbe.</p>
           </section>
         );
       default:
-        return outfitPanel(tab as OutfitSlot);
+        return outfitPanel(key as OutfitSlot);
     }
   }
 
+  const lastStep = step === EDITOR_STEPS.length - 1;
+  const status = msg
+    ? msg.text
+    : saveState === "saving" || (dirty && saveState !== "error")
+      ? "Speichert…"
+      : saveState === "saved"
+        ? "✓ Gespeichert"
+        : "Änderungen werden automatisch gespeichert";
+
   return (
-    <div className="sq-ced">
+    <div className={`sq-ced${wizard ? " sq-ced-wizard" : ""}`}>
       <div className="sq-ced-stage">
-        <Avatar3D look={look} focus={activeTab.focus} />
+        <Avatar3D look={look} focus={focus} />
         <div className="sq-ced-hud">
           Level {cosmetics.level} · 🪙 {cosmetics.gold}
         </div>
@@ -454,30 +555,98 @@ export default function CharacterEditor() {
         </div>
       </div>
 
-      <nav className="sq-ced-tabs" aria-label="Kategorien">
-        {EDITOR_TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            className={`sq-ced-tab${t.key === tab ? " on" : ""}`}
-            aria-pressed={t.key === tab}
-            onClick={() => setTab(t.key)}
-          >
-            <span aria-hidden="true">{TAB_ICON[t.key]}</span>
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {wizard ? (
+        <div className="sq-ced-steps">
+          <div className="sq-ced-steps-head">
+            <span>
+              Schritt {step + 1} von {EDITOR_STEPS.length} · <b>{currentStep.label}</b>
+            </span>
+            <button type="button" className="sq-ced-skip" disabled={busy} onClick={() => void finishWizard()}>
+              Überspringen
+            </button>
+          </div>
+          <ol className="sq-ced-dots" aria-label="Schritte">
+            {EDITOR_STEPS.map((s, i) => (
+              <li key={s.key}>
+                <button type="button" className={i === step ? "on" : i < step ? "done" : ""}
+                        aria-current={i === step ? "step" : undefined} onClick={() => goStep(i)}>
+                  {s.label}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <nav className="sq-ced-tabs" aria-label="Kategorien">
+          {EDITOR_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={`sq-ced-tab${t.key === tab ? " on" : ""}`}
+              aria-pressed={t.key === tab}
+              onClick={() => {
+                setTab(t.key);
+                setFocusPick(null);
+              }}
+            >
+              <span aria-hidden="true">{TAB_ICON[t.key]}</span>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
-      <div className="sq-ced-panel">{panel()}</div>
+      {tryItem && (
+        <div className="sq-ced-tryon" role="status">
+          <span className="sq-ced-tryon-text">
+            Anprobe: <b>{tryItem.name}</b> — wird nicht gespeichert
+            {tryOn.length > 1 ? ` (+${tryOn.length - 1} weitere)` : ""}
+          </span>
+          {tryItem.locked_reason === "gold" ? (
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void buy(tryItem)}>
+              🪙 {tryItem.price} kaufen
+            </button>
+          ) : (
+            <span className="sq-ced-tryon-lvl">🔒 ab Level {tryItem.unlock_level}</span>
+          )}
+          <button type="button" className="btn btn-sm" onClick={() => takeOff(tryOn[0])}>
+            Ablegen
+          </button>
+        </div>
+      )}
+
+      <div className="sq-ced-panel">
+        {wizard ? currentStep.tabs.map((k) => <Fragment key={k}>{panelFor(k)}</Fragment>) : panelFor(tab)}
+      </div>
 
       <div className="sq-ced-bar">
-        <span className={`sq-ced-msg${msg ? (msg.ok ? " ok" : " error") : ""}`} aria-live="polite">
-          {msg ? msg.text : dirty ? "Nicht gespeichert" : <Link to="/shop">🛒 Shop</Link>}
+        <span className={`sq-ced-msg${msg ? (msg.ok ? " ok" : " error") : saveState === "saved" && !dirty ? " ok" : ""}`}
+              aria-live="polite">
+          {status}
+          {saveState === "error" && (
+            <button type="button" className="sq-ced-retry" onClick={() => { setMsg(null); void persist(); }}>
+              Erneut versuchen
+            </button>
+          )}
         </span>
-        <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={() => void save()}>
-          {busy ? "Speichere…" : dirty ? "Speichern" : "Gespeichert ✓"}
-        </button>
+        {wizard ? (
+          <div className="sq-ced-nav">
+            <button type="button" className="btn" disabled={step === 0 || busy} onClick={() => goStep(step - 1)}>
+              Zurück
+            </button>
+            {lastStep ? (
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void finishWizard()}>
+                Fertig
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={() => goStep(step + 1)}>
+                Weiter
+              </button>
+            )}
+          </div>
+        ) : (
+          <Link to="/shop" className="sq-ced-shop">🛒 Shop</Link>
+        )}
       </div>
     </div>
   );

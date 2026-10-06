@@ -79,6 +79,8 @@ export interface AvatarFigureInfo {
   stand_bike: { bike_offset: [number, number, number]; bike_scale: number; bar: string; action: string };
   /** Animations-Clips in base.glb (art/3d/avatar_anim.py); fehlt in älteren Exporten. */
   clips?: Partial<Record<Motion, ClipInfo>>;
+  /** Zusatz-Posen in base.glb — editor: locker stehen OHNE Rad (Charakter-Editor). */
+  poses?: { editor?: string };
 }
 
 // ---------------------------------------------------------------- Bewegung (Karte)
@@ -373,6 +375,45 @@ export const EDITOR_TABS: EditorTab[] = [
 
 /** Slots, die „ohne“ getragen werden dürfen (wie cosmetics.NULLABLE_SLOTS). */
 export const NULLABLE_OUTFIT: ReadonlySet<OutfitSlot> = new Set(["helmet", "glasses"]);
+
+/** Assistent fürs erste Gestalten nach der Registrierung (Entscheidung Nils, 06.10.2026):
+ *  vier Schritte, je Schritt die Kategorien (Reiter) und der Kamera-Fokus zu Beginn. */
+export interface EditorStep {
+  key: "figur" | "kopf" | "outfit" | "zubehoer";
+  label: string;
+  tabs: EditorTab["key"][];
+  focus: EditorFocus;
+}
+
+export const EDITOR_STEPS: EditorStep[] = [
+  { key: "figur", label: "Figur", tabs: ["body"], focus: "full" },
+  { key: "kopf", label: "Kopf", tabs: ["hair", "beard"], focus: "head" },
+  { key: "outfit", label: "Outfit", tabs: ["top", "bottom", "shoes"], focus: "full" },
+  { key: "zubehoer", label: "Zubehör", tabs: ["helmet", "glasses"], focus: "head" },
+];
+
+/**
+ * Was gespeichert werden darf: Anprobieren ist frei, gespeichert wird nur Freigeschaltetes
+ * (Entscheidung Nils, 06.10.2026). Ein anprobiertes, nicht freigeschaltetes Teil fällt im
+ * Speicherstand auf den zuletzt gespeicherten Wert seines Slots zurück (samt dessen Farbe).
+ */
+export function savableSlots(
+  slots: Record<string, SlotValue>,
+  saved: Record<string, SlotValue>,
+  owned: (itemId: string) => boolean,
+): Record<string, SlotValue> {
+  const out: Record<string, SlotValue> = {};
+  for (const slot of Object.keys(slots)) {
+    const v = slots[slot];
+    out[slot] = v.item_id !== null && !owned(v.item_id) ? (saved[slot] ?? { item_id: null, tint: null }) : v;
+  }
+  return out;
+}
+
+/** Slots, in denen gerade ein (noch) nicht freigeschaltetes Teil anprobiert wird. */
+export function tryOnSlots(slots: Record<string, SlotValue>, owned: (itemId: string) => boolean): string[] {
+  return Object.keys(slots).filter((s) => slots[s].item_id !== null && !owned(slots[s].item_id as string));
+}
 
 // Vorschaubilder aus art/3d/thumbs.py (frontend/public/models/thumbs/)
 const THUMBS = `${import.meta.env?.BASE_URL ?? "/"}models/thumbs/`;

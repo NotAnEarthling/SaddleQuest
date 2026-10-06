@@ -78,6 +78,11 @@ export default function App() {
               <Route path="/einstellungen" element={<Einstellungen />} />
               <Route path="/rides" element={<Rides />} />
               <Route path="/rides/:id" element={<RideAnalysis />} />
+              {/* EIN mobiler Editor für Identität + Ausrüstung (05.10.2026). Schon während
+                  der Prüfung offen: Neue gestalten ihre Figur direkt nach der Registrierung
+                  im Assistenten (06.10.2026). Die frühere Umkleide-Adresse führt hierher. */}
+              <Route path="/charakter" element={<CharacterEditor />} />
+              <Route path="/umkleide" element={<Navigate to="/charakter" replace />} />
 
               {/* Interne Verwaltung — bewusst NICHT im Menü verlinkt und nicht
                   unter /admin. Angemeldet erreichbar, ohne Onboarding-Zwang; die
@@ -95,10 +100,6 @@ export default function App() {
                 <Route path="/progression" element={<Progression />} />
                 <Route path="/rueckblick" element={<Rueckblick />} />
                 <Route path="/profil" element={<Profil />} />
-                {/* EIN mobiler Editor für Identität + Ausrüstung (05.10.2026); die frühere
-                    Umkleide-Adresse führt dorthin, damit alte Links weiter tragen. */}
-                <Route path="/charakter" element={<CharacterEditor />} />
-                <Route path="/umkleide" element={<Navigate to="/charakter" replace />} />
                 <Route path="/shop" element={<Shop />} />
               </Route>
             </Route>

@@ -1066,6 +1066,9 @@ class CharacterStateOut(BaseModel):
     derived: dict[str, str]
     #: Die neutrale Referenz-Config — das Frontend nutzt sie für „Reset".
     default: dict[str, str]
+    #: Wurde die Identität je gespeichert? False → der Editor startet den
+    #: Schritt-für-Schritt-Assistenten (erstes Gestalten nach der Registrierung).
+    created: bool = False
 
 
 class CharacterOptionOut(BaseModel):

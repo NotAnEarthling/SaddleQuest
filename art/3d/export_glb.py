@@ -194,6 +194,15 @@ def clips_of(rig):
     return out
 
 
+def poses_of(rig):
+    """Zusatz-Posen (ein Schlüsselbild) auf den NLA-Spuren, z. B. {"editor": "SQ_Pose_Editor_M"}
+    — Editor-Pose ohne Rad (avatar_anim.editor_pose)."""
+    ad = rig.animation_data
+    return {st.action["sq_pose"]: st.action.name
+            for tr in (ad.nla_tracks if ad else []) for st in tr.strips
+            if st.action and "sq_pose" in st.action}
+
+
 def _export_base(g):
     """Basis-GLB: die Standpose kommt für den Export vorübergehend als eigene NLA-Spur
     dazu (NLA_TRACKS exportiert nur Spuren), die aktive Action ruht so lange."""
@@ -228,6 +237,7 @@ def export_bases():
         sizes[g] = _export_base(g)[1]
         manifest["figures"][g]["stand_bike"] = json.loads(rig["sq_stand_bike"])
         manifest["figures"][g]["clips"] = clips_of(rig)
+        manifest["figures"][g]["poses"] = poses_of(rig)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
     return sizes
@@ -251,6 +261,7 @@ def export_figure(g, manifest):
         "items": items,
         "stand_bike": json.loads(rig["sq_stand_bike"]),
         "clips": clips_of(rig),
+        "poses": poses_of(rig),
     }
     manifest["body"] = json.loads(rig["sq_body"])
     return sizes

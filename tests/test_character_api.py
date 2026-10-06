@@ -50,6 +50,16 @@ def test_default_wird_geliefert_wenn_nie_gesetzt(app):
     assert body["default"]["chin_shape"] == "CS01"
 
 
+def test_created_erst_nach_dem_ersten_speichern(app):
+    # Der Editor startet den Schritt-für-Schritt-Assistenten nur, solange die Figur
+    # noch nie gespeichert wurde (Entscheidung Nils, 06.10.2026).
+    client, _ = _register(app, "u@e.com", "usr")
+    assert client.get("/me/character").json()["created"] is False
+    cfg = client.get("/me/character").json()["config"]
+    assert client.put("/me/character", json={"config": cfg}).json()["created"] is True
+    assert client.get("/me/character").json()["created"] is True
+
+
 def test_registry_deckt_alle_kategorien(app):
     client, _ = _register(app, "u@e.com", "usr")
     reg = client.get("/me/character/registry").json()

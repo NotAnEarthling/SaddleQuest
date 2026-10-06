@@ -97,6 +97,8 @@ export interface CharacterState {
   derived: Record<string, string>;
   // Die neutrale Referenz-Config — Grundlage für „Zurücksetzen".
   default: CharacterConfig;
+  // Je gespeichert? false → der Editor startet den Schritt-für-Schritt-Assistenten.
+  created?: boolean;
 }
 
 // Eine wählbare Option (mit Hex nur bei Farb-Parametern).

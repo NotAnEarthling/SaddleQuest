@@ -142,6 +142,8 @@ function bearingDeg(a: RecordedPoint, b: RecordedPoint): number {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
+const WIZARD_OFFERED_KEY = "sq.charakter.assistent";
+
 export default function MapHome() {
   const user = useCurrentUser();
   const { status, refresh } = useDash();
@@ -162,6 +164,33 @@ export default function MapHome() {
   const [avatarLayerReady, setAvatarLayerReady] = useState(false);
   const look3d = useAvatarLook(showMapAvatar3D ? {} : { config: null, registry: null, slots: null });
   const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
+
+  // Erstes Gestalten (Entscheidung Nils, 06.10.2026): wer seine Figur noch nie gespeichert
+  // hat — also frisch registriert auf der Karte landet —, kommt in den Assistenten des
+  // Charakter-Editors. Höchstens einmal je Sitzung, falls man ihn abbricht.
+  useEffect(() => {
+    let alive = true;
+    try {
+      if (sessionStorage.getItem(WIZARD_OFFERED_KEY)) return;
+    } catch {
+      /* gesperrter Speicher — dann eben ohne Merker */
+    }
+    api
+      .getCharacter()
+      .then((s) => {
+        if (!alive || s.created !== false) return;
+        try {
+          sessionStorage.setItem(WIZARD_OFFERED_KEY, "1");
+        } catch {
+          /* s. o. */
+        }
+        navigate("/charakter");
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [navigate]);
   // Echter Gerätekompass beim Aufzeichnen: aktuelle Blickrichtung, Pause-Flag
   // (an, sobald man die Karte selbst bewegt), ob der Sensor läuft, Drossel-Zeit
   // und der gebundene Handler (zum Abmelden).

@@ -235,6 +235,9 @@
      "fps": 24,
      "speed": 1.027
     }
+   },
+   "poses": {
+    "editor": "SQ_Pose_Editor_M"
    }
   },
   "F": {
@@ -471,6 +474,9 @@
      "fps": 24,
      "speed": 0.913
     }
+   },
+   "poses": {
+    "editor": "SQ_Pose_Editor_F"
    }
   }
  },

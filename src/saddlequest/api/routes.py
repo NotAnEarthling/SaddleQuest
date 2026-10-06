@@ -1775,6 +1775,7 @@ def _character_state(user: User) -> CharacterStateOut:
             "facial_hair_color": character.derive_facial_hair_color(cfg),
         },
         default=character.serialize(character.default_config()),
+        created=user.character is not None,
     )
 
 

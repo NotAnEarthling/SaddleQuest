@@ -669,6 +669,37 @@ def _push(rig, bar):
             "reach": {k: round(v, 3) for k, v in reach.items()}, "speed_kmh": round(speed * 3.6, 2)}
 
 
+# Editor-Pose: locker stehen OHNE Rad (Nils, 06.10.2026: im Charakter-Editor ist das Rad
+# unnötig — es wird künftig im Stall bearbeitet; die Standpose griff ohne Rad ins Leere).
+# Aus der Ruhelage (A-Pose, Arme 40° abgespreizt, breiter Stand): Arme hängen locker neben
+# dem Körper, Ellbogen leicht gebeugt, Finger leicht gekrümmt, Füße enger.
+EDITOR_ARM_DOWN = 28.0    # Oberarm weiter nach unten (Grad) → ~13° vom Lot
+EDITOR_ELBOW = 36.0       # Unterarm zurück: in der Ruhelage zeigt er ~47° nach vorn → ~11°
+EDITOR_LEGS_IN = 4.0      # Beine leicht zusammen (Ruhelage steht breitbeinig)
+
+
+def editor_pose(rig):
+    stand = _detach(rig)
+    try:
+        base = _rest_basis(rig)
+        _apply(rig, base)
+        for side, sign in (("l", 1.0), ("r", -1.0)):
+            _rot_arm(rig, f"upperarm_{side}", (0.0, 1.0, 0.0), sign * EDITOR_ARM_DOWN)
+            _rot_arm(rig, f"lowerarm_{side}", (1.0, 0.0, 0.0), EDITOR_ELBOW)
+            _rot_arm(rig, f"thigh_{side}", (0.0, 1.0, 0.0), sign * EDITOR_LEGS_IN)
+            _rot_arm(rig, f"foot_{side}", (0.0, 1.0, 0.0), -sign * EDITOR_LEGS_IN)   # Sohle wieder flach
+        base = _capture(rig)
+        for side in ("l", "r"):
+            for f in FINGERS:
+                for seg, a in zip(("01", "02", "03"), (12.0, 18.0, 12.0)):
+                    loc, _, sc = base[f"{f}_{seg}_{side}"]
+                    base[f"{f}_{seg}_{side}"] = (loc, Quaternion((1.0, 0.0, 0.0), math.radians(a)), sc)
+        _bake(rig, f"SQ_Pose_Editor_{rig.name[-1]}", 1, lambda *_: None, base=base, meta={"sq_pose": "editor"})
+    finally:
+        rig.animation_data.action = stand
+        bpy.context.scene.frame_set(1)
+
+
 # ---------------------------------------------------------------- Vorschau
 
 PREVIEW_OUTFIT = ("SQ_Body_", "SQ_Eyes_", "SQ_Brows_", "SQ_H_HS08_", "SQ_C_top_jersey_", "SQ_C_bottom_bibs_",

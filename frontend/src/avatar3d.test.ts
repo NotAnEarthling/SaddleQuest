@@ -8,8 +8,11 @@ import {
   cadenceRpm,
   clipTimeScale,
   CLOTHING_PALETTE,
+  EDITOR_STEPS,
   mapYawRad,
   nextMotion,
+  savableSlots,
+  tryOnSlots,
   type Motion,
   DEFAULT_OUTFIT,
   designColorsFor,
@@ -77,6 +80,37 @@ describe("Rad-Varianten", () => {
     expect(variantVisible("SQ_V_bar_flat", choice)).toBe(false);
     expect(variantVisible("SQ_V_tire_slick_R", choice)).toBe(false);
     expect(variantVisible("SQ_Frame", choice)).toBe(true);
+  });
+});
+
+describe("Editor: Assistent + Anprobieren", () => {
+  it("der Assistent deckt jede Kategorie genau einmal ab, in 4 Schritten", () => {
+    expect(EDITOR_STEPS.map((s) => s.key)).toEqual(["figur", "kopf", "outfit", "zubehoer"]);
+    const covered = EDITOR_STEPS.flatMap((s) => s.tabs);
+    expect([...covered].sort()).toEqual(EDITOR_TABS.map((t) => t.key).sort());
+  });
+
+  const saved = { top: { item_id: "top_jersey", tint: "#1f4fd6" }, shoes: { item_id: "shoes_cycling", tint: null } };
+  const ownedSet = new Set(["top_jersey", "top_tshirt", "shoes_cycling"]);
+  const owned = (id: string) => ownedSet.has(id);
+
+  it("Freigeschaltetes wird gespeichert, Anprobiertes fällt auf den gespeicherten Stand zurück", () => {
+    const slots = {
+      top: { item_id: "top_tshirt", tint: "#d43a3a" }, // eigenes Teil: speichern
+      shoes: { item_id: "shoes_boa", tint: "#111318" }, // Gold-Teil, nur anprobiert
+      helmet: { item_id: null, tint: null }, // „ohne“ ist immer speicherbar
+    };
+    expect(savableSlots(slots, saved, owned)).toEqual({
+      top: { item_id: "top_tshirt", tint: "#d43a3a" },
+      shoes: { item_id: "shoes_cycling", tint: null },
+      helmet: { item_id: null, tint: null },
+    });
+    expect(tryOnSlots(slots, owned)).toEqual(["shoes"]);
+  });
+
+  it("Anprobe in einem noch nie gespeicherten Slot speichert „ohne“", () => {
+    const slots = { glasses: { item_id: "glasses_mirror", tint: null } };
+    expect(savableSlots(slots, {}, owned)).toEqual({ glasses: { item_id: null, tint: null } });
   });
 });
 

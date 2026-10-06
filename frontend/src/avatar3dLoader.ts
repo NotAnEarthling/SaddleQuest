@@ -107,16 +107,24 @@ export interface Built {
 const FADE_S = 0.5; // Überblendung zwischen Clips (Stand → Fahren: Figur schwingt aufs Rad)
 const WHEEL_R = 0.35; // Rad-Radius in Blender-Metern (art/3d/bike_gravel.py)
 
-export async function loadAvatar(look: AvatarLook): Promise<Built> {
+export interface LoadOptions {
+  /** false: ohne Rad (Charakter-Editor — das Rad wird künftig im Stall bearbeitet). */
+  bike?: boolean;
+  /** "editor": locker stehen ohne Rad statt der Standpose hinter dem Rad. */
+  pose?: "stand" | "editor";
+}
+
+export async function loadAvatar(look: AvatarLook, opts: LoadOptions = {}): Promise<Built> {
   const manifest = await loadManifest();
   const fig = manifest.figures[look.figure];
   const keys = wornItems(look, fig.items);
+  const withBike = opts.bike !== false;
   const [base, bike, ...parts] = await Promise.all([
     loadGltf(fig.base),
-    loadGltf(manifest.bike.file),
+    withBike ? loadGltf(manifest.bike.file) : Promise.resolve(null),
     ...keys.map((k) => loadGltf(`avatar/${look.figure}/${k}.glb`)),
   ]);
-  return buildAvatar(manifest, look, base, Object.fromEntries(keys.map((k, i) => [k, parts[i]])), bike);
+  return buildAvatar(manifest, look, base, Object.fromEntries(keys.map((k, i) => [k, parts[i]])), bike, opts.pose);
 }
 
 export function buildAvatar(
@@ -124,7 +132,8 @@ export function buildAvatar(
   look: AvatarLook,
   base: GLTF,
   items: Record<string, GLTF>,
-  bike: GLTF,
+  bike: GLTF | null,
+  pose: "stand" | "editor" = "stand",
 ): Built {
   const fig = manifest.figures[look.figure];
   const rigName = `SQ_Rig_${look.figure}`;
@@ -235,7 +244,8 @@ export function buildAvatar(
   // Standpose (Clip mit einem Schlüsselbild) + Bewegungs-Clips — die Teile hängen am selben
   // Skelett. base.glb enthält je Figur Standpose, Idle, Ride, Push (art/3d/export_glb.py).
   const byName = new Map(base.animations.map((c) => [c.name, c]));
-  const standClip = byName.get(fig.stand_bike.action) ?? base.animations[0];
+  const editorClip = pose === "editor" && fig.poses?.editor ? byName.get(fig.poses.editor) : undefined;
+  const standClip = editorClip ?? byName.get(fig.stand_bike.action) ?? base.animations[0];
   const mixer = new THREE.AnimationMixer(avatar);
   const stand = standClip ? mixer.clipAction(standClip) : null;
   stand?.play();
@@ -247,19 +257,19 @@ export function buildAvatar(
   }
 
   // Rad: Standard-Varianten, Lenker passend zur Pose (die Hand greift dessen Griff)
-  const bikeScene = bike.scene.clone(true);
+  const bikeScene = bike ? bike.scene.clone(true) : new THREE.Group();
   const choice = { ...manifest.bike.variants.default, bar: fig.stand_bike.bar };
   bikeScene.traverse((o) => {
     if (o.name.startsWith("SQ_V_")) o.visible = variantVisible(o.name, choice);
   });
   bikeScene.position.set(...blenderToThree(fig.stand_bike.bike_offset));
   bikeScene.scale.setScalar(fig.stand_bike.bike_scale);
-  root.add(bikeScene);
+  if (bike) root.add(bikeScene);
   root.updateMatrixWorld(true);
 
   // Drehteile: Blender dreht sie um ihre lokale Y-Achse (vorwärts = +), glTF/three ist
   // Y-oben → dieselbe Achse ist dort lokal −Z. Pedale drehen gegen, damit sie waagrecht bleiben.
-  const crank = bikeScene.getObjectByName("SQ_Crank") ?? null;
+  const crank = bike ? (bikeScene.getObjectByName("SQ_Crank") ?? null) : null;
   const pedals = ["SQ_Pedal_L", "SQ_Pedal_R"].map((n) => bikeScene.getObjectByName(n)).filter(Boolean) as THREE.Object3D[];
   const wheels = ["SQ_Wheel_R", "SQ_Wheel_F"].map((n) => bikeScene.getObjectByName(n)).filter(Boolean) as THREE.Object3D[];
   const pivot = crank ? root.worldToLocal(crank.getWorldPosition(new THREE.Vector3())) : new THREE.Vector3();

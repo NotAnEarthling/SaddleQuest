@@ -1,5 +1,6 @@
-// 3D-Avatar: Fahrer + Rad in der Standpose (hinter dem Rad, Hand auf Sattel und Lenker),
-// zusammengesetzt aus den GLB-Teilen unter public/models/ (art/3d/export_glb.py).
+// 3D-Avatar: Fahrer + Rad in der Standpose (hinter dem Rad, Hand auf Sattel und Lenker) —
+// im Charakter-Editor ohne Rad, locker stehend (Editor-Pose) —, zusammengesetzt aus den
+// GLB-Teilen unter public/models/ (art/3d/export_glb.py).
 // WAS geladen/gefärbt wird, entscheidet avatar3d.ts (rein, getestet) — hier nur three.js.
 //
 // Zusammenbau: base.glb bringt Skelett + Körper + Pose-Clip; jedes getragene Teil kommt
@@ -24,28 +25,56 @@ interface Goal {
   dist: number;
 }
 
-// Kamera-Ziel je Editor-Kategorie — aus den echten Knochen der Figur, damit es bei jeder
-// Größe (Frauenfigur ~1,60 m, Mann ~1,75 m) und jedem Körperbau passt.
-function focusGoal(root: THREE.Object3D | null, focus: EditorFocus): Goal {
-  const at = (name: string) => {
-    const o = root?.getObjectByName(name);
-    return o ? o.getWorldPosition(new THREE.Vector3()) : null;
-  };
+interface Region {
+  center: THREE.Vector3;
+  halfH: number;
+  halfW: number;
+}
+
+// Bildausschnitt je Editor-Kategorie — aus den echten Knochen der Figur (Frau ~1,60 m,
+// Mann ~1,75 m, jeder Körperbau). Feedback 06.10.2026: mit festen Werten war auf dem iPad
+// der Kopf abgeschnitten, und „Schuhe“ zoomte ins Rad, das vor den Beinen stand (der Editor
+// zeigt die Figur jetzt ohne Rad).
+function focusRegion(root: THREE.Object3D | null, focus: EditorFocus): Region {
   root?.updateMatrixWorld(true);
-  const head = at("head") ?? new THREE.Vector3(0, 1.6, 0);
-  const h = head.y;
+  const at = (name: string, fallback: [number, number, number]) => {
+    const o = root?.getObjectByName(name);
+    return o ? o.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(...fallback);
+  };
+  const head = at("head", [0, 1.55, 0]);
+  const top = head.y + 0.25; // Kopfknochen sitzt am Kiefer: + Kopf + Haare/Helm
+  const neck = at("neck_01", [0, 1.45, 0]);
+  const pelvis = at("pelvis", [0, 0.92, 0]);
+  const shoulder = Math.abs(at("upperarm_l", [0.2, 1.4, 0]).x);
+  const handX = Math.max(Math.abs(at("hand_l", [0.3, 0.9, 0]).x), Math.abs(at("hand_r", [-0.3, 0.9, 0]).x));
+  const footL = at("foot_l", [0.12, 0.07, 0]);
+  const footR = at("foot_r", [-0.12, 0.07, 0]);
   switch (focus) {
     case "head":
-      return { target: new THREE.Vector3(head.x, h + 0.05, head.z), dist: 0.95 };
-    case "torso":
-      return { target: new THREE.Vector3(0, h * 0.74, 0.02), dist: 1.6 };
+      return { center: new THREE.Vector3(head.x, head.y + 0.1, head.z), halfH: 0.19, halfW: 0.17 };
+    case "torso": {
+      const hi = neck.y + 0.08;
+      const lo = pelvis.y - 0.12;
+      return { center: new THREE.Vector3(0, (hi + lo) / 2, neck.z), halfH: (hi - lo) / 2, halfW: shoulder + 0.14 };
+    }
     case "legs":
-      return { target: new THREE.Vector3(0, h * 0.36, 0.04), dist: 1.75 };
-    case "feet":
-      return { target: new THREE.Vector3(0, 0.12, 0.06), dist: 1.15 };
+      return { center: new THREE.Vector3(0, (pelvis.y + 0.08) / 2, pelvis.z), halfH: (pelvis.y + 0.08) / 2 + 0.03, halfW: 0.26 };
+    case "feet": {
+      const mid = footL.clone().add(footR).multiplyScalar(0.5);
+      // Zehen zeigen zur Kamera (+Z): Ausschnitt etwas nach vorn, knapp über dem Boden
+      return { center: new THREE.Vector3(mid.x, 0.1, mid.z + 0.06), halfH: 0.14, halfW: Math.abs(footL.x - footR.x) / 2 + 0.14 };
+    }
     default:
-      return { target: new THREE.Vector3(0, h * 0.5, 0.12), dist: 3.0 };
+      return { center: new THREE.Vector3(0, top / 2, pelvis.z), halfH: top / 2 + 0.04, halfW: handX + 0.1 };
   }
+}
+
+/** Abstand, bei dem der Ausschnitt bei diesem Seitenverhältnis ganz ins Bild passt. */
+function fitGoal(r: Region, fovDeg: number, aspect: number): Goal {
+  const vHalf = THREE.MathUtils.degToRad(fovDeg / 2);
+  const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+  const dist = Math.max(r.halfH / Math.tan(vHalf), r.halfW / Math.tan(hHalf)) * 1.08 + 0.12;
+  return { target: r.center, dist };
 }
 
 // Karte: Kamera aus der Blickrichtung der Ansicht so weit zurücksetzen, dass Figur UND Rad
@@ -75,17 +104,20 @@ function FitCamera({ object, from, to }: { object: THREE.Object3D | null; from: 
 // Editor: mit dem Finger drehen; gezeichnet wird nur bei Bewegung (frameloop demand).
 // Wechselt das Ziel (Kategorie im Editor), fährt die Kamera in ~0,45 s weich hin und
 // behält dabei den Blickwinkel, den man sich gerade gedreht hat.
-function Orbit({ goal }: { goal: Goal }) {
-  const camera = useThree((s) => s.camera);
+function Orbit({ root, focus }: { root: THREE.Object3D | null; focus: EditorFocus }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const dom = useThree((s) => s.gl.domElement);
   const invalidate = useThree((s) => s.invalidate);
+  const size = useThree((s) => s.size);
   const ctl = useRef<OrbitControls | null>(null);
+  const aspect = size.height > 0 ? size.width / size.height : 1;
+  const goal = useMemo(() => fitGoal(focusRegion(root, focus), camera.fov, aspect), [root, focus, camera.fov, aspect]);
   useEffect(() => {
     const controls = new OrbitControls(camera, dom);
     controls.target.copy(goal.target);
     controls.enablePan = false;
-    controls.minDistance = 0.6;
-    controls.maxDistance = 5;
+    controls.minDistance = 0.4;
+    controls.maxDistance = 6;
     controls.maxPolarAngle = Math.PI * 0.55;
     controls.update();
     ctl.current = controls;
@@ -101,7 +133,7 @@ function Orbit({ goal }: { goal: Goal }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, dom, invalidate]);
 
-  const goalKey = `${goal.target.toArray().map((v) => v.toFixed(3)).join(",")}|${goal.dist}`;
+  const goalKey = `${goal.target.toArray().map((v) => v.toFixed(3)).join(",")}|${goal.dist.toFixed(3)}`;
   useEffect(() => {
     const c = ctl.current;
     if (!c) return;
@@ -165,7 +197,8 @@ export default function Avatar3D({
     let alive = true;
     (async () => {
       try {
-        const next = await loadAvatar(look);
+        // Editor: ohne Rad, locker stehend (das Rad wird künftig im Stall bearbeitet)
+        const next = await loadAvatar(look, variant === "editor" ? { bike: false, pose: "editor" } : {});
         if (!alive) return;
         const prev = current.current;
         current.current = next;
@@ -192,7 +225,6 @@ export default function Avatar3D({
   );
 
   const view = VIEW[variant];
-  const goal = useMemo(() => focusGoal(built?.root ?? null, focus), [built, focus]);
   return (
     <div className={`sq-avatar3d sq-avatar3d-${variant}`} aria-label={variant === "editor" ? "3D-Ansicht deiner Figur" : undefined} aria-hidden={variant === "map" ? true : undefined}>
       <Canvas
@@ -210,7 +242,7 @@ export default function Avatar3D({
         <directionalLight position={[-1.8, 1.4, -1.2]} intensity={1.4} color="#34d9ff" />
         <directionalLight position={[-0.5, 0.4, 2.5]} intensity={0.6} color="#b16bff" />
         {variant === "editor" ? (
-          <Orbit goal={goal} />
+          <Orbit root={built?.root ?? null} focus={focus} />
         ) : (
           <FitCamera object={built?.root ?? null} from={view.position} to={view.target} />
         )}
