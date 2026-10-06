@@ -288,6 +288,46 @@ def bind_to_body(garment, body, rig):
 
 # ---------------------------------------------------------------- Schnitte
 
+# Hosen-Bund unter den Oberteilen (Feedback 06.10.2026: die Radhose stach beim Fahren durchs
+# Trikot — gemessen 3 mm Abstand, am umgeschlagenen Trikotsaum nur 0,4 mm; das reicht bei der
+# groben Topologie nicht, Shorts/Hose (12–13 mm) lagen sogar ganz außen). Jetzt endet jeder
+# Bund knapp über dem Trikotsaum (dem höchsten aller Oberteil-Säume, also immer verdeckt) und
+# liegt im verdeckten Bereich eng an der Haut.
+JERSEY_HEM = (0.012, Vector((0, -0.25, -1)).normalized())  # über dem Becken-Gelenk; vorn kürzer
+WAIST_OVER_HEM = 0.025   # Bund so weit über dem Trikotsaum
+TUCK_OFF = 0.0015        # Abstand Bund ↔ Haut, wo ein Oberteil darüber liegt
+
+
+def _jersey_hem(rig):
+    pelvis_h, _ = _bone(rig, "pelvis")
+    dz, n = JERSEY_HEM
+    return pelvis_h + Vector((0, 0, dz)), n
+
+
+def _waist_cut(rig):
+    """Schnitt-Ebene für jeden Hosen-Bund: parallel zum Trikotsaum, WAIST_OVER_HEM darüber."""
+    c, n = _jersey_hem(rig)
+    return (c - n * WAIST_OVER_HEM, -n, None)
+
+
+def tuck_under_tops(bm, body, rig, offset):
+    """Oberhalb des Trikotsaums den Stoff um (offset − TUCK_OFF) an die Haut ziehen; der
+    Übergang läuft über ±1 cm um den Saum weich aus (Säume/Umschlag behalten ihre Stärke)."""
+    c, n = _jersey_hem(rig)
+    me = body.data
+    me.calc_loop_triangles()
+    bvh = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [t.vertices[:] for t in me.loop_triangles])
+    for v in bm.verts:
+        t = min(1.0, max(0.0, ((v.co - c).dot(-n) + 0.01) / 0.02))
+        w = t * t * (3 - 2 * t)
+        if w <= 0:
+            continue
+        loc, nrm, _, _ = bvh.find_nearest(v.co)
+        if loc is not None:
+            v.co -= nrm * (offset - TUCK_OFF) * w
+    return bm
+
+
 def jersey(body, rig):
     """Kurzarm-Radtrikot: Hüfte bis Hals, Ärmel bis Mitte Oberarm, Stehkragen."""
     neck_h, _ = _bone(rig, "neck_01")
@@ -300,20 +340,20 @@ def jersey(body, rig):
     # Saum schräg wie beim echten Trikot: vorn kürzer (≈ +3 cm), hinten länger (≈ -3 cm)
     # — ein waagrechter Schnitt ließ vorn eine Zunge bis in den Schritt hängen.
     # (Figur blickt nach -Y, also ist -Y vorn.)
-    cuts.append((pelvis_h + Vector((0, 0, 0.012)), Vector((0, -0.25, -1)).normalized(), None))
+    cuts.append((*_jersey_hem(rig), None))
     return cut_from_body(body, rig, TORSO | UPPERARMS, cuts, offset=0.006,
                          collar=(0.014, neck_h.z - 0.03, neck_h))
 
 
 def bibs(body, rig):
-    """Radhose (Bib-Short): Bauchnabel bis gut eine Handbreit über dem Knie."""
-    spine_h, _ = _bone(rig, "spine_01")
+    """Radhose (Bib-Short): Bund unter dem Trikot bis gut eine Handbreit über dem Knie."""
     cuts = []
     for side in ("l", "r"):
         h, t = _bone(rig, f"thigh_{side}")
         cuts.append((h + (t - h) * 0.72, (t - h).normalized(), {f"thigh_{side}"}))
-    cuts.append((spine_h + Vector((0, 0, 0.03)), Vector((0, 0, 1)), None))
-    return cut_from_body(body, rig, {"pelvis", "spine_01", "spine_02"} | THIGHS, cuts, offset=0.003)
+    cuts.append(_waist_cut(rig))
+    bm = cut_from_body(body, rig, {"pelvis", "spine_01", "spine_02"} | THIGHS, cuts, offset=0.003)
+    return tuck_under_tops(bm, body, rig, 0.003)
 
 
 TEE_SLEEVE = 0.42      # T-Shirt-Ärmel bis knapp vor die Oberarmmitte
@@ -361,10 +401,10 @@ def sportshirt(body, rig):
                 hem_drop=SHIRT_HEM)
 
 
-def _legwear(body, rig, offset, waist_dz, leg_t, calves, flare=0.0, straight=False, smooth=0):
-    """Hosen: Bund über `spine_01`, Beinende bei `leg_t` entlang Ober- bzw. Unterschenkel.
-    flare weitet die Beinöffnung, straight lässt das Bein ab dem Knie gerade fallen."""
-    spine_h, _ = _bone(rig, "spine_01")
+def _legwear(body, rig, offset, leg_t, calves, flare=0.0, straight=False, smooth=0):
+    """Hosen: Bund unter dem Oberteil (_waist_cut), Beinende bei `leg_t` entlang Ober- bzw.
+    Unterschenkel. flare weitet die Beinöffnung, straight lässt das Bein ab dem Knie gerade
+    fallen."""
     hip_z = _bone(rig, "thigh_l")[0].z
     keep = {"pelvis", "spine_01", "spine_02"} | THIGHS | ({"calf_l", "calf_r"} if calves else set())
     legs = {s: f"{'calf' if calves else 'thigh'}_{s}" for s in ("l", "r")}
@@ -372,7 +412,7 @@ def _legwear(body, rig, offset, waist_dz, leg_t, calves, flare=0.0, straight=Fal
     for s, bone in legs.items():
         h, t = _bone(rig, bone)
         cuts.append((h + (t - h) * leg_t, (t - h).normalized(), {bone}))
-    cuts.append((spine_h + Vector((0, 0, waist_dz)), Vector((0, 0, 1)), None))
+    cuts.append(_waist_cut(rig))
 
     def shape(bm):
         for s, sign in (("l", 1), ("r", -1)):
@@ -380,21 +420,22 @@ def _legwear(body, rig, offset, waist_dz, leg_t, calves, flare=0.0, straight=Fal
             flare_limb(bm, h, t, leg_t * 0.5, flare,
                        lambda v, sign=sign: v.co.x * sign > 0.015 and v.co.z < hip_z,
                        straight_from=0.0 if straight else None, side=sign)
-    return cut_from_body(body, rig, keep, cuts, offset=offset,
-                         shape=shape if (flare or straight) else None, smooth=smooth)
+    bm = cut_from_body(body, rig, keep, cuts, offset=offset,
+                       shape=shape if (flare or straight) else None, smooth=smooth)
+    return tuck_under_tops(bm, body, rig, offset)
 
 
 def shorts(body, rig):
-    return _legwear(body, rig, offset=0.013, waist_dz=0.005, leg_t=0.85, calves=False, flare=0.02, smooth=2)
+    return _legwear(body, rig, offset=0.013, leg_t=0.85, calves=False, flare=0.02, smooth=2)
 
 
 def pants(body, rig):
-    return _legwear(body, rig, offset=0.012, waist_dz=0.0, leg_t=0.9, calves=True, straight=True, smooth=2)
+    return _legwear(body, rig, offset=0.012, leg_t=0.9, calves=True, straight=True, smooth=2)
 
 
 def sport_tights(body, rig):
     """Sporthose als lange, eng anliegende Tights (wie die Radhose, nur bis zum Knöchel)."""
-    return _legwear(body, rig, offset=0.003, waist_dz=0.025, leg_t=0.88, calves=True)
+    return _legwear(body, rig, offset=0.003, leg_t=0.88, calves=True)
 
 
 # Körperzonen (avatar_body.ZONES), die ein Schnitt KOMPLETT bedeckt → die App blendet diese
@@ -753,17 +794,24 @@ def apply_design(garment, design, rig):
     garment.data.materials.append(design_material(design, garment, rig))
 
 
-def build():
+def build(items=None):
+    """Alle Schnitte (oder nur `items`, z. B. ("bottom_bibs",)) für M und F neu bauen."""
     coll = bpy.data.collections[COLLECTION]
     out = {}
     for tag in ("M", "F"):
         rig, body = bpy.data.objects[f"SQ_Rig_{tag}"], bpy.data.objects[f"SQ_Body_{tag}"]
         for item, (cut, color) in GARMENTS.items():
+            if items is not None and item not in items:
+                continue
             slot = item.split("_")[0]
             name = f"SQ_C_{slot}_{item.split('_', 1)[1]}_{tag}"
             old = bpy.data.objects.get(name)
+            hidden = old.hide_get() if old is not None else False
             if old is not None:
+                old_me = old.data
                 bpy.data.objects.remove(old, do_unlink=True)
+                if old_me.users == 0:
+                    bpy.data.meshes.remove(old_me)
             bm = cut(body, rig)
             me = bpy.data.meshes.new(name)
             bm.to_mesh(me)
@@ -782,6 +830,7 @@ def build():
                 kb.value = body.data.shape_keys.key_blocks[kb.name].value
             apply_design(ob, item, rig)  # Standard-Design = gleichnamiges Katalog-Item
             ob["sq_hides"] = json.dumps(HIDES[item])
+            ob.hide_set(hidden)
             out[name] = {"verts": len(me.vertices), "offset": stats}
     return out
 
