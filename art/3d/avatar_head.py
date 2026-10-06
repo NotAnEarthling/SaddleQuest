@@ -238,7 +238,25 @@ def extend_nape(ob, L, body, clothes_lib):
         d = (z_s - v.co.z) * (1.0 + (stretch - 1.0) * w)
         v.co.z = z_s - d
         v.co.y += 0.012 * w * min(1.0, d / 0.1)               # Spitzen leicht vom Nacken weg
-    clothes_lib["push_out"](bm, body, 0.012)                   # nicht in Hals/Trikotkragen
+    clothes_lib["push_out"](bm, body, 0.012)                   # nicht in den Hals
+    # Über JEDES Oberteil legen (Feedback 06.10.2026: Spitzen verschwanden unter dem
+    # Trikotkragen). Den Versatz entlang der Strähnen weich auslaufen lassen, sonst knickt
+    # das Haar an der Kragenkante; danach nochmal schieben, falls das Glätten zu wenig ließ.
+    from mathutils import Vector
+    tops = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("SQ_C_top_")
+            and o.name.endswith("_" + body.name.rsplit("_", 1)[1])]
+    before = [v.co.copy() for v in bm.verts]
+    for top in tops:
+        clothes_lib["push_out"](bm, top, 0.005)
+    bm.verts.ensure_lookup_table()
+    disp = [v.co - before[v.index] for v in bm.verts]
+    for _ in range(6):
+        disp = [(disp[v.index] + sum((disp[e.other_vert(v).index] for e in v.link_edges), Vector()))
+                / (1 + len(v.link_edges)) for v in bm.verts]
+    for v in bm.verts:
+        v.co = before[v.index] + disp[v.index]
+    for top in tops:
+        clothes_lib["push_out"](bm, top, 0.005)
     bm.to_mesh(ob.data)
     bm.free()
 
