@@ -8,8 +8,10 @@ import pytest
 
 from saddlequest.core.campaigns import (
     CAMPAIGNS,
+    CHAPTER_GOLD,
     CHAPTER_REWARD,
     CHAPTER_TIMEOUT_DAYS,
+    FINALE_GOLD_BONUS,
     FINALE_REWARD_BONUS,
     RECOVERY_CHAPTER_DAYS,
     CampaignState,
@@ -91,6 +93,7 @@ def test_kapitel_abschluss_schaltet_weiter_und_belohnt():
     assert res.state is not None and res.state.chapter_index == 1
     assert res.state.chapter_started_at == NOW  # neues Fenster startet jetzt
     assert res.reward_awarded == CHAPTER_REWARD
+    assert res.gold_awarded == CHAPTER_GOLD
     assert not res.campaign_completed
 
 
@@ -110,6 +113,7 @@ def test_vier_wochen_regel_wiederholt_dasselbe_kapitel():
     assert res.state.chapter_index == 1  # NICHT die ganze Kampagne, nur dieses Kapitel
     assert res.state.chapter_started_at == NOW  # Uhr + Fenster starten neu
     assert res.reward_awarded == 0.0
+    assert res.gold_awarded == 0
 
 
 def test_finale_schliesst_die_kampagne_mit_titel_und_bonus():
@@ -121,6 +125,7 @@ def test_finale_schliesst_die_kampagne_mit_titel_und_bonus():
     assert res.state is None  # Kampagne beendet → kein aktiver Zustand mehr
     assert res.title_awarded == "Bergkönig"
     assert res.reward_awarded == CHAPTER_REWARD + FINALE_REWARD_BONUS
+    assert res.gold_awarded == CHAPTER_GOLD + FINALE_GOLD_BONUS
 
 
 def test_bonus_xp_hebt_das_level_paragraph5_ausnahme():
@@ -140,4 +145,5 @@ def test_offenes_kapitel_bleibt_unveraendert():
     res = step_campaign(BERG, state, ChapterStats(ride_count=1), FormStufe.PFADFINDER, NOW)
     assert res.state == state
     assert res.reward_awarded == 0.0
+    assert res.gold_awarded == 0
     assert not res.chapter_reset and not res.campaign_completed

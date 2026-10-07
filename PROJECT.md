@@ -459,6 +459,28 @@ für *bekannte, direkt sichtbare* Kosmetik — kein Zufalls-Kauf.
 = drei unkäufliche Dinge: (1) fühlbare echte Fitness, (2) fortlaufende Story, (3) soziale
 Verbindlichkeit (Gilde). Kosmetik ist die Kirsche, nicht der Kuchen.
 
+**Gold-Verdienst für Quests & Kampagnen — gebaut (07.10.2026):** Vor diesem Datum gab es im
+laufenden Spiel KEINEN Verdienst-Weg für Gold (nur Admin-Vergabe über `/door` und der
+Gewichts-Check-in-Bonus, s. §16). Nutzerwunsch: Gold für erledigte Tages-/Wochen-Quests und
+abgeschlossene Kampagnen-Kapitel, bewusst **grindy** dosiert, damit der Shop (120–150 Gold
+rare, 200–300 Gold epic, `cosmetics.py`) ein echtes Ziel bleibt:
+
+- **Tages-Quest** (`core/quests.QUEST_DAILY_GOLD = 4`): ~1×/Tag erreichbar → günstigstes Rare-Item
+  nach ~30 Tagen, teuerstes Epic nach ~75 Tagen.
+- **Wochen-Konsistenz-Quest** (`WEEKLY_CONSISTENCY_GOLD = 20`): Bonus auf die 7-Tages-Dosis, zahlt
+  NUR außerhalb einer aktiven Kampagne (sonst zahlt deren Kapitel-Abschluss — keine Doppel-Vergütung
+  für dieselbe Woche).
+- **Kampagnen-Kapitel** (`core/campaigns.CHAPTER_GOLD = 50`, Finale `+ FINALE_GOLD_BONUS = 100`):
+  Kapitel dauern Wochen (Timeout 28 Tage) — eine komplette 4-Kapitel-Kampagne zahlt 3×50 + 150 =
+  300 Gold, genau ein teures Epic-Item. Nutzt dieselbe first_time-Idempotenz wie der bestehende
+  XP-Bonus (`xp_granted_chapters`) — keine zweite Buchhaltung nötig.
+
+Idempotenz, wo die Engines rein/zustandslos rechnen: `DailyQuestRow.gold_granted` (je Tag) und
+`User.last_weekly_gold_week` (je Kalenderwoche) sind reine Auszahlungs-Ledger — der
+Erledigt-Status selbst bleibt weiter aus den Fahrten ableitbar, kein zweiter Wahrheitsspeicher
+(§3). Die 15-Gold-Gewichts-Check-in-Prämie (§16) bleibt bewusst die langsamste Nebenquelle, nicht
+der Haupt-Loop.
+
 ---
 
 ## 12. Skill-Trees & Auto-Skilling (Hybrid)

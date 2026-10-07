@@ -2330,3 +2330,87 @@ def test_kampagnen_titel_stapeln_sich(client, app):
 
 def test_kampagnen_titel_verlangen_anmeldung(client):
     assert client.get("/me/campaign-titles").status_code == 401
+
+
+# --- Quest-Gold (§11 Ausdrucks-Ökonomie): Tages- und Wochen-Bonus ---------------
+
+#: Fester Anker statt heute/date.today(): Die Wochen-Logik rechnet „Montag bis
+#: heute" — ein echter Wanduhr-Montag/Dienstag liesse der Woche zu wenig Tage
+#: fuer die Vier-Fahrten-Dosis, der Test waere vom Wochentag des Testlaufs
+#: abhaengig. _ANKER ist bewusst ein Montag, _HEUTE der Donnerstag derselben
+#: Woche (3 Tage Spielraum fuer Onboarding + die Prüf-Fahrt selbst).
+_ANKER_MONTAG = datetime(2026, 9, 7, 10, 0, 0, tzinfo=timezone.utc)
+_HEUTE = _ANKER_MONTAG + timedelta(days=3)
+
+
+def _onboarded_in_fester_woche(client) -> dict:
+    """Onboarding auf Montag–Mittwoch derselben festen Woche (§7), damit alle
+    drei Pruefungsfahrten in dieselbe Wochen-Zaehlung wie `_HEUTE` fallen."""
+    user = _create_user(client)
+    for i in range(ONBOARDING_RIDES):
+        _upload(
+            client, user["id"], f"on{i}.gpx", _long_gpx_bytes(start=_ANKER_MONTAG + timedelta(days=i))
+        )
+    return user
+
+
+def _quests_at(app, user_id: int, today) -> dict:
+    """services.user_quests() direkt mit festem `today` aufrufen — die Route
+    /me/quests/today kennt nur date.today() und wäre damit vom Wanduhr-Datum
+    des Testlaufs abhängig, hier zählt aber `_HEUTE` (s. oben)."""
+    from saddlequest.db.models import User as UserRow
+
+    with app.state.session_factory() as session:
+        user_row = session.get(UserRow, user_id)
+        return services.user_quests(user_row, today=today, session=session)
+
+
+def test_tagesquest_gold_wird_einmalig_gutschrieben(app):
+    """§11: Die erledigte Grundlagen-Patrouille zahlt QUEST_DAILY_GOLD — aber
+    nur EINMAL (Idempotenz-Ledger `DailyQuestRow.gold_granted`), nicht bei
+    jedem erneuten Abruf desselben Tages."""
+    from saddlequest.core.quests import QUEST_DAILY_GOLD, QuestType
+
+    with TestClient(app) as client:
+        user = _onboarded_in_fester_woche(client)
+        # Locker (niedrige Intensität relativ zur eigenen Bestleistung, darum
+        # step_s=13 statt der sonst üblichen ~20 km/h) und lang genug für die
+        # 45-Min-Grundlagen-Dosis.
+        resp = _upload(
+            client, user["id"], "easy.gpx", _long_gpx_bytes(duration_s=3000, step_s=13, start=_HEUTE)
+        )
+        assert resp.status_code == 201
+
+        quests = _quests_at(app, user["id"], _HEUTE.date())
+        assert quests["daily"].quest_type is QuestType.ZONE2_PATROL
+        assert quests["daily_done"] is True
+        assert client.get("/auth/me").json()["gold"] == QUEST_DAILY_GOLD
+
+        _quests_at(app, user["id"], _HEUTE.date())  # zweiter Abruf, selber Tag
+        assert client.get("/auth/me").json()["gold"] == QUEST_DAILY_GOLD
+
+
+def test_wochenquest_gold_bei_konsistenz_und_bossfight(app):
+    """§11: Der Wochen-Konsistenz-Bonus (WEEKLY_CONSISTENCY_GOLD) zahlt NUR,
+    wenn beide Ziele der Woche stehen — genug Trainingstage UND ein Bossfight
+    (einzelne harte Fahrt) — und auch das nur einmal je Kalenderwoche
+    (`User.last_weekly_gold_week`)."""
+    from saddlequest.core.quests import WEEKLY_CONSISTENCY_GOLD
+
+    with TestClient(app) as client:
+        user = _onboarded_in_fester_woche(client)
+        # Eine harte Einheit heute: 50 Minuten bei 320 W knackt HARD_DAY_SCORE
+        # und zählt als der Bossfight, den die Wochen-Quest verlangt. Zusammen
+        # mit den 3 Onboarding-Tagen stehen damit beide Wochenziele.
+        resp = _upload(
+            client, user["id"], "hard.gpx", _power_gpx_bytes(duration_s=3000, watts=320, start=_HEUTE)
+        )
+        assert resp.status_code == 201
+
+        quests = _quests_at(app, user["id"], _HEUTE.date())
+        assert quests["weekly"]["rides_done"] >= quests["weekly"]["rides_target"]
+        assert quests["weekly"]["hard_rides_done"] >= quests["weekly"]["hard_rides_target"]
+        assert client.get("/auth/me").json()["gold"] == WEEKLY_CONSISTENCY_GOLD
+
+        _quests_at(app, user["id"], _HEUTE.date())  # zweiter Abruf, dieselbe Woche
+        assert client.get("/auth/me").json()["gold"] == WEEKLY_CONSISTENCY_GOLD

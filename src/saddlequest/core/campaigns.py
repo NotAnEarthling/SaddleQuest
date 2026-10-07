@@ -43,6 +43,14 @@ RECOVERY_CHAPTER_DAYS = 7
 CHAPTER_REWARD = 150.0
 FINALE_REWARD_BONUS = 400.0
 
+#: Gold je abgeschlossenem Kapitel und Finale-Bonus (Ausdrucks-Ökonomie, §3/§11
+#: — "Geld kauft Ausdruck, niemals Vorteil"; bewusst grindy, Nutzerwunsch
+#: 07.10.2026). Eine komplette 4-Kapitel-Kampagne zahlt 3×CHAPTER_GOLD +
+#: (CHAPTER_GOLD + FINALE_GOLD_BONUS) = 300 Gold — genau ein teures Epic-
+#: Kosmetikum (cosmetics.py CATALOG).
+CHAPTER_GOLD = 50
+FINALE_GOLD_BONUS = 100
+
 #: Dosis-Faktor je Form-Stufe: Ein Neuling erreicht seine Kapitel mit weniger
 #: Volumen/Intensität als eine Legende (das „Hybrid": Vorlage × deine Daten).
 STUFE_FACTOR: dict[FormStufe, float] = {
@@ -150,6 +158,7 @@ class StepResult:
 
     state: CampaignState | None
     reward_awarded: float = 0.0
+    gold_awarded: int = 0
     chapter_completed: int | None = None
     chapter_reset: bool = False
     campaign_completed: bool = False
@@ -233,10 +242,14 @@ def step_campaign(
         reward = (CHAPTER_REWARD if first_time else 0.0) + (
             FINALE_REWARD_BONUS if (is_last and first_time) else 0.0
         )
+        gold = (CHAPTER_GOLD if first_time else 0) + (
+            FINALE_GOLD_BONUS if (is_last and first_time) else 0
+        )
         if is_last:
             return StepResult(
                 state=None,
                 reward_awarded=reward,
+                gold_awarded=gold,
                 chapter_completed=state.chapter_index,
                 campaign_completed=True,
                 title_awarded=campaign.title_reward,
@@ -247,7 +260,9 @@ def step_campaign(
             chapter_started_at=now,
             xp_granted_chapters=tuple(sorted({*state.xp_granted_chapters, state.chapter_index})),
         )
-        return StepResult(state=new_state, reward_awarded=reward, chapter_completed=state.chapter_index)
+        return StepResult(
+            state=new_state, reward_awarded=reward, gold_awarded=gold, chapter_completed=state.chapter_index
+        )
 
     # Nicht geschafft: 4-Wochen-Regel — dasselbe Kapitel wiederholt sich (Detraining).
     if chapter.kind is not ChapterKind.RECOVERY and elapsed >= timedelta(days=CHAPTER_TIMEOUT_DAYS):

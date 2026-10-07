@@ -83,6 +83,8 @@ from ..adapters.brouter import fetch_route, plan_loop_route
 from ..core.pmc import current_fitness, mana_share
 from ..core.progression import character_progress
 from ..core.quests import (
+    QUEST_DAILY_GOLD,
+    WEEKLY_CONSISTENCY_GOLD,
     DailyRideFacts,
     Quest,
     QuestType,
@@ -92,6 +94,7 @@ from ..core.quests import (
     recovery_gate_active,
     weekly_progress,
     weekly_quest,
+    weekly_quest_done,
 )
 from ..core.recap import (
     RecapRide,
@@ -1228,6 +1231,9 @@ def sync_campaign(
     if result.reward_awarded:
         user.campaign_bonus_xp = (user.campaign_bonus_xp or 0.0) + result.reward_awarded
         changed = True
+    if result.gold_awarded:
+        user.gold = (user.gold or 0) + result.gold_awarded
+        changed = True
     if result.campaign_completed:
         session.add(
             CampaignRecordRow(
@@ -1528,6 +1534,42 @@ def _frozen_daily_quest(
     return fresh
 
 
+def _grant_daily_quest_gold(
+    session, user: UserRow, day: date, quest: Quest, rides_today: Sequence[DailyRideFacts]
+) -> None:
+    """Zahlt QUEST_DAILY_GOLD einmalig aus, sobald die eingefrorene Tages-Quest
+    erledigt ist (§11 Ausdrucks-Ökonomie). Bewusst getrennt von
+    `_frozen_daily_quest`: die bleibt ausschließlich fürs Einfrieren zuständig,
+    hier geht es nur um die EINMALIGE Gutschrift (Idempotenz über
+    `DailyQuestRow.gold_granted`, s. db/models.py — der Erledigt-Status selbst
+    bleibt aus den Fahrten ableitbar, kein zweiter Wahrheitsspeicher)."""
+    if not daily_quest_done(quest, rides_today):
+        return
+    row = session.scalar(
+        select(DailyQuestRow).where(
+            DailyQuestRow.user_id == user.id, DailyQuestRow.quest_date == day
+        )
+    )
+    if row is None or row.gold_granted:
+        return
+    user.gold = (user.gold or 0) + QUEST_DAILY_GOLD
+    row.gold_granted = True
+    session.commit()
+
+
+def _grant_weekly_quest_gold(session, user: UserRow, today: date) -> None:
+    """Zahlt WEEKLY_CONSISTENCY_GOLD einmalig je Kalenderwoche aus, sobald die
+    Wochen-Konsistenz-Quest erfüllt ist — NUR außerhalb einer Kampagne: läuft
+    eine, zahlt stattdessen deren Kapitel-Abschluss (campaigns.py CHAPTER_GOLD)
+    — keine doppelte Vergütung für dieselbe Woche."""
+    monday = today - timedelta(days=today.weekday())
+    if user.last_weekly_gold_week == monday:
+        return
+    user.gold = (user.gold or 0) + WEEKLY_CONSISTENCY_GOLD
+    user.last_weekly_gold_week = monday
+    session.commit()
+
+
 def user_quests(
     user: UserRow,
     today: date | None = None,
@@ -1647,6 +1689,7 @@ def user_quests(
     # eingefroren — der einzige Aufrufer liefert aber ohnehin eine.
     if quest_stufe is not None and session is not None:
         quest = _frozen_daily_quest(session, user.id, today, quest, rides_today)
+        _grant_daily_quest_gold(session, user, today, quest, rides_today)
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
@@ -1672,17 +1715,24 @@ def user_quests(
             # Kampagnen-Woche: Titel/Erzählung sind Kampagnen-Inhalt. Das Frontend
             # setzt sie aus dem ohnehin mitgelieferten `campaign`-Objekt zusammen
             # (campaign_id + Kapitel-Index) — darum hier keine eigenen i18n-Keys,
-            # nur der deutsche Fallback-Text.
+            # nur der deutsche Fallback-Text. Gold zahlt hier NICHT der Wochen-
+            # Bonus, sondern der Kapitel-Abschluss (campaign_progress/step_campaign).
             result["weekly"] = {
                 "title": f"{campaign['title']} — {campaign['chapter_title']}",
                 "narrative": campaign["chapter_narrative"],
                 "rides_target": campaign["rides_target"],
-                "hard_rides_target": campaign["hard_rides_target"],
+                "hard_rides_target": 0 if ebike else campaign["hard_rides_target"],
                 "rides_done": progress.rides_done,
                 "hard_rides_done": progress.hard_rides_done,
             }
         else:
             weekly = weekly_quest(quest_stufe)
+            # E-Bike-Explorer (§13): keine Bossfights fordern — mit Motor sind
+            # harte Intervalle sinnlos. Das Wochenziel bleibt reines Volumen
+            # (Ausfahrten). Muss VOR dem Gold-Check greifen, sonst verlangt die
+            # Auszahlung einen Bossfight, den die Anzeige gar nicht fordert.
+            if ebike:
+                weekly = replace(weekly, hard_rides_target=0)
             result["weekly"] = {
                 "title": weekly.title,
                 "narrative": weekly.narrative,
@@ -1694,10 +1744,8 @@ def user_quests(
                 "narrative_key": weekly.narrative_key,
                 "params": dict(weekly.params),
             }
-        # E-Bike-Explorer (§13): keine Bossfights fordern — mit Motor sind harte
-        # Intervalle sinnlos. Das Wochenziel bleibt reines Volumen (Ausfahrten).
-        if ebike and result["weekly"] is not None:
-            result["weekly"]["hard_rides_target"] = 0
+            if session is not None and weekly_quest_done(progress, weekly):
+                _grant_weekly_quest_gold(session, user, today)
     return result
 
 

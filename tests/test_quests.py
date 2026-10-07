@@ -8,11 +8,13 @@ from saddlequest.core.pmc import current_fitness, mana_share
 from saddlequest.core.quests import (
     DailyRideFacts,
     QuestType,
+    WeeklyProgress,
     daily_quest,
     daily_quest_done,
     recovery_gate_active,
     weekly_progress,
     weekly_quest,
+    weekly_quest_done,
 )
 from saddlequest.core.terrain import Terrain
 
@@ -383,3 +385,30 @@ def test_onboarding_hat_keinen_tages_erledigt_status():
 def test_ohne_fahrten_ist_nichts_erfuellt():
     assert not daily_quest_done(_zone2_quest(), [])
     assert not daily_quest_done(_boss_quest(), [])
+
+
+# --- Wochen-Konsistenz-Quest: Erledigt-Status (§11 Gold-Vergabe) ------------------
+
+
+def test_wochenquest_erfuellt_wenn_beide_ziele_erreicht():
+    quest = weekly_quest(FormStufe.NEULING)  # 3 Fahrten, 1 Bossfight
+    progress = WeeklyProgress(rides_done=3, hard_rides_done=1)
+    assert weekly_quest_done(progress, quest)
+
+
+def test_wochenquest_offen_bei_zu_wenig_fahrten():
+    quest = weekly_quest(FormStufe.NEULING)
+    progress = WeeklyProgress(rides_done=2, hard_rides_done=1)
+    assert not weekly_quest_done(progress, quest)
+
+
+def test_wochenquest_offen_ohne_bossfight():
+    quest = weekly_quest(FormStufe.NEULING)
+    progress = WeeklyProgress(rides_done=3, hard_rides_done=0)
+    assert not weekly_quest_done(progress, quest)
+
+
+def test_wochenquest_erfuellt_bei_uebererfuellung():
+    quest = weekly_quest(FormStufe.NEULING)
+    progress = WeeklyProgress(rides_done=5, hard_rides_done=2)
+    assert weekly_quest_done(progress, quest)

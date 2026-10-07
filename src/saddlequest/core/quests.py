@@ -139,6 +139,26 @@ def daily_quest_done(quest: Quest, rides_today: Sequence[DailyRideFacts]) -> boo
     return False
 
 
+#: Gold je erledigter Tages-Quest bzw. Wochen-Konsistenz-Bonus (Ausdrucks-
+#: Ökonomie, §3/§11 — "Geld kauft Ausdruck, niemals Vorteil"). Bewusst grindy
+#: dosiert (Nutzerwunsch 07.10.2026: "nicht allzu leicht verdienen"): ~1
+#: Tages-Quest/Tag ⇒ günstigstes Rare-Kosmetikum (120 Gold, cosmetics.py) nach
+#: ~30 Tagen, teuerstes Epic (300 Gold) nach ~75 Tagen. Der Wochen-Bonus zahlt
+#: NUR außerhalb einer Kampagne (sonst zahlt der Kapitel-Abschluss, campaigns.py
+#: CHAPTER_GOLD) — keine doppelte Vergütung für dieselbe Woche.
+QUEST_DAILY_GOLD = 4
+WEEKLY_CONSISTENCY_GOLD = 20
+
+
+def weekly_quest_done(progress: WeeklyProgress, quest: WeeklyQuest) -> bool:
+    """Ist die Wochen-Konsistenz-Quest durch die bisherige Woche erfüllt?
+
+    Reiner Vergleich gegen die schon berechnete `WeeklyProgress` — keine eigene
+    Fahrten-Logik, damit Anzeige (user_quests) und Gold-Vergabe (services.py)
+    nie auseinanderlaufen können."""
+    return progress.rides_done >= quest.rides_target and progress.hard_rides_done >= quest.hard_rides_target
+
+
 # --- Gate 3: Dosierung nach Form-Stufe (tunebare Starttabellen, §9) -------------
 
 #: Grundlagen-Patrouille: Zone-2-Dauer [min] je Form-Stufe.

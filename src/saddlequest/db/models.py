@@ -113,6 +113,11 @@ class User(Base):
     #: erspielt (später: Quests/Abzeichen) und für Kosmetik ausgegeben; ein Admin
     #: kann sie über /door vergeben. Kandiszucker, NIE ein Spielvorteil (§11/§3).
     gold: Mapped[int] = mapped_column(default=0)
+    #: Montag der Woche, für die der Wochen-Konsistenz-Gold-Bonus (core/quests.py
+    #: WEEKLY_CONSISTENCY_GOLD) schon ausgezahlt wurde — Idempotenz-Ledger, kein
+    #: zweiter Wahrheitsspeicher über den Fortschritt selbst (der bleibt aus den
+    #: Fahrten ableitbar). NULL = noch nie ausgezahlt.
+    last_weekly_gold_week: Mapped[date | None] = mapped_column(nullable=True)
     #: Mit Gold GEKAUFTE Kosmetik-Item-IDs (§ cosmetics.py). Freie und erspielte
     #: (level-basierte) Teile stehen NICHT hier — die leitet der Server aus dem
     #: Katalog bzw. dem Level ab. Nur die käuflichen Freischaltungen sind Zustand.
@@ -714,5 +719,10 @@ class DailyQuest(Base):
     #: braucht. JSON, weil die Quest ohnehin aus Schlüssel + Zahlen entsteht.
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime]
+    #: Wurde der Tages-Quest-Gold-Bonus (core/quests.py QUEST_DAILY_GOLD) für
+    #: diesen Tag schon ausgezahlt? Reiner Idempotenz-Ledger (wie oben: der
+    #: Erledigt-Status selbst bleibt aus den Fahrten ableitbar, nur die
+    #: Auszahlung braucht ein Gedächtnis gegen doppeltes Gutschreiben).
+    gold_granted: Mapped[bool] = mapped_column(default=False)
 
     user: Mapped[User] = relationship(back_populates="daily_quests")
