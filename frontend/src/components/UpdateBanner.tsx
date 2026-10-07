@@ -54,8 +54,9 @@ export default function UpdateBanner() {
 
   const install = () => {
     const url = appDownloadUrl(update.token as string);
-    // "_system" → Capacitor öffnet den externen Browser (nicht den App-Webview),
-    // der die APK herunterlädt und den Installer aufruft.
+    // Die URL liegt auf einem anderen Host als die App → Capacitor öffnet sie im
+    // System-Browser (nicht im App-Webview, der keine Downloads speichern kann);
+    // der lädt die APK und ruft den Installer auf. Siehe lib/externalUrl.ts.
     window.open(url, "_system");
   };
 

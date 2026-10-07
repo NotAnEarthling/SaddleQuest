@@ -1,6 +1,7 @@
 // Dünner fetch-Wrapper auf die Saddlequest-API (via Vite-Proxy unter /api).
 
 import { translateStandalone } from "./i18n";
+import { externalDownloadUrl } from "./lib/externalUrl";
 import type {
   Achievement,
   AdminUser,
@@ -677,10 +678,11 @@ export function getAppUpdate(current: string): Promise<AppUpdate> {
   return request<AppUpdate>(`/me/app/update?current=${encodeURIComponent(current)}`);
 }
 
-/** Absolute Download-URL der APK über den Pi — im SYSTEM-Browser zu öffnen
- *  (window.open(url, "_system")), damit Android die Datei lädt und installiert. */
+/** Absolute Download-URL der APK über den Pi — auf einem anderen Host als die App,
+ *  damit Capacitor sie im SYSTEM-Browser öffnet (lib/externalUrl.ts) und Android
+ *  die Datei lädt und installiert. */
 export function appDownloadUrl(token: string): string {
-  return `${BASE}/app/download?t=${encodeURIComponent(token)}`;
+  return externalDownloadUrl("/app/download", token);
 }
 
 // GPX-Export (§10.2): den im Client erzeugten GPX auf dem Server hinterlegen und
@@ -695,7 +697,7 @@ export function storeGpx(gpx: string, name: string): Promise<{ token: string }> 
 }
 
 export function gpxDownloadUrl(token: string): string {
-  return `${BASE}/gpx/download?t=${encodeURIComponent(token)}`;
+  return externalDownloadUrl("/gpx/download", token);
 }
 
 // --- Achievements / Abzeichen (§11) -------------------------------------------
