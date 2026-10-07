@@ -29,7 +29,9 @@ services:
       # Weltweite .rd5-Segmente, read-only. Pfad über BROUTER_SEGMENTS_DIR.
       - ${BROUTER_SEGMENTS_DIR:-/home/pi/brouter-segments}:/segments4:ro
     ports:
-      # Nur lokal/Tailnet gebunden (zum Debuggen: curl 127.0.0.1:17777/brouter?…).
+      # Nur auf Loopback gebunden — weder LAN noch Tailnet erreichen den Port; das
+      # Backend spricht BRouter übers Docker-Netz an (zum Debuggen auf dem Pi:
+      # curl 127.0.0.1:17777/brouter?…).
       - "127.0.0.1:17777:17777"
     networks:
       - stack

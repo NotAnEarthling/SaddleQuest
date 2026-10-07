@@ -3,7 +3,9 @@
 #
 # Start:   docker compose up -d --build
 # Logs:    docker compose logs -f backend
-# Erreichbar: http://<pi>:8080  (via Tailscale)
+# Erreichbar: nur auf dem Pi selbst (127.0.0.1:8080) — von außen per SSH-Tunnel:
+#   ssh -L 8080:localhost:8080 pi@<pi>   → http://localhost:8080
+# Öffentlich ist die Dev-Instanz (docker-compose.dev.yml, https://saddlequest.de).
 #
 # Passwort ueberschreiben: POSTGRES_PASSWORD in .env (nicht im Repo).
 services:
@@ -79,6 +81,10 @@ services:
       SADDLEQUEST_GITHUB_TOKEN: ${SADDLEQUEST_GITHUB_TOKEN:-}
       # owner/repo, aus dem die Releases kommen — Default passt, nur bei Fork ändern.
       SADDLEQUEST_GITHUB_REPO: ${SADDLEQUEST_GITHUB_REPO:-NotAnEarthling/SaddleQuest}
+      # Login-Cookie nur über HTTPS? Diese Instanz läuft (noch) ohne HTTPS → aus.
+      # Sobald sie hinter HTTPS steht: SADDLEQUEST_COOKIE_SECURE=true in der .env.
+      SADDLEQUEST_COOKIE_SECURE: ${SADDLEQUEST_COOKIE_SECURE:-false}
+    # Bewusst KEIN ports-Eintrag: Das Backend ist nur im Docker-Netz erreichbar.
     volumes:
       # OSM-/Overpass-Cache ueberlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache
@@ -94,7 +100,8 @@ services:
     build: ./frontend
     restart: unless-stopped
     ports:
-      - "8080:80"
+      # Nur Loopback: weder LAN noch Tailnet erreichen den Container direkt.
+      - "127.0.0.1:8080:80"
     volumes:
       # Selbst gehostete Vektor-Kacheln (PMTiles) — als eine Datei per Range-
       # Request ausgeliefert (same-origin, kein CORS). Der Ordner wird auf dem Pi

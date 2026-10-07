@@ -131,6 +131,24 @@ def test_angemeldet_bleiben_setzt_dauerhaftes_cookie(client):
     assert "max-age" not in ohne.headers["set-cookie"].lower()  # Sitzungs-Cookie
 
 
+def test_cookie_ohne_secure_solange_nicht_konfiguriert(client, monkeypatch):
+    # Lokale Entwicklung (http://localhost über den Vite-Proxy) und Tests: kein Secure.
+    monkeypatch.delenv("SADDLEQUEST_COOKIE_SECURE", raising=False)
+    resp = client.post("/auth/register", json=REG)
+    assert "secure" not in resp.headers["set-cookie"].lower()
+
+
+def test_cookie_secure_hinter_https(client, monkeypatch):
+    # Öffentliche Instanz (Cloudflare Tunnel → https://saddlequest.de): Cookie nur
+    # über HTTPS, auch beim Abmelden mit denselben Attributen gelöscht.
+    monkeypatch.setenv("SADDLEQUEST_COOKIE_SECURE", "true")
+    resp = client.post("/auth/register", json=REG)
+    cookie = resp.headers["set-cookie"].lower()
+    assert "secure" in cookie and "httponly" in cookie and "samesite=lax" in cookie
+    out = client.post("/auth/logout")
+    assert "secure" in out.headers["set-cookie"].lower()
+
+
 # --- Logout / geschützt ---------------------------------------------------------
 
 

@@ -42,14 +42,25 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
 
 ## Deployment (Raspberry Pi, ARM64)
 
-Produktiv läuft alles in Docker auf einem Raspberry Pi 3 B+ (1 GB RAM),
-erreichbar über Tailscale: **http://Saddlequest-PI:8080**
+Produktiv läuft alles in Docker auf einem Raspberry Pi 3 B+ (1 GB RAM).
+**Öffentlich: https://saddlequest.de** — Cloudflare Tunnel (`cloudflared` auf dem
+Pi-Host) → `http://localhost:8090`, die GitHub-gespeiste Instanz
+(`docker-compose.dev.yml`). Kein Router-Port offen; alle Host-Ports nur auf
+`127.0.0.1` (Web 8090/8080, Postgres 5432, BRouter 17777), das Backend hat gar
+keinen. **Tailscale nur noch für SSH/Administration** (lokal ansehen per
+`ssh -L 8090:localhost:8090 pi@Saddlequest-PI`). Details: `deploy/CLOUDFLARE-TUNNEL.md`.
 
 - Stack: `docker compose up -d --build` (Services: `db`, `backend`, `web`)
 - **Single-Origin, kein CORS:** `web` (nginx) liefert das gebaute Frontend *und*
   proxyt `/api/*` ans Backend. Der Slash am Ende von `proxy_pass`
   (`frontend/nginx.conf`) **strippt das `/api`-Prefix** — der Router selbst hat
   bewusst keins. Das ist exakt das, was der Vite-Dev-Proxy per `rewrite` tut.
+  `api.saddlequest.de` ist nur ein Alias-`server` auf dieselbe API (ohne Präfix);
+  Website und App bleiben same-origin auf `saddlequest.de/api`.
+- **Login-Cookie `Secure`** per `SADDLEQUEST_COOKIE_SECURE` (Dev-Compose: `true`,
+  Tests/lokal: aus). **Android-APK:** CI-Default `https://saddlequest.de/api`; ein
+  Prüfschritt lehnt http, IPs, `*.ts.net`, localhost und Ports ab; Cleartext ist im
+  Manifest verboten (`mobile/scripts/patch-android.sh`).
 - Frontend wird zweistufig gebaut: Node nur in der Build-Stufe (Heap gedeckelt),
   zur Laufzeit läuft nur nginx. Auf 1 GB RAM braucht es **echten Disk-Swap**
   (zram allein genügt nicht — das ist nur komprimiertes RAM).

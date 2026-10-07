@@ -14,21 +14,23 @@ Bewusst **getrennt** von `frontend/` (eigene `package.json`), damit der Pi-Build
 ## Wie es zusammenhängt
 
 - Das Web-Frontend wird ganz normal gebaut (`frontend/dist`), **aber** mit
-  `VITE_API_BASE` = absolute Pi-URL, weil die App keinen eigenen Server hat.
+  `VITE_API_BASE` = öffentliche HTTPS-URL (`https://saddlequest.de/api`), weil die
+  App keinen eigenen Server hat.
 - Der Build kopiert `frontend/dist` → `mobile/www`; Capacitor bündelt das in die App.
 - Die APK entsteht in **GitHub Actions** (`.github/workflows/android-apk.yml`) —
   dort ist das Android-SDK vorhanden (lokal/auf dem Pi nicht).
 
-### Same-origin: die App lädt vom Pi (`server.url`)
+### Same-origin: die App lädt von der Domain (`server.url`)
 
-Wichtig fürs Login: Die App lädt ihr Frontend **live vom Pi** — nicht aus den
+Wichtig fürs Login: Die App lädt ihr Frontend **live von https://saddlequest.de**
+(Cloudflare Tunnel → Pi, `deploy/CLOUDFLARE-TUNNEL.md`) — nicht aus den
 gebündelten Assets. Der CI setzt dazu `server.url` in `capacitor.config.json` auf
 den **API-Origin ohne `/api`** (abgeleitet aus `VITE_API_BASE`).
 
 Warum: Ohne das läuft der WebView unter `https://localhost`, die API aber unter der
-Pi-URL → **cross-origin**. Das Backend schickt bewusst keine CORS-Header, und das
+Domain → **cross-origin**. Das Backend schickt bewusst keine CORS-Header, und das
 `httponly`-Session-Cookie ist same-origin — der Login-`fetch` scheiterte („Failed to
-fetch"). Mit `server.url` ist der WebView-Origin = Pi-Origin = API-Origin →
+fetch"). Mit `server.url` ist der WebView-Origin = Domain = API-Origin →
 **same-origin**: kein CORS, das Cookie kommt an, das Sicherheitsmodell (§ single-origin)
 bleibt unangetastet. Nebeneffekt: Frontend-Änderungen erreichen die App sofort über
 den Pi-Deploy; eine **neue APK** braucht es nur für **native** Änderungen (Plugins,
@@ -43,15 +45,24 @@ nicht die gebündelte `VITE_APP_VERSION`, sondern die **native** APK-Version
 
 Repo → **Settings → Secrets and variables → Actions**.
 
-**1. Variable** `VITE_API_BASE` (Reiter *Variables*), z. B.:
+**1. Variable** `VITE_API_BASE` (Reiter *Variables*) — **optional**. Leer bzw.
+nicht gesetzt nimmt der Workflow die Produktions-URL:
 
 ```
-https://saddlequest-pi.tailXXXX.ts.net/api
+https://saddlequest.de/api
 ```
 
-(Die App muss den Pi über HTTPS erreichen — die Tailscale-`serve`-URL mit
-Zertifikat, nicht der nackte :8080/:8090-Port. Kamera/Standort/Kompass verlangen
-ohnehin HTTPS.)
+Der Workflow prüft den Wert vor dem Build und **bricht ab**, wenn er nicht
+öffentliches HTTPS ist: kein `http://`, keine IP (Pi/LAN/Tailscale), kein
+`*.ts.net`, kein `localhost`, kein expliziter Port (`:8090`, `:8080`, …), und der
+Pfad muss auf `/api` enden (`api.saddlequest.de` liefert kein Frontend und taugt
+darum nicht als `server.url`). Kamera/Standort/Kompass verlangen ohnehin HTTPS.
+
+**Kein Cleartext:** `scripts/patch-android.sh` setzt im Manifest
+`android:usesCleartextTraffic="false"` und eine Network Security Config
+(`res/xml/network_security_config.xml`, `cleartextTrafficPermitted="false"`,
+nur System-CAs); `server.cleartext` ist `false`. Nur für lokale Experimente gegen
+`http://` (z. B. Live-Reload): `SQ_ALLOW_CLEARTEXT=1 ./scripts/patch-android.sh`.
 
 **2. Keystore-Secrets** (Reiter *Secrets*) — nur damit entsteht eine **signierte**
 Release-APK, und nur eine solche lässt sich per Selbst-Update drüber-installieren
@@ -115,13 +126,14 @@ bereits installierte App gespielt werden.
 ## Lokal entwickeln (optional, Rechner mit Android-SDK)
 
 ```sh
-cd frontend && VITE_API_BASE=https://…/api npm run build
+cd frontend && VITE_API_BASE=https://saddlequest.de/api npm run build
 cd ../mobile && rm -rf www && cp -r ../frontend/dist www
 npm install && npx cap add android && npx cap sync android
+./scripts/patch-android.sh
 npx cap open android      # Android Studio
 ```
 
 Für ein **lauffähiges natives Login** muss lokal auch `server.url` gesetzt sein
 (sonst localhost → cross-origin, „Failed to fetch"). Der CI macht das automatisch;
 lokal von Hand in `mobile/capacitor.config.json` unter `server` ergänzen:
-`"url": "https://…ts.net"` (die Pi-URL **ohne** `/api`).
+`"url": "https://saddlequest.de"` (die Domain **ohne** `/api`) — nicht einchecken.

@@ -132,6 +132,14 @@ router = APIRouter()
 
 #: Name des Session-Cookies. httponly (kein JS-Zugriff), samesite=lax.
 SESSION_COOKIE = "sq_session"
+#: Öffentlicher Betrieb hinter HTTPS (Cloudflare Tunnel → https://saddlequest.de):
+#: Cookie nur über HTTPS senden. Per Env schaltbar, weil die lokale Entwicklung
+#: (Vite-Proxy, http://localhost) und die Tests über http laufen.
+COOKIE_SECURE_ENV = "SADDLEQUEST_COOKIE_SECURE"
+
+
+def _cookie_secure() -> bool:
+    return os.environ.get(COOKIE_SECURE_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 #: „Angemeldet bleiben": dauerhaftes Cookie + lange Server-Laufzeit.
 _REMEMBER_TTL = timedelta(days=30)
 #: Normale Anmeldung: Sitzungs-Cookie (endet beim Browser-Schließen), kurze Laufzeit.
@@ -165,10 +173,14 @@ def _issue_session(session: Session, response: Response, user: User, *, remember
         path="/",
         # Nur bei „angemeldet bleiben" ein Verfallsdatum -> dauerhaftes Cookie.
         # Ohne max_age ist es ein Sitzungs-Cookie und verschwindet mit dem Browser.
-        # Kein secure=True, weil produktiv (noch) http über Tailscale; zum Go-Live
-        # mit HTTPS ergänzen.
         max_age=int(_REMEMBER_TTL.total_seconds()) if remember else None,
+        secure=_cookie_secure(),
     )
+
+
+def _clear_session_cookie(response: Response) -> None:
+    """Cookie mit denselben Attributen löschen, mit denen es gesetzt wurde."""
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax", secure=_cookie_secure())
 
 
 def _api_error(status_code: int, code: str, message: str, **params: object) -> HTTPException:
@@ -385,7 +397,7 @@ def logout(
         if row is not None:
             session.delete(row)
             session.commit()
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    _clear_session_cookie(response)
 
 
 @router.post("/auth/password-reset", status_code=204)
@@ -425,7 +437,7 @@ def delete_account(
     Nur der angemeldete Nutzer kann sein EIGENES Konto loeschen (get_current_user)."""
     _purge_user(session, user)
     session.commit()
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    _clear_session_cookie(response)
 
 
 @router.post("/me/tutorial-seen", response_model=UserOut)

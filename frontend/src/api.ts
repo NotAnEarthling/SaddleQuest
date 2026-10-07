@@ -34,9 +34,9 @@ import type {
 } from "./types";
 
 // Web: same-origin über nginx/Vite-Proxy (relativ "/api"). Native App (Capacitor):
-// es gibt keinen eigenen Server → beim Build VITE_API_BASE auf die absolute Pi-URL
-// setzen (z. B. https://saddlequest-pi.tailXXXX.ts.net/api). Default bleibt "/api",
-// der Web-Build ändert sich also nicht.
+// der CI-Build setzt VITE_API_BASE auf die öffentliche HTTPS-URL
+// (https://saddlequest.de/api, Cloudflare Tunnel → Pi) — nie eine Pi-/Tailscale-
+// Adresse oder einen Port. Default bleibt "/api", der Web-Build ändert sich also nicht.
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 // Fehler-Detail des Backends → angezeigter Text. Neues Format (Block B):

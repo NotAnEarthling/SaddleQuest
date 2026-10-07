@@ -18,7 +18,12 @@
 # Start (auf dem Pi, im GitHub-Klon; Projektname trennt uns von der Stable-Instanz):
 #   COMPOSE_PROJECT_NAME=saddlequest-dev \
 #   docker compose -f docker-compose.dev.yml up -d --build
-# Erreichbar: http://<pi>:8090  (via Tailscale)
+#
+# Öffentlich (seit 07.10.2026): DIESE Instanz ist https://saddlequest.de — der
+# Cloudflare Tunnel auf dem Pi leitet auf http://localhost:8090 (deploy/
+# CLOUDFLARE-TUNNEL.md). Darum ist der Web-Port nur auf Loopback gebunden: aus LAN,
+# WAN und Tailnet ist kein Container direkt erreichbar. Administration per SSH
+# (Tailscale), bei Bedarf mit Port-Weiterleitung: ssh -L 8090:localhost:8090 pi@…
 #
 # Das Auto-Deploy (deploy/saddlequest-dev-deploy.{service,timer}) setzt
 # COMPOSE_FILE und COMPOSE_PROJECT_NAME als Env — dann genügt der unveränderte
@@ -68,6 +73,12 @@ services:
       # privaten Repos, server-seitig. LEER = Updater aus. In der .env setzen.
       SADDLEQUEST_GITHUB_TOKEN: ${SADDLEQUEST_GITHUB_TOKEN:-}
       SADDLEQUEST_GITHUB_REPO: ${SADDLEQUEST_GITHUB_REPO:-NotAnEarthling/SaddleQuest}
+      # Öffentlich nur über HTTPS (Cloudflare) → Login-Cookie mit Secure-Flag. Über
+      # einen SSH-Tunnel auf http://localhost:8090 klappt das weiterhin (Browser
+      # behandeln localhost als sicheren Kontext).
+      SADDLEQUEST_COOKIE_SECURE: ${SADDLEQUEST_COOKIE_SECURE:-true}
+    # Bewusst KEIN ports-Eintrag: Das Backend ist nur im Docker-Netz erreichbar
+    # (nginx im web-Container spricht backend:8000 an).
     volumes:
       # OSM-/Overpass-Cache überlebt Rebuilds (spart Requests + Rate-Limits).
       - osmcache:/app/cache
@@ -93,7 +104,9 @@ services:
       # Anderer Host-Port als die Stable-Instanz (8080). Intern lauscht nginx
       # weiter auf 80 und proxyt /api an backend:8000 — das gebaute Frontend
       # spricht die API rein relativ über /api an, ist also portunabhängig.
-      - "${WEB_PORT:-8090}:80"
+      # NUR auf 127.0.0.1: Der Cloudflare Tunnel (cloudflared auf dem Pi-Host)
+      # verbindet sich auf localhost:8090 — mehr braucht es nicht.
+      - "127.0.0.1:${WEB_PORT:-8090}:80"
     depends_on:
       - backend
 

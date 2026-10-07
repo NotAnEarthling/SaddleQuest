@@ -5,7 +5,10 @@
 # an ein GitHub-Release gehängt — genau das, was der spätere In-App-Updater prüft).
 #
 # Voraussetzungen (Settings → Secrets and variables → Actions):
-#   Variable  VITE_API_BASE      absolute Pi-URL, z. B. https://…​.ts.net/api
+#   Variable  VITE_API_BASE      optional; öffentliche HTTPS-API-Basis mit /api.
+#                                Leer → https://saddlequest.de/api (Produktion).
+#                                Tailscale-Hosts, IPs, localhost und Ports wie
+#                                :8090 lehnt der Prüfschritt ab (siehe unten).
 #   Secret    ANDROID_KEYSTORE_BASE64     Release-Keystore (base64, eine Zeile)
 #   Secret    ANDROID_KEYSTORE_PASSWORD   Store-/Key-Passwort (PKCS12: identisch)
 #   Secret    ANDROID_KEY_ALIAS           Alias im Keystore (hier: saddlequest)
@@ -36,17 +39,64 @@ jobs:
     env:
       # "true", sobald der Keystore als Secret hinterlegt ist → signierter Release.
       SIGN_APK: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      # API-Basis der App: die öffentliche Produktions-URL (Cloudflare Tunnel → Pi).
+      # Eine Quelle der Wahrheit für Frontend-Build UND Capacitor server.url.
+      SQ_API_BASE: ${{ vars.VITE_API_BASE || 'https://saddlequest.de/api' }}
     steps:
       - uses: actions/checkout@v5
+
+      # Bricht den Build ab, bevor eine APK mit internem Ziel entsteht: Die App muss
+      # über öffentliches HTTPS laufen — nie über Pi-/Tailscale-IP, *.ts.net,
+      # localhost oder einen nackten Container-Port (8090/8080/8000).
+      - name: API-Basis prüfen (nur öffentliches HTTPS)
+        run: |
+          python3 - <<'PY'
+          import ipaddress, os, sys
+          from urllib.parse import urlsplit
+
+          base = os.environ["SQ_API_BASE"].strip()
+          u = urlsplit(base)
+          host = (u.hostname or "").lower()
+          problems = []
+          if u.scheme != "https":
+              problems.append("kein https://")
+          try:
+              u.port
+          except ValueError:
+              problems.append("ungültiger Port")
+          else:
+              if u.port is not None:
+                  problems.append(f"expliziter Port :{u.port} (öffentlich nur 443)")
+          if not host:
+              problems.append("kein Host")
+          if host == "localhost" or host.endswith((".localhost", ".local", ".lan", ".internal", ".home.arpa")):
+              problems.append(f"lokaler Host {host}")
+          if host.endswith(".ts.net") or "tailscale" in host:
+              problems.append(f"Tailscale-Host {host}")
+          try:
+              ipaddress.ip_address(host)
+              problems.append(f"nackte IP {host}")
+          except ValueError:
+              pass
+          # Die App lädt ihr Frontend von server.url = API-Basis ohne /api (same-origin).
+          # Ein reiner API-Host (z. B. api.saddlequest.de) liefert kein Frontend.
+          if not u.path.rstrip("/").endswith("/api"):
+              problems.append("Pfad endet nicht auf /api")
+          if problems:
+              print(f"::error::VITE_API_BASE={base!r} ist keine öffentliche Produktions-URL: "
+                    + "; ".join(problems))
+              sys.exit(1)
+          print("API-Basis ok:", base)
+          PY
 
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
 
-      - name: Frontend bauen (API-Basis = Pi)
+      - name: Frontend bauen (API-Basis = öffentliche Domain)
         working-directory: frontend
         env:
-          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
+          VITE_API_BASE: ${{ env.SQ_API_BASE }}
           # Gebündelte App-Version für den In-App-Updater: aus dem Git-Tag (v1.2.0),
           # sonst 0.0.0. Der Server vergleicht numerisch und ignoriert das „v".
           VITE_APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0' }}
@@ -59,29 +109,24 @@ jobs:
           rm -rf mobile/www
           cp -r frontend/dist mobile/www
 
-      - name: Capacitor server.url = Pi (same-origin, aus VITE_API_BASE)
+      - name: Capacitor server.url = öffentliche Domain (same-origin, aus SQ_API_BASE)
         working-directory: mobile
-        env:
-          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
         run: |
-          # Die App lädt ihr Frontend vom Pi (server.url) statt aus lokalen Assets.
-          # Damit ist der WebView-Origin = die Pi-URL = der API-Origin → same-origin:
+          # Die App lädt ihr Frontend von der Domain (server.url) statt aus lokalen
+          # Assets. Damit ist der WebView-Origin = der API-Origin → same-origin:
           # kein CORS nötig, und das httponly-Session-Cookie kommt an. server.url ist
-          # der API-Origin OHNE das /api-Suffix, abgeleitet aus VITE_API_BASE (eine
-          # Quelle der Wahrheit, keine Doppelpflege).
+          # der API-Origin OHNE das /api-Suffix, abgeleitet aus SQ_API_BASE (eine
+          # Quelle der Wahrheit, keine Doppelpflege). cleartext=false: kein HTTP.
           python3 - <<'PY'
-          import json, os, re, sys
-          base = os.environ.get("VITE_API_BASE", "").strip()
-          if not base:
-              print("::warning::VITE_API_BASE leer → server.url NICHT gesetzt. Die App "
-                    "bliebe unter https://localhost und der Login schlüge cross-origin fehl.")
-              sys.exit(0)
+          import json, os, re
+          base = os.environ["SQ_API_BASE"].strip()
           origin = re.sub(r"/api/?$", "", base)
           path = "capacitor.config.json"
           cfg = json.load(open(path))
           server = cfg.setdefault("server", {})
           server["url"] = origin
           server["androidScheme"] = "https"
+          server["cleartext"] = False
           json.dump(cfg, open(path, "w"), indent=2)
           print("server.url =", origin)
           PY
@@ -93,7 +138,7 @@ jobs:
           npx cap add android || true   # idempotent: schon vorhanden → weiter
           npx cap sync android
 
-      - name: Manifest + Version patchen (Berechtigungen, versionCode/-Name)
+      - name: Manifest + Version patchen (Berechtigungen, kein Cleartext, versionCode/-Name)
         env:
           # versionCode MUSS bei jeder neuen Version steigen, sonst lässt sich das
           # Update nicht drüber-installieren. run_number ist monoton über alle Läufe.

@@ -379,8 +379,9 @@ hier zulässig, weil dieser **Sammel-Layer die Form-Stufe/Fitness-Figur NICHT an
 Entdecker-/Sammel-Strang (Badges/Kosmetik, ggf. moderates XP), **nie** als Fitness-Vorteil.
 
 **Technische Voraussetzung:** Kamera (`getUserMedia`) und Standort (`Geolocation`) laufen im Browser
-nur im **sicheren Kontext (HTTPS)**. Produktiv über **Tailscale `serve`** gelöst (echtes
-Let's-Encrypt-Zertifikat je Instanz), nicht über die Plain-HTTP-Ports.
+nur im **sicheren Kontext (HTTPS)**. Produktiv seit 07.10.2026 über die öffentliche Domain
+**https://saddlequest.de** (Cloudflare Tunnel → Pi, `deploy/CLOUDFLARE-TUNNEL.md`), nicht über
+die Plain-HTTP-Ports (die sind nur noch auf Loopback gebunden). Davor: Tailscale `serve`.
 
 ### 10.2 Automatische Quest-Routen — *entschieden am 21.08.2026*
 
