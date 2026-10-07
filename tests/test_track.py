@@ -11,7 +11,7 @@ import pytest
 
 from saddlequest.core.constants import MAX_TRACK_POINTS
 from saddlequest.core.models import TrackPoint
-from saddlequest.core.track import TrackSample, compress_track
+from saddlequest.core.track import TrackSample, compress_track, track_extents
 
 T0 = datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc)
 
@@ -106,3 +106,49 @@ def test_deckel_ueber_parameter() -> None:
     # t_s streng monoton steigend (keine doppelten Indizes durchgerutscht).
     ts = [s.t_s for s in samples]
     assert ts == sorted(set(ts))
+
+
+# --- track_extents: echte Min/Max, unabhaengig von der Verdichtung ------------
+
+
+def test_extents_leere_punkte_wirft() -> None:
+    with pytest.raises(ValueError):
+        track_extents([])
+
+
+def test_extents_ohne_watt_ohne_hoehe_ohne_puls() -> None:
+    ext = track_extents(_points(3, ele=False))
+    assert ext.ele_m is None
+    assert ext.power_w is None
+    assert ext.hr_bpm is None
+    assert ext.speed_mps[0] == 0.0  # erster Punkt ist immer 0
+
+
+def test_extents_hoehe_puls_watt() -> None:
+    pts = _points(4, hr=True)  # ele 30.0..30.3, hr 120..123
+    watts = [0.0, 50.5, 210.4, 90.0]
+    ext = track_extents(pts, watts)
+    assert ext.ele_m == (30.0, 30.3)
+    assert ext.hr_bpm == (120, 123)
+    assert ext.power_w == (0.0, 210.4)
+
+
+def test_extents_watt_laenge_muss_passen() -> None:
+    with pytest.raises(ValueError):
+        track_extents(_points(4), watts=[1.0, 2.0])
+
+
+def test_extents_erfasst_spitze_die_die_stichprobe_verpasst() -> None:
+    # Der eigentliche Bug (02.10.2026): bei starker Verdichtung kann der
+    # Stride genau den Spitzenwert auslassen. compress_track() zeigt dann
+    # eine zu niedrige Spanne, track_extents() nicht.
+    n = 50
+    watts = [0.0] * n
+    watts[25] = 999.0  # Spitze mitten in der Fahrt, nicht an Start/Ende
+    pts = _points(n, step_s=1)
+
+    samples = compress_track(pts, watts, max_points=5)  # Stride verpasst Index 25
+    assert all(s.power_w != 999 for s in samples)
+
+    ext = track_extents(pts, watts)
+    assert ext.power_w == (0.0, 999.0)

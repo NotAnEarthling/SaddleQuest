@@ -71,6 +71,71 @@ def test_bergauf_kostet_mehr_als_flach():
     assert estimate_power_w(5.0, 0.04, params) > estimate_power_w(5.0, 0.0, params)
 
 
+# --- Windkorrektur (§20, 07.10.2026) -------------------------------------------
+
+
+def test_kein_wind_aendert_nichts():
+    # headwind_mps=0 (Default) muss exakt die alte Formel reproduzieren.
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    assert estimate_power_w(5.0, 0.0, params, headwind_mps=0.0) == pytest.approx(47.643, abs=0.01)
+
+
+def test_gegenwind_kostet_mehr():
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    ohne = estimate_power_w(5.0, 0.0, params)
+    mit_gegenwind = estimate_power_w(5.0, 0.0, params, headwind_mps=3.0)
+    assert mit_gegenwind > ohne
+    # Handrechnung: v_Luft = 8 m/s, Luftterm = 0.5*1.225*0.35*8*8*5 = 68.6 W
+    # Rollen bleibt 20.846 W -> Summe 89.446 W.
+    assert mit_gegenwind == pytest.approx(89.446, abs=0.01)
+
+
+def test_rueckenwind_kostet_weniger():
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    ohne = estimate_power_w(5.0, 0.0, params)
+    mit_rueckenwind = estimate_power_w(5.0, 0.0, params, headwind_mps=-3.0)
+    assert mit_rueckenwind < ohne
+    # v_Luft = 2 m/s, Luftterm = 0.5*1.225*0.35*2*2*5 = 4.2875 W
+    # Rollen 20.846 W -> Summe 25.134 W.
+    assert mit_rueckenwind == pytest.approx(25.134, abs=0.01)
+
+
+def test_starker_rueckenwind_schiebt_an_statt_zu_bremsen():
+    # Rückenwind staerker als das eigene Tempo: v_Luft wird negativ, der
+    # Luftterm MUSS negativ werden (Wind schiebt), nicht einfach klein positiv
+    # (was ein v_Luft**2 ohne Vorzeichen faelschlich ergaebe).
+    params = PhysicsParams(total_mass_kg=85.0, crr=0.005, cda_m2=0.35)
+    # v_Luft = 5 - 10 = -5 m/s -> Luftterm = 0.5*1.225*0.35*(-5)*5*5 = -53.59 W
+    # Rollen 20.846 W -> Summe 20.846-53.59 < 0 -> auf 0 geklemmt.
+    assert estimate_power_w(5.0, 0.0, params, headwind_mps=-10.0) == 0.0
+
+
+def test_ride_power_ohne_headwind_unveraendert():
+    pts = [_pt(0, 52.0, 30.0), _pt(10, 52.00045, 30.0)]
+    ohne_param = estimate_ride_power(pts, PARAMS)
+    mit_none = estimate_ride_power(pts, PARAMS, headwind_mps=[None, None])
+    assert ohne_param == mit_none
+
+
+def test_ride_power_headwind_pro_segment():
+    pts = [
+        _pt(0, 52.0, 30.0),
+        _pt(10, 52.0008, 30.0, speed=8.0),
+        _pt(20, 52.0016, 30.0, speed=8.0),
+    ]
+    headwind = [None, 4.0, None]  # zweites Segment Gegenwind, drittes unbekannt
+    watts = estimate_ride_power(pts, PARAMS, headwind_mps=headwind)
+    assert watts[1] == pytest.approx(estimate_power_w(8.0, 0.0, PARAMS, 4.0), rel=1e-6)
+    assert watts[2] == pytest.approx(estimate_power_w(8.0, 0.0, PARAMS), rel=1e-6)
+    assert watts[1] > watts[2]
+
+
+def test_headwind_laenge_muss_passen():
+    pts = [_pt(0, 52.0, 30.0), _pt(10, 52.00045, 30.0)]
+    with pytest.raises(ValueError, match="genauso lang"):
+        estimate_ride_power(pts, PARAMS, headwind_mps=[None])
+
+
 # --- params_for: Startwerte aus PROJECT.md §8 ---------------------------------
 
 

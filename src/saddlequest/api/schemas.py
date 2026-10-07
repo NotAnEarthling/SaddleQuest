@@ -294,6 +294,15 @@ class RideRewardOut(BaseModel):
     leveled_up: bool
 
 
+class TrackRangesOut(BaseModel):
+    """Echte Min/Max je Kanal über die VOLLE Fahrt — s. `TrackOut.ranges`."""
+
+    speed: tuple[float, float]
+    ele: tuple[float, float] | None = None
+    power: tuple[float, float] | None = None
+    hr: tuple[int, int] | None = None
+
+
 class TrackOut(BaseModel):
     """Verdichtete Zeitreihe einer Fahrt für die Detailansicht (Karte + Kurven, §3).
 
@@ -325,6 +334,12 @@ class TrackOut(BaseModel):
     #: Ehrliche Watt [W] je Punkt (Powermeter oder Physik-Schätzung); null =
     #: keine ehrliche Serie (E-Bike ohne Powermeter, §8) oder Lücke.
     power: list[float | None] | None = None
+    #: Echte Min/Max je Kanal aus der VOLLEN Fahrt (core/track.track_extents),
+    #: unabhängig von der Stride-Verdichtung oben — None nur bei Bestandsfahrten
+    #: ohne Track. Die Oberfläche beschriftet die Kurven-Achsen damit, nicht mit
+    #: Min/Max der (ggf. lückenhafteren) `speed`/`ele`/`hr`/`power`-Arrays
+    #: (§3: eine Spanne darf keinen echten Extremwert verschweigen).
+    ranges: TrackRangesOut | None = None
 
 
 class RpeIn(BaseModel):

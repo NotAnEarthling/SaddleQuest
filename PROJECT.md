@@ -700,7 +700,14 @@ sich wie echtes Coaching anfühlt, als zehn wie eine Checkliste. **Der Moat ist 
     Ride bewusst noch offen (Routen-Engine später einklinkbar).
   - **Nächste Schritte (offen):** (4) kooperative Ziele (asynchroner Raid-Boss, relativ skaliert);
     optionale Verfeinerungen an Rides (Route/GPX anhängen; exakter Treffpunkt erst nach Zusage).
-- **Wind-Korrektur** (Open-Meteo) für präziseren Luftwiderstand.
+- **Wind-Korrektur** (Open-Meteo) für präziseren Luftwiderstand — ***gebaut (07.10.2026)***:
+  `core/weather.segment_headwind_mps` liefert die Gegenwind-Komponente je Segment (dieselbe
+  Peilung+cos(Δ)-Rechnung wie die Gegenwind-Achievements), `core/physics.estimate_power_w` nimmt sie
+  optional entgegen und rechnet mit der vorzeichenbehafteten scheinbaren Windgeschwindigkeit
+  (v_Luft·|v_Luft|·v statt v³ — ein starker Rückenwind schiebt dann korrekt an, statt nur „weniger zu
+  bremsen"). Nur für die Physik-Schätzung aktiv (Powermeter braucht keine zweite Korrektur); ohne
+  Wetterdaten (Abruf fehlgeschlagen/`use_weather=false`) bleibt v_Luft = v, die alte Formel exakt
+  reproduziert — keine stille Verschiebung bestehender Werte.
 - **Volle Story-Kampagnen** mit saisonalen Inhalten, Regionen zum „Erobern" = echte Trainingsblöcke.
 - **Mehrere Bikes im Stall** + tiefere Bike-Individualisierung.
 - **Monetarisierung** (nach bewiesener Bindung): direkt sichtbare Kosmetik, ggf. Premium-Coaching-

@@ -1,11 +1,22 @@
 """Physik-Modell: geschätzte Leistung pro Trackpunkt (PROJECT.md §8).
 
-    P ≈ (Crr · m · g · cos θ) · v      Rollwiderstand
-      + (½ · ρ · CdA · v³)             Luftwiderstand
-      + (m · g · sin θ · v)            Steigung (bergauf +, bergab −)
+    P ≈ (Crr · m · g · cos θ) · v                   Rollwiderstand
+      + (½ · ρ · CdA · v_Luft · |v_Luft| · v)        Luftwiderstand
+      + (m · g · sin θ · v)                          Steigung (bergauf +, bergab −)
 
-Leistung wird nach unten auf 0 geklemmt: Bergabrollen zählt ~0 W,
-kein XP-Farmen durch Abfahrten (PROJECT.md §8 „Automatisch fair").
+v ist das Boden-Tempo; v_Luft = v + Gegenwind-Komponente (PROJECT.md §20
+„Wind-Korrektur", 07.10.2026 ergänzt). Ohne Windangabe ist v_Luft = v, und
+die Formel ist exakt die alte (v_Luft·|v_Luft| = v² für v ≥ 0) — eine Fahrt
+ohne Wetterdaten rechnet sich also unverändert, keine stille Verschiebung
+bestehender Werte. Das Quadrat trägt bewusst das Vorzeichen von v_Luft mit
+(statt schlicht v_Luft²): bei starkem Rückenwind kann v_Luft negativ werden
+(der Fahrtwind kommt von hinten) — dann WIRD der Luftterm negativ, die Luft
+schiebt an, statt zu bremsen. Ohne das Vorzeichen würde selbst ein Orkan im
+Rücken fälschlich als Luftwiderstand gezählt.
+
+Leistung wird nach unten auf 0 geklemmt: Bergabrollen (und auch ein Rückenwind,
+der mehr „schiebt" als Rollen+Steigung kosten) zählt ~0 W, kein XP-Farmen
+durch Abfahrten oder Sturm im Rücken (PROJECT.md §8 „Automatisch fair").
 """
 
 from __future__ import annotations
@@ -61,18 +72,27 @@ def params_for(
     )
 
 
-def estimate_power_w(speed_mps: float, grade: float, params: PhysicsParams) -> float:
+def estimate_power_w(
+    speed_mps: float,
+    grade: float,
+    params: PhysicsParams,
+    headwind_mps: float = 0.0,
+) -> float:
     """Geschätzte Leistung [W] für einen Moment mit Geschwindigkeit und Steigung.
 
     `grade` ist das Steigungsverhältnis Δh / horizontale Distanz (0,05 = 5 %).
-    Ergebnis ist auf >= 0 geklemmt.
+    `headwind_mps`: Windkomponente ENTGEGEN der Fahrtrichtung [m/s] — positiv
+    = Gegenwind, negativ = Rückenwind, 0 (Default) = windstill/unbekannt
+    (s. Kopfkommentar für die Vorzeichen-Begründung). Ergebnis ist auf >= 0
+    geklemmt.
     """
     if speed_mps <= 0:
         return 0.0
     theta = math.atan(grade)
     m_g = params.total_mass_kg * GRAVITY_MPS2
     rolling = params.crr * m_g * math.cos(theta) * speed_mps
-    air = 0.5 * params.air_density_kgpm3 * params.cda_m2 * speed_mps**3
+    air_speed = speed_mps + headwind_mps
+    air = 0.5 * params.air_density_kgpm3 * params.cda_m2 * air_speed * abs(air_speed) * speed_mps
     climbing = m_g * math.sin(theta) * speed_mps
     return max(0.0, rolling + air + climbing)
 
@@ -81,6 +101,7 @@ def estimate_ride_power(
     points: Sequence[TrackPoint],
     params: PhysicsParams,
     surfaces: Sequence[Surface | None] | None = None,
+    headwind_mps: Sequence[float | None] | None = None,
 ) -> list[float]:
     """Geschätzte Watt pro Trackpunkt (Wert i beschreibt das Segment i-1 → i).
 
@@ -89,6 +110,10 @@ def estimate_ride_power(
       `surfaces.match_surfaces`): überschreibt den Crr je Segment mit dem
       Startwert des erkannten Untergrunds (§8 — der Gravel-Vorteil);
       None-Einträge fallen auf params.crr zurück.
+    - `headwind_mps` (optional, ein Eintrag je Punkt, z. B. aus
+      `weather.segment_headwind_mps`): Windkomponente entgegen der
+      Fahrtrichtung je Segment (§20 „Wind-Korrektur"); None-Einträge (keine
+      Wetterstunde) fallen auf windstill zurück — nichts erfunden (§3).
     - Geschwindigkeit: aus der Datei, falls vorhanden (FIT, gerätegefiltert),
       sonst aus Positionsdeltas — dann über SPEED_SMOOTHING_WINDOW_S geglättet,
       weil 1-Hz-GPS-Jitter den konvexen v³-Luftterm sonst systematisch aufbläst.
@@ -100,6 +125,8 @@ def estimate_ride_power(
     """
     if surfaces is not None and len(surfaces) != len(points):
         raise ValueError("surfaces muss genauso lang sein wie points")
+    if headwind_mps is not None and len(headwind_mps) != len(points):
+        raise ValueError("headwind_mps muss genauso lang sein wie points")
 
     watts = [0.0]
     # Glättungsfenster: jüngste (dt, distanz, start-höhe)-Segmente bis
@@ -168,7 +195,8 @@ def estimate_ride_power(
         if surfaces is not None and surfaces[i] is not None:
             seg_params = replace(params, crr=CRR_DEFAULTS[surfaces[i]])
 
-        watts.append(estimate_power_w(speed_mps, grade, seg_params))
+        seg_headwind = headwind_mps[i] if headwind_mps is not None and headwind_mps[i] is not None else 0.0
+        watts.append(estimate_power_w(speed_mps, grade, seg_params, seg_headwind))
     return watts
 
 

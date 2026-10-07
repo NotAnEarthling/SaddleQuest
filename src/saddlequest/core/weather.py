@@ -151,6 +151,34 @@ def classify_weather(
     )
 
 
+def segment_headwind_mps(
+    points: Sequence[TrackPoint], hourly: Mapping[datetime, HourWeather]
+) -> list[float | None]:
+    """Gegenwind-Komponente je Segment [m/s] für `physics.estimate_ride_power`
+    (§20 „Wind-Korrektur"): positiv = Gegenwind, negativ = Rückenwind.
+
+    Index i beschreibt das Segment i-1 → i (dieselbe Konvention wie
+    `estimate_ride_power`/`surfaces`; Index 0 ist ein nie gelesener
+    Platzhalter). Dieselbe Peilung+cos(Δ)-Rechnung wie `classify_weather`,
+    hier als Rohwert statt als Schwellenwert-Meter — die Physik braucht die
+    Stärke, nicht nur ein Ja/Nein. None, wo keine Wetterstunde oder keine
+    Windangabe vorliegt: `estimate_power_w` fällt dann auf windstill zurück,
+    nichts wird erfunden (§3).
+    """
+    result: list[float | None] = [None]
+    for start, end in zip(points, points[1:]):
+        hour = hourly.get(_hour_key(start.time))
+        if hour is None or hour.windspeed_ms is None or hour.winddirection_deg is None:
+            result.append(None)
+            continue
+        travel = bearing_deg(
+            start.latitude_deg, start.longitude_deg, end.latitude_deg, end.longitude_deg
+        )
+        delta = math.radians(travel - hour.winddirection_deg)
+        result.append(hour.windspeed_ms * math.cos(delta))
+    return result
+
+
 # --- Radwetter-Vorhersage (§9/§11): wie gut ist ein Tag zum Fahren? ----------
 
 

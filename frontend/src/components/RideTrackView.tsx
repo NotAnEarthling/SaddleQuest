@@ -72,6 +72,35 @@ function extent(values: (number | null)[]): [number, number] | null {
   return [Math.min(...nums), Math.max(...nums)];
 }
 
+// Gleichmäßiger Stride (core/track.compress_track) verdichtet die Kurve fürs
+// Diagramm — ein echter Spitzenwert kann dabei zwischen zwei Stichproben
+// fallen und fehlt dann in `values`. Min/Max NUR aus `values` zu lesen würde
+// Achsen-Beschriftung, Routenfarbe und den "Spitze X"-Text in der Coaching-
+// Zeile systematisch zu niedrig zeigen (§3: keine Zahl darf kleiner als die
+// Wahrheit wirken). `track.ranges` trägt die echte Spanne aus der VOLLEN
+// Fahrt (core/track.track_extents) — Fallback auf `extent(values)` nur für
+// Bestandsfahrten von vor dieser Änderung, die noch kein `ranges` haben.
+function trueExtent(
+  track: Track,
+  m: MetricDef,
+  u: UnitsValue,
+  values: (number | null)[],
+): [number, number] | null {
+  const r = track.ranges?.[m.key];
+  if (r) return [metricToDisplay(m, u, r[0]), metricToDisplay(m, u, r[1])];
+  return extent(values);
+}
+
+/** Wie `trueExtent`, aber ohne Einheiten-Umrechnung — für Stellen, die (wie
+ * `coachingText`) die Rohwerte selbst in Text umwandeln. */
+function rawExtent(
+  track: Track,
+  key: MetricKey,
+  values: (number | null)[],
+): [number, number] | null {
+  return track.ranges?.[key] ?? extent(values);
+}
+
 // Perzeptueller Farbverlauf niedrig->hoch: Blau -> Grün -> Gelb -> Rot. Ein
 // einziger Verlauf für alle Metriken, damit „warm = mehr" überall gleich liest.
 const SCALE_STOPS = routeScaleStops;
@@ -120,9 +149,18 @@ const CW = 320;
 const CH = 80;
 const CPAD_B = 10;
 
-function TrackChart({ values, m, unit }: { values: (number | null)[]; m: MetricDef; unit: string }) {
+function TrackChart({
+  values,
+  ext,
+  m,
+  unit,
+}: {
+  values: (number | null)[];
+  ext: [number, number] | null;
+  m: MetricDef;
+  unit: string;
+}) {
   const t = useT();
-  const ext = extent(values);
   if (!ext) return null;
   const [min, max] = ext;
   const span = max - min || 1;
@@ -204,7 +242,7 @@ function RouteMap({ track, metric }: { track: Track; metric: MetricDef }) {
     layer.clearLayers();
 
     const values = displayValues(track, metric, u);
-    const ext = values ? extent(values) : null;
+    const ext = values ? trueExtent(track, metric, u, values) : null;
 
     for (let i = 1; i < latlngs.length; i++) {
       let color = metric.color;
@@ -233,7 +271,7 @@ function coachingText(track: Track, ride: Ride, t: TFunc, u: UnitsValue): string
   const teile: string[] = [];
   const avgSpeed = mean(track.speed);
   if (avgSpeed !== null) {
-    const speedExt = extent(track.speed);
+    const speedExt = rawExtent(track, "speed", track.speed);
     const peak = speedExt
       ? t("rideTrack.coachSpeedPeak", { peak: u.speed(speedExt[1]) })
       : "";
@@ -347,7 +385,9 @@ export default function RideTrackView({ ride }: { ride: Ride }) {
       <div className="track-charts">
         {verfuegbar.map((m) => {
           const vals = displayValues(track, m, u);
-          return vals ? <TrackChart key={m.key} values={vals} m={m} unit={metricUnit(m, u)} /> : null;
+          if (!vals) return null;
+          const ext = trueExtent(track, m, u, vals);
+          return <TrackChart key={m.key} values={vals} ext={ext} m={m} unit={metricUnit(m, u)} />;
         })}
       </div>
     </section>

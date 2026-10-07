@@ -15,6 +15,14 @@ EHRLICHKEIT (§3): Ein Kanal, der in der Datei fehlt (keine Höhe, kein Puls,
 E-Bike ohne ehrliche Watt), bleibt None und wird nicht erfunden. Die Watt
 werden von außen hereingereicht, weil nur die Service-Schicht weiß, ob sie
 ehrlich sind (Powermeter/Physik ja, E-Bike-Schätzung nein — §8).
+
+Zweite Ehrlichkeits-Falle, per echter Fahrt gefunden (02.10.2026): Der
+gleichmäßige Stride verdichtet NUR die Kurve, nicht die daraus abgeleitete
+Achsen-Beschriftung. Läse die Oberfläche "Watt 0–X W" einfach aus Min/Max der
+verdichteten Stichprobe, fiele ein echter Spitzenwert, der zufällig zwischen
+zwei Stichproben-Indizes liegt, unter den Tisch — die Zahl wäre KLEINER als
+die Wahrheit, obwohl sie absolut daherkommt. `track_extents()` liefert darum
+Min/Max separat aus den VOLLEN Punkten, unabhängig von der Verdichtung.
 """
 
 from __future__ import annotations
@@ -105,3 +113,47 @@ def compress_track(
             )
         )
     return samples
+
+
+@dataclass(frozen=True, slots=True)
+class TrackExtents:
+    """Echte Min/Max je Kanal über die VOLLE Fahrt (s. Kopfkommentar).
+
+    `speed_mps` ist immer gesetzt (wie bei TrackSample). Die übrigen Kanäle
+    sind None, wenn KEIN Punkt der Fahrt sie trägt — nicht erfunden (§3).
+    """
+
+    speed_mps: tuple[float, float]
+    ele_m: tuple[float, float] | None
+    power_w: tuple[float, float] | None
+    hr_bpm: tuple[int, int] | None
+
+
+def _extent(values: Sequence[float | int | None]) -> tuple[float, float] | None:
+    present = [v for v in values if v is not None]
+    if not present:
+        return None
+    return (min(present), max(present))
+
+
+def track_extents(
+    points: Sequence[TrackPoint], watts: Sequence[float] | None = None
+) -> TrackExtents:
+    """Min/Max je Kanal aus ALLEN Punkten — unabhängig von `compress_track`s
+    Verdichtung, damit eine Achsen-Beschriftung nie unter der Wahrheit bleibt.
+
+    Dieselben Quellen wie `compress_track` (Tempo aus `speed_series_mps`, Watt
+    von außen hereingereicht) — nur ohne die Stride-Auswahl.
+    """
+    if not points:
+        raise ValueError("points darf nicht leer sein")
+    if watts is not None and len(watts) != len(points):
+        raise ValueError("watts muss genauso lang sein wie points")
+
+    speeds = speed_series_mps(points)
+    return TrackExtents(
+        speed_mps=(min(speeds), max(speeds)),
+        ele_m=_extent([p.elevation_m for p in points]),
+        power_w=_extent(watts) if watts is not None else None,
+        hr_bpm=_extent([p.heart_rate_bpm for p in points]),
+    )

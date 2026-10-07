@@ -123,11 +123,11 @@ from ..core.terrain import (
     classify_location_terrain,
     classify_terrain,
 )
-from ..core.track import TrackSample, compress_track
+from ..core.track import TrackExtents, TrackSample, compress_track, track_extents
 from ..core.surfaces import match_surfaces, surface_shares
 from ..core.achievements import AchievementStats, evaluate as evaluate_achievements
 from ..core.models import TrackPoint
-from ..core.weather import RideWeather, classify_weather, rideability
+from ..core.weather import HourWeather, RideWeather, classify_weather, rideability, segment_headwind_mps
 from ..db.models import Bike as BikeRow
 from ..db.models import CampaignRecord as CampaignRecordRow
 from ..db.models import DailyQuest as DailyQuestRow
@@ -314,7 +314,7 @@ def _cells_from_json(raw: Mapping[str, float] | None) -> dict[Cell, float]:
     return result
 
 
-def _track_payload(samples: Sequence[TrackSample]) -> dict:
+def _track_payload(samples: Sequence[TrackSample], extents: TrackExtents | None = None) -> dict:
     """Verdichtete Samples -> parallele Arrays für die JSON-Spalte / den Endpoint.
 
     Kompakt (keine wiederholten Schlüssel je Punkt) und ehrlich (§3): Ein Kanal,
@@ -322,6 +322,11 @@ def _track_payload(samples: Sequence[TrackSample]) -> dict:
     Watt), fehlt ganz. Trägt ihn nur ein Teil der Punkte, bleibt das Array
     voll lang mit null an den Lücken — die x-Achse (t/lat/lon) darf nie
     verrutschen. `t`/`lat`/`lon`/`speed` sind immer vollständig.
+
+    `extents` (optional, aus den VOLLEN Punkten statt der Stichprobe): echte
+    Min/Max je Kanal, getrennt von den verdichteten Samples — die Oberfläche
+    beschriftet die Kurven-Achsen damit statt mit Min/Max der Stichprobe
+    (§3: eine Spanne darf keinen echten Extremwert verschweigen).
     """
     payload: dict = {
         "t": [s.t_s for s in samples],
@@ -335,6 +340,15 @@ def _track_payload(samples: Sequence[TrackSample]) -> dict:
         payload["hr"] = [s.hr_bpm for s in samples]
     if any(s.power_w is not None for s in samples):
         payload["power"] = [s.power_w for s in samples]
+    if extents is not None:
+        ranges: dict = {"speed": list(extents.speed_mps)}
+        if extents.ele_m is not None:
+            ranges["ele"] = list(extents.ele_m)
+        if extents.power_w is not None:
+            ranges["power"] = list(extents.power_w)
+        if extents.hr_bpm is not None:
+            ranges["hr"] = list(extents.hr_bpm)
+        payload["ranges"] = ranges
     return payload
 
 
@@ -562,7 +576,10 @@ def process_upload(
     # kosten. Ein Ort (Fahrt-Start, auf 0,1° gerundet) + der Datumsbereich genügen;
     # den Track ordnet classify_weather stundenweise ein. Der Wetter-Cache teilt
     # sich das osm_cache_dir (eigene Dateinamen).
+    # `hourly` bleibt {} ohne erfolgreichen Abruf — dient unten auch der
+    # Windkorrektur (§20): ohne Wetterdaten einfach windstill, nichts erfunden.
     weather_summary: dict = {}
+    hourly: Mapping[datetime, HourWeather] = {}
     if use_weather and points:
         try:
             hourly = fetch_weather(
@@ -585,7 +602,11 @@ def process_upload(
         watts = recorded_power_w(points)
         score_source = "power"
     else:
-        watts = estimate_ride_power(points, params, surfaces=surfaces)
+        # Windkorrektur (§20) nur für die PHYSIK-Schätzung — ein echter
+        # Powermeter misst bereits, was der Wind tatsächlich gekostet/
+        # geschenkt hat, keine zweite Korrektur nötig.
+        headwind = segment_headwind_mps(points, hourly)
+        watts = estimate_ride_power(points, params, surfaces=surfaces, headwind_mps=headwind)
         score_source = "hr" if has_usable_hr(points) else "gps"
 
     # E-Bike (§6/§8, „gefährlichster Cheese-Vektor"): Die GPS-Physik rechnet
@@ -664,8 +685,16 @@ def process_upload(
     # sie ehrlich sind (honest_watts): sonst malte die Karte beim E-Bike die
     # Motorleistung als Beinleistung (§8). Über die Beziehung (models.py) wird
     # row.track mit der Fahrt persistiert und gelöscht — kein eigenes add nötig.
+    # track_extents() zusätzlich aus den VOLLEN Punkten (nicht der Stride-
+    # Verdichtung) — sonst kann die angezeigte Spanne ("Watt 0-X W") einen
+    # echten Spitzenwert verschweigen, der zufällig zwischen zwei Stichproben
+    # fiel (§3, per echter Fahrt gefunden).
+    honest_watts_values = watts if honest_watts else None
     row.track = RideTrackRow(
-        data=_track_payload(compress_track(points, watts if honest_watts else None))
+        data=_track_payload(
+            compress_track(points, honest_watts_values),
+            track_extents(points, honest_watts_values),
+        )
     )
 
     ftp = user_ftp_w([*existing_rides, row])

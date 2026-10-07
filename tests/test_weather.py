@@ -10,6 +10,7 @@ from saddlequest.core.weather import (
     bearing_deg,
     category_of,
     classify_weather,
+    segment_headwind_mps,
 )
 
 H = datetime(2026, 6, 15, 14, 0, 0, tzinfo=timezone.utc)  # volle Stunde, UTC
@@ -97,6 +98,41 @@ def test_ohne_wetterstunde_kein_bucket():
     res = classify_weather(points, {})  # keine Wetterstunde
     assert (res.rain_m, res.snow_m, res.clear_m, res.cloud_m) == (0.0, 0.0, 0.0, 0.0)
     assert res.temperature_min_c is None
+
+
+# --- segment_headwind_mps (§20, Windkorrektur für die Physik) -----------------
+
+
+def test_headwind_erster_eintrag_ist_platzhalter():
+    points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]
+    result = segment_headwind_mps(points, _hourly(windspeed=6.0, winddir=0.0))
+    assert len(result) == len(points)
+    assert result[0] is None
+
+
+def test_headwind_voller_gegenwind_positiv():
+    # Fahrt nach Norden, Wind aus Norden (kommt einem entgegen) -> Gegenwind.
+    points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]
+    result = segment_headwind_mps(points, _hourly(windspeed=6.0, winddir=0.0))
+    assert result[1] == pytest.approx(6.0, abs=0.1)
+
+
+def test_headwind_voller_rueckenwind_negativ():
+    # Wind aus Süden -> schiebt von hinten -> negative Komponente.
+    points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]
+    result = segment_headwind_mps(points, _hourly(windspeed=6.0, winddir=180.0))
+    assert result[1] == pytest.approx(-6.0, abs=0.1)
+
+
+def test_headwind_ohne_wetterstunde_none():
+    points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]
+    assert segment_headwind_mps(points, {}) == [None, None]
+
+
+def test_headwind_ohne_windangabe_none():
+    points = [_pt(52.0, 13.0), _pt(52.001, 13.0)]
+    hourly = _hourly(windspeed=None, winddir=None)
+    assert segment_headwind_mps(points, hourly) == [None, None]
 
 
 # --- Adapter: reines Parsen des Open-Meteo-JSON (kein Netz) ------------------

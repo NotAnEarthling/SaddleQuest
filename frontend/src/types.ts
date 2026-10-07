@@ -236,6 +236,17 @@ export interface Track {
   // Ehrliche Watt [W] (Powermeter/Physik); null = keine ehrliche Serie
   // (E-Bike ohne Powermeter, §8) oder Lücke.
   power: (number | null)[] | null;
+  // Echte Min/Max je Kanal aus der VOLLEN Fahrt, unabhängig von der Stride-
+  // Verdichtung der Arrays oben — damit eine Achsen-Beschriftung nie einen
+  // echten Extremwert verschweigt (§3). null bei Bestandsfahrten ohne Track.
+  ranges: TrackRanges | null;
+}
+
+export interface TrackRanges {
+  speed: [number, number];
+  ele: [number, number] | null;
+  power: [number, number] | null;
+  hr: [number, number] | null;
 }
 
 export interface Status {
