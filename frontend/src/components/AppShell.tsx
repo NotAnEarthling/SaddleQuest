@@ -18,6 +18,7 @@ import { useT } from "../i18n";
 import ThemeToggle from "./ThemeToggle";
 import { useTutorial } from "./Tutorial";
 import UpdateBanner from "./UpdateBanner";
+import WeightCheckinBanner from "./WeightCheckinBanner";
 
 export interface NavItem {
   to: string;
@@ -186,6 +187,8 @@ export default function AppShell() {
 
           {/* Nur in der nativen App sichtbar: Hinweis auf eine neuere Version. */}
           <UpdateBanner />
+          {/* Sanfte Erinnerung ans Gewicht (§16/§4) — kein Gate, überspringbar. */}
+          <WeightCheckinBanner />
 
           <main className="sq-main">
             <Outlet />

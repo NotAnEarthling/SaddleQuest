@@ -38,7 +38,8 @@ from ..adapters.github_releases import (
 from ..adapters.nominatim import NominatimError, geocode
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_covering_path, tiles_in_bbox
-from ..core.constants import AREA_TILE_ZOOM
+from ..core.checkin import weight_checkin_due
+from ..core.constants import AREA_TILE_ZOOM, WEIGHT_CHECKIN_BONUS_GOLD
 from ..core.history import HistorySpan
 from ..db.models import (
     AuthSession,
@@ -335,6 +336,7 @@ def register(
         created_at=_now_utc(),
         name=payload.name,
         rider_weight_kg=payload.rider_weight_kg,
+        rider_weight_updated_at=_now_utc(),
         sex=payload.sex.value,
         birth_year=payload.birth_year,
         focus=payload.focus.value if payload.focus else None,
@@ -522,8 +524,18 @@ def update_profile(
 
     Kein Neuberechnen alter Fahrten: deren Watt sind beim Upload eingefroren
     (§8). Fahrergewicht wirkt ab der nächsten Fahrt; Geschlecht/Geburtsjahr
-    stufen sofort neu ein (Age-Grading, §6). Siehe ProfileIn."""
+    stufen sofort neu ein (Age-Grading, §6). Siehe ProfileIn.
+
+    Gewichts-Check-in (§16, core/checkin.py): JEDES Speichern hier gilt als
+    Bestätigung ("ja, stimmt noch" zählt genauso wie eine geänderte Zahl) —
+    der Zeitstempel wird darum immer aktualisiert. War die Bestätigung fällig,
+    gibt es einmalig den Gold-Bonus; die Fälligkeit wird VOR dem Überschreiben
+    geprüft, damit der nächste Bonus frühestens nach einem vollen Intervall
+    wieder möglich ist (kein Spam durch wiederholtes Speichern)."""
+    if weight_checkin_due(user.rider_weight_updated_at, _now_utc()):
+        user.gold = (user.gold or 0) + WEIGHT_CHECKIN_BONUS_GOLD
     user.rider_weight_kg = payload.rider_weight_kg
+    user.rider_weight_updated_at = _now_utc()
     user.sex = payload.sex.value
     user.birth_year = payload.birth_year
     session.commit()

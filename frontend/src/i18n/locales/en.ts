@@ -117,6 +117,7 @@ export const en = {
       birthYear: "Birth year",
       submit: "Save classification",
       saved: "Saved. Your classification has been recalculated.",
+      savedWithBonus: "Saved — thanks for checking in! +{{gold}} gold.",
     },
     account: {
       title: "Account",
@@ -149,6 +150,12 @@ export const en = {
       submit: "Delete account permanently",
       confirm: "Delete your account and ALL rides irreversibly? This cannot be undone.",
     },
+  },
+  weightCheckin: {
+    // Gentle, skippable reminder (§4/§16) — not a mandatory gate.
+    banner: "⚖️ Weight not confirmed in a while — take a quick look?",
+    confirm: "Confirm",
+    later: "Later",
   },
   weather: {
     title: "Ride weather",

@@ -275,6 +275,74 @@ def test_ungueltiges_profil_422(client):
     assert client.post("/auth/register", json=payload).status_code == 422
 
 
+# --- Gewichts-Check-in (§16): sanfte Erinnerung + Gold-Bonus, kein Gate --------
+
+
+def test_registrierung_setzt_gewichts_zeitstempel(client):
+    user = _create_user(client)
+    assert user["rider_weight_updated_at"] is not None
+    assert user["weight_checkin_due"] is False
+    assert user["gold"] == 0
+
+
+def test_profil_update_ohne_faellige_bestaetigung_kein_bonus(client):
+    # Direkt nach der Registrierung ist noch nichts faellig -> kein Bonus.
+    user = _create_user(client)
+    resp = client.patch(
+        "/me/profile",
+        json={"rider_weight_kg": 70.0, "sex": "male", "birth_year": 1995},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["gold"] == user["gold"]
+    assert body["weight_checkin_due"] is False
+    assert body["rider_weight_kg"] == 70.0
+
+
+def test_profil_update_mit_faelliger_bestaetigung_gibt_bonus(app):
+    from saddlequest.core.constants import WEIGHT_CHECKIN_BONUS_GOLD, WEIGHT_CHECKIN_INTERVAL_DAYS
+    from saddlequest.db.models import User as UserRow
+
+    with TestClient(app) as client:
+        user = _create_user(client)
+        # Zeitstempel von Hand ueberfaellig machen (ohne echte Zeit verstreichen
+        # zu lassen) -> dieselbe Technik wie bei anderen Zeit-abhaengigen Tests.
+        with app.state.session_factory() as session:
+            row = session.get(UserRow, user["id"])
+            row.rider_weight_updated_at = datetime.now(timezone.utc).replace(
+                tzinfo=None
+            ) - timedelta(days=WEIGHT_CHECKIN_INTERVAL_DAYS + 1)
+            session.commit()
+
+        resp = client.patch(
+            "/me/profile",
+            json={"rider_weight_kg": 70.0, "sex": "male", "birth_year": 1995},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["gold"] == WEIGHT_CHECKIN_BONUS_GOLD
+        assert body["weight_checkin_due"] is False  # eben erst wieder bestaetigt
+
+
+def test_profil_update_spam_gibt_bonus_nur_einmal(app):
+    from saddlequest.core.constants import WEIGHT_CHECKIN_INTERVAL_DAYS
+    from saddlequest.db.models import User as UserRow
+
+    with TestClient(app) as client:
+        user = _create_user(client)
+        with app.state.session_factory() as session:
+            row = session.get(UserRow, user["id"])
+            row.rider_weight_updated_at = datetime.now(timezone.utc).replace(
+                tzinfo=None
+            ) - timedelta(days=WEIGHT_CHECKIN_INTERVAL_DAYS + 1)
+            session.commit()
+
+        payload = {"rider_weight_kg": 70.0, "sex": "male", "birth_year": 1995}
+        first = client.patch("/me/profile", json=payload).json()
+        second = client.patch("/me/profile", json=payload).json()
+        assert second["gold"] == first["gold"]  # kein zweiter Bonus direkt danach
+
+
 # --- Fahrten-Upload ----------------------------------------------------------------
 
 

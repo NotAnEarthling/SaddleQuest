@@ -568,10 +568,23 @@ Standardwerte müssen **einsehbar** sein (nicht versteckt), damit der Nutzer ver
 wird.
 
 **Transparenz in BEIDE Richtungen (ehrlich bleiben).** Nicht nur „mehr Daten = besser", sondern auch
-offen: Selbst Gold stößt an Grenzen, die GPS-only strukturell nicht sieht — **Wind** (bis Wind-API),
-**Windschatten/Gruppe**, reale Tagesform. Näherungen drücken den Fehler evtl. von ±15–20 % auf
-~±10–12 %, aber die Restunschärfe bleibt strukturell. Nur ein Powermeter erreicht ±2 %. Diese
-Ehrlichkeit ist Teil des Produktversprechens, kein Kleingedrucktes.
+offen: Selbst Gold stößt an Grenzen, die GPS-only strukturell nicht sieht — **Windschatten/Gruppe**,
+reale Tagesform. Näherungen drücken den Fehler evtl. von ±15–20 % auf ~±10–12 %, aber die
+Restunschärfe bleibt strukturell. Nur ein Powermeter erreicht ±2 %. Diese Ehrlichkeit ist Teil des
+Produktversprechens, kein Kleingedrucktes. **Wind** ist seit 07.10.2026 keine dieser Lücken mehr —
+s. §20 Wind-Korrektur.
+
+**Gewicht bleibt nicht automatisch aktuell — gebaut (07.10.2026):** Der größte Hebel der Tabelle oben
+veraltet lautlos über Monate (Gewichtsänderungen verzerren die Watt-Schätzung leise, ohne dass der
+Nutzer es merkt). Statt eines Pflicht-Quest-Gates (verworfen — §4 "Gesundes Coaching ist Pflicht"
+verbietet Zwang rund um ein körperbild-sensibles Thema wie Wiegen) eine sanfte, überspringbare
+Erinnerung: `core/checkin.weight_checkin_due()` (reine Datums-Arithmetik, Standard-Intervall
+~28 Tage, `User.rider_weight_updated_at`) markiert eine fällige Bestätigung; das Frontend zeigt ein
+wegklickbares Band (`WeightCheckinBanner.tsx`, kommt bei fälliger Bestätigung pro Sitzung wieder,
+kein endgültiges Verschwinden). JEDES Speichern im Profil-Formular zählt als Bestätigung — auch ohne
+geänderte Zahl ("ja, stimmt noch"). Belohnung bewusst **Gold statt XP**: der erste echte
+Verdienst-Weg für Gold im Spiel (bisher nur Admin-Vergabe/Ausgeben, §11) — XP ist strikt an „echtes
+Fahren" gebunden (§5), ein Check-in hat damit nichts zu tun.
 
 **Boden nass/trocken über Niederschlags-API:** technisch machbar (Open-Meteo liefert historischen
 Regen, dieselbe API wie Wind). Aber *kleine* Korrektur: Effekt physikalisch moderat, und „es regnete

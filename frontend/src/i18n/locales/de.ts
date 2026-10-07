@@ -118,6 +118,7 @@ export const de = {
       birthYear: "Geburtsjahr",
       submit: "Einstufung speichern",
       saved: "Gespeichert. Deine Einstufung ist neu berechnet.",
+      savedWithBonus: "Gespeichert — danke fürs Bestätigen! +{{gold}} Gold.",
     },
     account: {
       title: "Konto",
@@ -152,6 +153,12 @@ export const de = {
       confirm:
         "Konto und ALLE Fahrten unwiderruflich löschen? Das lässt sich nicht rückgängig machen.",
     },
+  },
+  weightCheckin: {
+    // Sanfte, überspringbare Erinnerung (§4/§16) — kein Pflicht-Gate.
+    banner: "⚖️ Gewicht länger nicht bestätigt — kurz draufschauen?",
+    confirm: "Bestätigen",
+    later: "Später",
   },
   weather: {
     title: "Radwetter",

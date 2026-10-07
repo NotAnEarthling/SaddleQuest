@@ -33,6 +33,12 @@ export interface User {
   username?: string | null;
   name: string;
   rider_weight_kg: number;
+  // Wann das Gewicht zuletzt bestätigt wurde; null bei Bestandskonten von vor
+  // dieser Funktion (§16).
+  rider_weight_updated_at?: string | null;
+  // Ist die Gewichts-Bestätigung fällig? Reine Anzeige-Hilfe fürs
+  // Erinnerungs-Band, kein Gate (§4).
+  weight_checkin_due?: boolean;
   sex: string;
   birth_year: number;
   // Fokus-Deklaration (§12): der Wunsch, nicht die Messung. Lenkt nur, welche

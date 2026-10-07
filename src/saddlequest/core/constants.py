@@ -584,3 +584,18 @@ DEFAULT_ROUTE_SPEED_KMH = 20.0
 #: Ziellänge aus; die echte, wege-folgende Länge liefert erst BRouter, und die
 #: Feinschliff-Schleife (§10.2) justiert nach. STARTWERT (§21).
 ROUTE_DETOUR_FACTOR = 0.78
+
+# --- Gewichts-Check-in (PROJECT.md §16/§8, Nutzerwunsch 07.10.2026) ------------
+# Veraltetes Fahrergewicht verzerrt leise die Watt-Schätzung (total_mass_kg geht
+# direkt in Rollwiderstand UND Steigungsterm ein). Eine sanfte, ÜBERSPRINGBARE
+# Erinnerung statt eines Pflicht-Quest-Gates — §4 "Gesundes Coaching ist Pflicht"
+# verbietet Zwang rund um ein koerperbild-sensibles Thema wie Wiegen.
+
+#: Nach wie vielen Tagen ohne Gewichts-Bestätigung die Erinnerung wieder fällig
+#: wird — ~1×/Monat, wie vom Nutzer gewünscht. STARTWERT (§21).
+WEIGHT_CHECKIN_INTERVAL_DAYS = 28
+
+#: Gold-Bonus für eine fällige Bestätigung (§11 Ausdrucks-Ökonomie) — der erste
+#: echte VERDIENST-Weg für Gold im Spiel (bisher nur Admin-Vergabe/Ausgeben).
+#: Bewusst klein: ein Nudge, kein Claim-Loop, kein Fitness-Vorteil (§3).
+WEIGHT_CHECKIN_BONUS_GOLD = 15

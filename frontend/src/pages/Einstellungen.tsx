@@ -260,14 +260,23 @@ function EinstufungKarte({ onReload }: { onReload: () => Promise<void> }) {
     setBusy(true);
     setMeldung(null);
     try {
-      await api.updateProfile({
+      const vorherGold = user.gold ?? 0;
+      const aktualisiert = await api.updateProfile({
         rider_weight_kg: Number(data.get("rider_weight_kg")),
         sex: String(data.get("sex")),
         birth_year: Number(data.get("birth_year")),
       });
       await onReload();
       await refresh();
-      setMeldung({ ton: "ok", text: t("settings.grading.saved") });
+      // Gewichts-Check-in-Bonus (§16): am gestiegenen Gold erkennbar, kein
+      // eigenes Response-Feld noetig — PATCH /me/profile ist der einzige
+      // Selbstbedienungs-Weg, der Gold aendert.
+      const gewonnen = (aktualisiert.gold ?? 0) - vorherGold;
+      setMeldung(
+        gewonnen > 0
+          ? { ton: "ok", text: t("settings.grading.savedWithBonus", { gold: gewonnen }) }
+          : { ton: "ok", text: t("settings.grading.saved") },
+      );
     } catch (err) {
       setMeldung({ ton: "fehler", text: fehlerText(err) });
     } finally {

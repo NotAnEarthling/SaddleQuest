@@ -55,6 +55,12 @@ class User(Base):
     )
     name: Mapped[str] = mapped_column(String(80))
     rider_weight_kg: Mapped[float]  # Fahrer allein — für die W/kg-Einstufung (§6)
+    #: Wann das Gewicht zuletzt bestätigt wurde (core/checkin.py, §16) — bei
+    #: JEDEM Profil-Save neu gesetzt, nicht nur bei geänderter Zahl ("ja, stimmt
+    #: noch" zählt als Bestätigung). NULL = Bestandskonto von vor dieser
+    #: Funktion; gilt als fällig (core.checkin.weight_checkin_due), keine
+    #: falsche Sicherheit vortäuschen (§3).
+    rider_weight_updated_at: Mapped[datetime | None] = mapped_column(nullable=True)
     sex: Mapped[str] = mapped_column(String(8))  # Sex.value
     birth_year: Mapped[int]  # fürs Age-Grading; zählt NIE im Watt-Modell (§16)
     #: Fokus-Deklaration (§12): SkillTree.value oder None — lenkt nur die
@@ -136,6 +142,20 @@ class User(Base):
         from ..admin import is_admin_email
 
         return is_admin_email(self.email)
+
+    @property
+    def weight_checkin_due(self) -> bool:
+        """Ist die Gewichts-Bestätigung fällig (core/checkin.py, §16)? KEIN
+        DB-Feld — reine Anzeige-Hilfe fürs Erinnerungs-Band im Frontend, kein
+        Gate. Berechnet aus `rider_weight_updated_at`; wandert automatisch in
+        `UserOut`, wie `is_admin`. Naives UTC wie die gespeicherten Zeitstempel
+        (§ Konvention: `datetime.now(timezone.utc).replace(tzinfo=None)`)."""
+        from datetime import timezone
+
+        from ..core.checkin import weight_checkin_due as _due
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        return _due(self.rider_weight_updated_at, now)
 
     rides: Mapped[list["Ride"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"

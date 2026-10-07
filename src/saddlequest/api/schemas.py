@@ -149,6 +149,12 @@ class UserOut(BaseModel):
     username: str | None = None
     name: str
     rider_weight_kg: float
+    #: Wann das Gewicht zuletzt bestätigt wurde; null bei Bestandskonten von
+    #: vor dieser Funktion (core/checkin.py, §16).
+    rider_weight_updated_at: datetime | None = None
+    #: Ist die Gewichts-Bestätigung fällig? KEIN DB-Feld, berechnet (wie
+    #: `is_admin`) — reine Anzeige-Hilfe fürs Erinnerungs-Band, kein Gate (§4).
+    weight_checkin_due: bool = False
     sex: str
     birth_year: int
     focus: str | None
