@@ -7,7 +7,7 @@ HTTPS und reicht die Anfragen durch diesen Tunnel an den Pi weiter.
 
 ```
 Browser / Android-App ──HTTPS──▶ Cloudflare ══Tunnel══▶ cloudflared (Pi-Host)
-                                                           │ http://localhost:8090
+                                                           │ http://127.0.0.1:8090
                                                            ▼
                                    web (nginx, 127.0.0.1:8090) ──Docker-Netz──▶ backend:8000
 ```
@@ -20,8 +20,12 @@ Browser / Android-App ──HTTPS──▶ Cloudflare ══Tunnel══▶ clou
 
 | Hostname | Ziel (auf dem Pi) | Zweck |
 | --- | --- | --- |
-| `saddlequest.de` | `http://localhost:8090` | Website **und** API unter `/api` — die Android-App lädt ebenfalls von hier (same-origin) |
-| `api.saddlequest.de` | `http://localhost:8090` | Alias auf dieselbe API **ohne** `/api`-Präfix (`/version`, `/auth/login`, …) — für spätere externe Clients; Website und App nutzen ihn bewusst nicht |
+| `saddlequest.de` | `http://127.0.0.1:8090` | Website **und** API unter `/api` — die Android-App lädt ebenfalls von hier (same-origin) |
+| `api.saddlequest.de` | `http://127.0.0.1:8090` | Alias auf dieselbe API **ohne** `/api`-Präfix (`/version`, `/auth/login`, …) — für spätere externe Clients; Website und App nutzen ihn bewusst nicht |
+
+**`127.0.0.1` statt `localhost`:** Docker lauscht mit `127.0.0.1:8090` nur noch auf
+IPv4. `localhost` kann zuerst zu `::1` (IPv6) auflösen — `cloudflared` fällt dann
+zwar auf IPv4 zurück, aber die feste Adresse ist eindeutig.
 
 Beide Hostnamen zeigen auf **denselben** Container. nginx (`frontend/nginx.conf`)
 unterscheidet am `Host`-Header: `server_name api.saddlequest.de` → nur API;
@@ -34,9 +38,10 @@ alles andere → Website + `/api`. Darum darf in der Tunnel-Regel **kein**
 
 Zero Trust → **Networks → Tunnels** → Tunnel → **Public Hostname**:
 
-1. Bestehender Eintrag `saddlequest.de` → Service **HTTP** `localhost:8090` — bleibt.
+1. Bestehender Eintrag `saddlequest.de` → Service **HTTP** `localhost:8090` →
+   auf `127.0.0.1:8090` ändern (siehe oben).
 2. **Add a public hostname:** Subdomain `api`, Domain `saddlequest.de`,
-   Service **HTTP** `localhost:8090`. Den DNS-Eintrag (CNAME, proxied) legt
+   Service **HTTP** `127.0.0.1:8090`. Den DNS-Eintrag (CNAME, proxied) legt
    Cloudflare dabei selbst an.
 
 ### Variante B — lokal verwaltet (`/etc/cloudflared/config.yml`)
@@ -47,9 +52,9 @@ credentials-file: /etc/cloudflared/<TUNNEL-UUID>.json
 
 ingress:
   - hostname: saddlequest.de
-    service: http://localhost:8090
+    service: http://127.0.0.1:8090
   - hostname: api.saddlequest.de
-    service: http://localhost:8090
+    service: http://127.0.0.1:8090
   # Pflicht-Abschluss: alles andere bekommt 404, nichts landet versehentlich am Pi.
   - service: http_status:404
 ```
@@ -63,9 +68,9 @@ sudo systemctl restart cloudflared
 
 ### Läuft `cloudflared` selbst als Docker-Container?
 
-Der Web-Port ist nur auf `127.0.0.1` gebunden. `localhost` im Container ist der
+Der Web-Port ist nur auf `127.0.0.1` gebunden. `127.0.0.1` im Container ist der
 Container selbst — dann braucht der `cloudflared`-Container `network_mode: host`,
-sonst erreicht er `localhost:8090` nicht.
+sonst erreicht er `127.0.0.1:8090` nicht.
 
 ## Pi-seitige Einstellungen der App
 
