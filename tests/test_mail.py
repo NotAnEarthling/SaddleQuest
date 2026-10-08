@@ -58,6 +58,15 @@ def test_send_mail_baut_request_korrekt():
     assert call["body"]["subject"] == "Bestätige deine E-Mail"
 
 
+def test_send_mail_ohne_reply_to_default_kein_reply_to_im_payload():
+    """Nutzerentscheidung 08.10.2026: reine Automatik-Mails vom noreply-
+    Absender sollen keine Antworten einsammeln — kein Reply-To, solange keins
+    explizit übergeben wird (und solange SADDLEQUEST_MAIL_REPLY_TO leer ist)."""
+    http_post, calls = _capture_post()
+    send_mail(api_key="tok", to="a@example.com", subject="s", html="h", text="t", http_post=http_post)
+    assert "reply_to" not in calls[0]["body"]
+
+
 def test_send_mail_setzt_idempotency_key_header_wenn_angegeben():
     http_post, calls = _capture_post()
     send_mail(

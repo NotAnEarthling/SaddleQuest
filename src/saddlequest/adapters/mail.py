@@ -24,10 +24,15 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 
-#: Absender/Reply-To sind keine Geheimnisse — fester Default, per Env
-#: überschreibbar (gleiches Muster wie SADDLEQUEST_BROUTER_URL/-GITHUB_REPO).
+#: Absender ist kein Geheimnis — fester Default, per Env überschreibbar
+#: (gleiches Muster wie SADDLEQUEST_BROUTER_URL/-GITHUB_REPO).
 DEFAULT_FROM = os.environ.get("SADDLEQUEST_MAIL_FROM", "SaddleQuest <noreply@saddlequest.de>")
-DEFAULT_REPLY_TO = os.environ.get("SADDLEQUEST_MAIL_REPLY_TO", "support@saddlequest.de")
+#: KEIN Reply-To per Default: Alle drei heutigen Mails (Verifizierung, Reset,
+#: Nutzername) sind reine Automatik-Mails vom noreply-Absender — ein Reply-To
+#: würde Antworten einsammeln, auf die niemand wartet (Nutzerentscheidung
+#: 08.10.2026). Für eine spätere, echte Konversation ruft man send_mail(...)
+#: einfach mit reply_to=... explizit auf.
+DEFAULT_REPLY_TO = os.environ.get("SADDLEQUEST_MAIL_REPLY_TO") or None
 
 _API_URL = "https://api.resend.com/emails"
 _USER_AGENT = "Saddlequest/0.1 (self-hosted Fahrrad-RPG)"
@@ -65,7 +70,7 @@ def send_mail(
     html: str,
     text: str,
     from_addr: str = DEFAULT_FROM,
-    reply_to: str = DEFAULT_REPLY_TO,
+    reply_to: str | None = DEFAULT_REPLY_TO,
     idempotency_key: str | None = None,
     timeout_s: float = 15.0,
     http_post: Callable[[str, dict[str, str], bytes, float], bytes] = _http_post_json,
@@ -79,14 +84,15 @@ def send_mail(
     Verifizierungs-/Reset-Token, das ohnehin pro Versand einmalig ist."""
     if not api_key:
         raise MailError("Kein Resend-API-Key konfiguriert (RESEND_API_KEY leer).")
-    payload = {
+    payload: dict[str, object] = {
         "from": from_addr,
         "to": [to],
         "subject": subject,
         "html": html,
         "text": text,
-        "reply_to": reply_to,
     }
+    if reply_to:
+        payload["reply_to"] = reply_to
     headers = {
         "User-Agent": _USER_AGENT,
         "Authorization": f"Bearer {api_key}",
