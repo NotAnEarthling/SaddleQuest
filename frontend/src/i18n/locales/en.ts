@@ -607,6 +607,7 @@ export const en = {
     password: "Password",
     stayLoggedIn: "Stay logged in",
     forgotPassword: "Forgot password?",
+    forgotUsername: "Forgot username?",
     loggingIn: "Signing in…",
     noAccount: "No account yet?",
     registerNow: "Register now",
@@ -631,13 +632,49 @@ export const en = {
     footerContact: "Contact",
     forgot: {
       sentText:
-        "If there's an account for this address, a message is on its way. Sending isn't live yet, though — until then a new account is the only option.",
+        "If there's an account for this address, a message is on its way — check your spam folder too.",
       backToLogin: "← back to sign in",
       intro:
         "Enter your email — we'll send you a link to set a new password.",
       sending: "Sending…",
       requestLink: "Request link",
     },
+    forgotUser: {
+      sentText:
+        "If there's an account for this address, your username is on its way — check your spam folder too.",
+      intro:
+        "Enter your email — we'll send you your username. By the way, you can also sign in directly with your email address.",
+      requestLink: "Request username",
+    },
+  },
+  verifyEmail: {
+    title: "Confirm your email",
+    intro: "Confirm the email address for your SaddleQuest account.",
+    confirm: "Confirm",
+    busy: "Confirming…",
+    done: "Email address confirmed. Thanks!",
+    invalid: "This link is invalid or has expired.",
+    noToken: "No confirmation code found in this link.",
+    toApp: "Back to SaddleQuest",
+    banner: "📧 Please confirm your email address — we've sent you a link.",
+    resend: "Resend email",
+    resent: "Sent again — check your spam folder too.",
+  },
+  verifyGate: {
+    title: "Almost there — confirm your email address",
+    text: "We've sent a confirmation link to {{email}}. Click it to get started — check your spam folder if you don't see it.",
+    deadline: "Without confirmation, the account is automatically deleted after 7 days.",
+  },
+  resetPassword: {
+    title: "Set a new password",
+    intro: "Enter your new password.",
+    newPassword: "New password",
+    repeatPassword: "Repeat password",
+    mismatch: "The two passwords don't match.",
+    saving: "Saving…",
+    save: "Set password",
+    done: "Password changed — you're signed in.",
+    noToken: "No reset code found in this link.",
   },
   legal: {
     back: "← back",

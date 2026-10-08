@@ -18,6 +18,7 @@ import { useT } from "../i18n";
 import ThemeToggle from "./ThemeToggle";
 import { useTutorial } from "./Tutorial";
 import UpdateBanner from "./UpdateBanner";
+import VerifyEmailBanner from "./VerifyEmailBanner";
 import WeightCheckinBanner from "./WeightCheckinBanner";
 
 export interface NavItem {
@@ -187,6 +188,8 @@ export default function AppShell() {
 
           {/* Nur in der nativen App sichtbar: Hinweis auf eine neuere Version. */}
           <UpdateBanner />
+          {/* Sanfte Erinnerung, die E-Mail zu bestätigen (§17) — kein Gate. */}
+          <VerifyEmailBanner />
           {/* Sanfte Erinnerung ans Gewicht (§16/§4) — kein Gate, überspringbar. */}
           <WeightCheckinBanner />
 

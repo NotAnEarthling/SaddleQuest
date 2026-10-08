@@ -1,0 +1,14 @@
+[Unit]
+Description=Saddlequest DEV: unbestätigte Konten nach Gnadenfrist löschen (§17)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=pi
+WorkingDirectory=/home/pi/Saddlequest-dev
+Environment=COMPOSE_FILE=docker-compose.dev.yml
+Environment=COMPOSE_PROJECT_NAME=saddlequest-dev
+ExecStart=/home/pi/Saddlequest-dev/deploy/cleanup-unverified.sh
+TimeoutStartSec=120

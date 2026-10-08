@@ -655,6 +655,28 @@ spart Windows-Pfad-/Treiber-Kämpfe). Docker Compose für Postgres lokal.
 **Deployment:** MLP → PaaS (Railway/Render). Später ggf. Hetzner-VPS (DE-Rechenzentrum, günstig, gute
 Latenz aus Brandenburg) mit Docker. V1-Sorge, nicht Tag 1.
 
+**Transaktionale Mails — gebaut (08.10.2026):** Registrierung, E-Mail-Verifizierung und
+Passwort-Zurücksetzen liefen bis hierhin als bewusste Stubs (kein SMTP-Weg ohne echte Domain).
+Mit saddlequest.de verifiziert, versendet `adapters/mail.py` über Resend (EU/Irland, in Resends
+Dashboard konfiguriert — kein API-Parameter). Einmalige, befristete Tokens
+(`EmailVerificationToken` 48 h, `PasswordResetToken` 1 h, Einlösen = Zeile löschen, gleiches
+Muster wie `AuthSession`). Verifizierung blockiert **nichts** — kein Login-/Registrierungs-Gate,
+reine Anzeige + „Mail erneut senden". Ein toter Mail-Versand (kein Key, Netzfehler) darf nie ein
+Konto blockieren — wird nur geloggt, nie geworfen. Dazu „Nutzername vergessen" (kein Token, reine
+Info-Mail, Spam-Bremse über einen Abkühl-Zeitstempel statt Ablauf) — und die Reset-Mail nennt den
+Nutzernamen gleich mit, da die Adresse dort ohnehin schon bestätigt ist.
+
+**Pflicht-Verifizierung — gebaut (08.10.2026):** Nutzerentscheidung, nachdem Resend lief: NEUE
+Konten müssen ihre E-Mail bestätigen, um die App zu nutzen (`api/routes.get_current_user` sperrt
+fast jede Route mit 403 `email_verification_required`, Ausnahme nur eine kleine Liste — u. a. erneut
+Mail anfordern, abmelden, die eigene Adresse korrigieren). Bleibt ein Konto länger als
+`db/cleanup.VERIFY_GRACE_DAYS` (7 Tage) unbestätigt, löscht ein täglicher Job
+(`deploy/cleanup-unverified.sh`, s. `deploy/EMAIL-VERIFICATION-CLEANUP.md`) es automatisch, samt
+aller Fahrten. **„Alte haben Glück":** Bestandskonten von vor diesem Rollout sind per Migration
+dauerhaft `verification_exempt` — gesperrt UND gelöscht werden ausschließlich Konten, die danach
+entstehen. Bewusst UNABHÄNGIG von `email_verified_at` (das ein späterer E-Mail-Wechsel zurücksetzen
+darf, ohne ein Bestandskonto zu sperren) — zwei getrennte Felder statt eines überladenen.
+
 ---
 
 ## 18. MLP-Scope (Minimum **Loveable** Product)

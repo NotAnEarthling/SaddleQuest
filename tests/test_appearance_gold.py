@@ -7,6 +7,7 @@ die weiche Währung, die ein Admin vergeben kann. Beides nie ein Spielvorteil.
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import mark_verified
 from saddlequest.admin import ADMIN_EMAILS_ENV
 from saddlequest.api import create_app
 from saddlequest.db.migrate import upgrade_head
@@ -36,7 +37,8 @@ def _register(app, email, username, sex="male"):
     }
     resp = client.post("/auth/register", json=payload)
     assert resp.status_code == 201, resp.text
-    return client, resp.json()
+    mark_verified(app, resp.json()["id"])
+    return client, client.get("/auth/me").json()
 
 
 # --- Gold ----------------------------------------------------------------------

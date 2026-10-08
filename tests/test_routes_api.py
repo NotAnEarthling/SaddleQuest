@@ -8,6 +8,7 @@ Default im Testlauf.
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import mark_verified
 from saddlequest.api import create_app
 from saddlequest.api import routes as api_routes
 from saddlequest.api import services
@@ -44,6 +45,7 @@ def _register(client) -> None:
     }
     r = client.post("/auth/register", json=payload)
     assert r.status_code == 201, r.text
+    mark_verified(client.app, r.json()["id"])
 
 
 _REQ = {"start_lat": 52.40, "start_lon": 13.06, "minutes": 60, "intensity": "easy"}

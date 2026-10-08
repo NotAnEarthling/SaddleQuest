@@ -28,7 +28,25 @@ class User(Base):
     #: unverifiziert (SMTP/Resend erst zum Go-Live mit echter Domain). Mehrere
     #: NULLs sind unter einem UNIQUE-Index erlaubt (Postgres wie SQLite).
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    #: Wann die E-Mail-Adresse per Link bestätigt wurde (adapters/mail.py, §17).
+    #: NULL = unbestätigt. Für NEUE Konten (verification_exempt=False) ein
+    #: echtes Nutzungs-Gate (api/routes.get_current_user) UND eine Löschfrist
+    #: (db/cleanup.py) — für ausgenommene Bestandskonten reine Anzeige/Courtesy
+    #: (z. B. nach einem E-Mail-Wechsel), nie ein Gate.
+    email_verified_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    #: Ausgenommen von der Pflicht-Verifizierung (Login-Gate UND Lösch-Frist) —
+    #: "Alte haben Glück" (Nutzerentscheidung 08.10.2026). Einmalig beim Rollout
+    #: für alle zu dem Zeitpunkt bestehenden Konten gesetzt (Migration
+    #: 6fe467fb2d5b) und danach NIE wieder verändert — bewusst UNABHÄNGIG von
+    #: `email_verified_at` (das ein späterer E-Mail-Wechsel zurücksetzen darf,
+    #: ohne dass ein Bestandskonto dadurch plötzlich gesperrt oder gelöscht wird).
+    verification_exempt: Mapped[bool] = mapped_column(default=False)
     username: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    #: Wann zuletzt eine "Nutzername vergessen"-Mail verschickt wurde (§17).
+    #: Reiner Abkühl-Zeitstempel (wie `last_weekly_gold_week` bei Gold) gegen
+    #: Spam auf ein fremdes Postfach über den unangemeldeten Endpunkt — NULL =
+    #: noch nie angefordert.
+    username_recovery_sent_at: Mapped[datetime | None] = mapped_column(nullable=True)
     #: scrypt-Hash (nie Klartext), Format siehe api/security.hash_password.
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
     created_at: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -147,6 +165,22 @@ class User(Base):
         from ..admin import is_admin_email
 
         return is_admin_email(self.email)
+
+    @property
+    def email_verified(self) -> bool:
+        """Komfort-Flag fürs Frontend, wie `is_admin`/`weight_checkin_due`:
+        kein eigenes DB-Feld, nur die Ableitung aus `email_verified_at`."""
+        return self.email_verified_at is not None
+
+    @property
+    def verification_required(self) -> bool:
+        """Greift das Pflicht-Gate (api/routes.get_current_user) GERADE für
+        dieses Konto? Dieselbe Bedingung wie dort, hier noch einmal berechnet
+        statt dupliziert zu pflegen — das Frontend prüft damit exakt denselben
+        Zustand wie der Server (§17), nicht nur `email_verified` allein (ein
+        ausgenommenes Bestandskonto kann unbestätigt UND trotzdem unlocked
+        sein, z. B. nach einem E-Mail-Wechsel)."""
+        return not self.verification_exempt and self.email_verified_at is None
 
     @property
     def weight_checkin_due(self) -> bool:
@@ -379,6 +413,42 @@ class AuthSession(Base):
     )
     created_at: Mapped[datetime]
     #: Ablauf: „angemeldet bleiben" setzt weit in die Zukunft, sonst kurz.
+    expires_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship()
+
+
+class EmailVerificationToken(Base):
+    """Einmaliges, befristetes Token zum Bestätigen der E-Mail-Adresse (§17).
+
+    Dasselbe Muster wie `AuthSession`: Das Token selbst ist hochentropisch
+    (api/security.new_session_token) und der Primärschlüssel — kein Hash
+    nötig, echtes Einlösen = Zeile löschen (kein zweiter „schon benutzt"-
+    Zustand, der auseinanderlaufen könnte)."""
+
+    __tablename__ = "email_verification_tokens"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship()
+
+
+class PasswordResetToken(Base):
+    """Einmaliges, befristetes Token fürs Passwort-Zurücksetzen per Mail-Link
+    (§17). Gleiches Muster wie `EmailVerificationToken`/`AuthSession`."""
+
+    __tablename__ = "password_reset_tokens"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime]
     expires_at: Mapped[datetime]
 
     user: Mapped[User] = relationship()

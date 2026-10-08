@@ -124,6 +124,44 @@ export async function requestPasswordReset(email: string): Promise<void> {
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
 }
 
+// "Nutzername vergessen" (§17): gleiche Anti-Enumeration wie requestPasswordReset.
+export async function requestUsernameRecovery(email: string): Promise<void> {
+  const response = await fetch(`${BASE}/auth/username-recovery`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+}
+
+// Zweiter Schritt von "Passwort vergessen": Token aus dem Mail-Link einlösen,
+// neues Passwort setzen. Meldet bei Erfolg direkt an (Session-Cookie).
+export function confirmPasswordReset(token: string, newPassword: string): Promise<User> {
+  return request<User>("/auth/password-reset/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+// Token aus der Bestätigungs-Mail einlösen (§17) — ohne Login-Zwang, der Link
+// kommt oft in einem frischen Tab ohne Session-Cookie an.
+export async function verifyEmail(token: string): Promise<void> {
+  const response = await fetch(`${BASE}/auth/verify-email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+}
+
+// Bestätigungs-Mail erneut anfordern (verpasste/verspam-gefilterte erste Mail).
+// Nur eingeloggt — die Adresse kommt aus der Session, nicht aus einer Eingabe.
+export async function resendVerification(): Promise<void> {
+  const response = await fetch(`${BASE}/auth/resend-verification`, { method: "POST" });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+}
+
 // --- Eigene Daten (§15): alles an die Session gebunden, keine id in der URL ----
 // Nach dem Ownership-Umbau (b/c) laufen alle Nutzer-Routen ueber /me; die
 // Identitaet kommt aus dem Session-Cookie, nicht aus einem Pfad-Parameter.

@@ -73,6 +73,18 @@ services:
       # privaten Repos, server-seitig. LEER = Updater aus. In der .env setzen.
       SADDLEQUEST_GITHUB_TOKEN: ${SADDLEQUEST_GITHUB_TOKEN:-}
       SADDLEQUEST_GITHUB_REPO: ${SADDLEQUEST_GITHUB_REPO:-NotAnEarthling/SaddleQuest}
+      # Transaktionale Mails (Registrierung/Verifizierung/Passwort-Reset, §17)
+      # über Resend (adapters/mail.py). LEER = kein Versand (die Aktion selbst
+      # schlägt dadurch NIE fehl, nur die Mail bleibt aus — s. Adapter-Docstring).
+      # In der .env dieser Instanz setzen, nicht im Repo.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      # Absender/Reply-To sind keine Geheimnisse — Defaults passen bereits
+      # (noreply@/support@saddlequest.de), nur bei Bedarf überschreiben.
+      SADDLEQUEST_MAIL_FROM: ${SADDLEQUEST_MAIL_FROM:-SaddleQuest <noreply@saddlequest.de>}
+      SADDLEQUEST_MAIL_REPLY_TO: ${SADDLEQUEST_MAIL_REPLY_TO:-support@saddlequest.de}
+      # Öffentliche Basis-URL fürs Frontend, für Links in E-Mails (der Server
+      # kennt seine eigene öffentliche Adresse sonst nicht, Single-Origin-Proxy).
+      SADDLEQUEST_FRONTEND_URL: ${SADDLEQUEST_FRONTEND_URL:-https://saddlequest.de}
       # Öffentlich nur über HTTPS (Cloudflare) → Login-Cookie mit Secure-Flag. Über
       # einen SSH-Tunnel auf http://localhost:8090 klappt das weiterhin (Browser
       # behandeln localhost als sicheren Kontext).

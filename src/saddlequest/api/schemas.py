@@ -48,10 +48,13 @@ class UserCreate(BaseModel):
 class RegisterIn(UserCreate):
     """Registrierung (§17): Login-Daten PLUS Profil in einem Schritt.
 
-    E-Mail wird noch NICHT verifiziert (kein SMTP bis zum Go-Live mit echter
-    Domain) — sie dient als Kennung und späterer Wiederherstellungskontakt.
-    Passwort hier im Klartext nur auf dem Weg zum Hash (api/security), es wird
-    nie gespeichert oder zurückgegeben."""
+    Verifizierung läuft asynchron per Mail-Link (adapters/mail.py) NACH der
+    Registrierung und blockiert SIE nicht — das Konto entsteht, die Sitzung
+    startet sofort. Die weitere NUTZUNG ist seit 08.10.2026 aber Pflicht:
+    unbestätigt kommt man nur noch an eine kleine Ausnahmeliste (u. a. erneut
+    Mail anfordern, abmelden) — s. api/routes.get_current_user. Passwort hier
+    im Klartext nur auf dem Weg zum Hash (api/security), es wird nie
+    gespeichert oder zurückgegeben."""
 
     email: str = Field(min_length=3, max_length=254)
     username: str = Field(min_length=3, max_length=40)
@@ -62,8 +65,8 @@ class RegisterIn(UserCreate):
     def _email_hat_at(cls, value: str) -> str:
         value = value.strip()
         # Bewusst KEINE strenge RFC-Prüfung (bräuchte email-validator als
-        # Abhängigkeit): ohne Verifizierung genügt eine Plausibilität, echte
-        # Zustellbarkeit klärt sich erst mit dem Verifizierungs-Mail zum Go-Live.
+        # Abhängigkeit): eine Plausibilität reicht hier, echte Zustellbarkeit
+        # klärt die Verifizierungs-Mail (adapters/mail.py).
         if "@" not in value or value.startswith("@") or value.endswith("@"):
             raise ValueError("Bitte eine gültige E-Mail-Adresse angeben.")
         return value
@@ -88,15 +91,35 @@ class LoginIn(BaseModel):
 
 
 class PasswordResetIn(BaseModel):
-    """„Passwort vergessen" (§17) — vorerst ein Stub.
+    """„Passwort vergessen" (§17): nur die Anfrage, verschickt den Link.
 
     Bewusst NUR die Adresse und keine Auskunft darüber, ob es sie gibt: Wer
     hier eine Fehlermeldung „Konto unbekannt" bekäme, könnte das Formular als
-    Verzeichnis benutzen und reihenweise prüfen, wer angemeldet ist.
+    Verzeichnis benutzen und reihenweise prüfen, wer angemeldet ist. Die Route
+    antwortet darum IMMER 204, ob die Adresse existiert oder nicht."""
 
-    Versendet wird noch nichts — es gibt bis zum Go-Live mit echter Domain
-    keinen SMTP-Weg (siehe RegisterIn). Die Route nimmt die Anfrage an und
-    antwortet neutral; das Frontend sagt das dem Nutzer auch so."""
+    email: str = Field(min_length=3, max_length=254)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    """Zweiter Schritt von „Passwort vergessen" (§17): Token aus dem Mail-Link
+    plus neues Passwort. Dieselben Passwort-Regeln wie bei der Registrierung."""
+
+    token: str = Field(min_length=1, max_length=64)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+class EmailVerifyIn(BaseModel):
+    """Token aus der Bestätigungs-Mail (Registrierung/erneuter Versand, §17)."""
+
+    token: str = Field(min_length=1, max_length=64)
+
+
+class UsernameRecoveryIn(BaseModel):
+    """„Nutzername vergessen" (§17): schickt den Nutzernamen an die Adresse.
+
+    Kein Token, keine Zustandsänderung — reine Erinnerungs-Mail. Dieselbe
+    Anti-Enumeration wie PasswordResetIn: NUR die Adresse, immer 204."""
 
     email: str = Field(min_length=3, max_length=254)
 
@@ -146,6 +169,14 @@ class UserOut(BaseModel):
     id: int
     #: Login-Kennungen; null bei profil-only Nutzern (interne Anlage).
     email: str | None = None
+    #: Wurde die E-Mail per Link bestätigt (adapters/mail.py, §17)? Für sich
+    #: allein KEIN Gate — ein ausgenommenes Bestandskonto kann unbestätigt UND
+    #: trotzdem nutzbar sein. Reine Anzeige, wie `weight_checkin_due`.
+    email_verified: bool = False
+    #: Greift das Pflicht-Gate GERADE für dieses Konto (403 bei fast jeder
+    #: Route)? Das Frontend prüft DAS fürs Sperrbildschirm, nicht `email_verified`
+    #: allein — siehe User.verification_required.
+    verification_required: bool = False
     username: str | None = None
     name: str
     rider_weight_kg: float

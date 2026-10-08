@@ -27,6 +27,7 @@ import CharacterEditor from "./pages/CharacterEditor";
 import Dashboard from "./pages/Dashboard";
 import Door from "./pages/Door";
 import Einstellungen from "./pages/Einstellungen";
+import EmailBestaetigen from "./pages/EmailBestaetigen";
 import Erkundung from "./pages/Erkundung";
 import Freunde from "./pages/Freunde";
 import FreundProfil from "./pages/FreundProfil";
@@ -34,6 +35,7 @@ import Kampagne from "./pages/Kampagne";
 import Landing from "./pages/Landing";
 import MapHome from "./pages/MapHome";
 import Onboarding from "./pages/Onboarding";
+import PasswortZuruecksetzen from "./pages/PasswortZuruecksetzen";
 import Profil from "./pages/Profil";
 import Progression from "./pages/Progression";
 import Quests from "./pages/Quests";
@@ -42,6 +44,7 @@ import RideAnalysis from "./pages/RideAnalysis";
 import Rides from "./pages/Rides";
 import Rueckblick from "./pages/Rueckblick";
 import Shop from "./pages/Shop";
+import VerifyRequired from "./pages/VerifyRequired";
 
 export default function App() {
   return (
@@ -59,6 +62,12 @@ export default function App() {
                 sein — darum ausserhalb beider Guards, nicht unter PublicOnly
                 (Angemeldete sollen ebenfalls hinkommen). */}
             <Route path="/impressum" element={<Rechtliches />} />
+
+            {/* Ziele der Mail-Links (§17): kommen oft in einem frischen Tab
+                ohne Session-Cookie an, darum ebenfalls ausserhalb beider
+                Guards statt unter PublicOnly. */}
+            <Route path="/email-bestaetigen" element={<EmailBestaetigen />} />
+            <Route path="/passwort-zuruecksetzen" element={<PasswortZuruecksetzen />} />
 
             <Route element={<RequireAuth />}>
               <Route path="/onboarding" element={<Onboarding />} />
@@ -127,6 +136,12 @@ function RequireAuth() {
   const { user } = useAuth();
   if (user === undefined) return <Splash />;
   if (user === null) return <Navigate to="/" replace />;
+  // Pflicht-Verifizierung (§17): VOR DashProvider/AppShell abfangen, sonst
+  // würden deren Unterrouten sofort gegen die geschützten /me/*-Endpunkte
+  // laufen und 403 kassieren. `verification_required`, nicht `email_verified`
+  // allein — ein ausgenommenes Bestandskonto bleibt auch kurz unbestätigt
+  // (z. B. nach E-Mail-Wechsel) nutzbar.
+  if (user.verification_required) return <VerifyRequired />;
   // Erst hier die gemeinsamen Daten laden: vorher gibt es keinen Nutzer, zu
   // dem sie gehoeren koennten. AppShell rendert den Outlet der Unterrouten.
   return (

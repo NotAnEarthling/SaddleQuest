@@ -612,6 +612,7 @@ export const de = {
     password: "Passwort",
     stayLoggedIn: "Eingeloggt bleiben",
     forgotPassword: "Passwort vergessen?",
+    forgotUsername: "Nutzername vergessen?",
     loggingIn: "Melde an…",
     noAccount: "Noch kein Konto?",
     registerNow: "Jetzt registrieren",
@@ -636,13 +637,49 @@ export const de = {
     footerContact: "Kontakt",
     forgot: {
       sentText:
-        "Wenn es zu dieser Adresse ein Konto gibt, ist eine Nachricht unterwegs. Der Versand ist allerdings noch nicht scharfgeschaltet — bis dahin hilft nur ein neues Konto.",
+        "Wenn es zu dieser Adresse ein Konto gibt, ist eine Nachricht unterwegs — schau auch in den Spam-Ordner.",
       backToLogin: "← zurück zur Anmeldung",
       intro:
         "Trag deine E-Mail ein — wir schicken dir einen Link, mit dem du ein neues Passwort setzen kannst.",
       sending: "Sende…",
       requestLink: "Link anfordern",
     },
+    forgotUser: {
+      sentText:
+        "Wenn es zu dieser Adresse ein Konto gibt, ist dein Nutzername unterwegs — schau auch in den Spam-Ordner.",
+      intro:
+        "Trag deine E-Mail ein — wir schicken dir deinen Nutzernamen. Übrigens: Anmelden geht auch direkt mit der E-Mail-Adresse.",
+      requestLink: "Nutzername anfordern",
+    },
+  },
+  verifyEmail: {
+    title: "E-Mail bestätigen",
+    intro: "Bestätige deine E-Mail-Adresse für dein SaddleQuest-Konto.",
+    confirm: "Bestätigen",
+    busy: "Bestätige…",
+    done: "E-Mail-Adresse bestätigt. Danke!",
+    invalid: "Dieser Link ist ungültig oder abgelaufen.",
+    noToken: "Kein Bestätigungs-Code in diesem Link gefunden.",
+    toApp: "Zurück zu SaddleQuest",
+    banner: "📧 Bitte bestätige deine E-Mail-Adresse — wir haben dir einen Link geschickt.",
+    resend: "Mail erneut senden",
+    resent: "Erneut gesendet — schau auch in den Spam-Ordner.",
+  },
+  verifyGate: {
+    title: "Fast geschafft — bestätige noch deine E-Mail-Adresse",
+    text: "Wir haben einen Bestätigungs-Link an {{email}} geschickt. Klick ihn an, dann kann es losgehen — schau notfalls auch in den Spam-Ordner.",
+    deadline: "Ohne Bestätigung wird das Konto nach 7 Tagen automatisch wieder gelöscht.",
+  },
+  resetPassword: {
+    title: "Neues Passwort setzen",
+    intro: "Trag dein neues Passwort ein.",
+    newPassword: "Neues Passwort",
+    repeatPassword: "Passwort wiederholen",
+    mismatch: "Die beiden Passwörter stimmen nicht überein.",
+    saving: "Speichere…",
+    save: "Passwort setzen",
+    done: "Passwort geändert — du bist angemeldet.",
+    noToken: "Kein Reset-Code in diesem Link gefunden.",
   },
   legal: {
     back: "← zurück",

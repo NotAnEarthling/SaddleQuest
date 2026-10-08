@@ -30,6 +30,12 @@ export interface User {
   id: number;
   // Login-Kennungen (UserOut); null bei intern angelegten profil-only Nutzern.
   email?: string | null;
+  // Wurde die E-Mail per Link bestätigt (§17)? Für sich allein kein Gate —
+  // ein ausgenommenes Bestandskonto kann unbestätigt UND trotzdem nutzbar sein.
+  email_verified?: boolean;
+  // Greift das Pflicht-Gate GERADE für dieses Konto (fast jede Route 403)?
+  // Das entscheidet über den Sperrbildschirm, nicht email_verified allein.
+  verification_required?: boolean;
   username?: string | null;
   name: string;
   rider_weight_kg: number;

@@ -1,0 +1,12 @@
+[Unit]
+Description=Saddlequest DEV: täglich unbestätigte Konten aufräumen (§17)
+
+[Timer]
+# Nachts, nach dem Backup (03:30) — ausserhalb der Fahr-/Upload-Zeiten.
+OnCalendar=*-*-* 04:15:00
+# Verpasste Läufe (Pi war nachts aus) beim nächsten Hochfahren nachholen.
+Persistent=true
+Unit=saddlequest-dev-cleanup.service
+
+[Install]
+WantedBy=timers.target

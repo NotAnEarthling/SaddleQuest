@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import secrets
@@ -21,7 +22,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import character, cosmetics
@@ -35,6 +36,7 @@ from ..adapters.github_releases import (
     fetch_latest_release,
     is_newer,
 )
+from ..adapters.mail import MailError, send_mail
 from ..adapters.nominatim import NominatimError, geocode
 from ..adapters.tiles import TileError, fetch_tile, valid_tile
 from ..core.areas import tiles_covering_path, tiles_in_bbox
@@ -44,7 +46,9 @@ from ..core.history import HistorySpan
 from ..db.models import (
     AuthSession,
     Bike,
+    EmailVerificationToken,
     Friendship,
+    PasswordResetToken,
     PlannedRide,
     Poi,
     PoiDiscovery,
@@ -52,6 +56,7 @@ from ..db.models import (
     RideParticipant,
     User,
 )
+from ..db.purge import purge_user
 from ..db.session import get_session
 from . import services
 from .schemas import (
@@ -79,6 +84,7 @@ from .schemas import (
     CosmeticsOut,
     DiscoveryResultOut,
     EmailChangeIn,
+    EmailVerifyIn,
     FocusIn,
     ForecastDayOut,
     FriendCodeOut,
@@ -97,6 +103,7 @@ from .schemas import (
     HistoryOut,
     LoginIn,
     PasswordChangeIn,
+    PasswordResetConfirmIn,
     PasswordResetIn,
     PoiCreateIn,
     PoiOut,
@@ -117,6 +124,7 @@ from .schemas import (
     StatusOut,
     TempPasswordOut,
     TrackOut,
+    UsernameRecoveryIn,
     UserOut,
     VersionOut,
     WeatherBackfillOut,
@@ -130,6 +138,8 @@ from .security import (
 from ..version import version_info
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 #: Name des Session-Cookies. httponly (kein JS-Zugriff), samesite=lax.
 SESSION_COOKIE = "sq_session"
@@ -145,6 +155,136 @@ def _cookie_secure() -> bool:
 _REMEMBER_TTL = timedelta(days=30)
 #: Normale Anmeldung: Sitzungs-Cookie (endet beim Browser-Schließen), kurze Laufzeit.
 _SESSION_TTL = timedelta(hours=12)
+
+#: Gültigkeit der Mail-Links (§17). Verifizierung großzügig — „irgendwann mal
+#: die erste Mail durchklicken" ist normal; Reset knapp, weil ein alter Link in
+#: fremden Händen (altes, gehacktes Postfach o. ä.) ein echtes Risiko wäre.
+_EMAIL_VERIFY_TTL = timedelta(hours=48)
+_PASSWORD_RESET_TTL = timedelta(hours=1)
+#: Abkühlzeit für „Nutzername vergessen" (kein Token/Ablauf wie oben, nur eine
+#: Info-Mail — der Zeitstempel selbst ist die Spam-Bremse, s. User.username_recovery_sent_at).
+_USERNAME_RECOVERY_COOLDOWN = timedelta(hours=1)
+
+
+def _frontend_url() -> str:
+    """Öffentliche Basis-URL fürs Frontend, für Links in E-Mails.
+
+    Der Server kennt seine eigene öffentliche Adresse sonst nicht (Single-
+    Origin-Proxy, §17) — darum per Env, mit dem produktiven Default."""
+    return os.environ.get("SADDLEQUEST_FRONTEND_URL", "https://saddlequest.de").rstrip("/")
+
+
+def _resend_api_key() -> str:
+    return os.environ.get("RESEND_API_KEY", "").strip()
+
+
+def _create_email_verification_token(session: Session, user: User, now: datetime) -> str:
+    token = new_session_token()
+    session.add(
+        EmailVerificationToken(
+            token=token, user_id=user.id, created_at=now, expires_at=now + _EMAIL_VERIFY_TTL
+        )
+    )
+    session.commit()
+    return token
+
+
+def _send_verification_mail(user: User, token: str) -> None:
+    """Bestätigungs-Mail verschicken — schlägt NIE auf den Aufrufer durch.
+
+    Siehe adapters/mail.py: eine tote Mail (kein Key, Netzfehler) darf nie die
+    Registrierung/den E-Mail-Wechsel blockieren; sie wird nur geloggt."""
+    link = f"{_frontend_url()}/email-bestaetigen?token={token}"
+    try:
+        send_mail(
+            api_key=_resend_api_key(),
+            to=user.email,
+            subject="Bestätige deine E-Mail-Adresse — SaddleQuest",
+            html=(
+                f"<p>Hallo {user.name},</p>"
+                "<p>bitte bestätige deine E-Mail-Adresse für dein SaddleQuest-Konto:</p>"
+                f'<p><a href="{link}">{link}</a></p>'
+                "<p>Der Link ist 48 Stunden gültig. Hast du kein Konto erstellt, "
+                "kannst du diese Mail ignorieren.</p>"
+            ),
+            text=(
+                f"Hallo {user.name},\n\n"
+                f"bitte bestätige deine E-Mail-Adresse:\n{link}\n\n"
+                "Der Link ist 48 Stunden gültig. Hast du kein Konto erstellt, "
+                "kannst du diese Mail ignorieren."
+            ),
+            idempotency_key=f"verify-{token}",
+        )
+    except MailError as err:
+        logger.warning("Verifizierungs-Mail übersprungen (%s): %s", type(err).__name__, err)
+
+
+def _send_password_reset_mail(user: User, token: str) -> None:
+    """Reset-Mail verschicken — schlägt NIE auf den Aufrufer durch (s. oben).
+
+    Nennt nebenbei den Nutzernamen (falls vorhanden): wer das Passwort
+    vergisst, hat oft auch den Nutzernamen nicht mehr parat — eine zweite
+    Mail dafür wäre unnötig, da hier ohnehin schon die Adresse bestätigt ist."""
+    link = f"{_frontend_url()}/passwort-zuruecksetzen?token={token}"
+    username_zeile_html = (
+        f"<p>Dein Nutzername: <strong>{user.username}</strong></p>" if user.username else ""
+    )
+    username_zeile_text = f"Dein Nutzername: {user.username}\n\n" if user.username else ""
+    try:
+        send_mail(
+            api_key=_resend_api_key(),
+            to=user.email,
+            subject="Neues Passwort setzen — SaddleQuest",
+            html=(
+                f"<p>Hallo {user.name},</p>"
+                "<p>jemand (hoffentlich du) hat ein neues Passwort für dein "
+                "SaddleQuest-Konto angefordert:</p>"
+                f'<p><a href="{link}">{link}</a></p>'
+                f"{username_zeile_html}"
+                "<p>Der Link ist 1 Stunde gültig und nur einmal nutzbar. Hast du "
+                "das nicht angefordert, kannst du diese Mail ignorieren — dein "
+                "Passwort bleibt unverändert.</p>"
+            ),
+            text=(
+                f"Hallo {user.name},\n\n"
+                f"jemand (hoffentlich du) hat ein neues Passwort angefordert:\n{link}\n\n"
+                f"{username_zeile_text}"
+                "Der Link ist 1 Stunde gültig und nur einmal nutzbar. Hast du das "
+                "nicht angefordert, kannst du diese Mail ignorieren."
+            ),
+            idempotency_key=f"reset-{token}",
+        )
+    except MailError as err:
+        logger.warning("Reset-Mail übersprungen (%s): %s", type(err).__name__, err)
+
+
+def _send_username_recovery_mail(user: User) -> None:
+    """„Nutzername vergessen"-Mail verschicken — schlägt NIE auf den Aufrufer
+    durch (s. oben). Kein Token: reine Information, nichts einzulösen."""
+    try:
+        send_mail(
+            api_key=_resend_api_key(),
+            to=user.email,
+            subject="Dein Nutzername — SaddleQuest",
+            html=(
+                f"<p>Hallo {user.name},</p>"
+                "<p>jemand (hoffentlich du) hat nach deinem Nutzernamen für dein "
+                "SaddleQuest-Konto gefragt:</p>"
+                f"<p>Dein Nutzername: <strong>{user.username}</strong></p>"
+                "<p>Du kannst dich übrigens auch direkt mit deiner E-Mail-Adresse "
+                "statt des Nutzernamens anmelden. Hast du das nicht angefordert, "
+                "kannst du diese Mail ignorieren.</p>"
+            ),
+            text=(
+                f"Hallo {user.name},\n\n"
+                f"Dein Nutzername: {user.username}\n\n"
+                "Du kannst dich übrigens auch direkt mit deiner E-Mail-Adresse "
+                "statt des Nutzernamens anmelden. Hast du das nicht angefordert, "
+                "kannst du diese Mail ignorieren."
+            ),
+        )
+    except MailError as err:
+        logger.warning("Nutzername-Erinnerung übersprungen (%s): %s", type(err).__name__, err)
 
 
 def _now_utc() -> datetime:
@@ -198,17 +338,50 @@ def _api_error(status_code: int, code: str, message: str, **params: object) -> H
     return HTTPException(status_code=status_code, detail=detail)
 
 
+#: Pfade, die trotz fälliger Pflicht-Verifizierung erreichbar bleiben müssen
+#: (§17, Nutzerentscheidung 08.10.2026) — sonst gäbe es für eine verpasste erste
+#: Mail oder eine vertippte Adresse keinen Weg zurück außer der automatischen
+#: Löschung nach einer Woche (db/cleanup.py). Exakte Pfade, keine Platzhalter/
+#: Prefixe, damit die Ausnahmeliste klein und auf einen Blick vollständig bleibt.
+_VERIFICATION_EXEMPT_PATHS = frozenset(
+    {
+        "/auth/me",  # GET (wer bin ich, auch gesperrt) UND DELETE (Selbstlöschung)
+        "/auth/logout",
+        "/auth/resend-verification",
+        "/me/email",  # Tippfehler in der Adresse selbst korrigieren können
+    }
+)
+
+
 def get_current_user(
+    request: Request,
     sq_session: str | None = Cookie(default=None),
     session: Session = Depends(get_session),
 ) -> User:
-    """Aktueller Nutzer aus dem Session-Cookie; 401, wenn nicht/ungültig angemeldet."""
+    """Aktueller Nutzer aus dem Session-Cookie; 401, wenn nicht/ungültig angemeldet.
+
+    Pflicht-Verifizierung (§17, 08.10.2026): Ein NEUES Konto (nicht
+    `verification_exempt`) mit noch leerem `email_verified_at` erreicht nur die
+    Ausnahmepfade oben, sonst 403. Bestandskonten von VOR dieser Funktion sind
+    per Migration dauerhaft `verification_exempt` ("Alte haben Glück",
+    Nutzerentscheidung) — UNABHÄNGIG von ihrem aktuellen `email_verified_at`,
+    das z. B. ein E-Mail-Wechsel zurücksetzen darf, ohne sie zu sperren. Bleibt
+    ein neues Konto zu lange unbestätigt, löscht es `db/cleanup.py` automatisch
+    (eigener Job) — diese Prüfung hier blockiert nur die Nutzung in der
+    Zwischenzeit, löscht selbst nichts."""
     if not sq_session:
         raise _api_error(401, "not_authenticated", "Nicht angemeldet.")
     row = session.get(AuthSession, sq_session)
     if row is None or row.expires_at < _now_utc():
         raise _api_error(401, "session_expired", "Sitzung abgelaufen oder ungültig.")
-    return row.user
+    user = row.user
+    if user.verification_required and request.url.path not in _VERIFICATION_EXEMPT_PATHS:
+        raise _api_error(
+            403,
+            "email_verification_required",
+            "Bitte bestätige zuerst deine E-Mail-Adresse.",
+        )
+    return user
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
@@ -223,41 +396,6 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     if not is_admin_email(user.email):
         raise _api_error(404, "not_found", "Nicht gefunden.")
     return user
-
-
-def _purge_user(session: Session, user: User) -> None:
-    """Löscht einen Nutzer samt aller abhängigen Daten — verlässlich auf SQLite wie Postgres.
-
-    Abhängiges bewusst explizit zuerst, nicht über DB-Cascade: Das ON-DELETE-CASCADE
-    der Fremdschlüssel greift auf SQLite nur mit PRAGMA foreign_keys=ON, das hier
-    nicht garantiert an ist. So ist das Verhalten überall gleich (§3). Die eigenen
-    POIs (source=custom) bleiben global bestehen — nur der Melder-Verweis wird gelöst.
-    """
-    for ride in list(user.rides):
-        session.delete(ride)
-    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
-    session.execute(delete(PoiDiscovery).where(PoiDiscovery.user_id == user.id))
-    # Freundschaften/Anfragen in BEIDE Richtungen (§20): der Nutzer kann requester
-    # oder addressee sein. Explizit, nicht per DB-Cascade (SQLite ohne PRAGMA).
-    session.execute(
-        delete(Friendship).where(
-            or_(Friendship.requester_id == user.id, Friendship.addressee_id == user.id)
-        )
-    )
-    # Geplante Ausfahrten (§20): die selbst organisierten samt Teilnehmern (ORM-
-    # Cascade greift beim delete()), plus die eigenen Teilnahme-/Einladungs-Zeilen
-    # in fremden Ausfahrten. Explizit, nicht per DB-Cascade (SQLite ohne PRAGMA).
-    for ride in session.scalars(
-        select(PlannedRide).where(PlannedRide.organizer_id == user.id)
-    ):
-        session.delete(ride)
-    session.execute(
-        delete(RideParticipant).where(RideParticipant.user_id == user.id)
-    )
-    session.execute(
-        update(Poi).where(Poi.created_by_user_id == user.id).values(created_by_user_id=None)
-    )
-    session.delete(user)
 
 
 #: Größte akzeptierte Upload-Datei [Bytes].
@@ -356,6 +494,10 @@ def register(
     )
     session.commit()
     session.refresh(user)
+    # Bestätigungs-Mail (§17): blockiert die Registrierung nicht (s. oben) —
+    # das Konto ist sofort nutzbar, auch unbestätigt.
+    token = _create_email_verification_token(session, user, _now_utc())
+    _send_verification_mail(user, token)
     # Nach der Registrierung als Sitzung angemeldet (ohne „bleiben"-Häkchen);
     # beim nächsten Login kann der Nutzer „angemeldet bleiben" wählen.
     _issue_session(session, response, user, remember=False)
@@ -403,22 +545,133 @@ def logout(
 
 
 @router.post("/auth/password-reset", status_code=204)
-def request_password_reset(payload: PasswordResetIn) -> None:
-    """„Passwort vergessen" (§17) — nimmt die Anfrage an, verschickt noch nichts.
+def request_password_reset(payload: PasswordResetIn, session: Session = Depends(get_session)) -> None:
+    """„Passwort vergessen" (§17): Token erzeugen und den Reset-Link mailen.
 
     Antwortet IMMER 204, auch wenn es die Adresse nicht gibt. Eine ehrliche
     Fehlermeldung waere hier das Gegenteil von ehrlich: Sie machte das Formular
     zum Konto-Verzeichnis, mit dem sich Adresse fuer Adresse pruefen liesse,
-    wer bei Saddlequest angemeldet ist.
+    wer bei Saddlequest angemeldet ist. Die Adresse wird darum auch NICHT
+    protokolliert (nur Mail-Fehler, ohne Adresse — siehe _send_password_reset_mail).
 
-    Bewusst wird die Adresse auch NICHT protokolliert — ein Stub, der still
-    fremde E-Mail-Adressen in die Logs schreibt, waere schlimmer als keiner.
-    Sobald SMTP steht (Go-Live mit echter Domain), kommt hier das Token samt
-    Ablauf dazu; das Frontend sagt dem Nutzer bis dahin klar, dass noch nichts
-    unterwegs ist.
-    """
-    # payload wird absichtlich nicht ausgewertet, siehe Docstring.
-    _ = payload
+    Besteht für dieses Konto bereits ein noch gültiger Reset-Link, wird KEIN
+    zweiter erzeugt/verschickt — sonst könnte ein Fremder ein Postfach per
+    wiederholtem Aufruf mit Mails fluten (dieser Endpoint braucht keine
+    Anmeldung)."""
+    user = session.execute(select(User).where(User.email == payload.email)).scalars().first()
+    if user is None or user.email is None:
+        return
+    now = _now_utc()
+    bestehend = (
+        session.execute(
+            select(PasswordResetToken).where(
+                PasswordResetToken.user_id == user.id, PasswordResetToken.expires_at > now
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if bestehend is not None:
+        return
+    token = new_session_token()
+    session.add(
+        PasswordResetToken(
+            token=token, user_id=user.id, created_at=now, expires_at=now + _PASSWORD_RESET_TTL
+        )
+    )
+    session.commit()
+    _send_password_reset_mail(user, token)
+
+
+@router.post("/auth/password-reset/confirm", response_model=UserOut)
+def confirm_password_reset(
+    payload: PasswordResetConfirmIn,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> User:
+    """Zweiter Schritt von „Passwort vergessen" (§17): Token einlösen, neues
+    Passwort setzen, direkt anmelden (wie nach der Registrierung — ein frisch
+    selbst gesetztes Passwort ist derselbe Vertrauensgrad wie ein Login)."""
+    row = session.get(PasswordResetToken, payload.token)
+    if row is None or row.expires_at < _now_utc():
+        raise _api_error(400, "invalid_token", "Link ungültig oder abgelaufen.")
+    user = session.get(User, row.user_id)
+    session.delete(row)
+    if user is None:
+        session.commit()
+        raise _api_error(400, "invalid_token", "Link ungültig oder abgelaufen.")
+    user.password_hash = hash_password(payload.new_password)
+    session.commit()
+    session.refresh(user)
+    _issue_session(session, response, user, remember=False)
+    return user
+
+
+@router.post("/auth/verify-email", status_code=204)
+def verify_email(payload: EmailVerifyIn, session: Session = Depends(get_session)) -> None:
+    """Token aus der Bestätigungs-Mail einlösen (§17). Bewusst OHNE Login-
+    Zwang: Der Link kommt oft in einem frischen Tab/Browser ohne Session-
+    Cookie an — das Token selbst ist der Nachweis."""
+    row = session.get(EmailVerificationToken, payload.token)
+    if row is None or row.expires_at < _now_utc():
+        raise _api_error(400, "invalid_token", "Link ungültig oder abgelaufen.")
+    user = session.get(User, row.user_id)
+    session.delete(row)
+    if user is None:
+        session.commit()
+        raise _api_error(400, "invalid_token", "Link ungültig oder abgelaufen.")
+    user.email_verified_at = _now_utc()
+    session.commit()
+
+
+@router.post("/auth/resend-verification", status_code=204)
+def resend_verification(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Bestätigungs-Mail erneut anfordern (§17) — für verpasste/verspam-
+    gefilterte erste Mails. NUR eingeloggt: Hier kennen wir den Nutzer schon
+    über die Session, anders als bei der nicht angemeldeten Reset-Anfrage."""
+    if user.email is None or user.email_verified_at is not None:
+        return
+    now = _now_utc()
+    bestehend = (
+        session.execute(
+            select(EmailVerificationToken).where(
+                EmailVerificationToken.user_id == user.id,
+                EmailVerificationToken.expires_at > now,
+            )
+        )
+        .scalars()
+        .first()
+    )
+    token = bestehend.token if bestehend is not None else _create_email_verification_token(
+        session, user, now
+    )
+    _send_verification_mail(user, token)
+
+
+@router.post("/auth/username-recovery", status_code=204)
+def request_username_recovery(
+    payload: UsernameRecoveryIn, session: Session = Depends(get_session)
+) -> None:
+    """„Nutzername vergessen" (§17): schickt den Nutzernamen an die Adresse.
+
+    Dieselbe Anti-Enumeration wie request_password_reset: IMMER 204, Adresse
+    nicht protokolliert. Kein Token/Ablauf (nichts einzulösen) — die
+    Abkühlzeit (`User.username_recovery_sent_at`) ist hier die Spam-Bremse."""
+    user = session.execute(select(User).where(User.email == payload.email)).scalars().first()
+    if user is None or user.email is None or user.username is None:
+        return
+    now = _now_utc()
+    if (
+        user.username_recovery_sent_at is not None
+        and now - user.username_recovery_sent_at < _USERNAME_RECOVERY_COOLDOWN
+    ):
+        return
+    user.username_recovery_sent_at = now
+    session.commit()
+    _send_username_recovery_mail(user)
 
 
 @router.get("/auth/me", response_model=UserOut)
@@ -437,7 +690,7 @@ def delete_account(
     """Konto unwiderruflich loeschen: Fahrten + alle Sitzungen + Nutzer, dann Cookie raus.
 
     Nur der angemeldete Nutzer kann sein EIGENES Konto loeschen (get_current_user)."""
-    _purge_user(session, user)
+    purge_user(session, user)
     session.commit()
     _clear_session_cookie(response)
 
@@ -623,7 +876,11 @@ def update_email(
     session: Session = Depends(get_session),
 ) -> User:
     """E-Mail ändern. Eindeutig wie bei der Registrierung — die eigene Adresse
-    erneut zu setzen ist erlaubt (idempotent). Kollision -> 409."""
+    erneut zu setzen ist erlaubt (idempotent). Kollision -> 409.
+
+    Eine ECHTE Änderung setzt die Bestätigung zurück und verschickt einen
+    neuen Verifizierungs-Link an die neue Adresse (§17) — die alte Bestätigung
+    bewies nur den Besitz der alten Adresse, nicht der neuen."""
     taken = (
         session.execute(
             select(User).where(User.email == payload.email, User.id != user.id)
@@ -633,9 +890,15 @@ def update_email(
     )
     if taken is not None:
         raise _api_error(409, "email_taken", "Diese E-Mail-Adresse ist bereits vergeben.")
+    changed = payload.email != user.email
     user.email = payload.email
+    if changed:
+        user.email_verified_at = None
     session.commit()
     session.refresh(user)
+    if changed:
+        token = _create_email_verification_token(session, user, _now_utc())
+        _send_verification_mail(user, token)
     return user
 
 
@@ -1930,5 +2193,5 @@ def admin_delete_user(
     target = session.get(User, user_id)
     if target is None:
         raise _api_error(404, "user_not_found", "Nutzer nicht gefunden.")
-    _purge_user(session, target)
+    purge_user(session, target)
     session.commit()

@@ -6,6 +6,7 @@ validiert, immer gratis (kein Gold, kein Besitz — anders als die Garderobe).""
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import mark_verified
 from saddlequest.api import create_app
 from saddlequest.db.migrate import upgrade_head
 
@@ -32,7 +33,8 @@ def _register(app, email, username, sex="male"):
     }
     resp = client.post("/auth/register", json=payload)
     assert resp.status_code == 201, resp.text
-    return client, resp.json()
+    mark_verified(app, resp.json()["id"])
+    return client, client.get("/auth/me").json()
 
 
 def test_default_wird_geliefert_wenn_nie_gesetzt(app):

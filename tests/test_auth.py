@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import mark_verified
 from saddlequest.api import create_app
 from saddlequest.api.security import hash_password, verify_password
 from saddlequest.db.migrate import upgrade_head
@@ -29,6 +30,18 @@ def client(tmp_path):
         yield test_client
 
 
+def _register(client, **overrides):
+    """Registriert und markiert bei Erfolg sofort als bestätigt (§17 Pflicht-
+    Verifizierung) — damit bleiben die Login-/Profil-/Logout-Tests hier von
+    dem Gate unberührt; sie testen etwas anderes. Erwartete Fehlschläge (422
+    bei ungültigen Daten) legen gar kein Konto an, da gibt es nichts zu
+    markieren."""
+    resp = client.post("/auth/register", json={**REG, **overrides})
+    if resp.status_code == 201:
+        mark_verified(client.app, resp.json()["id"])
+    return resp
+
+
 # --- Passwort-Hashing (api/security) --------------------------------------------
 
 
@@ -53,7 +66,7 @@ def test_kaputter_hash_gilt_als_falsch_statt_zu_knallen():
 
 
 def test_register_legt_konto_an_und_ich_bin_eingeloggt(client):
-    resp = client.post("/auth/register", json=REG)
+    resp = _register(client)
     assert resp.status_code == 201
     body = resp.json()
     assert body["email"] == "nils@example.com"
@@ -66,26 +79,26 @@ def test_register_legt_konto_an_und_ich_bin_eingeloggt(client):
 
 
 def test_doppelte_email_wird_abgelehnt(client):
-    client.post("/auth/register", json=REG)
-    zweit = client.post("/auth/register", json={**REG, "username": "andere"})
+    _register(client)
+    zweit = _register(client, username="andere")
     assert zweit.status_code == 409
     assert "E-Mail" in zweit.json()["detail"]["message"]
 
 
 def test_doppelter_nutzername_wird_abgelehnt(client):
-    client.post("/auth/register", json=REG)
-    zweit = client.post("/auth/register", json={**REG, "email": "andere@example.com"})
+    _register(client)
+    zweit = _register(client, email="andere@example.com")
     assert zweit.status_code == 409
     assert "Nutzername" in zweit.json()["detail"]["message"]
 
 
 def test_zu_kurzes_passwort_abgelehnt(client):
-    resp = client.post("/auth/register", json={**REG, "password": "kurz"})
+    resp = _register(client, password="kurz")
     assert resp.status_code == 422
 
 
 def test_email_ohne_at_abgelehnt(client):
-    resp = client.post("/auth/register", json={**REG, "email": "keinatzeichen"})
+    resp = _register(client, email="keinatzeichen")
     assert resp.status_code == 422
 
 
@@ -93,7 +106,7 @@ def test_email_ohne_at_abgelehnt(client):
 
 
 def test_login_per_email_und_per_nutzername(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     client.post("/auth/logout")
     per_mail = client.post(
         "/auth/login", json={"identifier": "nils@example.com", "password": "geheim-passwort"}
@@ -107,7 +120,7 @@ def test_login_per_email_und_per_nutzername(client):
 
 
 def test_falsches_passwort_und_unbekannt_gleich_401(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     falsch = client.post("/auth/login", json={"identifier": "nils", "password": "daneben"})
     unbekannt = client.post("/auth/login", json={"identifier": "gibtsnicht", "password": "egal"})
     assert falsch.status_code == unbekannt.status_code == 401
@@ -116,7 +129,7 @@ def test_falsches_passwort_und_unbekannt_gleich_401(client):
 
 
 def test_angemeldet_bleiben_setzt_dauerhaftes_cookie(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     client.post("/auth/logout")
     mit = client.post(
         "/auth/login",
@@ -134,7 +147,7 @@ def test_angemeldet_bleiben_setzt_dauerhaftes_cookie(client):
 def test_cookie_ohne_secure_solange_nicht_konfiguriert(client, monkeypatch):
     # Lokale Entwicklung (http://localhost über den Vite-Proxy) und Tests: kein Secure.
     monkeypatch.delenv("SADDLEQUEST_COOKIE_SECURE", raising=False)
-    resp = client.post("/auth/register", json=REG)
+    resp = _register(client)
     assert "secure" not in resp.headers["set-cookie"].lower()
 
 
@@ -142,7 +155,7 @@ def test_cookie_secure_hinter_https(client, monkeypatch):
     # Öffentliche Instanz (Cloudflare Tunnel → https://saddlequest.de): Cookie nur
     # über HTTPS, auch beim Abmelden mit denselben Attributen gelöscht.
     monkeypatch.setenv("SADDLEQUEST_COOKIE_SECURE", "true")
-    resp = client.post("/auth/register", json=REG)
+    resp = _register(client)
     cookie = resp.headers["set-cookie"].lower()
     assert "secure" in cookie and "httponly" in cookie and "samesite=lax" in cookie
     out = client.post("/auth/logout")
@@ -153,7 +166,7 @@ def test_cookie_secure_hinter_https(client, monkeypatch):
 
 
 def test_logout_beendet_die_sitzung(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     assert client.get("/auth/me").status_code == 200
     client.post("/auth/logout")
     assert client.get("/auth/me").status_code == 401
@@ -164,7 +177,7 @@ def test_me_ohne_anmeldung_ist_401(client):
 
 
 def test_konto_loeschen_entfernt_das_konto(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     assert client.delete("/auth/me").status_code == 204
     # Danach abgemeldet UND das Konto ist weg (Login schlaegt fehl).
     assert client.get("/auth/me").status_code == 401
@@ -180,7 +193,7 @@ def test_konto_loeschen_ohne_anmeldung_ist_401(client):
 
 
 def test_profil_aendern_speichert_neue_werte(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     # Radtyp/Gewicht liegen seit dem Stall (§13) je Rad, nicht mehr im Profil.
     resp = client.patch(
         "/me/profile",
@@ -207,7 +220,7 @@ def test_profil_aendern_ohne_anmeldung_ist_401(client):
 
 
 def test_profil_negatives_gewicht_abgelehnt(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     resp = client.patch("/me/profile", json={
         "rider_weight_kg": -5, "bike_weight_kg": 9.5,
         "bike_type": "road", "sex": "female", "birth_year": 1985,
@@ -216,7 +229,7 @@ def test_profil_negatives_gewicht_abgelehnt(client):
 
 
 def test_email_aendern(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     resp = client.patch("/me/email", json={"email": "neu@example.com"})
     assert resp.status_code == 200
     assert resp.json()["email"] == "neu@example.com"
@@ -228,22 +241,22 @@ def test_email_aendern(client):
 
 
 def test_email_aendern_auf_vergebene_adresse_ist_409(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     client.post("/auth/logout")
-    client.post("/auth/register", json={**REG, "email": "zwei@example.com", "username": "zwei"})
+    _register(client, email="zwei@example.com", username="zwei")
     # Als „zwei" angemeldet — will die schon vergebene Adresse von „nils".
     kollision = client.patch("/me/email", json={"email": "nils@example.com"})
     assert kollision.status_code == 409
 
 
 def test_email_auf_die_eigene_adresse_ist_ok(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     # Dieselbe Adresse erneut zu setzen darf nicht an der Eindeutigkeit scheitern.
     assert client.patch("/me/email", json={"email": "nils@example.com"}).status_code == 200
 
 
 def test_passwort_aendern_mit_richtigem_alten(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     resp = client.patch(
         "/me/password",
         json={"current_password": "geheim-passwort", "new_password": "ganz-neues-geheimnis"},
@@ -260,7 +273,7 @@ def test_passwort_aendern_mit_richtigem_alten(client):
 
 
 def test_passwort_aendern_mit_falschem_alten_ist_403(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     resp = client.patch(
         "/me/password",
         json={"current_password": "daneben", "new_password": "ganz-neues-geheimnis"},
@@ -274,7 +287,7 @@ def test_passwort_aendern_mit_falschem_alten_ist_403(client):
 
 
 def test_neues_passwort_zu_kurz_abgelehnt(client):
-    client.post("/auth/register", json=REG)
+    _register(client)
     resp = client.patch(
         "/me/password", json={"current_password": "geheim-passwort", "new_password": "kurz"}
     )
@@ -285,7 +298,7 @@ def test_neues_passwort_zu_kurz_abgelehnt(client):
 
 
 def test_tutorial_seen_startet_false_und_laesst_sich_merken(client):
-    reg = client.post("/auth/register", json=REG)
+    reg = _register(client)
     assert reg.status_code == 201
     assert reg.json()["tutorial_seen"] is False
     # Merken → True, und /auth/me spiegelt es.

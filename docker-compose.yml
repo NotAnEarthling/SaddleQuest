@@ -81,6 +81,15 @@ services:
       SADDLEQUEST_GITHUB_TOKEN: ${SADDLEQUEST_GITHUB_TOKEN:-}
       # owner/repo, aus dem die Releases kommen — Default passt, nur bei Fork ändern.
       SADDLEQUEST_GITHUB_REPO: ${SADDLEQUEST_GITHUB_REPO:-NotAnEarthling/SaddleQuest}
+      # Transaktionale Mails (Registrierung/Verifizierung/Passwort-Reset, §17)
+      # über Resend (adapters/mail.py). LEER = kein Versand (die Aktion selbst
+      # schlägt dadurch NIE fehl, nur die Mail bleibt aus). In der .env setzen.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SADDLEQUEST_MAIL_FROM: ${SADDLEQUEST_MAIL_FROM:-SaddleQuest <noreply@saddlequest.de>}
+      SADDLEQUEST_MAIL_REPLY_TO: ${SADDLEQUEST_MAIL_REPLY_TO:-support@saddlequest.de}
+      # Diese Instanz ist nicht öffentlich (nur per SSH-Tunnel, s. Kopf dieser
+      # Datei) — Default zeigt das; bei echter Nutzung in der .env überschreiben.
+      SADDLEQUEST_FRONTEND_URL: ${SADDLEQUEST_FRONTEND_URL:-http://localhost:8080}
       # Login-Cookie nur über HTTPS? Diese Instanz läuft (noch) ohne HTTPS → aus.
       # Sobald sie hinter HTTPS steht: SADDLEQUEST_COOKIE_SECURE=true in der .env.
       SADDLEQUEST_COOKIE_SECURE: ${SADDLEQUEST_COOKIE_SECURE:-false}

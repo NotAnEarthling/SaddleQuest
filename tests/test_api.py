@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
-from saddlequest.api import create_app, services
+from saddlequest.api import create_app, routes, services
 from saddlequest.api.routes import MAX_UPLOAD_BYTES
 from saddlequest.core.constants import ONBOARDING_RIDES, Surface
 from saddlequest.core.pois import PoiCandidate
@@ -69,6 +70,11 @@ def _hermetic_network(monkeypatch):
     monkeypatch.setattr(services, "fetch_relief", _kein_netz)
     monkeypatch.setattr(services, "fetch_ways", _kein_netz)
     monkeypatch.setattr(services, "fetch_forecast", lambda *a, **k: [])
+    # Mail-Versand (Registrierung/Verifizierung/Passwort-Reset, §17): ohne
+    # RESEND_API_KEY würde send_mail ohnehin sofort mit MailError abbrechen
+    # (abgefangen, nur geloggt) — dieser Patch macht das explizit und lässt
+    # einzelne Tests gezielt mitschneiden, was "verschickt" worden wäre.
+    monkeypatch.setattr(routes, "send_mail", lambda *a, **k: "test-message-id")
 
 
 #: Fortlaufende Nummer -> eindeutige E-Mail/Nutzername je Registrierung. Nur die
@@ -76,13 +82,32 @@ def _hermetic_network(monkeypatch):
 _user_seq = itertools.count(1)
 
 
-def _register(client, **overrides) -> dict:
+def _mark_verified(client, user_id: int) -> None:
+    """Testkonto sofort als bestätigt markieren (§17 Pflicht-Verifizierung) —
+    per Direktzugriff auf die DB, OHNE den echten Token zu verbrauchen. Tests,
+    die genau den Token-Flow prüfen wollen, rufen `_register(…, verify=False)`
+    und lösen den echten Token selbst ein (s. _letzter_verify_token)."""
+    from saddlequest.db.models import User as UserRow
+
+    with client.app.state.session_factory() as session:
+        row = session.get(UserRow, user_id)
+        row.email_verified_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        session.commit()
+
+
+def _register(client, *, verify: bool = True, **overrides) -> dict:
     """Legt ein Konto an UND meldet den Client an (Cookie im Jar).
 
     Ersetzt das alte credential-lose POST /users: seit dem Ownership-Enforcement
     (b) gibt es Nutzer nur noch mit Login, und die /users/{id}-Routen verlangen
     die passende Sitzung. Der TestClient traegt das gesetzte Session-Cookie
-    automatisch bei allen folgenden Requests mit."""
+    automatisch bei allen folgenden Requests mit.
+
+    `verify=True` (Default): markiert das frische Konto sofort als bestätigt,
+    damit die ganz überwiegende Mehrheit der Tests (die mit geschützten Routen
+    arbeiten, nicht mit der Verifizierung selbst) vom Pflicht-Gate (§17,
+    api/routes.get_current_user) unberührt bleibt. `verify=False` für Tests, die
+    genau den unbestätigten Zustand oder den echten Token-Flow prüfen wollen."""
     n = next(_user_seq)
     payload = {
         **NILS,
@@ -93,11 +118,15 @@ def _register(client, **overrides) -> dict:
     }
     response = client.post("/auth/register", json=payload)
     assert response.status_code == 201, response.text
-    return response.json()
+    user = response.json()
+    if verify:
+        _mark_verified(client, user["id"])
+        user = client.get("/auth/me").json()
+    return user
 
 
-def _create_user(client) -> dict:
-    return _register(client)
+def _create_user(client, *, verify: bool = True) -> dict:
+    return _register(client, verify=verify)
 
 
 def _long_gpx_bytes(
@@ -341,6 +370,369 @@ def test_profil_update_spam_gibt_bonus_nur_einmal(app):
         first = client.patch("/me/profile", json=payload).json()
         second = client.patch("/me/profile", json=payload).json()
         assert second["gold"] == first["gold"]  # kein zweiter Bonus direkt danach
+
+
+# --- E-Mail-Verifizierung & Passwort-Reset per Mail (§17) -------------------------
+
+
+def _letzter_verify_token(app, user_id: int) -> str:
+    from saddlequest.db.models import EmailVerificationToken
+
+    with app.state.session_factory() as session:
+        row = (
+            session.execute(
+                select(EmailVerificationToken)
+                .where(EmailVerificationToken.user_id == user_id)
+                .order_by(EmailVerificationToken.created_at.desc())
+            )
+            .scalars()
+            .first()
+        )
+        assert row is not None, "kein Verifizierungs-Token angelegt"
+        return row.token
+
+
+def _letzter_reset_token(app, user_id: int) -> str:
+    from saddlequest.db.models import PasswordResetToken
+
+    with app.state.session_factory() as session:
+        row = (
+            session.execute(
+                select(PasswordResetToken)
+                .where(PasswordResetToken.user_id == user_id)
+                .order_by(PasswordResetToken.created_at.desc())
+            )
+            .scalars()
+            .first()
+        )
+        assert row is not None, "kein Reset-Token angelegt"
+        return row.token
+
+
+def test_registrierung_legt_verifizierungs_token_an_und_versendet(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes,
+        "send_mail",
+        lambda **kw: versendet.append(kw) and "msg-id",
+    )
+    with TestClient(app) as client:
+        user = _create_user(client, verify=False)
+        assert user["email_verified"] is False
+        assert len(versendet) == 1
+        assert versendet[0]["to"] == user["email"]
+        assert "email-bestaetigen" in versendet[0]["html"]
+        _letzter_verify_token(app, user["id"])  # Zeile existiert wirklich
+
+
+def test_email_verifizieren_mit_gueltigem_token(app):
+    with TestClient(app) as client:
+        user = _create_user(client, verify=False)
+        token = _letzter_verify_token(app, user["id"])
+        resp = client.post("/auth/verify-email", json={"token": token})
+        assert resp.status_code == 204
+        assert client.get("/auth/me").json()["email_verified"] is True
+
+
+def test_email_verifizieren_token_nur_einmal_nutzbar(app):
+    with TestClient(app) as client:
+        user = _create_user(client, verify=False)
+        token = _letzter_verify_token(app, user["id"])
+        assert client.post("/auth/verify-email", json={"token": token}).status_code == 204
+        zweiter = client.post("/auth/verify-email", json={"token": token})
+        assert zweiter.status_code == 400
+
+
+def test_email_verifizieren_mit_unbekanntem_token_422_oder_400(client):
+    resp = client.post("/auth/verify-email", json={"token": "nicht-existent"})
+    assert resp.status_code == 400
+
+
+def test_email_verifizieren_abgelaufenes_token(app):
+    from saddlequest.db.models import EmailVerificationToken
+
+    with TestClient(app) as client:
+        user = _create_user(client, verify=False)
+        token = _letzter_verify_token(app, user["id"])
+        with app.state.session_factory() as session:
+            row = session.get(EmailVerificationToken, token)
+            row.expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)
+            session.commit()
+        resp = client.post("/auth/verify-email", json={"token": token})
+        assert resp.status_code == 400
+
+
+def test_email_aendern_setzt_bestaetigung_zurueck_und_versendet_neu(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        token = _letzter_verify_token(app, user["id"])
+        client.post("/auth/verify-email", json={"token": token})
+        assert client.get("/auth/me").json()["email_verified"] is True
+
+        versendet.clear()
+        neu = client.patch("/me/email", json={"email": "neue-adresse@example.com"}).json()
+        assert neu["email_verified"] is False
+        assert len(versendet) == 1  # neue Mail an die NEUE Adresse
+        assert versendet[0]["to"] == "neue-adresse@example.com"
+
+
+def test_email_aendern_auf_dieselbe_adresse_bleibt_bestaetigt(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        token = _letzter_verify_token(app, user["id"])
+        client.post("/auth/verify-email", json={"token": token})
+
+        versendet.clear()
+        neu = client.patch("/me/email", json={"email": user["email"]}).json()
+        assert neu["email_verified"] is True  # unveraendert: dieselbe Adresse
+        assert len(versendet) == 0  # keine unnoetige Mail
+
+
+def test_resend_verification_bei_unbestaetigter_adresse(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        _create_user(client, verify=False)
+        versendet.clear()
+        resp = client.post("/auth/resend-verification")
+        assert resp.status_code == 204
+        assert len(versendet) == 1
+
+
+def test_resend_verification_bei_bestaetigter_adresse_tut_nichts(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        token = _letzter_verify_token(app, user["id"])
+        client.post("/auth/verify-email", json={"token": token})
+
+        versendet.clear()
+        resp = client.post("/auth/resend-verification")
+        assert resp.status_code == 204
+        assert len(versendet) == 0
+
+
+def test_passwort_reset_anfrage_fuer_unbekannte_adresse_bleibt_neutral(client):
+    resp = client.post("/auth/password-reset", json={"email": "niemand@example.com"})
+    assert resp.status_code == 204
+
+
+def test_passwort_reset_anfrage_legt_token_an_und_versendet(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        versendet.clear()
+        resp = client.post("/auth/password-reset", json={"email": user["email"]})
+        assert resp.status_code == 204
+        assert len(versendet) == 1
+        assert versendet[0]["to"] == user["email"]
+        assert "passwort-zuruecksetzen" in versendet[0]["html"]
+        _letzter_reset_token(app, user["id"])
+
+
+def test_passwort_reset_anfrage_wiederholt_spammt_nicht(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        versendet.clear()
+        client.post("/auth/password-reset", json={"email": user["email"]})
+        client.post("/auth/password-reset", json={"email": user["email"]})
+        assert len(versendet) == 1  # zweiter Aufruf erzeugt KEINE zweite Mail
+
+
+def test_passwort_reset_confirm_setzt_neues_passwort_und_meldet_an(app):
+    with TestClient(app) as client:
+        user = _create_user(client)
+        client.post("/auth/logout")
+        client.post("/auth/password-reset", json={"email": user["email"]})
+        token = _letzter_reset_token(app, user["id"])
+
+        resp = client.post(
+            "/auth/password-reset/confirm",
+            json={"token": token, "new_password": "ein-neues-passwort"},
+        )
+        assert resp.status_code == 200
+        # Sofort angemeldet (Cookie gesetzt) — kein zweiter Login nötig.
+        assert client.get("/auth/me").status_code == 200
+
+        client.post("/auth/logout")
+        login = client.post(
+            "/auth/login",
+            json={"identifier": user["email"], "password": "ein-neues-passwort"},
+        )
+        assert login.status_code == 200
+
+
+def test_passwort_reset_confirm_token_nur_einmal_nutzbar(app):
+    with TestClient(app) as client:
+        user = _create_user(client)
+        client.post("/auth/password-reset", json={"email": user["email"]})
+        token = _letzter_reset_token(app, user["id"])
+
+        erster = client.post(
+            "/auth/password-reset/confirm",
+            json={"token": token, "new_password": "ein-neues-passwort"},
+        )
+        assert erster.status_code == 200
+        zweiter = client.post(
+            "/auth/password-reset/confirm",
+            json={"token": token, "new_password": "noch-ein-passwort"},
+        )
+        assert zweiter.status_code == 400
+
+
+def test_passwort_reset_confirm_mit_ungueltigem_token(client):
+    resp = client.post(
+        "/auth/password-reset/confirm",
+        json={"token": "nicht-existent", "new_password": "ein-neues-passwort"},
+    )
+    assert resp.status_code == 400
+
+
+def test_passwort_reset_mail_nennt_den_nutzernamen(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        versendet.clear()
+        client.post("/auth/password-reset", json={"email": user["email"]})
+        assert len(versendet) == 1
+        assert user["username"] in versendet[0]["html"]
+
+
+# --- Pflicht-Verifizierung (§17): Gate + Ausnahme für Bestandskonten --------------
+
+
+def test_unbestaetigtes_konto_wird_bei_geschuetzten_routen_gesperrt(client):
+    _create_user(client, verify=False)
+    resp = client.get("/me/status")
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["code"] == "email_verification_required"
+
+
+def test_unbestaetigtes_konto_erreicht_die_ausnahmepfade(client):
+    user = _create_user(client, verify=False)
+    assert client.get("/auth/me").status_code == 200
+    assert client.post("/auth/resend-verification").status_code == 204
+    assert client.patch("/me/email", json={"email": user["email"]}).status_code == 200
+
+
+def test_bestaetigtes_konto_ist_nicht_gesperrt(client):
+    _create_user(client)  # Default verify=True
+    assert client.get("/me/status").status_code == 200
+
+
+def test_bestandskonto_bleibt_nach_email_wechsel_nutzbar(app):
+    """Ein ECHTES Bestandskonto (verification_exempt, wie die Migration es für
+    alle vor dem Rollout bestehenden Konten setzt) — nicht nur ein im Test
+    vorab bestätigtes neues Konto. Muss trotz leerem email_verified_at (z. B.
+    nach einem E-Mail-Wechsel) nutzbar bleiben — das ist der ganze Sinn von
+    "Alte haben Glück"."""
+    from saddlequest.db.models import User as UserRow
+
+    with TestClient(app) as client:
+        user = _create_user(client, verify=False)
+        with app.state.session_factory() as session:
+            row = session.get(UserRow, user["id"])
+            row.verification_exempt = True
+            session.commit()
+
+        assert client.get("/me/status").status_code == 200
+
+        # E-Mail-Wechsel setzt email_verified_at zurück — darf das
+        # Bestandskonto trotzdem NICHT sperren.
+        client.patch("/me/email", json={"email": "neu@example.com"})
+        assert client.get("/me/status").status_code == 200
+
+
+def test_neues_konto_bleibt_nach_email_wechsel_weiter_gesperrt(client):
+    """Gegenprobe: ein NICHT ausgenommenes (normales neues) Konto bleibt auch
+    nach einem E-Mail-Wechsel gesperrt — der Wechsel "befreit" niemanden."""
+    user = _create_user(client, verify=False)
+    assert client.get("/me/status").status_code == 403
+    client.patch("/me/email", json={"email": "neu@example.com"})
+    assert client.get("/me/status").status_code == 403
+
+
+# --- Nutzername vergessen (§17) ---------------------------------------------------
+
+
+def test_nutzername_vergessen_fuer_unbekannte_adresse_bleibt_neutral(client):
+    resp = client.post("/auth/username-recovery", json={"email": "niemand@example.com"})
+    assert resp.status_code == 204
+
+
+def test_nutzername_vergessen_versendet_den_nutzernamen(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        versendet.clear()
+        resp = client.post("/auth/username-recovery", json={"email": user["email"]})
+        assert resp.status_code == 204
+        assert len(versendet) == 1
+        assert versendet[0]["to"] == user["email"]
+        assert user["username"] in versendet[0]["html"]
+
+
+def test_nutzername_vergessen_wiederholt_spammt_nicht(app, monkeypatch):
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        versendet.clear()
+        client.post("/auth/username-recovery", json={"email": user["email"]})
+        client.post("/auth/username-recovery", json={"email": user["email"]})
+        assert len(versendet) == 1  # zweiter Aufruf innerhalb der Abkühlzeit: nichts
+
+
+def test_nutzername_vergessen_nach_abkuehlzeit_erneut(app, monkeypatch):
+    from saddlequest.db.models import User as UserRow
+
+    versendet = []
+    monkeypatch.setattr(
+        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+    )
+    with TestClient(app) as client:
+        user = _create_user(client)
+        versendet.clear()
+        client.post("/auth/username-recovery", json={"email": user["email"]})
+        assert len(versendet) == 1
+
+        with app.state.session_factory() as session:
+            row = session.get(UserRow, user["id"])
+            row.username_recovery_sent_at = datetime.now(timezone.utc).replace(
+                tzinfo=None
+            ) - timedelta(hours=2)
+            session.commit()
+
+        client.post("/auth/username-recovery", json={"email": user["email"]})
+        assert len(versendet) == 2
 
 
 # --- Fahrten-Upload ----------------------------------------------------------------

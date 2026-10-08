@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import mark_verified
 from saddlequest.api import create_app
 from saddlequest.db.migrate import upgrade_head
 
@@ -42,6 +43,7 @@ def _register(app, who: str) -> TestClient:
         json={**_BASE, "email": f"{who}@example.com", "username": who, "name": who.capitalize()},
     )
     assert resp.status_code == 201, resp.text
+    mark_verified(app, resp.json()["id"])
     return client
 
 

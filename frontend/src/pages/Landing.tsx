@@ -35,6 +35,7 @@ export default function Landing() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
+  const [forgotUser, setForgotUser] = useState(false);
   // „Eingeloggt bleiben" ist im Entwurf vorbelegt (state.rememberMe = true).
   const [remember, setRemember] = useState(true);
 
@@ -48,6 +49,7 @@ export default function Landing() {
     setStep("credentials");
     setError(null);
     setForgot(false);
+    setForgotUser(false);
   }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -232,6 +234,8 @@ export default function Landing() {
           {isLogin ? (
             forgot ? (
               <PasswordForgotten onBack={() => setForgot(false)} />
+            ) : forgotUser ? (
+              <UsernameForgotten onBack={() => setForgotUser(false)} />
             ) : (
               <form
                 onSubmit={handleLogin}
@@ -289,14 +293,24 @@ export default function Landing() {
                     </span>
                     <span>{tf("landing.stayLoggedIn")}</span>
                   </label>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ fontSize: 13, padding: 0 }}
-                    onClick={() => setForgot(true)}
-                  >
-                    {tf("landing.forgotPassword")}
-                  </button>
+                  <div style={{ display: "flex", gap: 16 }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ fontSize: 13, padding: 0 }}
+                      onClick={() => setForgot(true)}
+                    >
+                      {tf("landing.forgotPassword")}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ fontSize: 13, padding: 0 }}
+                      onClick={() => setForgotUser(true)}
+                    >
+                      {tf("landing.forgotUsername")}
+                    </button>
+                  </div>
                 </div>
                 {error && <p className="error">{error}</p>}
                 <button
@@ -616,6 +630,61 @@ function PasswordForgotten({ onBack }: { onBack: () => void }) {
       {error && <p className="error">{error}</p>}
       <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
         {busy ? tf("landing.forgot.sending") : tf("landing.forgot.requestLink")}
+      </button>
+      <button type="button" className="btn btn-ghost" onClick={onBack}>
+        {tf("landing.forgot.backToLogin")}
+      </button>
+    </form>
+  );
+}
+
+// „Nutzername vergessen" (§17): gleiches Muster wie PasswordForgotten — der
+// Server bestaetigt immer, egal ob die Adresse existiert.
+function UsernameForgotten({ onBack }: { onBack: () => void }) {
+  const tf = useT();
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.requestUsernameRecovery(String(data.get("email")));
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <p style={{ fontSize: 14, color: "var(--color-neutral-700)", margin: 0 }}>
+          {tf("landing.forgotUser.sentText")}
+        </p>
+        <button type="button" className="btn btn-secondary btn-block" onClick={onBack}>
+          {tf("landing.forgot.backToLogin")}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <p style={{ fontSize: 14, color: "var(--color-neutral-700)", margin: 0 }}>
+        {tf("landing.forgotUser.intro")}
+      </p>
+      <Field label={tf("landing.email")}>
+        <input className="sq-input" name="email" type="email" required autoComplete="email" />
+      </Field>
+      {error && <p className="error">{error}</p>}
+      <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+        {busy ? tf("landing.forgot.sending") : tf("landing.forgotUser.requestLink")}
       </button>
       <button type="button" className="btn btn-ghost" onClick={onBack}>
         {tf("landing.forgot.backToLogin")}
