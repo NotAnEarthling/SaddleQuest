@@ -1,13 +1,15 @@
-// Impressum, Datenschutz und Kontakt (/impressum) — PROVISORISCH.
+// Impressum, Datenschutz und Kontakt (/impressum) — WEITGEHEND VOLLSTAENDIG,
+// Anschrift noch offen.
 //
 // Oeffentlich erreichbar und bewusst ausserhalb der Guards: In Deutschland
 // muessen Impressum und Datenschutzerklaerung von jeder Seite aus mit zwei
 // Klicks erreichbar sein, auch ohne Anmeldung.
 //
-// WICHTIG: Hier steht absichtlich KEINE erfundene Anschrift und kein
-// erfundener Name. Ein Impressum mit Platzhaltern ist unfertig; ein Impressum
-// mit ausgedachten Daten waere falsch — und genau das, was ein Impressum
-// verhindern soll. Was fehlt, ist als solches markiert.
+// Name (Nils Engel) und Kontakt-Mail (contact@saddlequest.de) stehen bewusst
+// mit echten Daten — kein Platzhalter. NUR die Anschrift fehlt noch (TBA):
+// die Privatadresse soll nicht oeffentlich stehen (Nutzerentscheidung
+// 07.10.2026), eine ladungsfaehige Alternative (virtuelle Geschaeftsadresse)
+// ist in Arbeit. Sobald die steht, ersetzt sie `legal.openAddress`.
 //
 // Ebenso ist der Datenschutz-Teil eine ehrliche Bestandsaufnahme dessen, was
 // die App tatsaechlich verarbeitet, keine Rechtsberatung. Vor dem Release
@@ -30,12 +32,6 @@ export default function Rechtliches() {
       </div>
 
       <div className="sq-legal">
-        <div className="sq-legal-warn">
-          <strong>{t("legal.draftBold")}</strong> {t("legal.draftTextA")}
-          <em> {t("legal.openTag")} </em>
-          {t("legal.draftTextB")}
-        </div>
-
         <h1 id="impressum">{t("legal.imprintTitle")}</h1>
         <p>{t("legal.imprintBasis")}</p>
 
@@ -47,8 +43,6 @@ export default function Rechtliches() {
           <dd>{t("legal.openAddress")}</dd>
           <dt>{t("legal.email")}</dt>
           <dd>{t("legal.openEmail")}</dd>
-          <dt>{t("legal.phone")}</dt>
-          <dd>{t("legal.openPhone")}</dd>
           <dt>{t("legal.vat")}</dt>
           <dd>{t("legal.openVat")}</dd>
         </dl>
@@ -83,17 +77,6 @@ export default function Rechtliches() {
 
         <h2 id="kontakt">{t("legal.contactTitle")}</h2>
         <p>{t("legal.contactText")}</p>
-
-        <h3>{t("legal.todoTitle")}</h3>
-        <ul>
-          <li>{t("legal.todo1")}</li>
-          <li>{t("legal.todo2")}</li>
-          <li>{t("legal.todo3")}</li>
-          <li>{t("legal.todo4")}</li>
-          <li>{t("legal.todo5")}</li>
-          <li>{t("legal.todo6")}</li>
-          <li>{t("legal.todo7")}</li>
-        </ul>
       </div>
     </section>
   );

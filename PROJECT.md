@@ -677,6 +677,25 @@ dauerhaft `verification_exempt` — gesperrt UND gelöscht werden ausschließlic
 entstehen. Bewusst UNABHÄNGIG von `email_verified_at` (das ein späterer E-Mail-Wechsel zurücksetzen
 darf, ohne ein Bestandskonto zu sperren) — zwei getrennte Felder statt eines überladenen.
 
+**Impressum (`/impressum`) — Stand 08.10.2026:** Name (Nils Engel) und Kontakt-Mail
+(contact@saddlequest.de) stehen mit echten Daten, kein Platzhalter mehr. Telefon wurde bewusst ganz
+gestrichen (E-Mail allein reicht als schnelle elektronische Kontaktaufnahme, § 5 DDG). Offen bleibt
+NUR die Anschrift — auf der Seite selbst als „TBA" markiert, kein öffentlicher Hinweis-Banner mehr
+(Nutzerentscheidung: die Seite soll fertig wirken, nicht wie eine Baustelle). Wichtig, nicht
+missverstehen: Gewinnabsicht spielt für die Impressumspflicht KEINE Rolle — „geschäftsmäßig" (§ 5
+DDG) heißt „nachhaltig betrieben", nicht „kostenpflichtig". Die Privatadresse soll nicht öffentlich
+stehen; eine ladungsfähige Alternative (virtuelle Geschäftsadresse/Impressums-Service) ist in Arbeit,
+ersetzt dann `legal.openAddress` im Frontend.
+
+Rein als Merkzettel, da die Seite selbst keine Mängelliste mehr zeigen soll — was vor einem
+wirklich sauberen Impressum/Datenschutz noch fehlt:
+- Ladungsfähige Anschrift einrichten (aktuell TBA)
+- Rechtsgrundlagen je Verarbeitung (Art. 6 DSGVO) und Speicherfristen
+- Auftragsverarbeiter und Hosting benennen
+- Hinweis auf das Beschwerderecht bei der Aufsichtsbehörde samt Zuständigkeit
+- Gesundheitsbezug prüfen: Herzfrequenz kann als Gesundheitsdatum gelten (Art. 9)
+- Beides (Impressum + Datenschutz) von jemandem gegenlesen lassen, der Rechtsberatung erbringen darf
+
 ---
 
 ## 18. MLP-Scope (Minimum **Loveable** Product)
