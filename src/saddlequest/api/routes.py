@@ -480,7 +480,8 @@ def register(
     taken = (
         session.execute(
             select(User).where(
-                (User.email == payload.email) | (User.username == payload.username)
+                (User.email == payload.email)
+                | (func.lower(User.username) == payload.username.lower())
             )
         )
         .scalars()
@@ -537,11 +538,14 @@ def login(
     """Anmeldung mit E-Mail ODER Nutzername. `remember_me` = automatisch angemeldet bleiben."""
     ident = payload.identifier.strip()
     # E-Mails liegen normalisiert (klein) in der DB (schemas.normalize_email);
-    # der Nutzername bleibt, wie er registriert wurde.
+    # Nutzernamen behalten ihre Schreibweise, sind aber case-insensitiv
+    # eindeutig (models.User, uq_users_username_lower) — darum hier ebenso
+    # case-insensitiv gesucht: höchstens EIN Treffer je Kennung.
     user = (
         session.execute(
             select(User).where(
-                (User.email == normalize_email(ident)) | (User.username == ident)
+                (User.email == normalize_email(ident))
+                | (func.lower(User.username) == ident.lower())
             )
         )
         .scalars()

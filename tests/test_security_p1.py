@@ -129,40 +129,56 @@ def test_reset_anfrage_mit_anderer_schreibweise_legt_token_an(app):
     assert len(tokens) == 1
 
 
-def test_migration_schreibt_bestandsadressen_klein(tmp_path):
-    url = f"sqlite:///{tmp_path / 'mig.db'}"
-    config = alembic_config(url)
-    command.upgrade(config, "6fe467fb2d5b")
-    engine = make_engine(url)
-    # Pflichtspalten des Schemas auf DIESEM Stand generisch befüllen — der Test
-    # soll nicht bei jeder neuen Spalte nachgezogen werden müssen.
+def _insert_users(engine, rows):
+    """Bestandskonten roh einfügen (Schema-Stand vor der zu prüfenden Revision).
+    Pflichtspalten werden generisch befüllt — der Test soll nicht bei jeder
+    neuen Spalte nachgezogen werden müssen."""
     pflicht = [
         c
         for c in inspect(engine).get_columns("users")
-        if not c["nullable"] and c["default"] is None and c["name"] not in {"id", "email"}
+        if not c["nullable"] and c["default"] is None and c["name"] not in {"id", "email", "username"}
     ]
 
     def _wert(col):
         typ = str(col["type"]).upper()
-        if "DATE" in typ:
+        if "DATE" in typ or "TIME" in typ:
             return "2026-01-01 00:00:00"
-        if "BOOL" in typ or "INT" in typ or "FLOAT" in typ or "NUMERIC" in typ or "REAL" in typ:
+        if "BOOL" in typ:
+            return False
+        if any(t in typ for t in ("INT", "FLOAT", "NUMERIC", "REAL", "DOUBLE")):
             return 0
+        if "JSON" in typ:
+            return "[]"
         return "male" if col["name"] == "sex" else "x"
 
     namen = ", ".join(c["name"] for c in pflicht)
     platzhalter = ", ".join(f":{c['name']}" for c in pflicht)
     with engine.begin() as conn:
-        for uid, email in [
-            (1, "Groß@Example.com"),
-            (2, "klein@example.com"),
-            (3, "Doppelt@example.com"),
-            (4, "doppelt@EXAMPLE.com"),
-        ]:
+        for uid, email, username in rows:
             conn.execute(
-                text(f"INSERT INTO users (id, email, {namen}) VALUES (:id, :email, {platzhalter})"),
-                {"id": uid, "email": email, **{c["name"]: _wert(c) for c in pflicht}},
+                text(
+                    f"INSERT INTO users (id, email, username, {namen}) "
+                    f"VALUES (:id, :email, :username, {platzhalter})"
+                ),
+                {"id": uid, "email": email, "username": username,
+                 **{c["name"]: _wert(c) for c in pflicht}},
             )
+
+
+def test_migration_schreibt_bestandsadressen_klein(tmp_path):
+    url = f"sqlite:///{tmp_path / 'mig.db'}"
+    config = alembic_config(url)
+    command.upgrade(config, "6fe467fb2d5b")
+    engine = make_engine(url)
+    _insert_users(
+        engine,
+        [
+            (1, "Groß@Example.com", "a1"),
+            (2, "klein@example.com", "a2"),
+            (3, "Doppelt@example.com", "a3"),
+            (4, "doppelt@EXAMPLE.com", "a4"),
+        ],
+    )
     command.upgrade(config, "head")
     with engine.connect() as conn:
         rows = dict(conn.execute(text("SELECT id, email FROM users")).all())
@@ -242,3 +258,105 @@ def test_passwort_reset_beendet_alle_alten_sitzungen(app):
     assert alt.get("/auth/me").status_code == 401
     assert neu.get("/auth/me").status_code == 200
     assert len(_sessions(app, info["id"])) == 1
+
+
+# --- Nutzernamen: eindeutig ohne Rücksicht auf Groß-/Kleinschreibung --------------
+
+
+def _register_raw(app, email, username):
+    return TestClient(app).post(
+        "/auth/register",
+        json={
+            "email": email,
+            "username": username,
+            "password": PASSWORT,
+            "name": "Test",
+            "rider_weight_kg": 70.0,
+            "bike_type": "road",
+            "sex": "male",
+            "birth_year": 1990,
+        },
+    )
+
+
+@pytest.mark.parametrize("variante", ["notanearthling", "NOTANEARTHLING", "NotAnEarthling", " notAnEarthling "])
+def test_nutzername_case_insensitiv_nur_einmal(app, variante):
+    _register(app, "erster@example.com", "NotAnEarthling")
+    resp = _register_raw(app, "zweiter@example.com", variante)
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "username_taken"
+
+
+def test_nutzername_behaelt_schreibweise_und_login_ist_case_insensitiv(app):
+    _, info = _register(app, "erster@example.com", "NotAnEarthling")
+    assert info["username"] == "NotAnEarthling"
+    for ident in ["NotAnEarthling", "notanearthling", "NOTANEARTHLING"]:
+        resp = TestClient(app).post("/auth/login", json={"identifier": ident, "password": PASSWORT})
+        assert resp.status_code == 200, ident
+        assert resp.json()["id"] == info["id"]
+    falsch = TestClient(app).post(
+        "/auth/login", json={"identifier": "notanearthling", "password": "falsch-falsch"}
+    )
+    assert falsch.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "NotAnE\u0430rthling",  # kyrillisches а
+        "N\u03bftAnEarthling",  # griechisches ο
+        "NötAnEarthling",
+        "Not An Earthling",
+        "notanearthling@x",
+    ],
+)
+def test_nutzername_nur_ascii(app, name):
+    assert _register_raw(app, "x@example.com", name).status_code == 422
+
+
+def test_db_erzwingt_eindeutigkeit_selbst(app):
+    """Auch ohne die API-Prüfung (Rennen zweier gleichzeitiger Registrierungen,
+    direkter DB-Zugriff): der Index lässt keine zweite Schreibweise zu."""
+    from sqlalchemy.exc import IntegrityError
+
+    _register(app, "erster@example.com", "NotAnEarthling")
+    with app.state.session_factory() as session:
+        ersten = session.execute(select(User)).scalars().first()
+        kopie = User(
+            email="zweiter@example.com",
+            username="notanearthling",
+            name="X",
+            rider_weight_kg=70.0,
+            created_at=ersten.created_at,
+            sex="male",
+            birth_year=1990,
+        )
+        session.add(kopie)
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_migration_loest_bestehende_namenskollisionen(tmp_path):
+    url = f"sqlite:///{tmp_path / 'mig.db'}"
+    config = alembic_config(url)
+    command.upgrade(config, "b6f0dde8d95e")
+    engine = make_engine(url)
+    _insert_users(
+        engine,
+        [
+            (1, "a@example.com", "Max"),
+            (2, "b@example.com", "max"),
+            (3, "c@example.com", "MAX"),
+            (4, "d@example.com", "max_2"),
+            (5, "e@example.com", "Anna"),
+        ],
+    )
+    command.upgrade(config, "head")
+    with engine.connect() as conn:
+        namen = dict(conn.execute(text("SELECT id, username FROM users")).all())
+    assert namen[1] == "Max"  # ältestes Konto behält den Namen
+    assert namen[4] == "max_2"  # war nie eine Kollision
+    assert namen[5] == "Anna"
+    assert namen[2] == "max_3"
+    assert namen[3] == "MAX_4"
+    assert len({n.lower() for n in namen.values()}) == len(namen)

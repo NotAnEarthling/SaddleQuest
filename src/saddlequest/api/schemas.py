@@ -10,6 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex, SkillTree
 
 
+#: Erlaubte Nutzernamen: ASCII-Buchstaben, Ziffern, - und _ (Länge prüft Field).
+_USERNAME_RE = re.compile(r"[A-Za-z0-9_-]+")
+
+
 def normalize_email(value: str) -> str:
     """Eine Adresse, eine Schreibweise: getrimmt und klein geschrieben.
 
@@ -90,8 +94,11 @@ class RegisterIn(UserCreate):
     @classmethod
     def _username_sauber(cls, value: str) -> str:
         value = value.strip()
-        if not value.replace("_", "").replace("-", "").isalnum():
-            raise ValueError("Nutzername: nur Buchstaben, Zahlen, - und _.")
+        # NUR ASCII: `str.isalnum()` ließe auch kyrillisches „а" oder griechisches
+        # „ο" durch — „NotAnEаrthling" sähe dann exakt aus wie ein vergebener
+        # Name, wäre für die DB aber ein anderer (Nachahmung, z. B. des Admins).
+        if not _USERNAME_RE.fullmatch(value):
+            raise ValueError("Nutzername: nur Buchstaben a–z, Zahlen, - und _.")
         return value
 
 

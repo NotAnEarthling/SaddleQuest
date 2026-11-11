@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint, false
+from sqlalchemy import JSON, ForeignKey, Index, String, UniqueConstraint, false, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -70,6 +70,12 @@ class User(Base):
         UniqueConstraint("email", name="uq_users_email"),
         UniqueConstraint("username", name="uq_users_username"),
         UniqueConstraint("friend_code", name="uq_users_friend_code"),
+        # Nutzernamen sind OHNE Rücksicht auf Groß-/Kleinschreibung eindeutig:
+        # „NotAnEarthling" und „notanearthling" sind derselbe Name (sonst
+        # Verwechslung/Nachahmung, auch beim Login). Gespeichert bleibt die
+        # gewählte Schreibweise; die DB erzwingt die Eindeutigkeit selbst
+        # (funktionaler Index, SQLite UND Postgres) — kein Prüf-Rennen in der API.
+        Index("uq_users_username_lower", func.lower(text("username")), unique=True),
     )
     name: Mapped[str] = mapped_column(String(80))
     rider_weight_kg: Mapped[float]  # Fahrer allein — für die W/kg-Einstufung (§6)
