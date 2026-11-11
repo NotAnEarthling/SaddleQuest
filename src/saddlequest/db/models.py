@@ -161,10 +161,16 @@ class User(Base):
         (`SADDLEQUEST_ADMIN_EMAILS`, siehe ``saddlequest.admin``), nicht aus den
         Nutzerdaten — so kann sich niemand durch Schreiben in die DB selbst
         befördern. Berechnet, nicht gespeichert; wandert automatisch in `UserOut`.
+
+        Zusätzlich muss die Adresse BESTÄTIGT sein: Sonst könnte ein von der
+        Pflicht-Verifizierung ausgenommenes Bestandskonto per E-Mail-Wechsel
+        (setzt `email_verified_at` zurück, sperrt es aber nicht) einfach die
+        Admin-Adresse eintragen und wäre sofort Admin — ohne je das Postfach
+        besessen zu haben.
         """
         from ..admin import is_admin_email
 
-        return is_admin_email(self.email)
+        return self.email_verified_at is not None and is_admin_email(self.email)
 
     @property
     def email_verified(self) -> bool:

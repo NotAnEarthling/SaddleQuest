@@ -10,6 +10,27 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex, SkillTree
 
 
+def normalize_email(value: str) -> str:
+    """Eine Adresse, eine Schreibweise: getrimmt und klein geschrieben.
+
+    Mailserver behandeln Adressen praktisch case-insensitiv — die DB-Eindeutigkeit
+    (`uq_users_email`) aber nicht. Ohne Normalisierung gäbe es `Max@x.de` und
+    `max@x.de` als zwei Konten, ein Login mit anderer Schreibweise schlüge fehl,
+    und der case-insensitive Admin-Abgleich (saddlequest.admin) sähe beide als
+    dieselbe Adresse. Darum wird JEDE eingehende Adresse hier vereinheitlicht."""
+    return value.strip().lower()
+
+
+def _plausible_email(value: str) -> str:
+    """Normalisieren + Plausibilität (bewusst keine strenge RFC-Prüfung — die
+    bräuchte email-validator als Abhängigkeit; echte Zustellbarkeit klärt die
+    Verifizierungs-Mail, adapters/mail.py)."""
+    value = normalize_email(value)
+    if "@" not in value or value.startswith("@") or value.endswith("@"):
+        raise ValueError("Bitte eine gültige E-Mail-Adresse angeben.")
+    return value
+
+
 class VersionOut(BaseModel):
     """Version-/Build-Auskunft der laufenden Instanz (§21, /api/version)."""
 
@@ -63,13 +84,7 @@ class RegisterIn(UserCreate):
     @field_validator("email")
     @classmethod
     def _email_hat_at(cls, value: str) -> str:
-        value = value.strip()
-        # Bewusst KEINE strenge RFC-Prüfung (bräuchte email-validator als
-        # Abhängigkeit): eine Plausibilität reicht hier, echte Zustellbarkeit
-        # klärt die Verifizierungs-Mail (adapters/mail.py).
-        if "@" not in value or value.startswith("@") or value.endswith("@"):
-            raise ValueError("Bitte eine gültige E-Mail-Adresse angeben.")
-        return value
+        return _plausible_email(value)
 
     @field_validator("username")
     @classmethod
@@ -100,6 +115,11 @@ class PasswordResetIn(BaseModel):
 
     email: str = Field(min_length=3, max_length=254)
 
+    @field_validator("email")
+    @classmethod
+    def _normalisiert(cls, value: str) -> str:
+        return normalize_email(value)
+
 
 class PasswordResetConfirmIn(BaseModel):
     """Zweiter Schritt von „Passwort vergessen" (§17): Token aus dem Mail-Link
@@ -122,6 +142,11 @@ class UsernameRecoveryIn(BaseModel):
     Anti-Enumeration wie PasswordResetIn: NUR die Adresse, immer 204."""
 
     email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def _normalisiert(cls, value: str) -> str:
+        return normalize_email(value)
 
 
 class BikeIn(BaseModel):
@@ -230,12 +255,7 @@ class EmailChangeIn(BaseModel):
     @field_validator("email")
     @classmethod
     def _plausibel(cls, value: str) -> str:
-        value = value.strip()
-        # Gleiche Plausibilitätsprüfung wie bei der Registrierung — echte
-        # Zustellbarkeit klärt erst das Verifizierungs-Mail zum Go-Live.
-        if "@" not in value or value.startswith("@") or value.endswith("@"):
-            raise ValueError("Bitte eine gültige E-Mail-Adresse angeben.")
-        return value
+        return _plausible_email(value)
 
 
 class PasswordChangeIn(BaseModel):
