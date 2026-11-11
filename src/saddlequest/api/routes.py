@@ -497,7 +497,13 @@ def register(
         username=payload.username,
         password_hash=hash_password(payload.password),
         created_at=_now_utc(),
-        name=payload.name,
+        # Anzeigename = Nutzername, IMMER (Nutzerentscheidung 11.11.2026). Freunde
+        # sehen nur `name` (PublicRiderMixin) — wäre er frei wählbar, könnte sich
+        # „fake123" per direktem API-Aufruf als „NotAnEarthling" zeigen. Der
+        # Nutzername ist case-insensitiv eindeutig und nur ASCII; so erbt der
+        # Anzeigename beides. Ein mitgeschicktes `name` wird ignoriert (die
+        # Web-Oberfläche schickt ohnehin denselben Wert).
+        name=payload.username,
         rider_weight_kg=payload.rider_weight_kg,
         rider_weight_updated_at=_now_utc(),
         sex=payload.sex.value,

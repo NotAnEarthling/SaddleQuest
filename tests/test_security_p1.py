@@ -3,6 +3,8 @@ Adresse, E-Mails einheitlich klein, keine fremdbestimmten Inhalte in Mails,
 Passwortwechsel beendet fremde Sitzungen.
 """
 
+from datetime import datetime
+
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
@@ -202,15 +204,23 @@ def test_verifizierungsmail_enthaelt_keinen_fremdbestimmten_namen(app, monkeypat
     assert "evil.example" not in versendet[0]["text"]
 
 
-def test_bestaetigter_name_wird_im_html_escaped(app, monkeypatch):
+def test_bestaetigte_anrede_nutzt_den_nutzernamen(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(routes, "send_mail", lambda **kw: versendet.append(kw) and "id")
-    _register(app, "max@example.com", "max", name="<b>Max</b>")
+    _register(app, "max@example.com", "Max_1", name="<b>Jemand anderes</b>")
     TestClient(app).post("/auth/password-reset", json={"email": "max@example.com"})
     assert len(versendet) == 2
-    html = versendet[1]["html"]
-    assert "<b>Max</b>" not in html
-    assert "&lt;b&gt;Max&lt;/b&gt;" in html
+    assert "Hallo Max_1," in versendet[1]["html"]
+    assert "Jemand anderes" not in versendet[1]["html"]
+
+
+def test_greeting_escaped_im_html():
+    """Bestandskonten können noch freie Anzeigenamen haben — im HTML escaped."""
+    user = User(name="<b>Max</b>", email_verified_at=datetime(2026, 1, 1))
+    assert routes._greeting(user) == "Hallo <b>Max</b>,"
+    from html import escape
+
+    assert escape(routes._greeting(user)) == "Hallo &lt;b&gt;Max&lt;/b&gt;,"
 
 
 # --- Sitzungen nach Passwortwechsel -----------------------------------------------
@@ -360,3 +370,30 @@ def test_migration_loest_bestehende_namenskollisionen(tmp_path):
     assert namen[2] == "max_3"
     assert namen[3] == "MAX_4"
     assert len({n.lower() for n in namen.values()}) == len(namen)
+
+
+# --- Anzeigename = Nutzername ---------------------------------------------------
+
+
+def test_anzeigename_ist_immer_der_nutzername(app):
+    _, info = _register(app, "fake@example.com", "fake123", name="NotAnEarthling")
+    assert info["name"] == "fake123"
+    with app.state.session_factory() as session:
+        assert session.get(User, info["id"]).name == "fake123"
+
+
+def test_registrierung_ohne_name_feld(app):
+    resp = TestClient(app).post(
+        "/auth/register",
+        json={
+            "email": "ohne@example.com",
+            "username": "OhneName",
+            "password": PASSWORT,
+            "rider_weight_kg": 70.0,
+            "bike_type": "road",
+            "sex": "male",
+            "birth_year": 1990,
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["name"] == "OhneName"

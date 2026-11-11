@@ -84,6 +84,10 @@ class RegisterIn(UserCreate):
     email: str = Field(min_length=3, max_length=254)
     username: str = Field(min_length=3, max_length=40)
     password: str = Field(min_length=8, max_length=200)
+    #: Wird IGNORIERT: Der Anzeigename ist serverseitig immer der Nutzername
+    #: (api/routes.register, Schutz vor Nachahmung). Bleibt optional erlaubt,
+    #: damit bestehende Clients, die ihn mitschicken, nicht brechen.
+    name: str | None = Field(default=None, max_length=80)
 
     @field_validator("email")
     @classmethod

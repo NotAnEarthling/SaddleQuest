@@ -275,7 +275,8 @@ def test_nutzer_anlegen_und_lesen(client):
     user = _create_user(client)
     assert user["id"] == 1
     fetched = client.get("/auth/me").json()  # Identitaet aus der Session
-    assert fetched["name"] == "Nils"
+    # Anzeigename = Nutzername (serverseitig erzwungen, Schutz vor Nachahmung).
+    assert fetched["name"] == fetched["username"]
     # Der Stall (§13): die Registrierung stellt das erste Rad als Standard hinein.
     assert len(fetched["bikes"]) == 1
     bike = fetched["bikes"][0]
