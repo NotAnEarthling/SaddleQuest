@@ -6,10 +6,10 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-# Eigener Klon (aus GitHub!) und eigener Compose-Projektname/-File, damit diese
-# Instanz die Stable-Instanz (/home/pi/Saddlequest, Forgejo, :8080) nicht
-# berührt. COMPOSE_FILE und COMPOSE_PROJECT_NAME liest `docker compose` nativ —
-# darum genügt der unveränderte deploy/autodeploy.sh.
+# Klon aus GitHub mit eigenem Compose-Projektnamen/-File. COMPOSE_FILE und
+# COMPOSE_PROJECT_NAME liest `docker compose` nativ (autodeploy.sh setzt
+# dieselben Werte auch als Default). Seit 11.11.2026 die EINZIGE Instanz —
+# die frühere Stable-Instanz (Postgres, :8080) ist entfernt.
 User=pi
 Environment=REPO=/home/pi/Saddlequest-dev
 Environment=BRANCH=main

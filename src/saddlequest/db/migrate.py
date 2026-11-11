@@ -44,8 +44,8 @@ def upgrade_head(database_url: str | None = None) -> None:
 
 if __name__ == "__main__":  # pragma: no cover - Container-Entrypoint
     url = resolve_database_url()
-    # Passwort nicht mitloggen: der Pi haengt die Postgres-URL inkl. Credentials
-    # aus dem Compose-Env herein.
+    # Falls je eine URL mit Zugangsdaten gesetzt wird: nur den Teil nach dem
+    # „@" loggen, nie ein Passwort.
     print(f"Alembic: upgrade head -> {url.split('@')[-1]}", flush=True)
     upgrade_head()
     print("Alembic: Schema aktuell.", flush=True)

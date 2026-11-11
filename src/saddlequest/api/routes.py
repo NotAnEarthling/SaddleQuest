@@ -426,7 +426,7 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
 #:
 #: Gemessen, nicht geraten: Eine echte 724-KB-Komoot-GPX (5445 Punkte) belegt
 #: beim Parsen ~14 MB — Faktor ~20 zwischen Datei und Arbeitsspeicher. Der Pi 3
-#: B+ hat 1 GB RAM für Postgres, Backend und nginx zusammen; nginx' bisheriges
+#: B+ hat 1 GB RAM für Backend und nginx zusammen; nginx' bisheriges
 #: `client_max_body_size 32m` entspräche also ~630 MB Spitze und risse den
 #: Stack mit — ganz ohne Angreifer, eine lange Tour würde reichen.
 #:

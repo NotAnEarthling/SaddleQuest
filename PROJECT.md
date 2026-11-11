@@ -631,9 +631,12 @@ schmückt ihn nicht.* Umsetzung gestaffelt:
 - **Backend: Python + FastAPI.** Moat ist numerisch/geografisch; Python-Ökosystem hier führend:
   `fitdecode`/`fitparse` (FIT), `gpxpy` (GPX), `shapely`/`numpy` (Geo + Physik). User kennt Python
   bereits → weniger Reibung mit Claude Code. FastAPI: modern, getippt, async, gut dokumentiert.
-- **Datenbank: PostgreSQL + PostGIS.** „Track gegen OSM-Untergrund" ist ein geografischer Join →
-  genau PostGIS' Aufgabe (statt eigenem Geometrie-Code). Eine DB für alles (Nutzer, Fahrten,
-  Charakter-Zustand, Quests).
+- **Datenbank: SQLite** *(revidiert am 11.11.2026, ursprünglich PostgreSQL + PostGIS)*. Der
+  Geo-Join „Track gegen OSM-Untergrund" ist in `core/surfaces.py` in reinem Python gelöst — PostGIS
+  wurde nie gebraucht. Für die Nutzerzahlen auf einem 1-GB-Pi genügt SQLite, eine Datei ist trivial
+  zu sichern, und ein Datenbank-Server kostete nur RAM. Eine DB für alles (Nutzer, Fahrten,
+  Charakter-Zustand, Quests). Über SQLAlchemy/Alembic bliebe ein späterer Umzug möglich, wenn viele
+  gleichzeitige Schreibzugriffe es je verlangen.
 - **Frontend: Vite + React + TypeScript** (SPA, spricht per API mit FastAPI). Bewusst *nicht*
   Next.js (Server-Features unnötig, da Backend = FastAPI). Loveable Momente sind visuell (Spiegel,
   wachsende Figur, Balken, Aufstieg-Dopamin) → braucht echte interaktive UI.
@@ -644,13 +647,13 @@ schmückt ihn nicht.* Umsetzung gestaffelt:
 **Architektur-Prinzip (wichtiger als der Stack):**
 > **Domänen-Kern als reines, getestetes Python-Modul** — getrennt von Web & DB. Effort-Scoring,
 > Trainingslast, Quest-Engine als saubere Funktionen (Fahrt rein → Zahlen raus), die nichts von
-> FastAPI oder Postgres wissen. Gründe: (1) Es ist der Moat → muss der bestgetestete Teil sein
+> FastAPI oder der Datenbank wissen. Gründe: (1) Es ist der Moat → muss der bestgetestete Teil sein
 > (Unit-Tests: „diese Fahrt → dieser TSS"). (2) Klar abgegrenzte, getippte Funktionen mit Tests
 > sind das ideale Futter für Claude Code — weit weniger fehleranfällig als Feature-quer-durch-alle-
 > Schichten.
 
-**Umgebung (Windows-User):** Entwicklung **in WSL2** (Postgres/PostGIS + Python laufen reibungsloser,
-spart Windows-Pfad-/Treiber-Kämpfe). Docker Compose für Postgres lokal.
+**Umgebung (Windows-User):** Entwicklung **in WSL2** (Python läuft dort reibungsloser, spart
+Windows-Pfad-/Treiber-Kämpfe). Datenbank lokal wie produktiv: eine SQLite-Datei.
 
 **Deployment:** MLP → PaaS (Railway/Render). Später ggf. Hetzner-VPS (DE-Rechenzentrum, günstig, gute
 Latenz aus Brandenburg) mit Docker. V1-Sorge, nicht Tag 1.

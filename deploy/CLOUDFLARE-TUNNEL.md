@@ -77,8 +77,8 @@ sonst erreicht er `127.0.0.1:8090` nicht.
 - `SADDLEQUEST_COOKIE_SECURE` ist in `docker-compose.dev.yml` per Default `true`
   (Login-Cookie nur über HTTPS). Über einen SSH-Tunnel auf `http://localhost:8090`
   funktioniert der Login trotzdem — Browser behandeln `localhost` als sicheren Kontext.
-- Web-Port gebunden auf `127.0.0.1:8090` (Dev/öffentlich) bzw. `127.0.0.1:8080`
-  (Stable). Backend, BRouter und Postgres haben keinen öffentlichen Port.
+- Web-Port gebunden auf `127.0.0.1:8090` (die einzige Instanz). Backend und
+  BRouter haben keinen öffentlichen Port.
 
 ## Administration (nur über Tailscale)
 
@@ -101,7 +101,7 @@ curl -sS https://saddlequest.de/api/version          # {"version":…,"commit":�
 curl -sS https://api.saddlequest.de/version          # dasselbe über den Alias
 curl -sSI https://saddlequest.de/ | head -n 1        # HTTP/2 200
 # Auf dem Pi: Port nur auf Loopback?
-sudo ss -ltnp | grep -E ':(8080|8090|8000|5432|17777)\b'   # erwartet: nur 127.0.0.1:…
+sudo ss -ltnp | grep -E ':(8090|8000|17777)\b'   # erwartet: nur 127.0.0.1:…
 ```
 
 ## Hinweise

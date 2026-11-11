@@ -12,7 +12,7 @@ proxy_set_header X-Forwarded-Proto $scheme;
 # Herleitung). Kurz: Beim Parsen wird aus einer GPX rund das 20-fache an
 # Arbeitsspeicher — gemessen an einer echten 724-KB-Datei. Die früheren
 # 32m wären ~630 MB Spitze gewesen und hätten den 1-GB-Pi mitsamt
-# Postgres und nginx gerissen; 16m sind ~320 MB und decken zugleich rund
+# nginx gerissen; 16m sind ~320 MB und decken zugleich rund
 # 32 Stunden 1-Hz-Aufzeichnung ab, also jede reale Einzelfahrt.
 # Hier abzulehnen ist billiger als im Backend: Der Körper kommt gar
 # nicht erst bis Python.

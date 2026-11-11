@@ -2,20 +2,24 @@
 # Pull-basiertes Continuous Deployment fuer den Raspberry Pi.
 #
 # Warum Polling statt Webhook: der Pi haengt hinter CGNAT — ein externer
-# Forgejo kann ihn NICHT erreichen. Hier baut nur der Pi Verbindungen nach
+# Dienst kann ihn NICHT erreichen. Hier baut nur der Pi Verbindungen nach
 # aussen auf. Kein offener Port, kein Webhook-Secret, kein Dritt-Relay.
 #
-# Einrichten (auf dem Pi):
-#   chmod +x ~/Saddlequest/deploy/autodeploy.sh
-#   sudo cp ~/Saddlequest/deploy/saddlequest-deploy.{service,timer} /etc/systemd/system/
-#   sudo systemctl enable --now saddlequest-deploy.timer
+# Einrichten (auf dem Pi) — die einzige Instanz ist https://saddlequest.de:
+#   chmod +x ~/Saddlequest-dev/deploy/autodeploy.sh
+#   sudo cp ~/Saddlequest-dev/deploy/saddlequest-dev-deploy.{service,timer} /etc/systemd/system/
+#   sudo systemctl enable --now saddlequest-dev-deploy.timer
 # Pruefen:
-#   systemctl list-timers saddlequest-deploy
-#   journalctl -u saddlequest-deploy -f
+#   systemctl list-timers saddlequest-dev-deploy
+#   journalctl -u saddlequest-dev-deploy -f
 set -euo pipefail
 
-REPO="${REPO:-$HOME/Saddlequest}"
+REPO="${REPO:-$HOME/Saddlequest-dev}"
 BRANCH="${BRANCH:-main}"
+# Defaults = die Werte aus saddlequest-dev-deploy.service. Ein nackter
+# Aufruf trifft so dieselbe Instanz (es gibt keine docker-compose.yml mehr).
+export COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.dev.yml}"
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-saddlequest-dev}"
 
 cd "$REPO"
 
