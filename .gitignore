@@ -54,3 +54,7 @@ frontend/dist/
 # Blender-Arbeitsdateien: die 3D-Assets entstehen aus den Skripten in art/3d/
 art/3d/work/
 *.blend1
+
+# graphify-Codegraph: nie unter public/ (würde öffentlich ausgeliefert)
+graph.html
+graphify-out/

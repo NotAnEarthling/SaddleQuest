@@ -1118,6 +1118,7 @@ export const fr = {
     email_taken: "Cette adresse e-mail est déjà utilisée.",
     username_taken: "Ce nom d'utilisateur est déjà utilisé.",
     invalid_credentials: "E-mail/nom d'utilisateur ou mot de passe incorrect.",
+    too_many_requests: "Trop de tentatives. Patiente un instant, puis réessaie.",
     wrong_password: "Le mot de passe actuel est incorrect.",
     ride_not_found: "Sortie {{id}} introuvable.",
     invalid_tile_coords: "Coordonnées de tuile invalides.",

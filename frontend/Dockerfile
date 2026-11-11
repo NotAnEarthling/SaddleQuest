@@ -22,5 +22,6 @@ COPY --from=build /build/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 # Gemeinsame Proxy-Einstellungen für /api/ und den Alias-Host api.saddlequest.de
 COPY nginx-api-proxy.inc /etc/nginx/sq-api-proxy.inc
+COPY nginx-security-headers.inc /etc/nginx/sq-security-headers.inc
 
 EXPOSE 80
