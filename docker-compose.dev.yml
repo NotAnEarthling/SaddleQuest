@@ -49,6 +49,13 @@ services:
         BUILD_TIME: ${BUILD_TIME:-unknown}
     image: saddlequest-backend-dev
     restart: unless-stopped
+    # Logs größenbegrenzt (Datenschutz: Speicherbegrenzung, Art. 5 DSGVO; und
+    # die SD-Karte läuft nicht voll). Ältere Einträge werden überschrieben.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       SADDLEQUEST_DATABASE_URL: sqlite:////data/saddlequest.db
       # Interne Verwaltung (/door): komma-getrennte Admin-E-Mails. Leer = niemand
@@ -101,6 +108,13 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    # Logs größenbegrenzt (Datenschutz: Speicherbegrenzung, Art. 5 DSGVO; und
+    # die SD-Karte läuft nicht voll). Ältere Einträge werden überschrieben.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       # Selbst gehostete Vektor-Kacheln (PMTiles), damit /tiles/basemap.pmtiles
       # same-origin ausgeliefert wird.

@@ -25,6 +25,7 @@ import {
 } from "../api";
 import QrCode from "../components/QrCode";
 import { useT } from "../i18n";
+import ReportLink from "../components/ReportLink";
 
 const EMPTY: FriendsOverview = { friends: [], incoming: [], outgoing: [] };
 
@@ -171,6 +172,7 @@ export default function Freunde() {
               <li key={r.friendship_id}>
                 <span className="sq-friend-name">{r.name}</span>
                 <span className="sq-friend-actions">
+                  <ReportLink what={`Freundschaftsanfrage von „${r.name}“`} />
                   <button
                     type="button"
                     className="btn btn-primary"

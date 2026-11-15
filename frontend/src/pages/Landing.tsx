@@ -19,6 +19,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../api";
+import ConsentChecks, { consentFromForm } from "../components/ConsentChecks";
 import { useAuth } from "../hooks/useAuth";
 import { skillTrees } from "../labels";
 import { useT } from "../i18n";
@@ -38,6 +39,8 @@ export default function Landing() {
   const [forgotUser, setForgotUser] = useState(false);
   // „Eingeloggt bleiben" ist im Entwurf vorbelegt (state.rememberMe = true).
   const [remember, setRemember] = useState(true);
+  // Nur für den Eltern-Hinweis an den Zustimmungs-Häkchen (ConsentChecks).
+  const [birthYear, setBirthYear] = useState<number | null>(null);
 
   // Schritt 1 des Registrierens haelt seine Werte, bis Schritt 2 abschickt.
   const [draft, setDraft] = useState({ username: "", email: "", password: "" });
@@ -105,6 +108,7 @@ export default function Landing() {
         birth_year: Number(data.get("birth_year")),
         focus: focus === "" ? null : focus,
         is_ebike: data.get("is_ebike") === "on",
+        ...consentFromForm(data),
       });
       // Weiterleitung nach /onboarding macht der Guard in App.tsx: der frische
       // Nutzer hat 0 Fahrten, also ist die Aufnahmepruefung offen.
@@ -439,6 +443,7 @@ export default function Landing() {
                   min="1900"
                   max="2100"
                   required
+                  onChange={(e) => setBirthYear(Number(e.target.value) || null)}
                 />
               </Field>
               <Field label={tf("landing.focusLabel")}>
@@ -451,6 +456,7 @@ export default function Landing() {
                   ))}
                 </select>
               </Field>
+              <ConsentChecks birthYear={birthYear} />
               {error && <p className="error">{error}</p>}
               <button
                 type="submit"
@@ -482,8 +488,9 @@ export default function Landing() {
         >
           <span>© 2026 Saddlequest</span>
           <div style={{ display: "flex", gap: 20 }}>
-            <Link to="/impressum#datenschutz">{tf("landing.footerPrivacy")}</Link>
             <Link to="/impressum">{tf("landing.footerImprint")}</Link>
+            <Link to="/datenschutz">{tf("landing.footerPrivacy")}</Link>
+            <Link to="/nutzungsbedingungen">{tf("landing.footerTerms")}</Link>
             <Link to="/impressum#kontakt">{tf("landing.footerContact")}</Link>
           </div>
         </div>

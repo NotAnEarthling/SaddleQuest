@@ -158,6 +158,15 @@ class User(Base):
     #: automatisch, danach nur noch auf Wunsch (Einstellungen). server_default
     #: false für die Migration (NOT NULL). Reine UI-Führung, kein Spielzustand.
     tutorial_seen: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Rechtliche Zustimmungen (Start-Vorbereitung 11/2026). Alle drei NULL bei
+    #: Bestandskonten von davor → das Frontend zeigt einmalig das Zustimmungs-
+    #: Fenster (``consent_required``). ``terms_version`` = Fassung der Nutzungs-
+    #: bedingungen/Datenschutzerklärung, der zugestimmt wurde (saddlequest/legal.py).
+    #: ``health_consent_at``: ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a
+    #: DSGVO für Gesundheitsdaten (Körpergewicht, Herzfrequenz/Leistung aus Dateien).
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    terms_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    health_consent_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     @property
     def is_admin(self) -> bool:
@@ -193,6 +202,15 @@ class User(Base):
         ausgenommenes Bestandskonto kann unbestätigt UND trotzdem unlocked
         sein, z. B. nach einem E-Mail-Wechsel)."""
         return not self.verification_exempt and self.email_verified_at is None
+
+    @property
+    def consent_required(self) -> bool:
+        """Fehlt die Zustimmung zur AKTUELLEN Fassung der Rechtstexte oder die
+        Gesundheitsdaten-Einwilligung? KEIN DB-Feld — das Frontend zeigt dann das
+        Zustimmungs-Fenster (wie `verification_required` fürs Bestätigen)."""
+        from ..legal import TERMS_VERSION
+
+        return self.terms_version != TERMS_VERSION or self.health_consent_at is None
 
     @property
     def weight_checkin_due(self) -> bool:

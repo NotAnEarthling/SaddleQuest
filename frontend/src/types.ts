@@ -60,6 +60,10 @@ export interface User {
   gold?: number;
   // Willkommens-Tutorial schon gesehen? Neu = false → einmal automatisch zeigen.
   tutorial_seen?: boolean;
+  // Fehlt die Zustimmung zur aktuellen Fassung der Rechtstexte? Dann zeigt
+  // App.tsx das Zustimmungs-Fenster (pages/ConsentRequired).
+  consent_required?: boolean;
+  terms_version?: string | null;
 }
 
 // Ein Slot-Wert des Aussehens (§ docs/charakter.md): gewähltes Teil + optionale
@@ -169,7 +173,15 @@ export type RegisterPayload = NewUser & {
   email: string;
   username: string;
   password: string;
-};
+} & ConsentPayload;
+
+// Die drei Häkchen (Rechtstexte, Gesundheitsdaten nach Art. 9 DSGVO, Alter 16
+// bzw. Eltern) — bei der Registrierung und beim Nachholen (POST /me/consent).
+export interface ConsentPayload {
+  accept_terms: boolean;
+  health_consent: boolean;
+  age_confirmed: boolean;
+}
 
 // Änderbare FAHRER-Angaben (§16). Spiegelt ProfileIn im Backend: Radtyp/Gewicht/
 // E-Bike sind seit dem Stall (§13) je Rad (siehe /me/bikes), nicht mehr im Profil.

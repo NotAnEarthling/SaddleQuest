@@ -2807,3 +2807,83 @@ def test_wochenquest_gold_bei_konsistenz_und_bossfight(app):
 
         _quests_at(app, user["id"], _HEUTE.date())  # zweiter Abruf, dieselbe Woche
         assert client.get("/auth/me").json()["gold"] == WEEKLY_CONSISTENCY_GOLD
+
+
+# --- Rechtliches: Zustimmung, Datenexport, Löschen samt Fotos (Start 11/2026) ---
+
+
+def test_registrierung_ohne_haekchen_verlangt_zustimmung(client):
+    user = _register(client)
+    assert user["consent_required"] is True
+    assert user["terms_version"] is None
+
+
+def test_registrierung_mit_haekchen_speichert_zustimmung(client):
+    from saddlequest.legal import TERMS_VERSION
+
+    user = _register(
+        client, accept_terms=True, health_consent=True, age_confirmed=True
+    )
+    assert user["consent_required"] is False
+    assert user["terms_version"] == TERMS_VERSION
+
+
+def test_zustimmung_nachholen_nur_vollstaendig(client):
+    _register(client)
+    teil = client.post("/me/consent", json={"accept_terms": True, "health_consent": True})
+    assert teil.status_code == 422
+    assert client.get("/auth/me").json()["consent_required"] is True
+    ok = client.post(
+        "/me/consent",
+        json={"accept_terms": True, "health_consent": True, "age_confirmed": True},
+    )
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["consent_required"] is False
+
+
+def test_datenexport_enthaelt_eigene_daten_ohne_geheimnisse(client, fake_overpass_pois):
+    import io
+    import json as _json
+    import zipfile
+
+    user = _register(client)
+    assert _upload(client, user["id"], "a.gpx", _long_gpx_bytes()).status_code == 201
+    poi_id = _poi_ids(client)["viewpoint"]
+    client.post(
+        f"/me/pois/{poi_id}/discover",
+        data={"lat": 52.505, "lon": 13.405, "accuracy": 10},
+        files={"photo": ("trophy.jpg", b"\xff\xd8\xff\xe0-jpeg-bytes", "image/jpeg")},
+    )
+
+    resp = client.get("/me/export")
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/zip"
+    zf = zipfile.ZipFile(io.BytesIO(resp.content))
+    names = zf.namelist()
+    assert "saddlequest-daten.json" in names
+    assert any(n.startswith("fotos/") for n in names)
+    data = _json.loads(zf.read("saddlequest-daten.json"))
+    assert data["account"]["email"] == user["email"]
+    assert "password_hash" not in data["account"]
+    assert "calendar_ics_url" not in data["account"]
+    assert len(data["rides"]) == 1
+    assert data["rides"][0]["track"] is not None
+    assert len(data["poi_discoveries"]) == 1
+
+
+def test_datenexport_braucht_anmeldung(client):
+    assert client.get("/me/export").status_code == 401
+
+
+def test_konto_loeschen_entfernt_auch_fotos(client, app, fake_overpass_pois):
+    _register(client)
+    poi_id = _poi_ids(client)["viewpoint"]
+    client.post(
+        f"/me/pois/{poi_id}/discover",
+        data={"lat": 52.505, "lon": 13.405, "accuracy": 10},
+        files={"photo": ("trophy.jpg", b"\xff\xd8\xff\xe0-jpeg-bytes", "image/jpeg")},
+    )
+    photos = list(app.state.photos_dir.iterdir())
+    assert len(photos) == 1
+    assert client.delete("/auth/me").status_code == 204
+    assert not photos[0].exists()

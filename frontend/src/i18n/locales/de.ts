@@ -18,7 +18,9 @@ export const de = {
     plannedRides: "Ausfahrten",
     onboarding: "Aufnahmeprüfung",
     logout: "Abmelden",
-    imprint: "Impressum & Datenschutz",
+    imprint: "Impressum",
+    privacy: "Datenschutz",
+    terms: "Nutzungsbedingungen",
     menu: "Menü",
     close: "Schließen",
     lockedHint: "Nach der Prüfung schaltet sich dein ganzer Sattelhof frei.",
@@ -145,10 +147,14 @@ export const de = {
       build: "Build",
       release: "Release",
     },
+    export: {
+      title: "Meine Daten",
+      reason: "Lade alles herunter, was Saddlequest über dich gespeichert hat – Konto, Räder, Fahrten samt GPS-Spuren, Freundschaften, Ausfahrten und deine Fotos – als ZIP mit JSON-Datei.",
+      submit: "Meine Daten herunterladen",
+    },
     danger: {
       title: "Konto löschen",
-      reason:
-        "Löscht Konto, alle Fahrten und Tracks unwiderruflich. Das lässt sich nicht rückgängig machen.",
+      reason: "Löscht Konto, alle Fahrten, Tracks, Fotos, Freundschaften und Ausfahrten sofort und unwiderruflich.",
       submit: "Konto endgültig löschen",
       confirm:
         "Konto und ALLE Fahrten unwiderruflich löschen? Das lässt sich nicht rückgängig machen.",
@@ -634,6 +640,7 @@ export const de = {
     back: "← zurück",
     footerPrivacy: "Datenschutz",
     footerImprint: "Impressum",
+    footerTerms: "Nutzungsbedingungen",
     footerContact: "Kontakt",
     forgot: {
       sentText:
@@ -683,43 +690,29 @@ export const de = {
   },
   legal: {
     back: "← zurück",
-    imprintTitle: "Impressum",
-    imprintBasis: "Angaben gemäß § 5 DDG (bis 2024: § 5 TMG).",
-    providerTitle: "Diensteanbieter",
-    name: "Name",
-    address: "Anschrift",
-    email: "E-Mail",
-    vat: "USt-IdNr.",
-    openName: "Nils Engel",
-    openAddress: "TBA — wird nachgereicht, sobald eine ladungsfähige Anschrift eingerichtet ist.",
-    openEmail: "contact@saddlequest.de",
-    openVat: "[offen — nur falls vorhanden]",
-    responsibleTitle: "Verantwortlich für den Inhalt",
-    responsibleText: "Nach § 18 Abs. 2 MStV: Nils Engel, Anschrift TBA (siehe oben).",
-    disputeTitle: "Streitbeilegung",
-    disputeText:
-      "Zur Teilnahme an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle: [offen — Angabe erst nötig, sobald es ein kostenpflichtiges Angebot gibt].",
-    privacyTitle: "Datenschutz",
-    privacyIntro:
-      "Was Saddlequest heute tatsächlich verarbeitet — als Bestandsaufnahme, damit die spätere Erklärung nichts vergisst. Keine Rechtsberatung.",
-    accountTitle: "Konto",
-    accountText:
-      "Beim Registrieren: Benutzername, E-Mail-Adresse und ein Passwort. Das Passwort wird nur als Hash gespeichert, nie im Klartext. Dazu die Angaben, ohne die das Leistungsmodell nicht rechnen kann: Gewicht, Radgewicht, Radtyp sowie Geschlecht und Geburtsjahr — die beiden letzten ausschließlich für die faire Einstufung (Age-Grading), nie für die Wattberechnung.",
-    ridesTitle: "Fahrten",
-    ridesText:
-      "Hochgeladene GPX-, FIT- und TCX-Dateien werden ausgewertet und als verdichtete Zeitreihe gespeichert: Position, Zeit, Höhe, Geschwindigkeit und — falls die Datei sie enthält — Herzfrequenz und Leistung. GPS-Spuren sind Standortdaten und zeigen typischerweise, wo jemand wohnt und wann er unterwegs ist. Sie gehören zu den sensibelsten Daten hier.",
-    cookiesTitle: "Cookies",
-    cookiesTextA: "Ein einziges Cookie (",
-    cookiesTextB:
-      ") hält die Anmeldung. Es ist httponly, technisch notwendig und braucht darum keine Einwilligung. Kein Tracking, keine Analyse, keine Werbe-Cookies.",
-    thirdTitle: "Dienste Dritter",
-    thirdText:
-      "Beim Untergrund-Abgleich fragt der Server — nicht dein Browser — OpenStreetMap über Overpass nach den befahrenen Wegen; die Ergebnisse werden zwischengespeichert. Kartenkacheln laufen ebenfalls über den eigenen Server, damit der Kachel-Anbieter keine IP-Adressen der Nutzer sieht. Schriften werden lokal ausgeliefert, nicht von Google geladen. Der Abgleich lässt sich beim Upload abschalten.",
-    rightsTitle: "Deine Rechte",
-    rightsText:
-      "Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Das Löschen funktioniert schon heute selbst: unter „Profil“ → Konto löschen. Damit verschwinden Konto, Fahrten und Tracks unwiderruflich. Für alles Weitere: contact@saddlequest.de.",
-    contactTitle: "Kontakt",
-    contactText: "Für Rückfragen, Datenschutz-Anliegen und Missbrauchsmeldungen: contact@saddlequest.de.",
+    tabsLabel: "Rechtliches",
+    tabImprint: "Impressum",
+    tabPrivacy: "Datenschutz",
+    tabTerms: "Nutzungsbedingungen",
+    germanOnly: "Die Rechtstexte gibt es nur auf Deutsch; die deutsche Fassung ist maßgeblich.",
+  },
+  consent: {
+    terms: "Ich akzeptiere die Nutzungsbedingungen und habe die Datenschutzerklärung gelesen.",
+    health: "Ich willige ausdrücklich ein, dass Saddlequest meine Gesundheitsdaten (Körpergewicht sowie Herzfrequenz und Leistung aus meinen Fahrten) verarbeitet, um meine Auswertungen und meinen Spielfortschritt zu berechnen. Widerruf jederzeit möglich (Datenschutzerklärung Abschnitt 5).",
+    age: "Ich bin mindestens 16 Jahre alt – oder meine Eltern bzw. Erziehungsberechtigten sind mit meiner Anmeldung einverstanden.",
+    minorHint: "Laut Geburtsjahr bist du vielleicht jünger als 16. Dann frag bitte vorher deine Eltern bzw. Erziehungsberechtigten – ohne ihr Einverständnis darfst du Saddlequest nicht nutzen.",
+    gateTitle: "Kurz zustimmen, dann geht's weiter",
+    gateIntro: "Saddlequest startet öffentlich. Dafür gibt es jetzt Nutzungsbedingungen und eine ausführliche Datenschutzerklärung. Bitte bestätige die drei Punkte einmal.",
+    gateUpdated: "Die Nutzungsbedingungen bzw. die Datenschutzerklärung haben sich geändert. Bitte bestätige die neue Fassung.",
+    gateDecline: "Du möchtest nicht zustimmen? Dann kannst du hier deine Daten herunterladen und dein Konto löschen.",
+    submit: "Zustimmen und weiter",
+    saving: "Speichere…",
+  },
+  report: {
+    link: "Melden",
+    title: "Diesen Inhalt melden (rechtswidrig oder gegen die Regeln)",
+    subject: "Meldung: {{what}}",
+    body: "Gemeldeter Inhalt: {{what}}\nGesehen auf: {{url}}\n\nWarum ist der Inhalt rechtswidrig oder verstößt gegen die Regeln?\n\n\nMein Name:\n\nIch erkläre, dass meine Angaben nach bestem Wissen richtig und vollständig sind.",
   },
   discover: {
     title: "Entdecken",

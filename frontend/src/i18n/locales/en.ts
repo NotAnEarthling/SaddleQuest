@@ -17,7 +17,9 @@ export const en = {
     plannedRides: "Rides",
     onboarding: "Assessment",
     logout: "Log out",
-    imprint: "Imprint & Privacy",
+    imprint: "Imprint",
+    privacy: "Privacy",
+    terms: "Terms of use",
     menu: "Menu",
     close: "Close",
     lockedHint: "Once the assessment is done, your whole stable unlocks.",
@@ -143,10 +145,14 @@ export const en = {
       build: "Build",
       release: "Release",
     },
+    export: {
+      title: "My data",
+      reason: "Download everything Saddlequest has stored about you – account, bikes, rides including GPS tracks, friendships, group rides and your photos – as a ZIP with a JSON file.",
+      submit: "Download my data",
+    },
     danger: {
       title: "Delete account",
-      reason:
-        "Deletes your account, all rides and tracks irreversibly. This cannot be undone.",
+      reason: "Deletes your account, all rides, tracks, photos, friendships and group rides immediately and irreversibly.",
       submit: "Delete account permanently",
       confirm: "Delete your account and ALL rides irreversibly? This cannot be undone.",
     },
@@ -629,6 +635,7 @@ export const en = {
     back: "← back",
     footerPrivacy: "Privacy",
     footerImprint: "Imprint",
+    footerTerms: "Terms of use",
     footerContact: "Contact",
     forgot: {
       sentText:
@@ -678,43 +685,29 @@ export const en = {
   },
   legal: {
     back: "← back",
-    imprintTitle: "Imprint",
-    imprintBasis: "Information under § 5 DDG (until 2024: § 5 TMG).",
-    providerTitle: "Service provider",
-    name: "Name",
-    address: "Address",
-    email: "Email",
-    vat: "VAT ID",
-    openName: "Nils Engel",
-    openAddress: "TBA — will be added once a serviceable address is set up.",
-    openEmail: "contact@saddlequest.de",
-    openVat: "[pending — only if applicable]",
-    responsibleTitle: "Responsible for the content",
-    responsibleText: "Under § 18 (2) MStV: Nils Engel, address TBA (see above).",
-    disputeTitle: "Dispute resolution",
-    disputeText:
-      "On taking part in a dispute resolution procedure before a consumer arbitration board: [pending — required only once there is a paid offering].",
-    privacyTitle: "Privacy",
-    privacyIntro:
-      "What Saddlequest actually processes today — as an inventory, so the later statement forgets nothing. Not legal advice.",
-    accountTitle: "Account",
-    accountText:
-      "On registration: username, email address and a password. The password is stored only as a hash, never in clear text. Plus the details without which the power model can't compute: weight, bike weight, bike type as well as sex and birth year — the last two solely for fair ranking (age-grading), never for the watt calculation.",
-    ridesTitle: "Rides",
-    ridesText:
-      "Uploaded GPX, FIT and TCX files are analysed and stored as a compressed time series: position, time, elevation, speed and — if the file contains them — heart rate and power. GPS traces are location data and typically reveal where someone lives and when they're out. They are among the most sensitive data here.",
-    cookiesTitle: "Cookies",
-    cookiesTextA: "A single cookie (",
-    cookiesTextB:
-      ") keeps you logged in. It's httponly, technically necessary and therefore needs no consent. No tracking, no analytics, no advertising cookies.",
-    thirdTitle: "Third-party services",
-    thirdText:
-      "For surface matching the server — not your browser — asks OpenStreetMap via Overpass about the ridden ways; the results are cached. Map tiles also run through our own server so the tile provider sees no user IP addresses. Fonts are served locally, not loaded from Google. Matching can be turned off on upload.",
-    rightsTitle: "Your rights",
-    rightsText:
-      "Access, rectification, erasure, restriction, data portability and objection (Art. 15–21 GDPR). Erasure already works yourself today: under “Profile” → delete account. That removes account, rides and tracks irreversibly. For everything else: contact@saddlequest.de.",
-    contactTitle: "Contact",
-    contactText: "For enquiries, privacy matters and abuse reports: contact@saddlequest.de.",
+    tabsLabel: "Legal",
+    tabImprint: "Imprint",
+    tabPrivacy: "Privacy policy",
+    tabTerms: "Terms of use",
+    germanOnly: "The legal texts are only available in German; the German version is binding.",
+  },
+  consent: {
+    terms: "I accept the terms of use and have read the privacy policy.",
+    health: "I expressly consent to Saddlequest processing my health data (body weight as well as heart rate and power from my rides) to calculate my analyses and game progress. I can withdraw this at any time (privacy policy, section 5).",
+    age: "I am at least 16 years old – or my parents/legal guardians agree to my registration.",
+    minorHint: "Based on your birth year you may be younger than 16. Please ask your parents or legal guardians first – without their consent you may not use Saddlequest.",
+    gateTitle: "Quick consent, then you're back in",
+    gateIntro: "Saddlequest is launching publicly. There are now terms of use and a detailed privacy policy. Please confirm the three points once.",
+    gateUpdated: "The terms of use or privacy policy have changed. Please confirm the new version.",
+    gateDecline: "Don't want to agree? You can download your data and delete your account here.",
+    submit: "Agree and continue",
+    saving: "Saving…",
+  },
+  report: {
+    link: "Report",
+    title: "Report this content (illegal or against the rules)",
+    subject: "Report: {{what}}",
+    body: "Reported content: {{what}}\nSeen at: {{url}}\n\nWhy is this content illegal or against the rules?\n\n\nMy name:\n\nI declare that the information given is accurate and complete to the best of my knowledge.",
   },
   discover: {
     title: "Discover",

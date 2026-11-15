@@ -1914,7 +1914,7 @@ th {
   color: #fff;
 }
 
-/* — Rechtliches (Impressum/Datenschutz/Kontakt): eine ruhige Lesespalte — */
+/* — Rechtliches (Impressum/Datenschutz/Nutzungsbedingungen): eine ruhige Lesespalte — */
 .sq-legal {
   max-width: 760px;
   width: 100%;
@@ -1937,7 +1937,45 @@ th {
   padding: 16px 20px;
   font-size: 14px;
 }
+.sq-legal ul { padding-left: 22px; }
+.sq-legal li { margin: 4px 0; }
+.sq-legal a { overflow-wrap: anywhere; }
+/* Hinweis „nur auf Deutsch" für andere Sprachen. */
+.sq-legal-note {
+  background: var(--color-accent-2-100);
+  color: var(--color-accent-2-800);
+  border: 1.5px solid var(--color-accent-2-300);
+  border-radius: 16px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+/* Reiter Impressum · Datenschutz · Nutzungsbedingungen */
+.sq-legal-tabs {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 0 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sq-legal-tabs a { color: var(--color-neutral-600); text-decoration: none; padding: 4px 0; }
+.sq-legal-tabs a.active { color: var(--color-accent); border-bottom: 2px solid var(--color-accent); }
+/* Rechtstexte-Links in der Seitenleiste */
+.sq-legal-links { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+/* Zustimmungs-Häkchen (Registrierung + Zustimmungs-Fenster) */
+.sq-consent { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45; }
+.sq-consent .sq-checkline { align-items: flex-start; }
+.sq-consent .sq-checkline input[type="checkbox"] { flex: none; margin-top: 2px; }
+.sq-consent-hint { margin: 0; color: var(--color-accent-2-800); font-size: 13px; }
+.sq-consent-links { margin: 0; font-size: 13px; }
+/* „Melden"-Link an fremden Inhalten: dezent, aber auffindbar */
+.sq-report-link { font-size: 13px; color: var(--color-neutral-600); align-self: center; }
 @media (max-width: 899px) {
+  .sq-legal-tabs { padding: 0 20px; }
   .sq-legal { padding: 8px 20px 40px; }
   .sq-legal h1 { font-size: 27px; }
   .sq-legal h2 { font-size: 22px; }

@@ -6,6 +6,7 @@
 // weiteren Hin-und-Her-Schritt. Alle sichtbaren Texte laufen über i18n (t()).
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import * as api from "../api";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import UnitsSwitcher from "../components/UnitsSwitcher";
@@ -44,6 +45,7 @@ export default function Einstellungen() {
       <KalenderKarte />
       <EinstufungKarte onReload={reload} />
       <KontoKarte email={user.email ?? null} username={user.username ?? null} onReload={reload} />
+      <DatenKarte />
       <GefahrenzoneKarte onDelete={deleteAccount} />
       <VersionKarte />
     </>
@@ -491,6 +493,28 @@ function VersionKarte() {
 }
 
 // --- Gefahrenzone: Konto löschen ------------------------------------------------
+
+// --- Meine Daten: Export (Art. 15/20 DSGVO) + Rechtstexte -----------------------
+
+function DatenKarte() {
+  const t = useT();
+  return (
+    <section className="card sq-settings">
+      <h2>📦 {t("settings.export.title")}</h2>
+      <p className="reason">{t("settings.export.reason")}</p>
+      <a className="btn btn-secondary" style={{ alignSelf: "flex-start" }} href={api.exportUrl()} download>
+        {t("settings.export.submit")}
+      </a>
+      <p className="reason" style={{ marginTop: 8 }}>
+        <Link to="/datenschutz">{t("nav.privacy")}</Link>
+        {" · "}
+        <Link to="/nutzungsbedingungen">{t("nav.terms")}</Link>
+        {" · "}
+        <Link to="/impressum">{t("nav.imprint")}</Link>
+      </p>
+    </section>
+  );
+}
 
 function GefahrenzoneKarte({ onDelete }: { onDelete: () => Promise<void> }) {
   const t = useT();
