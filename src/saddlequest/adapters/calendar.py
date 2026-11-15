@@ -414,10 +414,31 @@ def fetch_ics(
     return raw
 
 
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Folgt Weiterleitungen nur zu öffentlichen http(s)-Zielen.
+
+    Ohne diese Schranke prüfte `is_safe_public_url` nur die ERSTE Adresse: Ein
+    öffentlicher Server könnte per 302 auf http://backend:8000/… oder den Router
+    im Heimnetz des Pi weiterleiten, und urllib folgte brav (SSRF über Redirect).
+    """
+
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
+        if not is_safe_public_url(newurl):
+            raise CalendarError("Feed leitet auf eine nicht-öffentliche Adresse um.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+#: Eigener Opener: Redirects geprüft, KEIN Proxy aus der Umgebung (die
+#: Ziel-IP-Prüfung oben gilt nur, wenn wirklich direkt verbunden wird).
+_OPENER = urllib.request.build_opener(_SafeRedirectHandler(), urllib.request.ProxyHandler({}))
+
+
 def _fetch_with_retry(request: urllib.request.Request, timeout_s: float) -> str:
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
-            with urllib.request.urlopen(request, timeout=timeout_s) as response:
+            with _OPENER.open(request, timeout=timeout_s) as response:
                 data = response.read(_MAX_BYTES + 1)
             if len(data) > _MAX_BYTES:
                 raise CalendarError("Kalender-Feed ist unerwartet groß.")

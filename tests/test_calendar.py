@@ -150,3 +150,49 @@ def test_ssrf_lehnt_fremde_schemata_ab():
 def test_ssrf_erlaubt_oeffentliche_adresse():
     # IP-Literal → getaddrinfo ohne Netz; 8.8.8.8 ist öffentlich.
     assert is_safe_public_url("https://8.8.8.8/cal.ics")
+
+
+# --- SSRF über Weiterleitungen -------------------------------------------------
+
+
+def test_fetch_ics_folgt_keiner_weiterleitung_ins_interne_netz(tmp_path, monkeypatch):
+    """Eine öffentlich aussehende Adresse darf nicht per 302 nach innen zeigen.
+
+    Echter Mini-Server auf Loopback: `/cal.ics` leitet auf `localhost/geheim`
+    um. Die Prüfung wird so gepatcht, dass NUR die erste Adresse (127.0.0.1)
+    als „öffentlich" gilt — das Redirect-Ziel (localhost) muss abgelehnt werden,
+    und der Server darf den Pfad `/geheim` nie zu sehen bekommen."""
+    import http.server
+    import threading
+
+    import pytest
+
+    from saddlequest.adapters import calendar
+
+    seen: list[str] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            seen.append(self.path)
+            if self.path == "/cal.ics":
+                self.send_response(302)
+                self.send_header("Location", f"http://localhost:{self.server.server_port}/geheim")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"BEGIN:VCALENDAR\nEND:VCALENDAR\n")
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setattr(calendar, "is_safe_public_url", lambda url: "127.0.0.1" in url)
+        url = f"http://127.0.0.1:{server.server_port}/cal.ics"
+        with pytest.raises(calendar.CalendarError):
+            calendar.fetch_ics(url, tmp_path)
+    finally:
+        server.shutdown()
+    assert seen == ["/cal.ics"]
