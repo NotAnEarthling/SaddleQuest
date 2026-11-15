@@ -6,6 +6,7 @@ Start (Entwicklung):
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -24,7 +25,22 @@ def create_app(
     engine = make_engine(database_url)
     session_factory = sessionmaker(engine, expire_on_commit=False)
 
-    app = FastAPI(title="Saddlequest API", version="0.1.0")
+    # Swagger-UI/ReDoc/OpenAPI-Schema: in der Entwicklung praktisch, öffentlich
+    # aber eine fertige Landkarte aller Endpunkte samt Feldern. Produktion
+    # (docker-compose.dev.yml) schaltet sie per SADDLEQUEST_API_DOCS=false ab.
+    docs = os.environ.get("SADDLEQUEST_API_DOCS", "true").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+        "off",
+    )
+    app = FastAPI(
+        title="Saddlequest API",
+        version="0.1.0",
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
     app.state.osm_cache_dir = Path(osm_cache_dir)
     # OSM-Kachel-Cache (§15-Proxy, adapters/tiles.py): der Pi holt die
     # Hintergrundkacheln der Detailkarte und liefert sie unter eigener Origin —

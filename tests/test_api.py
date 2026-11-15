@@ -2807,3 +2807,25 @@ def test_wochenquest_gold_bei_konsistenz_und_bossfight(app):
 
         _quests_at(app, user["id"], _HEUTE.date())  # zweiter Abruf, dieselbe Woche
         assert client.get("/auth/me").json()["gold"] == WEEKLY_CONSISTENCY_GOLD
+
+
+def test_api_doku_laesst_sich_abschalten(tmp_path, monkeypatch):
+    """Produktion (SADDLEQUEST_API_DOCS=false) liefert keine Swagger-UI und kein
+    OpenAPI-Schema aus — öffentlich wäre das eine Karte aller Endpunkte."""
+    database_url = f"sqlite:///{tmp_path / 'docs.db'}"
+    upgrade_head(database_url)
+    monkeypatch.setenv("SADDLEQUEST_API_DOCS", "false")
+    with TestClient(create_app(database_url=database_url)) as c:
+        for pfad in ("/docs", "/redoc", "/openapi.json"):
+            assert c.get(pfad).status_code == 404
+    monkeypatch.delenv("SADDLEQUEST_API_DOCS")
+    with TestClient(create_app(database_url=database_url)) as c:
+        assert c.get("/openapi.json").status_code == 200
+
+
+def test_login_lehnt_ueberlange_felder_ab(client):
+    """Kein Megabyte-Passwort für scrypt: Login-Felder haben Obergrenzen."""
+    r = client.post("/auth/login", json={"identifier": "x", "password": "a" * 201})
+    assert r.status_code == 422
+    r = client.post("/auth/login", json={"identifier": "x" * 255, "password": "a"})
+    assert r.status_code == 422
