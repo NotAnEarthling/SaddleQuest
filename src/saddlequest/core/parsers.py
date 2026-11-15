@@ -12,8 +12,8 @@ vermutet (Python 3.14, gpxpy 1.6.2):
 
 1. XML-BOMBEN SIND HEUTE SCHARF. Standardbibliothek und gpxpy expandieren
    interne Entities: `<!ENTITY lol2 "&lol;&lol;…">` über neun Ebenen macht aus
-   1 KB rund 300 MB. Auf dem Pi mit 1 GB RAM reißt das Backend, Postgres und
-   nginx zusammen mit — ein Einzeiler als kompletter Ausfall.
+   1 KB rund 300 MB. Auf dem Pi mit 1 GB RAM reißt das Backend und nginx
+   zusammen mit — ein Einzeiler als kompletter Ausfall.
 2. XXE HÄNGT AN EINEM ZUFALL. `<!ENTITY x SYSTEM "file:///…">` läuft mit der
    Standardbibliothek ins Leere (sie löst externe Entities nicht auf), aber
    gpxpy nimmt lxml, SOBALD es installiert ist, und fällt nur ersatzweise auf

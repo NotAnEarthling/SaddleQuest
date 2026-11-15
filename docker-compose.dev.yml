@@ -1,21 +1,14 @@
-# Saddlequest — ZWEITE (Development-) Instanz, parallel zur Stable-Instanz.
+# Saddlequest — die (einzige) Produktiv-Instanz: https://saddlequest.de
 #
-# Zweck: dieselbe Codebasis als eigenständige Instanz auf demselben Raspberry Pi
-# laufen lassen — anderer Port, eigene Daten, eigenes Auto-Deploy —, um Stable-
-# und Entwicklungsstand gleichzeitig zeigen zu können. Die Stable-Instanz
-# (docker-compose.yml, Postgres, :8080, gespeist aus Forgejo) bleibt davon
-# vollständig unberührt.
+# Der Dateiname „dev" ist historisch: Bis 11.11.2026 lief daneben eine
+# Stable-Instanz mit Postgres (docker-compose.yml, :8080). Die ist entfernt;
+# der Name bleibt, weil die systemd-Units auf dem Pi (COMPOSE_FILE,
+# COMPOSE_PROJECT_NAME, Volumes saddlequest-dev_*) daran hängen — ein
+# Umbenennen würde die Volumes und damit die Daten „verlieren".
 #
-# Bewusste Unterschiede zur Stable-Instanz:
-#   * KEIN Postgres. Auf 1 GB RAM wäre ein zweiter Postgres neben dem ersten
-#     riskant; für einen einzelnen Betrachter genügt SQLite bei weitem. Der Code
-#     unterstützt SQLite als Default (db/session.py), die Alembic-Migrationen
-#     laufen auf SQLite UND Postgres (CLAUDE.md).
-#   * Eigener Image-Tag (saddlequest-backend-dev), damit die Builds beider
-#     Instanzen sich nicht gegenseitig überschreiben.
-#   * Web-Port 8090 statt 8080 (per WEB_PORT überschreibbar).
+# Datenbank: SQLite-Datei im Volume dbdata (db/session.py, CLAUDE.md).
 #
-# Start (auf dem Pi, im GitHub-Klon; Projektname trennt uns von der Stable-Instanz):
+# Start (auf dem Pi, im GitHub-Klon):
 #   COMPOSE_PROJECT_NAME=saddlequest-dev \
 #   docker compose -f docker-compose.dev.yml up -d --build
 #
@@ -30,8 +23,7 @@
 # deploy/autodeploy.sh.
 services:
   # One-Shot: fährt die Alembic-Migrationen gegen die SQLite-Datei und beendet
-  # sich. Gleiche Logik wie in der Stable-Instanz — schlägt eine Migration fehl,
-  # startet das Backend gar nicht erst. Teilt sich das dbdata-Volume mit dem
+  # sich. Schlägt eine Migration fehl, startet das Backend gar nicht erst. Teilt sich das dbdata-Volume mit dem
   # Backend, damit beide dieselbe .db-Datei sehen.
   migrate:
     build:
@@ -110,12 +102,12 @@ services:
     build: ./frontend
     restart: unless-stopped
     volumes:
-      # Selbst gehostete Vektor-Kacheln (PMTiles) — wie in der Stable-Instanz,
-      # damit /tiles/basemap.pmtiles auch auf 8090 same-origin ausgeliefert wird.
+      # Selbst gehostete Vektor-Kacheln (PMTiles), damit /tiles/basemap.pmtiles
+      # same-origin ausgeliefert wird.
       # Fehlt die Datei, gibt /tiles/ nur 404 (harmlos).
       - ${TILES_DIR:-/home/pi/saddlequest-tiles}:/usr/share/nginx/tiles:ro
     ports:
-      # Anderer Host-Port als die Stable-Instanz (8080). Intern lauscht nginx
+      # Host-Port 8090 (per WEB_PORT überschreibbar). Intern lauscht nginx
       # weiter auf 80 und proxyt /api an backend:8000 — das gebaute Frontend
       # spricht die API rein relativ über /api an, ist also portunabhängig.
       # NUR auf 127.0.0.1: Der Cloudflare Tunnel (cloudflared auf dem Pi-Host)
@@ -125,8 +117,8 @@ services:
       - backend
 
 volumes:
-  # Projekt-präfixiert (COMPOSE_PROJECT_NAME=saddlequest-dev) → kollidiert nicht
-  # mit den Volumes der Stable-Instanz.
+  # Projekt-präfixiert (COMPOSE_PROJECT_NAME=saddlequest-dev) → auf dem Pi
+  # heißen sie saddlequest-dev_dbdata usw. NICHT umbenennen (Datenverlust).
   dbdata:
   osmcache:
   photos:

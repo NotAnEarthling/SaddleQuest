@@ -407,7 +407,7 @@ def _naive_utc(moment: datetime) -> datetime:
     beim Zurücklesen kommt ein naives Datum. Ein Vergleich `aware == naive` ist
     in Python NIE wahr, die Dubletten-Prüfung liefe also immer ins Leere.
     Darum hier einmal sauber umrechnen, statt sich auf das Verhalten des
-    Dialekts zu verlassen (Postgres reagiert darauf anders als SQLite).
+    Dialekts zu verlassen.
     """
     if moment.tzinfo is None:
         return moment

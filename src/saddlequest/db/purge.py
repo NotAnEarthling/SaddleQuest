@@ -1,4 +1,4 @@
-"""Nutzer samt aller abhängigen Daten löschen — verlässlich auf SQLite wie Postgres.
+"""Nutzer samt aller abhängigen Daten löschen — verlässlich und vollständig.
 
 Lebt in `db/`, nicht in `api/routes.py` (wo diese Logik zuerst stand): Der
 Konto-Aufräum-Job (`db/cleanup.py`, §17 — Pflicht-Verifizierung neuer Konten)

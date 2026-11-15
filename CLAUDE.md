@@ -33,12 +33,10 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
   **Das Schema gehört Alembic** — `make_engine()` verbindet nur noch, es legt
   nichts mehr an. Vor dem ersten Serverstart auf einer frischen DB einmal
   `.venv/bin/python -m saddlequest.db.migrate` (idempotent, danach No-Op).
-  Postgres via `docker compose up -d db`, dann
-  `SADDLEQUEST_DATABASE_URL=postgresql+psycopg://saddlequest:saddlequest@localhost:5432/saddlequest`
-  (Extra installieren: `.[postgres]`). PostGIS bewusst vertagt — der Geo-Join
-  Track↔OSM ist in core/surfaces.py in reinem Python gelöst; das Image ist
-  darum schlichtes `postgres:16-alpine`. Der DB-Port ist nur auf `127.0.0.1`
-  gebunden (lokal nutzbar, aus dem Netz/Tailnet nicht).
+  **Nur SQLite** — Dev, Tests und Produktion. Postgres wurde am 11.11.2026
+  bewusst entfernt (genügt für die Nutzerzahlen, eine Datei ist trivial zu
+  sichern, spart RAM auf dem Pi). Der Geo-Join Track↔OSM ist in
+  core/surfaces.py in reinem Python gelöst (kein PostGIS nötig).
 
 ## Deployment (Raspberry Pi, ARM64)
 
@@ -46,11 +44,13 @@ Produktiv läuft alles in Docker auf einem Raspberry Pi 3 B+ (1 GB RAM).
 **Öffentlich: https://saddlequest.de** — Cloudflare Tunnel (`cloudflared` auf dem
 Pi-Host) → `http://localhost:8090`, die GitHub-gespeiste Instanz
 (`docker-compose.dev.yml`). Kein Router-Port offen; alle Host-Ports nur auf
-`127.0.0.1` (Web 8090/8080, Postgres 5432, BRouter 17777), das Backend hat gar
-keinen. **Tailscale nur noch für SSH/Administration** (lokal ansehen per
+`127.0.0.1` (Web 8090, BRouter 17777), das Backend hat gar keinen. Es gibt
+**nur diese eine Instanz** (die frühere Stable-Instanz mit Postgres auf :8080
+ist seit 11.11.2026 entfernt). **Tailscale nur noch für SSH/Administration** (lokal ansehen per
 `ssh -L 8090:localhost:8090 pi@Saddlequest-PI`). Details: `deploy/CLOUDFLARE-TUNNEL.md`.
 
-- Stack: `docker compose up -d --build` (Services: `db`, `backend`, `web`)
+- Stack: `COMPOSE_PROJECT_NAME=saddlequest-dev docker compose -f docker-compose.dev.yml up -d --build`
+  (Services: `migrate`, `backend`, `web`; DB = SQLite-Datei im Volume `dbdata`)
 - **Single-Origin, kein CORS:** `web` (nginx) liefert das gebaute Frontend *und*
   proxyt `/api/*` ans Backend. Der Slash am Ende von `proxy_pass`
   (`frontend/nginx.conf`) **strippt das `/api`-Prefix** — der Router selbst hat
@@ -65,12 +65,12 @@ keinen. **Tailscale nur noch für SSH/Administration** (lokal ansehen per
   zur Laufzeit läuft nur nginx. Auf 1 GB RAM braucht es **echten Disk-Swap**
   (zram allein genügt nicht — das ist nur komprimiertes RAM).
 - **Continuous Deployment per Polling, nicht per Webhook:** Der Pi hängt hinter
-  CGNAT, ein externer Forgejo kann ihn nicht erreichen. `deploy/autodeploy.sh`
+  CGNAT, ein externer Dienst kann ihn nicht erreichen. `deploy/autodeploy.sh`
   (systemd-Timer, alle 2 min) prüft `origin/main` und baut bei Änderung neu —
   nur ausgehende Verbindungen, kein offener Port, kein Dritt-Relay.
-  Logs: `journalctl -u saddlequest-deploy -f --no-pager`
+  Logs: `journalctl -u saddlequest-dev-deploy -f --no-pager`
 - **Migrationen (Alembic):** Der One-Shot-Service `migrate` fährt beim Deploy
-  `python -m saddlequest.db.migrate`; er hängt an `db: service_healthy`, und
+  `python -m saddlequest.db.migrate` gegen die SQLite-Datei, und
   `backend` startet erst, wenn er *erfolgreich durch* ist
   (`service_completed_successfully`). Schlägt eine Migration fehl, läuft die
   App gar nicht erst an — sichtbar in `docker compose ps`.
@@ -90,7 +90,7 @@ keinen. **Tailscale nur noch für SSH/Administration** (lokal ansehen per
   (Autogenerate erkennt Renames nicht — es sieht drop+add und würde Daten
   wegwerfen), dann `.venv/bin/python -m saddlequest.db.migrate`.
   `tests/test_migrations.py` diffed die migrierte DB gegen `Base.metadata` und
-  schlägt fehl, sobald beides auseinanderläuft. Migrationen müssen auf SQLite
-  *und* Postgres laufen: für ALTER-Operationen `op.batch_alter_table` benutzen
+  schlägt fehl, sobald beides auseinanderläuft. Für ALTER-Operationen
+  `op.batch_alter_table` benutzen
   (`render_as_batch=True` steht in `env.py`), SQLite kennt kein ALTER COLUMN.
 - Commits nach jedem abgeschlossenen Schritt, aussagekräftige Messages.

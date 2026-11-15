@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint, false
+from sqlalchemy import JSON, ForeignKey, Index, String, UniqueConstraint, false, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -26,7 +26,7 @@ class User(Base):
     #: (interne/Test-Anlage via POST /users) keine Credentials tragen — echte
     #: Registrierung (POST /auth/register) setzt alle drei. E-Mail bleibt vorerst
     #: unverifiziert (SMTP/Resend erst zum Go-Live mit echter Domain). Mehrere
-    #: NULLs sind unter einem UNIQUE-Index erlaubt (Postgres wie SQLite).
+    #: NULLs sind unter einem UNIQUE-Index erlaubt.
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     #: Wann die E-Mail-Adresse per Link bestätigt wurde (adapters/mail.py, §17).
     #: NULL = unbestätigt. Für NEUE Konten (verification_exempt=False) ein
@@ -55,7 +55,7 @@ class User(Base):
     #: Nutzer-Verzeichnis (Privacy, §3) — nur wer diesen Code hat (per Text/QR),
     #: kann eine Anfrage stellen. NULLABLE + lazy: wird beim ersten Abruf erzeugt.
     #: Rotierbar/widerrufbar (neuer Code → alter greift nicht mehr). Mehrere NULLs
-    #: sind unter einem UNIQUE-Index erlaubt (Postgres wie SQLite).
+    #: sind unter einem UNIQUE-Index erlaubt.
     friend_code: Mapped[str | None] = mapped_column(String(24), nullable=True)
     #: Was bestätigte Freunde von diesem Nutzer sehen (§20 Schritt 2): pro
     #: Statistik-Kategorie (core/social.STATS_CATEGORIES) ein Schalter. NULL/leer =
@@ -70,6 +70,12 @@ class User(Base):
         UniqueConstraint("email", name="uq_users_email"),
         UniqueConstraint("username", name="uq_users_username"),
         UniqueConstraint("friend_code", name="uq_users_friend_code"),
+        # Nutzernamen sind OHNE Rücksicht auf Groß-/Kleinschreibung eindeutig:
+        # „NotAnEarthling" und „notanearthling" sind derselbe Name (sonst
+        # Verwechslung/Nachahmung, auch beim Login). Gespeichert bleibt die
+        # gewählte Schreibweise; die DB erzwingt die Eindeutigkeit selbst
+        # (funktionaler Index) — kein Prüf-Rennen in der API.
+        Index("uq_users_username_lower", func.lower(text("username")), unique=True),
     )
     name: Mapped[str] = mapped_column(String(80))
     rider_weight_kg: Mapped[float]  # Fahrer allein — für die W/kg-Einstufung (§6)
@@ -161,10 +167,16 @@ class User(Base):
         (`SADDLEQUEST_ADMIN_EMAILS`, siehe ``saddlequest.admin``), nicht aus den
         Nutzerdaten — so kann sich niemand durch Schreiben in die DB selbst
         befördern. Berechnet, nicht gespeichert; wandert automatisch in `UserOut`.
+
+        Zusätzlich muss die Adresse BESTÄTIGT sein: Sonst könnte ein von der
+        Pflicht-Verifizierung ausgenommenes Bestandskonto per E-Mail-Wechsel
+        (setzt `email_verified_at` zurück, sperrt es aber nicht) einfach die
+        Admin-Adresse eintragen und wäre sofort Admin — ohne je das Postfach
+        besessen zu haben.
         """
         from ..admin import is_admin_email
 
-        return is_admin_email(self.email)
+        return self.email_verified_at is not None and is_admin_email(self.email)
 
     @property
     def email_verified(self) -> bool:
@@ -492,7 +504,7 @@ class Friendship(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     #: "pending" (angefragt) oder "accepted" (bestätigt). Kein Enum-Typ in der DB
-    #: (Portabilität SQLite↔Postgres), die Gültigkeit erzwingt die Service-Schicht.
+    #: (Portabilität), die Gültigkeit erzwingt die Service-Schicht.
     status: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime]
     #: Wann bestätigt wurde; NULL, solange die Anfrage offen ist.
@@ -589,7 +601,7 @@ class RideParticipant(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     #: "invited" oder "joined" (siehe Klassen-Docstring). Kein DB-Enum
-    #: (Portabilität SQLite↔Postgres); die Gültigkeit erzwingt die Service-Schicht.
+    #: (Portabilität); die Gültigkeit erzwingt die Service-Schicht.
     status: Mapped[str] = mapped_column(String(8))
     created_at: Mapped[datetime]
 
@@ -645,7 +657,7 @@ class Poi(Base):
     #: Ein aus OSM importierter POI darf nie doppelt angelegt werden. `osm_ref`
     #: ist die OSM-Identität als "typ/id" (z. B. "node/240109189"); NULL für
     #: eigene, von Hand ergänzte Punkte. Mehrere NULLs sind unter einem
-    #: UNIQUE-Index erlaubt (Postgres wie SQLite) — eigene POIs kollidieren also
+    #: UNIQUE-Index erlaubt — eigene POIs kollidieren also
     #: nicht miteinander. Name explizit, weil SQLite ihn im Batch-Modus braucht.
     __table_args__ = (UniqueConstraint("osm_ref", name="uq_pois_osm_ref"),)
 

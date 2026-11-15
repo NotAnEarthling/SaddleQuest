@@ -1148,6 +1148,7 @@ export const de = {
     email_taken: "Diese E-Mail-Adresse ist bereits vergeben.",
     username_taken: "Dieser Nutzername ist bereits vergeben.",
     invalid_credentials: "E-Mail/Nutzername oder Passwort ist falsch.",
+    too_many_requests: "Zu viele Versuche. Bitte warte kurz und versuche es dann erneut.",
     wrong_password: "Das aktuelle Passwort stimmt nicht.",
     ride_not_found: "Fahrt {{id}} nicht gefunden.",
     invalid_tile_coords: "Ungültige Kachel-Koordinaten.",

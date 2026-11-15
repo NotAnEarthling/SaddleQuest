@@ -1116,6 +1116,7 @@ export const es = {
     email_taken: "Este correo ya está en uso.",
     username_taken: "Este usuario ya está en uso.",
     invalid_credentials: "El correo/usuario o la contraseña son incorrectos.",
+    too_many_requests: "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
     wrong_password: "La contraseña actual no es correcta.",
     ride_not_found: "Salida {{id}} no encontrada.",
     invalid_tile_coords: "Coordenadas de tesela no válidas.",

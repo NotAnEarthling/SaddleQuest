@@ -1116,6 +1116,7 @@ export const tr = {
     email_taken: "Bu e-posta adresi zaten kullanımda.",
     username_taken: "Bu kullanıcı adı zaten kullanımda.",
     invalid_credentials: "E-posta/kullanıcı adı ya da parola yanlış.",
+    too_many_requests: "Çok fazla deneme. Lütfen biraz bekle ve tekrar dene.",
     wrong_password: "Mevcut parola doğru değil.",
     ride_not_found: "{{id}} numaralı sürüş bulunamadı.",
     invalid_tile_coords: "Geçersiz döşeme koordinatları.",

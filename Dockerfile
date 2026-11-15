@@ -13,8 +13,8 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-# [postgres] zieht psycopg — Wheels existieren für aarch64, kein Compiler nötig.
-RUN pip install --no-cache-dir ".[postgres]"
+# Datenbank ist SQLite (Standardbibliothek) — kein DB-Treiber nötig.
+RUN pip install --no-cache-dir .
 
 # adapters/overpass.py legt seinen OSM-Cache hierhin (im Compose als Volume).
 RUN mkdir -p /app/cache/overpass

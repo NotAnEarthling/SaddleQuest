@@ -34,7 +34,7 @@ jobs:
         run: pip install -e ".[dev]"
       - name: Tests
         # Der Domänen-Kern ist der Moat (CLAUDE.md) — hier läuft die ganze Suite,
-        # SQLite als Default-DB (keine Postgres-/Netz-Abhängigkeit).
+        # SQLite wie in Produktion (keine Netz-Abhängigkeit).
         run: python -m pytest -q
 
   frontend:

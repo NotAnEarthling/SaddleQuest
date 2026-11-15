@@ -1143,6 +1143,7 @@ export const en = {
     email_taken: "This email address is already taken.",
     username_taken: "This username is already taken.",
     invalid_credentials: "Email/username or password is wrong.",
+    too_many_requests: "Too many attempts. Please wait a moment and try again.",
     wrong_password: "The current password is incorrect.",
     ride_not_found: "Ride {{id}} not found.",
     invalid_tile_coords: "Invalid tile coordinates.",

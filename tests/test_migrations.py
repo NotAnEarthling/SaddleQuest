@@ -7,9 +7,8 @@ exakt das, was der Code erwartet. Wer kuenftig eine Spalte in models.py
 ergaenzt und die Revision vergisst, faellt hier auf — genau die Luecke, die
 frueher `_ensure_new_columns()` von Hand stopfen musste.
 
-Laeuft auf SQLite. Produktiv steht Postgres (Pi), aber die Baseline ist reines
-CREATE TABLE; der SQLite-Lauf beweist zusaetzlich, dass die Migrationen den
-Dialekt ohne ALTER COLUMN vertragen.
+Laeuft auf SQLite — derselben Datenbank wie in Produktion. Der Lauf beweist
+zusaetzlich, dass die Migrationen den Dialekt ohne ALTER COLUMN vertragen.
 """
 
 from alembic.autogenerate import compare_metadata

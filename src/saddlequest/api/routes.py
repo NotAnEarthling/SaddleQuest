@@ -8,6 +8,7 @@ import re
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
+from html import escape
 from pathlib import Path
 
 from fastapi import (
@@ -26,7 +27,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import character, cosmetics
-from ..admin import is_admin_email
 from ..adapters.calendar import CalendarError
 from ..adapters.brouter import BrouterError
 from ..adapters.github_releases import (
@@ -61,6 +61,7 @@ from ..db.session import get_session
 from . import services
 from .schemas import (
     AchievementOut,
+    normalize_email,
     AdminUserOut,
     AppearanceIn,
     AppearanceOut,
@@ -189,6 +190,18 @@ def _create_email_verification_token(session: Session, user: User, now: datetime
     return token
 
 
+def _greeting(user: User) -> str:
+    """Anrede für Mails — mit Namen NUR bei bestätigter Adresse.
+
+    Name und Adresse sind beide frei eingebbar: Wer sich mit einer FREMDEN
+    Adresse registriert, bestimmt sonst den Text einer echten Mail von
+    noreply@saddlequest.de an diese Person (z. B. einen „Namen" wie
+    „Konto gesperrt, siehe evil.example"). Ist die Adresse bestätigt, gehört
+    der Name nachweislich der Person, die das Postfach liest. Im HTML wird
+    zusätzlich escaped (s. Aufrufer)."""
+    return f"Hallo {user.name}," if user.email_verified_at is not None else "Hallo,"
+
+
 def _send_verification_mail(user: User, token: str) -> None:
     """Bestätigungs-Mail verschicken — schlägt NIE auf den Aufrufer durch.
 
@@ -201,14 +214,14 @@ def _send_verification_mail(user: User, token: str) -> None:
             to=user.email,
             subject="Bestätige deine E-Mail-Adresse — SaddleQuest",
             html=(
-                f"<p>Hallo {user.name},</p>"
+                f"<p>{escape(_greeting(user))}</p>"
                 "<p>bitte bestätige deine E-Mail-Adresse für dein SaddleQuest-Konto:</p>"
                 f'<p><a href="{link}">{link}</a></p>'
                 "<p>Der Link ist 48 Stunden gültig. Hast du kein Konto erstellt, "
                 "kannst du diese Mail ignorieren.</p>"
             ),
             text=(
-                f"Hallo {user.name},\n\n"
+                f"{_greeting(user)}\n\n"
                 f"bitte bestätige deine E-Mail-Adresse:\n{link}\n\n"
                 "Der Link ist 48 Stunden gültig. Hast du kein Konto erstellt, "
                 "kannst du diese Mail ignorieren."
@@ -227,7 +240,7 @@ def _send_password_reset_mail(user: User, token: str) -> None:
     Mail dafür wäre unnötig, da hier ohnehin schon die Adresse bestätigt ist."""
     link = f"{_frontend_url()}/passwort-zuruecksetzen?token={token}"
     username_zeile_html = (
-        f"<p>Dein Nutzername: <strong>{user.username}</strong></p>" if user.username else ""
+        f"<p>Dein Nutzername: <strong>{escape(user.username)}</strong></p>" if user.username else ""
     )
     username_zeile_text = f"Dein Nutzername: {user.username}\n\n" if user.username else ""
     try:
@@ -236,7 +249,7 @@ def _send_password_reset_mail(user: User, token: str) -> None:
             to=user.email,
             subject="Neues Passwort setzen — SaddleQuest",
             html=(
-                f"<p>Hallo {user.name},</p>"
+                f"<p>{escape(_greeting(user))}</p>"
                 "<p>jemand (hoffentlich du) hat ein neues Passwort für dein "
                 "SaddleQuest-Konto angefordert:</p>"
                 f'<p><a href="{link}">{link}</a></p>'
@@ -246,7 +259,7 @@ def _send_password_reset_mail(user: User, token: str) -> None:
                 "Passwort bleibt unverändert.</p>"
             ),
             text=(
-                f"Hallo {user.name},\n\n"
+                f"{_greeting(user)}\n\n"
                 f"jemand (hoffentlich du) hat ein neues Passwort angefordert:\n{link}\n\n"
                 f"{username_zeile_text}"
                 "Der Link ist 1 Stunde gültig und nur einmal nutzbar. Hast du das "
@@ -267,16 +280,16 @@ def _send_username_recovery_mail(user: User) -> None:
             to=user.email,
             subject="Dein Nutzername — SaddleQuest",
             html=(
-                f"<p>Hallo {user.name},</p>"
+                f"<p>{escape(_greeting(user))}</p>"
                 "<p>jemand (hoffentlich du) hat nach deinem Nutzernamen für dein "
                 "SaddleQuest-Konto gefragt:</p>"
-                f"<p>Dein Nutzername: <strong>{user.username}</strong></p>"
+                f"<p>Dein Nutzername: <strong>{escape(user.username)}</strong></p>"
                 "<p>Du kannst dich übrigens auch direkt mit deiner E-Mail-Adresse "
                 "statt des Nutzernamens anmelden. Hast du das nicht angefordert, "
                 "kannst du diese Mail ignorieren.</p>"
             ),
             text=(
-                f"Hallo {user.name},\n\n"
+                f"{_greeting(user)}\n\n"
                 f"Dein Nutzername: {user.username}\n\n"
                 "Du kannst dich übrigens auch direkt mit deiner E-Mail-Adresse "
                 "statt des Nutzernamens anmelden. Hast du das nicht angefordert, "
@@ -317,6 +330,17 @@ def _issue_session(session: Session, response: Response, user: User, *, remember
         max_age=int(_REMEMBER_TTL.total_seconds()) if remember else None,
         secure=_cookie_secure(),
     )
+
+
+def _revoke_sessions(session: Session, user: User, *, keep_token: str | None) -> None:
+    """Nach einem Passwortwechsel: alle Sitzungen des Nutzers beenden (außer
+    `keep_token`, der gerade benutzten) und offene Reset-Links entwerten.
+    Committet nicht selbst — das tut der Aufrufer zusammen mit dem neuen Hash."""
+    stmt = delete(AuthSession).where(AuthSession.user_id == user.id)
+    if keep_token:
+        stmt = stmt.where(AuthSession.token != keep_token)
+    session.execute(stmt)
+    session.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
 
 
 def _clear_session_cookie(response: Response) -> None:
@@ -393,7 +417,7 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
     Prüfung läuft bei JEDEM Aufruf frisch gegen die Server-Umgebung — ein
     Session-Cookie allein macht niemanden zum Admin.
     """
-    if not is_admin_email(user.email):
+    if not user.is_admin:
         raise _api_error(404, "not_found", "Nicht gefunden.")
     return user
 
@@ -402,7 +426,7 @@ def require_admin(user: User = Depends(get_current_user)) -> User:
 #:
 #: Gemessen, nicht geraten: Eine echte 724-KB-Komoot-GPX (5445 Punkte) belegt
 #: beim Parsen ~14 MB — Faktor ~20 zwischen Datei und Arbeitsspeicher. Der Pi 3
-#: B+ hat 1 GB RAM für Postgres, Backend und nginx zusammen; nginx' bisheriges
+#: B+ hat 1 GB RAM für Backend und nginx zusammen; nginx' bisheriges
 #: `client_max_body_size 32m` entspräche also ~630 MB Spitze und risse den
 #: Stack mit — ganz ohne Angreifer, eine lange Tour würde reichen.
 #:
@@ -456,7 +480,8 @@ def register(
     taken = (
         session.execute(
             select(User).where(
-                (User.email == payload.email) | (User.username == payload.username)
+                (User.email == payload.email)
+                | (func.lower(User.username) == payload.username.lower())
             )
         )
         .scalars()
@@ -472,7 +497,13 @@ def register(
         username=payload.username,
         password_hash=hash_password(payload.password),
         created_at=_now_utc(),
-        name=payload.name,
+        # Anzeigename = Nutzername, IMMER (Nutzerentscheidung 11.11.2026). Freunde
+        # sehen nur `name` (PublicRiderMixin) — wäre er frei wählbar, könnte sich
+        # „fake123" per direktem API-Aufruf als „NotAnEarthling" zeigen. Der
+        # Nutzername ist case-insensitiv eindeutig und nur ASCII; so erbt der
+        # Anzeigename beides. Ein mitgeschicktes `name` wird ignoriert (die
+        # Web-Oberfläche schickt ohnehin denselben Wert).
+        name=payload.username,
         rider_weight_kg=payload.rider_weight_kg,
         rider_weight_updated_at=_now_utc(),
         sex=payload.sex.value,
@@ -512,8 +543,17 @@ def login(
 ) -> User:
     """Anmeldung mit E-Mail ODER Nutzername. `remember_me` = automatisch angemeldet bleiben."""
     ident = payload.identifier.strip()
+    # E-Mails liegen normalisiert (klein) in der DB (schemas.normalize_email);
+    # Nutzernamen behalten ihre Schreibweise, sind aber case-insensitiv
+    # eindeutig (models.User, uq_users_username_lower) — darum hier ebenso
+    # case-insensitiv gesucht: höchstens EIN Treffer je Kennung.
     user = (
-        session.execute(select(User).where((User.email == ident) | (User.username == ident)))
+        session.execute(
+            select(User).where(
+                (User.email == normalize_email(ident))
+                | (func.lower(User.username) == ident.lower())
+            )
+        )
         .scalars()
         .first()
     )
@@ -601,6 +641,9 @@ def confirm_password_reset(
         session.commit()
         raise _api_error(400, "invalid_token", "Link ungültig oder abgelaufen.")
     user.password_hash = hash_password(payload.new_password)
+    # Wer „Passwort vergessen" nutzt, hat womöglich ein kompromittiertes Konto:
+    # Alle bestehenden Sitzungen beenden, danach nur die frische neue.
+    _revoke_sessions(session, user, keep_token=None)
     session.commit()
     session.refresh(user)
     _issue_session(session, response, user, remember=False)
@@ -906,13 +949,16 @@ def update_email(
 def update_password(
     payload: PasswordChangeIn,
     user: User = Depends(get_current_user),
+    sq_session: str | None = Cookie(default=None),
     session: Session = Depends(get_session),
 ) -> None:
     """Passwort ändern — nur mit korrektem alten Passwort (403 sonst).
 
     Die laufende Sitzung bleibt gültig; das ist die, von der aus geändert wird.
-    Andere Sitzungen aktiv abzumelden ist eine sinnvolle Härtung für später —
-    hier bewusst noch nicht, um den ersten Wurf schlank zu halten."""
+    ALLE ANDEREN Sitzungen fliegen raus (_revoke_sessions): Wer sein Passwort
+    ändert, tut das oft, weil jemand anderes es kennt — dessen Sitzung darf
+    dann nicht bis zu 30 Tage weiterlaufen. Offene Reset-Links verfallen aus
+    demselben Grund."""
     if user.password_hash is None or not verify_password(
         payload.current_password, user.password_hash
     ):
@@ -920,6 +966,7 @@ def update_password(
         # Bestätigung fürs Passwort-Ändern, nicht die Anmeldung.
         raise _api_error(403, "wrong_password", "Das aktuelle Passwort stimmt nicht.")
     user.password_hash = hash_password(payload.new_password)
+    _revoke_sessions(session, user, keep_token=sq_session)
     session.commit()
 
 

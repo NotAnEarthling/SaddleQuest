@@ -34,7 +34,7 @@ def _register(app, who: str) -> TestClient:
     client = TestClient(app)
     resp = client.post(
         "/auth/register",
-        json={**_BASE, "email": f"{who}@example.com", "username": who, "name": who.capitalize()},
+        json={**_BASE, "email": f"{who}@example.com", "username": who.capitalize()},
     )
     assert resp.status_code == 201, resp.text
     mark_verified(app, resp.json()["id"])
