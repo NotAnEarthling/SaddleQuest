@@ -24,7 +24,7 @@ export default function Datenschutz() {
         </li>
         <li>
           Deine Fahrten und GPS-Spuren sieht <b>nur du</b>. Freunde sehen nur die Werte,
-          die du in den Einstellungen freigibst.
+          die du unter „Freunde“ → „Was sehen meine Freunde?“ freigibst.
         </li>
         <li>
           Du kannst <b>alle deine Daten selbst herunterladen</b> und dein{" "}
@@ -68,8 +68,9 @@ export default function Datenschutz() {
         gelten die EU-Standardvertragsklauseln.
       </p>
       <p>
-        Cloudflare kann zur Abwehr automatisierter Angriffe technisch notwendige Cookies setzen
-        (z. B. <code>__cf_bm</code>, Laufzeit 30 Minuten). Mehr dazu:{" "}
+        Cloudflare kann zur Abwehr automatisierter Angriffe technisch notwendige, kurzlebige
+        Cookies setzen (z. B. <code>__cf_bm</code>); sie dienen nur der Sicherheit, nicht dem
+        Tracking. Mehr dazu:{" "}
         <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">
           cloudflare.com/privacypolicy
         </a>
@@ -171,13 +172,17 @@ export default function Datenschutz() {
         <li>
           <b>Freunde:</b> Über deinen Freundescode können andere dir eine Anfrage schicken.
           Bestätigte Freunde sehen deinen Nutzernamen und nur die Statistiken,
-          die du unter „Sichtbarkeit“ freigibst. Deine Fahrten und Spuren sehen sie nie.
+          die du unter „Freunde“ → „Was sehen meine Freunde?“ freigibst. Voreingestellt sind Level, Wochen-Aktivität,
+          Erkundung und Abzeichen; Leistungswerte (FTP, W/kg) bleiben aus, bis du sie selbst
+          freigibst. Deine einzelnen Fahrten und Spuren sehen sie nie.
         </li>
         <li>
           <b>Geplante Ausfahrten:</b> Eine <i>öffentliche</i> Ausfahrt (Titel, Beschreibung,
           Treffpunkt, Startzeit, Distanz und dein Nutzername als Organisator) ist für andere
           Nutzer in der Umgebung des Treffpunkts sichtbar, eine <i>private</i> nur für die
-          Eingeladenen. Teilnehmer sehen einander mit Nutzernamen.
+          Eingeladenen. Wer eine Ausfahrt sehen kann, sieht auch die Nutzernamen der
+          Teilnehmer — wenn du einer öffentlichen Ausfahrt zusagst, ist dein Nutzername also für
+          andere Nutzer in der Region sichtbar.
         </li>
         <li>
           <b>Selbst angelegte Orte:</b> Orte, die du der Karte hinzufügst (Name, Kategorie,
@@ -192,10 +197,11 @@ export default function Datenschutz() {
         Unsere automatischen E-Mails (Bestätigung der Adresse, Passwort zurücksetzen,
         Nutzername vergessen) verschicken wir über den Dienst Resend (Plus Five Five, Inc.,
         USA). Dafür erhält Resend deine E-Mail-Adresse, den Inhalt der Mail (inkl. deines
-        Nutzernamens bzw. eines Einmal-Links) sowie technische Zustell-Informationen. Der
-        Versand erfolgt über Server in der EU (Irland); ein Zugriff aus den USA ist jedoch nicht
-        ausgeschlossen. Resend handelt als Auftragsverarbeiter; die Übermittlung ist über die
-        EU-Standardvertragsklauseln bzw. das EU-US Data Privacy Framework abgesichert.
+        Nutzernamens bzw. eines Einmal-Links) sowie technische Zustell-Informationen. Resend
+        speichert diese Daten (z. B. Versandprotokolle) in den USA. Resend handelt als
+        Auftragsverarbeiter (Art. 28 DSGVO) und ist nach dem EU-US Data Privacy Framework
+        zertifiziert; damit besteht für die Übermittlung ein Angemessenheitsbeschluss (Art. 45
+        DSGVO).
         Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO. Newsletter oder Werbe-Mails verschicken
         wir nicht.
       </p>
@@ -218,7 +224,8 @@ export default function Datenschutz() {
           die Navigation — dein Suchbegriff und ein grob gerundeter Bereich (ca. 1 km).
         </li>
         <li>
-          <b>Open-Meteo</b> (open-meteo.com): Wetter zu Fahrten und Wettervorhersage (Position
+          <b>Open-Meteo</b> (OpenMeteo GmbH, Schweiz; für die Schweiz besteht ein
+          Angemessenheitsbeschluss): Wetter zu Fahrten und Wettervorhersage (Position
           auf ca. 10 km gerundet) sowie Geländehöhen in deiner Umgebung (auf ca. 1 km
           gerundet).
         </li>
@@ -234,8 +241,9 @@ export default function Datenschutz() {
         </li>
       </ul>
       <p>
-        Die Routenberechnung (BRouter) läuft auf unserem eigenen Server. Schriftarten werden
-        von unserem Server ausgeliefert, nicht von Google. Rechtsgrundlage: Art. 6 Abs. 1
+        Die Routenberechnung (BRouter) und die Vektor-Karten der Startseite laufen auf unserem
+        eigenen Server. Schriftarten oder Skripte von Drittanbietern (z. B. Google Fonts) werden
+        nicht geladen. Rechtsgrundlage: Art. 6 Abs. 1
         lit. b DSGVO (Bereitstellung der jeweiligen Funktion).
       </p>
       <p>
@@ -298,8 +306,8 @@ export default function Datenschutz() {
           JSON-Format und deinen Fotos.
         </li>
         <li>
-          <b>Berichtigen:</b> Profil, Gewicht, Räder, E-Mail-Adresse und Passwort in den
-          Einstellungen.
+          <b>Berichtigen:</b> Gewicht, Geschlecht, Geburtsjahr, E-Mail-Adresse und Passwort in
+          den Einstellungen, deine Räder unter „Spiegel“ → „Dein Stall“.
         </li>
         <li>
           <b>Löschen:</b> Einstellungen → „Konto löschen“. Damit werden Konto, Fahrten,
