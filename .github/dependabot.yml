@@ -1,0 +1,54 @@
+# Dependabot: hält die gelockten Abhängigkeiten aktuell, ohne dass sie sich je
+# „von selbst" ändern. Dependabot öffnet einen PR mit neuem Lockfile, die CI
+# testet ihn, und erst ein Merge bringt das Update auf den Pi (deploy-ready).
+#
+# Sicherheits-Updates kommen zusätzlich sofort (unabhängig vom Zeitplan), sofern
+# „Dependabot security updates" in den Repo-Einstellungen aktiv ist.
+#
+# Kleine Updates (minor/patch) werden pro Ökosystem zu EINEM PR gebündelt, damit
+# nicht jede Woche ein Dutzend PRs aufschlägt. Major-Updates kommen einzeln —
+# die können Code-Anpassungen brauchen (Beispiel: maplibre-gl 5 → 6).
+version: 2
+updates:
+  # Backend: Python-Pakete aus pyproject.toml + uv.lock.
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    open-pull-requests-limit: 5
+    groups:
+      python-klein:
+        update-types: ["minor", "patch"]
+
+  # Frontend: npm-Pakete aus frontend/package-lock.json.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    open-pull-requests-limit: 5
+    groups:
+      npm-klein:
+        update-types: ["minor", "patch"]
+
+  # Basis-Images in Dockerfile und frontend/Dockerfile (python, node, nginx).
+  - package-ecosystem: "docker"
+    directories: ["/", "/frontend"]
+    schedule:
+      interval: "monthly"
+      timezone: "Europe/Berlin"
+
+  # Versionen der GitHub Actions in .github/workflows/.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      timezone: "Europe/Berlin"
+    groups:
+      actions:
+        patterns: ["*"]

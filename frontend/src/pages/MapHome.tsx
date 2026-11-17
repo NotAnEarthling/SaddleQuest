@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "../lib/maplibreWorker";
 import * as api from "../api";
 import { isNative } from "../lib/geo";
 import { NAV } from "../components/AppShell";
