@@ -115,8 +115,11 @@ class RegisterIn(UserCreate):
 class LoginIn(BaseModel):
     """Anmeldung mit E-Mail ODER Nutzername + Passwort."""
 
-    identifier: str = Field(min_length=1, description="E-Mail oder Nutzername")
-    password: str = Field(min_length=1)
+    # Obergrenzen wie bei der Registrierung (E-Mail 254, Passwort 200): Ein
+    # längeres Passwort kann es nicht geben — und scrypt soll keine
+    # Megabyte-Strings von Unbekannten hashen müssen.
+    identifier: str = Field(min_length=1, max_length=254, description="E-Mail oder Nutzername")
+    password: str = Field(min_length=1, max_length=200)
     #: „Angemeldet bleiben"-Häkchen: setzt ein dauerhaftes Cookie (Auto-Login),
     #: sonst ein Sitzungs-Cookie (endet beim Schließen des Browsers).
     remember_me: bool = False
@@ -294,7 +297,7 @@ class PasswordChangeIn(BaseModel):
     ein gestohlenes Session-Cookie das Passwort still übernehmen und den
     rechtmäßigen Besitzer aussperren."""
 
-    current_password: str = Field(min_length=1)
+    current_password: str = Field(min_length=1, max_length=200)
     new_password: str = Field(min_length=8, max_length=200)
 
 
