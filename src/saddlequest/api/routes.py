@@ -133,6 +133,7 @@ from .schemas import (
 from .security import (
     generate_temp_password,
     hash_password,
+    hash_token,
     new_session_token,
     verify_password,
 )
@@ -183,7 +184,7 @@ def _create_email_verification_token(session: Session, user: User, now: datetime
     token = new_session_token()
     session.add(
         EmailVerificationToken(
-            token=token, user_id=user.id, created_at=now, expires_at=now + _EMAIL_VERIFY_TTL
+            token=hash_token(token), user_id=user.id, created_at=now, expires_at=now + _EMAIL_VERIFY_TTL
         )
     )
     session.commit()
@@ -317,7 +318,10 @@ def _issue_session(session: Session, response: Response, user: User, *, remember
     token = new_session_token()
     now = _now_utc()
     ttl = _REMEMBER_TTL if remember else _SESSION_TTL
-    session.add(AuthSession(token=token, user_id=user.id, created_at=now, expires_at=now + ttl))
+    # In der DB nur der Hash (security.hash_token), im Cookie das rohe Token.
+    session.add(
+        AuthSession(token=hash_token(token), user_id=user.id, created_at=now, expires_at=now + ttl)
+    )
     session.commit()
     response.set_cookie(
         key=SESSION_COOKIE,
@@ -338,7 +342,7 @@ def _revoke_sessions(session: Session, user: User, *, keep_token: str | None) ->
     Committet nicht selbst — das tut der Aufrufer zusammen mit dem neuen Hash."""
     stmt = delete(AuthSession).where(AuthSession.user_id == user.id)
     if keep_token:
-        stmt = stmt.where(AuthSession.token != keep_token)
+        stmt = stmt.where(AuthSession.token != hash_token(keep_token))
     session.execute(stmt)
     session.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
 
@@ -395,7 +399,7 @@ def get_current_user(
     Zwischenzeit, löscht selbst nichts."""
     if not sq_session:
         raise _api_error(401, "not_authenticated", "Nicht angemeldet.")
-    row = session.get(AuthSession, sq_session)
+    row = session.get(AuthSession, hash_token(sq_session))
     if row is None or row.expires_at < _now_utc():
         raise _api_error(401, "session_expired", "Sitzung abgelaufen oder ungültig.")
     user = row.user
@@ -577,7 +581,7 @@ def logout(
 ) -> None:
     """Meldet ab: Sitzungszeile loeschen (echtes serverseitiges Logout) + Cookie raus."""
     if sq_session:
-        row = session.get(AuthSession, sq_session)
+        row = session.get(AuthSession, hash_token(sq_session))
         if row is not None:
             session.delete(row)
             session.commit()
@@ -616,7 +620,7 @@ def request_password_reset(payload: PasswordResetIn, session: Session = Depends(
     token = new_session_token()
     session.add(
         PasswordResetToken(
-            token=token, user_id=user.id, created_at=now, expires_at=now + _PASSWORD_RESET_TTL
+            token=hash_token(token), user_id=user.id, created_at=now, expires_at=now + _PASSWORD_RESET_TTL
         )
     )
     session.commit()
@@ -632,7 +636,7 @@ def confirm_password_reset(
     """Zweiter Schritt von „Passwort vergessen" (§17): Token einlösen, neues
     Passwort setzen, direkt anmelden (wie nach der Registrierung — ein frisch
     selbst gesetztes Passwort ist derselbe Vertrauensgrad wie ein Login)."""
-    row = session.get(PasswordResetToken, payload.token)
+    row = session.get(PasswordResetToken, hash_token(payload.token))
     if row is None or row.expires_at < _now_utc():
         raise _api_error(400, "invalid_token", "Link ungültig oder abgelaufen.")
     user = session.get(User, row.user_id)
@@ -655,7 +659,7 @@ def verify_email(payload: EmailVerifyIn, session: Session = Depends(get_session)
     """Token aus der Bestätigungs-Mail einlösen (§17). Bewusst OHNE Login-
     Zwang: Der Link kommt oft in einem frischen Tab/Browser ohne Session-
     Cookie an — das Token selbst ist der Nachweis."""
-    row = session.get(EmailVerificationToken, payload.token)
+    row = session.get(EmailVerificationToken, hash_token(payload.token))
     if row is None or row.expires_at < _now_utc():
         raise _api_error(400, "invalid_token", "Link ungültig oder abgelaufen.")
     user = session.get(User, row.user_id)
@@ -677,20 +681,14 @@ def resend_verification(
     über die Session, anders als bei der nicht angemeldeten Reset-Anfrage."""
     if user.email is None or user.email_verified_at is not None:
         return
-    now = _now_utc()
-    bestehend = (
-        session.execute(
-            select(EmailVerificationToken).where(
-                EmailVerificationToken.user_id == user.id,
-                EmailVerificationToken.expires_at > now,
-            )
-        )
-        .scalars()
-        .first()
+    # In der DB steht nur der Hash des Tokens (security.hash_token) — ein
+    # vorhandener Link lässt sich also nicht erneut verschicken. Darum: alte
+    # Links des Nutzers verwerfen, einen frischen erzeugen. Die Spam-Bremse ist
+    # das nginx-Limit (sq_mail) plus die Anmeldepflicht dieses Endpunkts.
+    session.execute(
+        delete(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id)
     )
-    token = bestehend.token if bestehend is not None else _create_email_verification_token(
-        session, user, now
-    )
+    token = _create_email_verification_token(session, user, _now_utc())
     _send_verification_mail(user, token)
 
 
