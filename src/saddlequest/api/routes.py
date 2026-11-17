@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import secrets
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from html import escape
@@ -23,6 +24,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
@@ -56,9 +58,11 @@ from ..db.models import (
     RideParticipant,
     User,
 )
-from ..db.purge import purge_user
+from ..db.purge import delete_photo_files, purge_user
 from ..db.session import get_session
+from ..legal import TERMS_VERSION
 from . import services
+from .export import write_export_zip
 from .schemas import (
     AchievementOut,
     normalize_email,
@@ -75,6 +79,7 @@ from .schemas import (
     BuyResultOut,
     CalendarIn,
     CalendarOut,
+    ConsentIn,
     CharacterCategoryOut,
     CharacterIn,
     CharacterStateOut,
@@ -377,6 +382,7 @@ _VERIFICATION_EXEMPT_PATHS = frozenset(
         "/auth/logout",
         "/auth/resend-verification",
         "/me/email",  # Tippfehler in der Adresse selbst korrigieren können
+        "/me/export",  # Auskunft (Art. 15 DSGVO) auch ohne bestätigte Adresse
     }
 )
 
@@ -513,6 +519,12 @@ def register(
         sex=payload.sex.value,
         birth_year=payload.birth_year,
         focus=payload.focus.value if payload.focus else None,
+    )
+    # Zustimmungen nur speichern, wenn sie WIRKLICH gegeben wurden (Häkchen im
+    # Formular). Fehlen sie (alter Client), bleibt consent_required wahr und das
+    # Frontend holt sie per Zustimmungs-Fenster nach — nie stillschweigend annehmen.
+    _apply_consent(
+        user, payload.accept_terms, payload.health_consent, payload.age_confirmed, _now_utc()
     )
     session.add(user)
     # Das erste Rad kommt gleich mit in den Stall (§13) und wird Standard — die
@@ -724,16 +736,78 @@ def me(user: User = Depends(get_current_user)) -> User:
 
 @router.delete("/auth/me", status_code=204)
 def delete_account(
+    request: Request,
     response: Response,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> None:
-    """Konto unwiderruflich loeschen: Fahrten + alle Sitzungen + Nutzer, dann Cookie raus.
+    """Konto unwiderruflich loeschen: Fahrten + alle Sitzungen + Nutzer + Fotos,
+    dann Cookie raus.
 
     Nur der angemeldete Nutzer kann sein EIGENES Konto loeschen (get_current_user)."""
-    purge_user(session, user)
+    photo_refs = purge_user(session, user)
     session.commit()
+    delete_photo_files(request.app.state.photos_dir, photo_refs)
     _clear_session_cookie(response)
+
+
+@router.get("/me/export")
+def export_my_data(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> FileResponse:
+    """Alle eigenen Daten als ZIP herunterladen (Art. 15/20 DSGVO): JSON mit
+    Konto, Rädern, Fahrten samt Tracks, Freundschaften, Ausfahrten, Entdeckungen
+    plus die eigenen Trophäen-Fotos. Über eine Temp-Datei statt im RAM — Tracks
+    können groß werden, der Pi hat 1 GB."""
+    tmp = tempfile.NamedTemporaryFile(prefix="sq-export-", suffix=".zip", delete=False)
+    try:
+        with tmp:
+            write_export_zip(session, user, request.app.state.photos_dir, tmp)
+    except Exception:
+        Path(tmp.name).unlink(missing_ok=True)
+        raise
+    stamp = _now_utc().strftime("%Y-%m-%d")
+    return FileResponse(
+        tmp.name,
+        media_type="application/zip",
+        filename=f"saddlequest-export-{stamp}.zip",
+        background=BackgroundTask(Path(tmp.name).unlink, missing_ok=True),
+    )
+
+
+def _apply_consent(
+    user: User, accept_terms: bool, health_consent: bool, age_confirmed: bool, now: datetime
+) -> bool:
+    """Setzt die Zustimmungs-Felder, wenn ALLE drei Häkchen gesetzt sind
+    (Nutzungsbedingungen + Datenschutz, Gesundheitsdaten nach Art. 9 DSGVO,
+    Mindestalter 16 bzw. Zustimmung der Eltern). Sonst bleibt alles unverändert."""
+    if not (accept_terms and health_consent and age_confirmed):
+        return False
+    user.terms_accepted_at = now
+    user.terms_version = TERMS_VERSION
+    user.health_consent_at = now
+    return True
+
+
+@router.post("/me/consent", response_model=UserOut)
+def give_consent(
+    payload: ConsentIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> User:
+    """Zustimmung zur aktuellen Fassung der Rechtstexte nachholen (Bestandskonten
+    oder nach einer neuen Fassung). Alle drei Häkchen sind Pflicht, sonst 422."""
+    if not _apply_consent(
+        user, payload.accept_terms, payload.health_consent, payload.age_confirmed, _now_utc()
+    ):
+        raise _api_error(
+            422, "consent_incomplete", "Bitte alle drei Punkte bestätigen."
+        )
+    session.commit()
+    session.refresh(user)
+    return user
 
 
 @router.post("/me/tutorial-seen", response_model=UserOut)
@@ -2229,6 +2303,7 @@ def admin_grant_gold(
 @router.delete("/door/users/{user_id}", status_code=204)
 def admin_delete_user(
     user_id: int,
+    request: Request,
     admin: User = Depends(require_admin),
     session: Session = Depends(get_session),
 ) -> None:
@@ -2246,5 +2321,6 @@ def admin_delete_user(
     target = session.get(User, user_id)
     if target is None:
         raise _api_error(404, "user_not_found", "Nutzer nicht gefunden.")
-    purge_user(session, target)
+    photo_refs = purge_user(session, target)
     session.commit()
+    delete_photo_files(request.app.state.photos_dir, photo_refs)

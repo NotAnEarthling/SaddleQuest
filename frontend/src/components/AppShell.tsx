@@ -134,10 +134,12 @@ export default function AppShell() {
             <button type="button" className="btn btn-ghost" onClick={() => void logout()}>
               {t("nav.logout")}
             </button>
-            {/* Impressum muss von jeder Seite aus erreichbar sein. */}
-            <NavLink to="/impressum" style={{ fontSize: 13 }}>
-              {t("nav.imprint")}
-            </NavLink>
+            {/* Rechtstexte müssen von jeder Seite aus erreichbar sein. */}
+            <div className="sq-legal-links">
+              <NavLink to="/impressum">{t("nav.imprint")}</NavLink>
+              <NavLink to="/datenschutz">{t("nav.privacy")}</NavLink>
+              <NavLink to="/nutzungsbedingungen">{t("nav.terms")}</NavLink>
+            </div>
           </div>
         </aside>
 

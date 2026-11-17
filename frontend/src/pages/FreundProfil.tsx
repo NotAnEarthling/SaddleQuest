@@ -12,6 +12,7 @@ import { useT } from "../i18n";
 import { achievementGroupLabel, formStufeLabel } from "../labels";
 import type { TFunc } from "../i18n";
 import type { Achievement } from "../types";
+import ReportLink from "../components/ReportLink";
 
 export default function FreundProfil() {
   const t = useT();
@@ -60,6 +61,7 @@ export default function FreundProfil() {
           </header>
 
           <p className="sq-panel-sub">{t("friends.profileHint")}</p>
+          <ReportLink what={`Nutzer #${stats.id} „${stats.name}“`} />
 
           {isEmpty(stats) && <p className="sq-friend-stats">{t("friends.statsEmpty")}</p>}
 

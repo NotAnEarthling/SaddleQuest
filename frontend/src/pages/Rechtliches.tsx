@@ -1,25 +1,46 @@
-// Impressum, Datenschutz und Kontakt (/impressum) — WEITGEHEND VOLLSTAENDIG,
-// Anschrift noch offen.
+// Rechtstexte: Impressum (/impressum), Datenschutzerklärung (/datenschutz) und
+// Nutzungsbedingungen (/nutzungsbedingungen).
 //
-// Oeffentlich erreichbar und bewusst ausserhalb der Guards: In Deutschland
-// muessen Impressum und Datenschutzerklaerung von jeder Seite aus mit zwei
-// Klicks erreichbar sein, auch ohne Anmeldung.
+// Öffentlich erreichbar und bewusst außerhalb der Guards: In Deutschland müssen
+// Impressum und Datenschutzerklärung von jeder Seite aus leicht erreichbar sein,
+// auch ohne Anmeldung.
 //
-// Name (Nils Engel) und Kontakt-Mail (contact@saddlequest.de) stehen bewusst
-// mit echten Daten — kein Platzhalter. NUR die Anschrift fehlt noch (TBA):
-// die Privatadresse soll nicht oeffentlich stehen (Nutzerentscheidung
-// 07.10.2026), eine ladungsfaehige Alternative (virtuelle Geschaeftsadresse)
-// ist in Arbeit. Sobald die steht, ersetzt sie `legal.openAddress`.
-//
-// Ebenso ist der Datenschutz-Teil eine ehrliche Bestandsaufnahme dessen, was
-// die App tatsaechlich verarbeitet, keine Rechtsberatung. Vor dem Release
-// gehoert beides von jemandem geprueft, der das darf.
+// Die Texte selbst liegen in src/legal/ und sind NUR auf Deutsch — die deutsche
+// Fassung ist die rechtlich maßgebliche. In anderen Sprachen steht oben ein
+// kurzer übersetzter Hinweis darauf (legal.germanOnly). Stammdaten (Name,
+// Anschrift, Kontakt, Fassung) kommen aus src/legal/meta.ts.
 
-import { Link } from "react-router-dom";
-import { useT } from "../i18n";
+import { useEffect, type ReactNode } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useI18n, useT } from "../i18n";
+import Datenschutz from "../legal/Datenschutz";
+import Impressum from "../legal/Impressum";
+import Nutzungsbedingungen from "../legal/Nutzungsbedingungen";
 
-export default function Rechtliches() {
+export type LegalKind = "imprint" | "privacy" | "terms";
+
+export default function Rechtliches({ kind = "imprint" }: { kind?: LegalKind }) {
   const t = useT();
+  const { lang } = useI18n();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+
+  // Alte Links (/impressum#datenschutz, z. B. aus Mails oder Lesezeichen) auf die
+  // neue eigene Seite umbiegen.
+  useEffect(() => {
+    if (kind === "imprint" && hash === "#datenschutz") navigate("/datenschutz", { replace: true });
+  }, [kind, hash, navigate]);
+
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [kind, hash]);
+
+  let body: ReactNode;
+  if (kind === "privacy") body = <Datenschutz />;
+  else if (kind === "terms") body = <Nutzungsbedingungen />;
+  else body = <Impressum />;
+
   return (
     <section className="sq-landing">
       <div className="sq-landing-row">
@@ -31,52 +52,19 @@ export default function Rechtliches() {
         </Link>
       </div>
 
-      <div className="sq-legal">
-        <h1 id="impressum">{t("legal.imprintTitle")}</h1>
-        <p>{t("legal.imprintBasis")}</p>
+      <nav className="sq-legal-tabs" aria-label={t("legal.tabsLabel")}>
+        <NavLink to="/impressum">{t("legal.tabImprint")}</NavLink>
+        <NavLink to="/datenschutz">{t("legal.tabPrivacy")}</NavLink>
+        <NavLink to="/nutzungsbedingungen">{t("legal.tabTerms")}</NavLink>
+      </nav>
 
-        <h3>{t("legal.providerTitle")}</h3>
-        <dl className="profil">
-          <dt>{t("legal.name")}</dt>
-          <dd>{t("legal.openName")}</dd>
-          <dt>{t("legal.address")}</dt>
-          <dd>{t("legal.openAddress")}</dd>
-          <dt>{t("legal.email")}</dt>
-          <dd>{t("legal.openEmail")}</dd>
-          <dt>{t("legal.vat")}</dt>
-          <dd>{t("legal.openVat")}</dd>
-        </dl>
-
-        <h3>{t("legal.responsibleTitle")}</h3>
-        <p>{t("legal.responsibleText")}</p>
-
-        <h3>{t("legal.disputeTitle")}</h3>
-        <p>{t("legal.disputeText")}</p>
-
-        <h2 id="datenschutz">{t("legal.privacyTitle")}</h2>
-        <p>{t("legal.privacyIntro")}</p>
-
-        <h3>{t("legal.accountTitle")}</h3>
-        <p>{t("legal.accountText")}</p>
-
-        <h3>{t("legal.ridesTitle")}</h3>
-        <p>{t("legal.ridesText")}</p>
-
-        <h3>{t("legal.cookiesTitle")}</h3>
-        <p>
-          {t("legal.cookiesTextA")}
-          <code>sq_session</code>
-          {t("legal.cookiesTextB")}
-        </p>
-
-        <h3>{t("legal.thirdTitle")}</h3>
-        <p>{t("legal.thirdText")}</p>
-
-        <h3>{t("legal.rightsTitle")}</h3>
-        <p>{t("legal.rightsText")}</p>
-
-        <h2 id="kontakt">{t("legal.contactTitle")}</h2>
-        <p>{t("legal.contactText")}</p>
+      <div className="sq-legal" lang="de">
+        {lang !== "de" && (
+          <p className="sq-legal-note" lang={lang}>
+            {t("legal.germanOnly")}
+          </p>
+        )}
+        {body}
       </div>
     </section>
   );

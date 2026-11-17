@@ -25,6 +25,7 @@ import type {
   ProfileUpdate,
   Quests,
   RegisterPayload,
+  ConsentPayload,
   Ride,
   MonthRef,
   Recap,
@@ -104,6 +105,21 @@ export function me(): Promise<User> {
 // automatisch). Idempotent; gibt den aktualisierten Nutzer zurück.
 export function markTutorialSeen(): Promise<User> {
   return request<User>("/me/tutorial-seen", { method: "POST" });
+}
+
+// Zustimmung zur aktuellen Fassung der Rechtstexte nachholen (Bestandskonten).
+export function giveConsent(payload: ConsentPayload): Promise<User> {
+  return request<User>("/me/consent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+// Adresse des Datenexports (ZIP, Art. 15/20 DSGVO). Ein normaler Link-Download
+// reicht im Browser: same-origin, das Session-Cookie geht automatisch mit.
+export function exportUrl(): string {
+  return `${BASE}/me/export`;
 }
 
 export async function deleteAccount(): Promise<void> {

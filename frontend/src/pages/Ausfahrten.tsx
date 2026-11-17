@@ -24,6 +24,7 @@ import {
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
 import { localeTag, useI18n, useT } from "../i18n";
 import type { TFunc } from "../i18n";
+import ReportLink from "../components/ReportLink";
 
 const EMPTY: MyPlannedRides = { organizing: [], joined: [], invited: [] };
 
@@ -183,6 +184,9 @@ function RideCard({
       </div>
       {r.note && <p className="sq-ride-note">{r.note}</p>}
       <div className="sq-ride-actions">
+        {r.my_role !== "organizer" && (
+          <ReportLink what={`Ausfahrt #${r.id} „${r.title}“ (${r.organizer.name})`} />
+        )}
         {r.my_role === "organizer" && (
           <button
             type="button"

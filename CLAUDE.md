@@ -93,4 +93,10 @@ ist seit 11.11.2026 entfernt). **Tailscale nur noch für SSH/Administration** (l
   schlägt fehl, sobald beides auseinanderläuft. Für ALTER-Operationen
   `op.batch_alter_table` benutzen
   (`render_as_batch=True` steht in `env.py`), SQLite kennt kein ALTER COLUMN.
+- **Rechtstexte mitziehen:** Impressum, Datenschutzerklärung und Nutzungs-
+  bedingungen liegen in `frontend/src/legal/` (nur Deutsch, maßgeblich). Wer
+  einen neuen externen Dienst einbaut oder neue personenbezogene Daten erhebt,
+  passt `Datenschutz.tsx` an. Bei einer *wesentlichen* Änderung die Fassung in
+  `frontend/src/legal/meta.ts` **und** `src/saddlequest/legal.py` hochzählen —
+  dann stimmen alle Nutzer einmal neu zu (`User.consent_required`).
 - Commits nach jedem abgeschlossenen Schritt, aussagekräftige Messages.

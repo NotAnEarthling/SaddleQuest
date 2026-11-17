@@ -88,6 +88,12 @@ class RegisterIn(UserCreate):
     #: (api/routes.register, Schutz vor Nachahmung). Bleibt optional erlaubt,
     #: damit bestehende Clients, die ihn mitschicken, nicht brechen.
     name: str | None = Field(default=None, max_length=80)
+    #: Zustimmungen aus dem Registrierungsformular (Rechtstexte, Gesundheitsdaten
+    #: nach Art. 9 DSGVO, Mindestalter 16 / Eltern). Default False, damit alte
+    #: Clients nicht brechen — fehlt eine, holt das Frontend sie per Fenster nach.
+    accept_terms: bool = False
+    health_consent: bool = False
+    age_confirmed: bool = False
 
     @field_validator("email")
     @classmethod
@@ -202,6 +208,15 @@ class BikeOut(BaseModel):
     archived: bool
 
 
+class ConsentIn(BaseModel):
+    """Zustimmung nachholen (POST /me/consent) — dieselben drei Häkchen wie bei
+    der Registrierung."""
+
+    accept_terms: bool = False
+    health_consent: bool = False
+    age_confirmed: bool = False
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -242,6 +257,11 @@ class UserOut(BaseModel):
     #: Hat der Nutzer das Willkommens-Tutorial schon gesehen? Das Frontend zeigt
     #: es einmal automatisch, solange False (danach nur noch auf Wunsch).
     tutorial_seen: bool = False
+    #: Fehlt die Zustimmung zur aktuellen Fassung der Rechtstexte? Dann zeigt
+    #: das Frontend einmal das Zustimmungs-Fenster (User.consent_required).
+    consent_required: bool = False
+    #: Welcher Fassung zuletzt zugestimmt wurde (null = noch nie).
+    terms_version: str | None = None
 
 
 class ProfileIn(BaseModel):

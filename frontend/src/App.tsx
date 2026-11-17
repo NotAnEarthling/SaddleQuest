@@ -24,6 +24,7 @@ import { UnitsProvider } from "./units";
 import Abzeichen from "./pages/Abzeichen";
 import Ausfahrten from "./pages/Ausfahrten";
 import CharacterEditor from "./pages/CharacterEditor";
+import ConsentRequired from "./pages/ConsentRequired";
 import Dashboard from "./pages/Dashboard";
 import Door from "./pages/Door";
 import Einstellungen from "./pages/Einstellungen";
@@ -58,10 +59,12 @@ export default function App() {
               <Route path="/" element={<Landing />} />
             </Route>
 
-            {/* Impressum und Datenschutz muessen ohne Anmeldung erreichbar
+            {/* Impressum, Datenschutz und Nutzungsbedingungen muessen ohne Anmeldung erreichbar
                 sein — darum ausserhalb beider Guards, nicht unter PublicOnly
                 (Angemeldete sollen ebenfalls hinkommen). */}
-            <Route path="/impressum" element={<Rechtliches />} />
+            <Route path="/impressum" element={<Rechtliches kind="imprint" />} />
+            <Route path="/datenschutz" element={<Rechtliches kind="privacy" />} />
+            <Route path="/nutzungsbedingungen" element={<Rechtliches kind="terms" />} />
 
             {/* Ziele der Mail-Links (§17): kommen oft in einem frischen Tab
                 ohne Session-Cookie an, darum ebenfalls ausserhalb beider
@@ -142,6 +145,9 @@ function RequireAuth() {
   // allein — ein ausgenommenes Bestandskonto bleibt auch kurz unbestätigt
   // (z. B. nach E-Mail-Wechsel) nutzbar.
   if (user.verification_required) return <VerifyRequired />;
+  // Zustimmung zu den Rechtstexten (inkl. Gesundheitsdaten-Einwilligung) fehlt
+  // oder gilt einer alten Fassung → einmal nachholen, bevor die App lädt.
+  if (user.consent_required) return <ConsentRequired />;
   // Erst hier die gemeinsamen Daten laden: vorher gibt es keinen Nutzer, zu
   // dem sie gehoeren koennten. AppShell rendert den Outlet der Unterrouten.
   return (
