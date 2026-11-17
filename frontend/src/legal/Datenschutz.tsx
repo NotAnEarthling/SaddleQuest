@@ -276,7 +276,8 @@ export default function Datenschutz() {
         <li>Unbestätigte Konten: werden nach 7 Tagen automatisch gelöscht.</li>
         <li>
           Anmelde-Sitzungen: 12 Stunden bzw. 30 Tage („angemeldet bleiben“); Links zum
-          Bestätigen der E-Mail 48 Stunden, zum Zurücksetzen des Passworts 1 Stunde.
+          Bestätigen der E-Mail 48 Stunden, zum Zurücksetzen des Passworts 1 Stunde. Danach
+          sind sie ungültig und werden in der folgenden Nacht gelöscht.
         </li>
         <li>
           Sicherungskopien (Backups) der Datenbank werden nachts erstellt und nach 14 Tagen

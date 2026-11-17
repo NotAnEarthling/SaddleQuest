@@ -1,4 +1,7 @@
-"""Unbestätigte Neu-Konten nach Ablauf löschen (§17, Pflicht-Verifizierung).
+"""Nächtliche Aufräumung: unbestätigte Neu-Konten und abgelaufene Tokens.
+
+1. Unbestätigte Neu-Konten nach Ablauf löschen (§17, Pflicht-Verifizierung).
+2. Abgelaufene Login-Sitzungen und Mail-Tokens löschen (`purge_expired_tokens`).
 
 Verifizierung ist seit dem 08.10.2026 für NEUE Konten Pflicht (Nutzerentscheidung;
 Bestandskonten sind per Migration dauerhaft `verification_exempt` — "Alte haben
@@ -14,10 +17,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import sessionmaker
 
-from .models import User
+from .models import AuthSession, EmailVerificationToken, PasswordResetToken, User
 from .purge import purge_user
 from .session import make_engine
 
@@ -57,9 +60,41 @@ def delete_unverified(database_url: str | None = None, now: datetime | None = No
     return deleted
 
 
+#: Tabellen mit befristeten Zeilen. Abgelaufene Zeilen weist die API ohnehin
+#: ab (api/routes.py prüft `expires_at`), sie blieben aber für immer liegen:
+#: Jede Anmeldung ohne Abmelden hinterließ eine Sitzung, jede angeforderte,
+#: nie eingelöste Mail ein Token. Das ist Datenmüll mit Personenbezug
+#: (user_id, Zeitpunkte), den es nach DSGVO-Speicherbegrenzung nicht braucht.
+_BEFRISTET = (AuthSession, EmailVerificationToken, PasswordResetToken)
+
+
+def purge_expired_tokens(
+    database_url: str | None = None, now: datetime | None = None
+) -> dict[str, int]:
+    """Löscht abgelaufene Sitzungen und Mail-Tokens. Gibt je Tabelle die Anzahl
+    gelöschter Zeilen zurück. Idempotent. Noch gültige Zeilen bleiben unberührt,
+    niemand wird also abgemeldet. `expires_at` ist naives UTC (Projektkonvention)."""
+    engine = make_engine(database_url)
+    session_factory = sessionmaker(engine, expire_on_commit=False)
+    now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+    counts: dict[str, int] = {}
+    with session_factory() as session:
+        for model in _BEFRISTET:
+            result = session.execute(delete(model).where(model.expires_at < now))
+            counts[model.__tablename__] = result.rowcount or 0
+        session.commit()
+    return counts
+
+
 if __name__ == "__main__":  # pragma: no cover - Container-Entrypoint
     n = delete_unverified()
     print(
         f"Konto-Aufräumung: {n} unbestätigte Konten nach {VERIFY_GRACE_DAYS} Tagen gelöscht.",
+        flush=True,
+    )
+    abgelaufen = purge_expired_tokens()
+    print(
+        "Abgelaufen gelöscht: "
+        + ", ".join(f"{name} {anzahl}" for name, anzahl in abgelaufen.items()),
         flush=True,
     )
