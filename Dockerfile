@@ -16,8 +16,12 @@ WORKDIR /app
 #    Schritt gecacht — auf dem Pi spürbar schneller. --frozen: uv.lock wird nur
 #    gelesen, nie neu aufgelöst; passt es nicht zu pyproject.toml, fängt das
 #    schon die CI (uv sync --locked).
+#    PIP_DEFAULT_TIMEOUT/PIP_RETRIES: pip gibt sonst nach 15 s ohne Daten auf —
+#    auf dem Pi riss so am 17.11.2026 ein Download von PyPI ab und der Deploy
+#    scheiterte. Gilt nur in dieser Build-Schicht, nicht zur Laufzeit.
 COPY pyproject.toml uv.lock ./
-RUN pip install --no-cache-dir uv==0.11.32 \
+RUN export PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10 \
+    && pip install --no-cache-dir uv==0.11.32 \
     && uv export --frozen --no-dev --no-emit-project --format requirements-txt -o /tmp/requirements.txt \
     && pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
     && pip uninstall -y uv \
