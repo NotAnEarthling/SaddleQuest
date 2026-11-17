@@ -66,8 +66,11 @@ ist seit 11.11.2026 entfernt). **Tailscale nur noch für SSH/Administration** (l
   (zram allein genügt nicht — das ist nur komprimiertes RAM).
 - **Continuous Deployment per Polling, nicht per Webhook:** Der Pi hängt hinter
   CGNAT, ein externer Dienst kann ihn nicht erreichen. `deploy/autodeploy.sh`
-  (systemd-Timer, alle 2 min) prüft `origin/main` und baut bei Änderung neu —
+  (systemd-Timer, alle 2 min) prüft `origin/deploy-ready` und baut bei Änderung neu —
   nur ausgehende Verbindungen, kein offener Port, kein Dritt-Relay.
+  `deploy-ready` setzt die CI (Job `freigabe` in `.github/workflows/ci.yml`)
+  erst, wenn pytest, vitest und der Frontend-Build für den main-Commit grün
+  sind. Ein Merge geht also erst nach grüner CI live (~3–5 min nach dem Merge).
   Logs: `journalctl -u saddlequest-dev-deploy -f --no-pager`
 - **Migrationen (Alembic):** Der One-Shot-Service `migrate` fährt beim Deploy
   `python -m saddlequest.db.migrate` gegen die SQLite-Datei, und

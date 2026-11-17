@@ -21,21 +21,32 @@ BRANCH="${BRANCH:-main}"
 export COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.dev.yml}"
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-saddlequest-dev}"
 
+# Deployt wird NICHT main, sondern der Branch, den die CI erst setzt, wenn
+# Backend- und Frontend-Tests für diesen Commit grün sind
+# (.github/workflows/ci.yml, Job „freigabe"). Rote Tests gehen so nie live.
+# Lokal bleibt der Klon auf $BRANCH (main) ausgecheckt; deploy-ready ist immer
+# ein Commit von main, darum genügt ein Fast-Forward.
+DEPLOY_REF="${DEPLOY_REF:-deploy-ready}"
+
 cd "$REPO"
 
-# Nichts tun, solange origin/main sich nicht bewegt hat.
-git fetch --quiet origin "$BRANCH"
+if ! git fetch --quiet origin "$DEPLOY_REF" 2>/dev/null; then
+    echo "Noch keine Freigabe (origin/${DEPLOY_REF} fehlt) — nichts zu tun."
+    exit 0
+fi
 local_rev="$(git rev-parse HEAD)"
-remote_rev="$(git rev-parse "origin/${BRANCH}")"
+remote_rev="$(git rev-parse FETCH_HEAD)"
 
-if [ "$local_rev" = "$remote_rev" ]; then
+# Nichts tun, solange keine neue Freigabe da ist. Liegt die Freigabe HINTER
+# dem lokalen Stand (z. B. Pi manuell vorgezogen), ebenfalls nichts tun.
+if [ "$local_rev" = "$remote_rev" ] || git merge-base --is-ancestor "$remote_rev" "$local_rev"; then
     exit 0
 fi
 
-echo "Update gefunden: ${local_rev:0:7} -> ${remote_rev:0:7}"
+echo "Freigabe gefunden (CI grün): ${local_rev:0:7} -> ${remote_rev:0:7}"
 
 # --ff-only: lieber hart scheitern als auf dem Server mergen.
-git pull --ff-only origin "$BRANCH"
+git merge --ff-only "$remote_rev"
 
 # Commit + Build-Zeit ins Image brennen (fuer /api/version, §21). Compose reicht
 # sie als Build-Args weiter (docker-compose*.yml -> Dockerfile ARG). Der Commit
