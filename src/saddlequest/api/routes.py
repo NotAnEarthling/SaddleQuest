@@ -923,7 +923,15 @@ def update_email(
 
     Eine ECHTE Änderung setzt die Bestätigung zurück und verschickt einen
     neuen Verifizierungs-Link an die neue Adresse (§17) — die alte Bestätigung
-    bewies nur den Besitz der alten Adresse, nicht der neuen."""
+    bewies nur den Besitz der alten Adresse, nicht der neuen.
+
+    Verlangt das aktuelle Passwort (403 sonst, wie /me/password): Die Adresse
+    ist der Schlüssel zu „Passwort vergessen" — wer sie ändern kann, kann das
+    Konto übernehmen."""
+    if user.password_hash is None or not verify_password(
+        payload.current_password, user.password_hash
+    ):
+        raise _api_error(403, "wrong_password", "Das aktuelle Passwort stimmt nicht.")
     taken = (
         session.execute(
             select(User).where(User.email == payload.email, User.id != user.id)

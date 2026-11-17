@@ -67,7 +67,7 @@ def test_bestandskonto_wird_per_mailwechsel_nicht_admin(app, monkeypatch):
     angreifer, info = _register(app, "angreifer@example.com", "angreifer")
     _set(app, info["id"], verification_exempt=True)
 
-    resp = angreifer.patch("/me/email", json={"email": "CHEF@example.com"})
+    resp = angreifer.patch("/me/email", json={"email": "CHEF@example.com", "current_password": PASSWORT})
     assert resp.status_code == 200
     assert resp.json()["is_admin"] is False
     assert angreifer.get("/door/users").status_code == 404
