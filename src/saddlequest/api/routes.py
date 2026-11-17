@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from html import escape
@@ -25,6 +26,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
@@ -1050,6 +1052,15 @@ def update_password(
     session.commit()
 
 
+#: Höchstens EINE Fahrt wird gleichzeitig verarbeitet. Eine 16-MB-GPX belegt
+#: beim Parsen bis zu ~320 MB (MAX_UPLOAD_BYTES) — zwei parallel rissen den
+#: 1-GB-Pi. Solange der Upload den Event-Loop blockierte, war das ungewollt
+#: garantiert; seit er im Threadpool läuft, sorgt dieses Semaphor dafür.
+#: Ein threading-Semaphor (kein anyio-Limiter): unabhängig vom Event-Loop, und
+#: ein wartender Upload belegt nur einen Threadpool-Platz, nicht den Loop.
+_UPLOAD_PROCESSING = threading.BoundedSemaphore(1)
+
+
 @router.post("/me/rides", response_model=RideOut, status_code=201)
 async def upload_ride(
     file: UploadFile,
@@ -1060,20 +1071,50 @@ async def upload_ride(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Ride:
+    """Fahrt hochladen. Nur das Einlesen der Datei ist async; Parsen, Physik und
+    die Netz-Abfragen (Overpass, Höhe, Wetter — je bis zu 20 s) laufen im
+    Threadpool. Direkt im async-Handler blockierten sie den einzigen Event-Loop:
+    Während eines Uploads hätte die App für ALLE Nutzer nicht geantwortet."""
     data = await _read_limited(file)
+    return await run_in_threadpool(
+        _process_and_store_upload,
+        session,
+        user,
+        filename=file.filename or "",
+        data=data,
+        use_osm=use_osm,
+        use_weather=use_weather,
+        bike_id=bike_id,
+        osm_cache_dir=request.app.state.osm_cache_dir,
+    )
+
+
+def _process_and_store_upload(
+    session: Session,
+    user: User,
+    *,
+    filename: str,
+    data: bytes,
+    use_osm: bool,
+    use_weather: bool,
+    bike_id: int | None,
+    osm_cache_dir: Path,
+) -> Ride:
+    """Synchroner Teil von upload_ride — läuft im Threadpool (s. dort)."""
     # Welches Rad (§13)? Die gewählte ID, sonst das Standard-Rad. Es entscheidet
     # Physik (Crr/CdA, Masse) und ob Watt unterdrückt werden (E-Bike).
     bike = services.resolve_upload_bike(user, bike_id)
     try:
-        ride = services.process_upload(
-            user,
-            filename=file.filename or "",
-            data=data,
-            use_osm=use_osm,
-            osm_cache_dir=request.app.state.osm_cache_dir,
-            use_weather=use_weather,
-            bike=bike,
-        )
+        with _UPLOAD_PROCESSING:
+            ride = services.process_upload(
+                user,
+                filename=filename,
+                data=data,
+                use_osm=use_osm,
+                osm_cache_dir=osm_cache_dir,
+                use_weather=use_weather,
+                bike=bike,
+            )
     except services.DuplicateRideError as err:
         # 409, nicht 422: die Datei ist nicht kaputt, sie ist nur nicht neu (§15.1).
         raise _api_error(409, "detail", str(err)) from err
@@ -1401,7 +1442,10 @@ async def discover_poi(
     if photo is not None:
         photo_bytes = await _read_limited(photo)
         photo_ext = _photo_ext(photo)
-    outcome = services.discover_poi(
+    # DB-Zugriffe und das Schreiben des Fotos sind synchron — im Threadpool,
+    # damit sie den Event-Loop (und damit alle anderen Anfragen) nicht anhalten.
+    return await run_in_threadpool(
+        _discover_poi_sync,
         session,
         user,
         poi_id,
@@ -1411,6 +1455,31 @@ async def discover_poi(
         photo_bytes,
         photo_ext,
         request.app.state.photos_dir,
+    )
+
+
+def _discover_poi_sync(
+    session: Session,
+    user: User,
+    poi_id: int,
+    lat: float,
+    lon: float,
+    accuracy: float | None,
+    photo_bytes: bytes | None,
+    photo_ext: str,
+    photos_dir: Path,
+) -> DiscoveryResultOut:
+    """Synchroner Teil von discover_poi — läuft im Threadpool (s. dort)."""
+    outcome = services.discover_poi(
+        session,
+        user,
+        poi_id,
+        lat,
+        lon,
+        accuracy,
+        photo_bytes,
+        photo_ext,
+        photos_dir,
     )
     if outcome is None:
         raise _api_error(404, "poi_not_found", f"POI {poi_id} nicht gefunden.", id=poi_id)
