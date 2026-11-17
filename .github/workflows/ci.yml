@@ -30,17 +30,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
+          # Dieselbe uv-Version wie im Dockerfile.
+          version: "0.11.32"
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Install (mit dev-Extras)
-        run: pip install -e ".[dev]"
+          enable-cache: true
+      - name: Install exakt aus uv.lock (mit dev-Extras)
+        # --locked: bricht ab, wenn uv.lock nicht zu pyproject.toml passt
+        # (Abhängigkeit geändert, aber `uv lock` vergessen).
+        run: uv sync --locked --extra dev
       - name: Tests
         # Der Domänen-Kern ist der Moat (CLAUDE.md) — hier läuft die ganze Suite,
         # SQLite wie in Produktion (keine Netz-Abhängigkeit).
-        run: python -m pytest -q
+        run: uv run --no-sync python -m pytest -q
 
   frontend:
     name: Frontend (tsc + build)

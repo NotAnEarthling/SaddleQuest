@@ -21,9 +21,15 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
 ## Umgebung & Befehle
 
 - Entwicklung in **WSL2 (Ubuntu)**; Projektpfad dort: `/mnt/c/Users/enils/Desktop/Fahrrad RPG`
-- Virtuelle Umgebung: `.venv/` (mit **uv** angelegt: `uv venv .venv --python 3.14`;
-  uv liegt in `~/.local/bin`). Hinweis: uv-venvs enthalten kein pip.
-- Installation: `uv pip install --python .venv/bin/python -e ".[dev]"`
+- Virtuelle Umgebung: `.venv/`, verwaltet von **uv** (liegt in `~/.local/bin`).
+  Hinweis: uv-venvs enthalten kein pip.
+- Installation: `uv sync --extra dev --python 3.14` — installiert **exakt** die
+  Versionen aus `uv.lock` (legt `.venv/` bei Bedarf an).
+- **Abhängigkeiten sind gelockt (`uv.lock`):** Dockerfile und CI installieren nur
+  daraus, nie „das Neueste". Neue/geänderte Abhängigkeit: in `pyproject.toml`
+  eintragen, `uv lock`, **beide** Dateien committen (die CI bricht sonst mit
+  `uv sync --locked` ab). Gezielt aktualisieren: `uv lock --upgrade-package <name>`,
+  danach Tests. uv-Version überall gleich halten (Dockerfile + `ci.yml`).
 - Tests: `.venv/bin/python -m pytest`
 - API-Server (Dev): `.venv/bin/uvicorn --factory saddlequest.api:create_app --reload`
 - Frontend (Dev, unter **Windows**, nicht WSL — Node läuft dort nativ):
