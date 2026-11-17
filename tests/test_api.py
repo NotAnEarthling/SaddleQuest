@@ -14,6 +14,8 @@ from sqlalchemy import select
 
 from saddlequest.api import create_app, routes, services
 from saddlequest.api.routes import MAX_UPLOAD_BYTES
+from saddlequest.api.security import hash_token
+from conftest import raw_token
 from saddlequest.core.constants import ONBOARDING_RIDES, Surface
 from saddlequest.core.pois import PoiCandidate
 from saddlequest.core.surfaces import SurfaceWay
@@ -390,7 +392,7 @@ def _letzter_verify_token(app, user_id: int) -> str:
             .first()
         )
         assert row is not None, "kein Verifizierungs-Token angelegt"
-        return row.token
+        return raw_token(row.token)
 
 
 def _letzter_reset_token(app, user_id: int) -> str:
@@ -407,7 +409,7 @@ def _letzter_reset_token(app, user_id: int) -> str:
             .first()
         )
         assert row is not None, "kein Reset-Token angelegt"
-        return row.token
+        return raw_token(row.token)
 
 
 def test_registrierung_legt_verifizierungs_token_an_und_versendet(app, monkeypatch):
@@ -456,7 +458,7 @@ def test_email_verifizieren_abgelaufenes_token(app):
         user = _create_user(client, verify=False)
         token = _letzter_verify_token(app, user["id"])
         with app.state.session_factory() as session:
-            row = session.get(EmailVerificationToken, token)
+            row = session.get(EmailVerificationToken, hash_token(token))
             row.expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)
             session.commit()
         resp = client.post("/auth/verify-email", json={"token": token})
@@ -475,7 +477,7 @@ def test_email_aendern_setzt_bestaetigung_zurueck_und_versendet_neu(app, monkeyp
         assert client.get("/auth/me").json()["email_verified"] is True
 
         versendet.clear()
-        neu = client.patch("/me/email", json={"email": "neue-adresse@example.com"}).json()
+        neu = client.patch("/me/email", json={"email": "neue-adresse@example.com", "current_password": "geheim-passwort"}).json()
         assert neu["email_verified"] is False
         assert len(versendet) == 1  # neue Mail an die NEUE Adresse
         assert versendet[0]["to"] == "neue-adresse@example.com"
@@ -492,7 +494,7 @@ def test_email_aendern_auf_dieselbe_adresse_bleibt_bestaetigt(app, monkeypatch):
         client.post("/auth/verify-email", json={"token": token})
 
         versendet.clear()
-        neu = client.patch("/me/email", json={"email": user["email"]}).json()
+        neu = client.patch("/me/email", json={"email": user["email"], "current_password": "geheim-passwort"}).json()
         assert neu["email_verified"] is True  # unveraendert: dieselbe Adresse
         assert len(versendet) == 0  # keine unnoetige Mail
 
@@ -636,7 +638,7 @@ def test_unbestaetigtes_konto_erreicht_die_ausnahmepfade(client):
     user = _create_user(client, verify=False)
     assert client.get("/auth/me").status_code == 200
     assert client.post("/auth/resend-verification").status_code == 204
-    assert client.patch("/me/email", json={"email": user["email"]}).status_code == 200
+    assert client.patch("/me/email", json={"email": user["email"], "current_password": "geheim-passwort"}).status_code == 200
 
 
 def test_bestaetigtes_konto_ist_nicht_gesperrt(client):
@@ -663,7 +665,7 @@ def test_bestandskonto_bleibt_nach_email_wechsel_nutzbar(app):
 
         # E-Mail-Wechsel setzt email_verified_at zurück — darf das
         # Bestandskonto trotzdem NICHT sperren.
-        client.patch("/me/email", json={"email": "neu@example.com"})
+        client.patch("/me/email", json={"email": "neu@example.com", "current_password": "geheim-passwort"})
         assert client.get("/me/status").status_code == 200
 
 
@@ -672,7 +674,7 @@ def test_neues_konto_bleibt_nach_email_wechsel_weiter_gesperrt(client):
     nach einem E-Mail-Wechsel gesperrt — der Wechsel "befreit" niemanden."""
     user = _create_user(client, verify=False)
     assert client.get("/me/status").status_code == 403
-    client.patch("/me/email", json={"email": "neu@example.com"})
+    client.patch("/me/email", json={"email": "neu@example.com", "current_password": "geheim-passwort"})
     assert client.get("/me/status").status_code == 403
 
 

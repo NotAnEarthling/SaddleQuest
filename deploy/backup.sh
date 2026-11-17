@@ -43,9 +43,12 @@ mkdir -p "$BACKUP_DIR" 2>/dev/null || true
 
 echo "Backup nach ${BACKUP_DIR} (Projekt ${PROJECT}) …"
 
+# Alle Hilfscontainer laufen bewusst als root (--user 0:0): Das Image läuft
+# sonst als „app“ (uid 10001) und dürfte nicht in ~/saddlequest-backups schreiben.
+
 # --- 1) SQLite konsistent sichern (Online-Backup-API) ------------------------
 # `python -` liest das Skript von stdin; die Pfade danach landen in argv[1..].
-docker run --rm -i \
+docker run --rm -i --user 0:0 \
     -v "${DB_VOLUME}:/data" \
     -v "${BACKUP_DIR}:/out" \
     --entrypoint python \
@@ -73,7 +76,7 @@ fi
 # --- 2) Trophäen-Fotos der POI-Entdeckungen mitsichern (§10.1) ---------------
 # Nutzerdaten, die NICHT in der DB liegen. Fehlt das Volume/ist es leer, ist der
 # Tarball eben klein — kein Grund zum Abbruch.
-docker run --rm \
+docker run --rm --user 0:0 \
     -v "${PHOTOS_VOLUME}:/photos:ro" \
     -v "${BACKUP_DIR}:/out" \
     --entrypoint tar \
@@ -81,7 +84,7 @@ docker run --rm \
     echo "Hinweis: Foto-Backup übersprungen (Volume leer oder fehlt)."
 
 # --- 3) Rotation: alte Backups wegräumen (im Container, wegen root-Rechten) ---
-docker run --rm \
+docker run --rm --user 0:0 \
     -v "${BACKUP_DIR}:/out" \
     --entrypoint find \
     "$IMAGE" /out -maxdepth 1 -type f \

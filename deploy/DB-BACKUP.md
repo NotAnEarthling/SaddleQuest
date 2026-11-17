@@ -58,15 +58,15 @@ STAMP=20260806-032000               # gewünschte Sicherung
 docker compose stop backend
 
 # 2) DB zurückspielen (in das dbdata-Volume, als saddlequest.db)
-docker run --rm -v saddlequest-dev_dbdata:/data -v "$BK":/in \
+docker run --rm --user 0:0 -v saddlequest-dev_dbdata:/data -v "$BK":/in \
     --entrypoint cp saddlequest-backend-dev "/in/db-${STAMP}.db" /data/saddlequest.db
 
 # 3) Fotos zurückspielen (optional)
-docker run --rm -v saddlequest-dev_photos:/photos -v "$BK":/in \
+docker run --rm --user 0:0 -v saddlequest-dev_photos:/photos -v "$BK":/in \
     --entrypoint sh saddlequest-backend-dev -c \
     "rm -rf /photos/* && tar -xzf /in/photos-${STAMP}.tar.gz -C /photos"
 
-# 4) Wieder hochfahren
+# 4) Wieder hochfahren (migrate gibt die Dateien dabei wieder dem App-Nutzer)
 docker compose up -d
 ```
 

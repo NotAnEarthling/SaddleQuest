@@ -282,9 +282,14 @@ class ProfileIn(BaseModel):
 
 
 class EmailChangeIn(BaseModel):
-    """Neue E-Mail (Login-Kennung + späterer Wiederherstellungskontakt)."""
+    """Neue E-Mail (Login-Kennung + späterer Wiederherstellungskontakt).
+
+    Nur mit dem AKTUELLEN Passwort — wie beim Passwortwechsel. Sonst reichte
+    ein gestohlenes Session-Cookie: Adresse auf die eigene umstellen, dann
+    „Passwort vergessen" — und das Konto wäre dauerhaft übernommen."""
 
     email: str = Field(min_length=3, max_length=254)
+    current_password: str = Field(min_length=1, max_length=200)
 
     @field_validator("email")
     @classmethod

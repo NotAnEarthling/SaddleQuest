@@ -10,7 +10,7 @@ from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select, text, update
 
-from conftest import mark_verified
+from conftest import mark_verified, raw_token
 from saddlequest.admin import ADMIN_EMAILS_ENV
 from saddlequest.api import create_app, routes
 from saddlequest.db.migrate import alembic_config, upgrade_head
@@ -67,7 +67,7 @@ def test_bestandskonto_wird_per_mailwechsel_nicht_admin(app, monkeypatch):
     angreifer, info = _register(app, "angreifer@example.com", "angreifer")
     _set(app, info["id"], verification_exempt=True)
 
-    resp = angreifer.patch("/me/email", json={"email": "CHEF@example.com"})
+    resp = angreifer.patch("/me/email", json={"email": "CHEF@example.com", "current_password": PASSWORT})
     assert resp.status_code == 200
     assert resp.json()["is_admin"] is False
     assert angreifer.get("/door/users").status_code == 404
@@ -262,7 +262,7 @@ def test_passwort_reset_beendet_alle_alten_sitzungen(app):
 
     resp = neu.post(
         "/auth/password-reset/confirm",
-        json={"token": token, "new_password": "ganz-neues-passwort"},
+        json={"token": raw_token(token), "new_password": "ganz-neues-passwort"},
     )
     assert resp.status_code == 200
     assert alt.get("/auth/me").status_code == 401
@@ -397,3 +397,54 @@ def test_registrierung_ohne_name_feld(app):
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["name"] == "OhneName"
+
+
+# --- Tokens nur als Hash in der DB --------------------------------------------------
+
+
+def test_db_haelt_session_token_nur_als_hash(app):
+    """Eine geleakte DB-Kopie darf keine Sitzung öffnen: Im Cookie steht das
+    rohe Token, in der DB nur sein SHA-256."""
+    from saddlequest.api.security import hash_token
+
+    client, info = _register(app, "max@example.com", "max")
+    roh = client.cookies.get("sq_session")
+    gespeichert = _sessions(app, info["id"])
+    assert roh and roh not in gespeichert
+    assert hash_token(roh) in gespeichert
+
+    # Mit dem gespeicherten Wert als Cookie kommt man NICHT rein.
+    dieb = TestClient(app)
+    dieb.cookies.set("sq_session", gespeichert[0])
+    assert dieb.get("/auth/me").status_code == 401
+
+
+def test_migration_hasht_bestehende_tokens_und_haelt_sitzungen_gueltig(tmp_path):
+    """Die Daten-Migration hasht vorhandene Zeilen an Ort und Stelle — ein
+    Cookie von VOR dem Deploy passt danach weiterhin (niemand fliegt raus)."""
+    from saddlequest.api.security import hash_token
+
+    url = f"sqlite:///{tmp_path / 'tok.db'}"
+    config = alembic_config(url)
+    command.upgrade(config, "bd2fadd9d7bc")
+    engine = make_engine(url)
+    _insert_users(engine, [(1, "max@example.com", "max")])
+    roh = "x" * 43
+    with engine.begin() as conn:
+        for tabelle in ("sessions", "password_reset_tokens", "email_verification_tokens"):
+            conn.execute(
+                text(
+                    f"INSERT INTO {tabelle} (token, user_id, created_at, expires_at) "
+                    "VALUES (:t, 1, '2026-01-01 00:00:00', '2099-01-01 00:00:00')"
+                ),
+                {"t": roh},
+            )
+    command.upgrade(config, "head")
+    with engine.connect() as conn:
+        for tabelle in ("sessions", "password_reset_tokens", "email_verification_tokens"):
+            assert conn.execute(text(f"SELECT token FROM {tabelle}")).scalar_one() == hash_token(roh)
+
+    app = create_app(database_url=url)
+    alt = TestClient(app)
+    alt.cookies.set("sq_session", roh)
+    assert alt.get("/auth/me").status_code in (200, 403)  # 403 = nur Verifizierungs-Gate

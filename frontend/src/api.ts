@@ -429,11 +429,11 @@ export function updateProfile(payload: ProfileUpdate): Promise<User> {
   });
 }
 
-export function updateEmail(email: string): Promise<User> {
+export function updateEmail(email: string, currentPassword: string): Promise<User> {
   return request<User>("/me/email", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, current_password: currentPassword }),
   });
 }
 

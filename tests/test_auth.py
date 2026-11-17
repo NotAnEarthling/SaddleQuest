@@ -230,7 +230,7 @@ def test_profil_negatives_gewicht_abgelehnt(client):
 
 def test_email_aendern(client):
     _register(client)
-    resp = client.patch("/me/email", json={"email": "neu@example.com"})
+    resp = client.patch("/me/email", json={"email": "neu@example.com", "current_password": "geheim-passwort"})
     assert resp.status_code == 200
     assert resp.json()["email"] == "neu@example.com"
     # Login geht jetzt mit der neuen Adresse.
@@ -245,14 +245,26 @@ def test_email_aendern_auf_vergebene_adresse_ist_409(client):
     client.post("/auth/logout")
     _register(client, email="zwei@example.com", username="zwei")
     # Als „zwei" angemeldet — will die schon vergebene Adresse von „nils".
-    kollision = client.patch("/me/email", json={"email": "nils@example.com"})
+    kollision = client.patch("/me/email", json={"email": "nils@example.com", "current_password": "geheim-passwort"})
     assert kollision.status_code == 409
 
 
 def test_email_auf_die_eigene_adresse_ist_ok(client):
     _register(client)
     # Dieselbe Adresse erneut zu setzen darf nicht an der Eindeutigkeit scheitern.
-    assert client.patch("/me/email", json={"email": "nils@example.com"}).status_code == 200
+    assert client.patch("/me/email", json={"email": "nils@example.com", "current_password": "geheim-passwort"}).status_code == 200
+
+
+def test_email_aendern_nur_mit_richtigem_passwort(client):
+    """Gestohlenes Session-Cookie allein reicht nicht: Ohne das aktuelle
+    Passwort bleibt die Adresse (und damit „Passwort vergessen") beim Besitzer."""
+    _register(client)
+    falsch = client.patch("/me/email", json={"email": "dieb@example.com", "current_password": "falsch"})
+    assert falsch.status_code == 403
+    assert falsch.json()["detail"]["code"] == "wrong_password"
+    ohne = client.patch("/me/email", json={"email": "dieb@example.com"})
+    assert ohne.status_code == 422
+    assert client.get("/auth/me").json()["email"] == "nils@example.com"
 
 
 def test_passwort_aendern_mit_richtigem_alten(client):

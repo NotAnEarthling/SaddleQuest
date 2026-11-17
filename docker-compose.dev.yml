@@ -35,11 +35,21 @@ services:
         BUILD_TIME: ${BUILD_TIME:-unknown}
     image: saddlequest-backend-dev
     restart: "no"
-    command: ["python", "-m", "saddlequest.db.migrate"]
+    # Läuft als EINZIGER Service als root: Er migriert und übergibt danach die
+    # Volumes an den unprivilegierten App-Nutzer (Dockerfile, uid 10001). Das
+    # deckt Volumes ab, die noch aus der root-Zeit stammen, und Dateien, die ein
+    # Restore als root zurückgespielt hat. Das Backend selbst läuft als „app“.
+    user: "0:0"
+    command:
+      - sh
+      - -c
+      - python -m saddlequest.db.migrate && chown -R app:app /data /app/cache /app/photos
     environment:
       SADDLEQUEST_DATABASE_URL: sqlite:////data/saddlequest.db
     volumes:
       - dbdata:/data
+      - osmcache:/app/cache
+      - photos:/app/photos
 
   backend:
     build:
