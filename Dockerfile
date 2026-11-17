@@ -1,6 +1,6 @@
 # Saddlequest-Backend (FastAPI). Läuft auf ARM64 (Raspberry Pi) wie auf x86.
 # Gebaut wird über docker-compose.yml; Start via App-Factory create_app().
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
