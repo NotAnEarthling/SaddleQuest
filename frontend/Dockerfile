@@ -10,7 +10,7 @@ ENV NODE_OPTIONS=--max-old-space-size=512
 # Erst die Manifeste: solange sich Abhängigkeiten nicht ändern, greift der
 # Layer-Cache und npm läuft beim Deploy gar nicht erst.
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-maxtimeout=120000
 
 COPY . .
 RUN npm run build
