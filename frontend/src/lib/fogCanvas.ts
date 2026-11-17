@@ -12,7 +12,7 @@
 // Felder werden in EINEN Pfad gezeichnet und einmal gefüllt — so verschwinden die
 // Nähte zwischen benachbarten erkundeten Feldern.
 
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 
 // Feldraster (§10.1) — muss zum Backend AREA_TILE_ZOOM (=14) passen.
 export const AREA_ZOOM = 14;

@@ -8,13 +8,26 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Metadaten + Quellen zuerst: setuptools findet die Pakete unter src/
-# (pyproject: [tool.setuptools.packages.find] where = ["src"]).
-COPY pyproject.toml ./
-COPY src/ ./src/
+# 1) Abhängigkeiten EXAKT aus uv.lock (Versionen + Hashes), ohne dev-Extras.
+#    uv dient nur als Werkzeug zum Lesen des Lockfiles: von PyPI geholt (Wheels
+#    auch für arm64), Version fest wie in CI, und in DERSELBEN Schicht wieder
+#    entfernt — im Image bleibt davon nichts.
+#    Eigene Schicht vor den Quellen: Ändert sich nur Code, bleibt dieser teure
+#    Schritt gecacht — auf dem Pi spürbar schneller. --frozen: uv.lock wird nur
+#    gelesen, nie neu aufgelöst; passt es nicht zu pyproject.toml, fängt das
+#    schon die CI (uv sync --locked).
+COPY pyproject.toml uv.lock ./
+RUN pip install --no-cache-dir uv==0.11.32 \
+    && uv export --frozen --no-dev --no-emit-project --format requirements-txt -o /tmp/requirements.txt \
+    && pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
+    && pip uninstall -y uv \
+    && rm /tmp/requirements.txt
 
-# Datenbank ist SQLite (Standardbibliothek) — kein DB-Treiber nötig.
-RUN pip install --no-cache-dir .
+# 2) Das Projekt selbst, ohne erneute Auflösung (--no-deps). setuptools findet
+#    die Pakete unter src/ (pyproject: [tool.setuptools.packages.find]).
+#    Datenbank ist SQLite (Standardbibliothek) — kein DB-Treiber nötig.
+COPY src/ ./src/
+RUN pip install --no-cache-dir --no-deps .
 
 # Eigener, unprivilegierter Nutzer: Das Backend läuft NICHT als root. Eine
 # Lücke im App-Code gibt damit nur die Rechte dieses Nutzers her.
@@ -29,7 +42,7 @@ RUN groupadd --system --gid 10001 app \
 # Version-/Build-Metadaten für /api/version (§21). BEWUSST ganz am Ende: Der
 # Commit ändert sich bei jedem Deploy, und eine ARG/ENV-Schicht bricht den
 # Layer-Cache aller nachfolgenden Schritte. Hier unten bleibt der teure
-# pip-install-Layer gecacht — nur diese eine billige Schicht wird neu gebaut.
+# Abhängigkeits-Layer gecacht — nur diese eine billige Schicht wird neu gebaut.
 # Werte kommen als Build-Args vom Deploy (autodeploy.sh) über Compose; ohne sie
 # (nackter `docker build`) bleibt es bei „unknown".
 ARG GIT_COMMIT=unknown

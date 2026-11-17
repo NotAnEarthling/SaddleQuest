@@ -1,6 +1,6 @@
 # Zweistufig: Node braucht es NUR zum Bauen. Zur Laufzeit läuft ausschließlich
 # nginx mit den fertigen Dateien — entscheidend auf dem Pi (1 GB RAM).
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 
 WORKDIR /build
 

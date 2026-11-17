@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "../lib/maplibreWorker";
 import * as api from "../api";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
 import { drawFogCanvas } from "../lib/fogCanvas";

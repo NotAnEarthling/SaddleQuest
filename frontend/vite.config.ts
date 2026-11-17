@@ -16,6 +16,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // MapLibres Web-Worker (lib/maplibreWorker.ts) kommt als `.mjs` aus dem
+        // Paket. nginx kennt `.mjs` nicht (liefert application/octet-stream), und
+        // ein Modul-Worker mit falschem MIME-Typ startet nicht — leere Karte.
+        // Als `.js` ausgeben: richtiger Typ in nginx UND im Android-WebView.
+        assetFileNames: (info) =>
+          (info.names?.[0] ?? "").endsWith(".mjs") ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]",
         // Vendor-Splitting: Bibliotheken ändern sich fast nie, unser Code täglich.
         // Getrennte Chunks bekommen einen eigenen Content-Hash im Dateinamen — ein
         // Deploy, der nur App-Code ändert, invalidiert sie NICHT, sie bleiben im
