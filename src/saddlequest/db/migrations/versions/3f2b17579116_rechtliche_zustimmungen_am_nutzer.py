@@ -1,7 +1,7 @@
 """Rechtliche Zustimmungen am Nutzer
 
 Revision ID: 3f2b17579116
-Revises: bd2fadd9d7bc
+Revises: a7c3e9f1b2d4
 Create Date: 2026-11-15 23:41:59.350548
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '3f2b17579116'
-down_revision: Union[str, Sequence[str], None] = 'bd2fadd9d7bc'
+down_revision: Union[str, Sequence[str], None] = 'a7c3e9f1b2d4'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
