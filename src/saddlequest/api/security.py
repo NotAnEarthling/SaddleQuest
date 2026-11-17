@@ -73,6 +73,18 @@ def new_session_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def hash_token(token: str) -> str:
+    """Wie ein Token in der DB steht: SHA-256 (hex, 64 Zeichen), nie im Klartext.
+
+    Cookie bzw. Mail-Link tragen das rohe Token, die DB nur seinen Hash. Wer
+    eine Kopie der Datenbank erbeutet (z. B. ein Backup), kann sich damit
+    weder als ein angemeldeter Nutzer ausgeben noch einen offenen Reset-Link
+    einlösen. Ein schneller Hash genügt hier (anders als bei Passwörtern):
+    Die Tokens sind ~256 Bit Zufall, da gibt es nichts zu raten.
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 #: Zeichenvorrat fürs Temp-Passwort — bewusst OHNE verwechselbare Zeichen
 #: (0/O, 1/l/I), damit ein Admin es fehlerfrei vorlesen/abtippen kann.
 _TEMP_PW_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"

@@ -347,11 +347,16 @@ function KontoKarte({
 
   async function handleEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     setMailBusy(true);
     setMailMeldung(null);
     try {
-      await api.updateEmail(String(data.get("email")));
+      // Nur mit aktuellem Passwort (Backend: 403 wrong_password) — die Adresse
+      // ist der Weg zu „Passwort vergessen".
+      await api.updateEmail(String(data.get("email")), String(data.get("current_password")));
+      const pw = form.elements.namedItem("current_password");
+      if (pw instanceof HTMLInputElement) pw.value = "";
       await onReload();
       setMailMeldung({ ton: "ok", text: t("settings.account.emailChanged") });
     } catch (err) {
@@ -399,6 +404,16 @@ function KontoKarte({
             defaultValue={email ?? ""}
             required
             autoComplete="email"
+          />
+        </label>
+        <label>
+          <span className="sq-label">{t("settings.account.currentPassword")}</span>
+          <input
+            className="sq-input"
+            name="current_password"
+            type="password"
+            required
+            autoComplete="current-password"
           />
         </label>
         {mailMeldung && (

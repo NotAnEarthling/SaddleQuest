@@ -418,7 +418,8 @@ class AuthSession(Base):
 
     __tablename__ = "sessions"
 
-    #: Undurchschaubares Zufalls-Token (api/security.new_session_token).
+    #: SHA-256 des Cookie-Tokens (api/security.hash_token), NICHT das Token
+    #: selbst — eine geleakte DB-Kopie öffnet so keine fremden Sitzungen.
     token: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
@@ -433,10 +434,10 @@ class AuthSession(Base):
 class EmailVerificationToken(Base):
     """Einmaliges, befristetes Token zum Bestätigen der E-Mail-Adresse (§17).
 
-    Dasselbe Muster wie `AuthSession`: Das Token selbst ist hochentropisch
-    (api/security.new_session_token) und der Primärschlüssel — kein Hash
-    nötig, echtes Einlösen = Zeile löschen (kein zweiter „schon benutzt"-
-    Zustand, der auseinanderlaufen könnte)."""
+    Dasselbe Muster wie `AuthSession`: Der Mail-Link trägt ein hochentropisches
+    Token (api/security.new_session_token), die Spalte `token` (Primärschlüssel)
+    nur dessen SHA-256 (api/security.hash_token). Echtes Einlösen = Zeile
+    löschen (kein zweiter „schon benutzt"-Zustand, der auseinanderlaufen könnte)."""
 
     __tablename__ = "email_verification_tokens"
 
