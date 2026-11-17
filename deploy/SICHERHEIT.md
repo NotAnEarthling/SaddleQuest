@@ -16,6 +16,7 @@ Stand: 15.11.2026 (Prüfung vor dem öffentlichen Start).
 | SSRF | Kalender-URL: nur öffentliche Ziele, auch bei Weiterleitungen |
 | Header | HSTS, CSP (nur eigene Skripte), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, keine nginx-Version |
 | API-Doku | `/docs`, `/redoc`, `/openapi.json` in Produktion aus (`SADDLEQUEST_API_DOCS=false`) |
+| Container | Backend läuft als unprivilegierter Nutzer `app` (uid 10001); nur der One-Shot `migrate` läuft als root und übergibt die Volumes |
 | Ports | Web nur `127.0.0.1:8090`, BRouter nur `127.0.0.1:17777`, Backend ohne Host-Port |
 | Secrets | keine im Repo und keine in der Git-Historie (geprüft 15.11.2026); alles in `.env` auf dem Pi |
 
