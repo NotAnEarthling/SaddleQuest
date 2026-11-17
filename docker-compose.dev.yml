@@ -83,6 +83,8 @@ services:
       # einen SSH-Tunnel auf http://localhost:8090 klappt das weiterhin (Browser
       # behandeln localhost als sicheren Kontext).
       SADDLEQUEST_COOKIE_SECURE: ${SADDLEQUEST_COOKIE_SECURE:-true}
+      # Keine öffentliche Swagger-UI/OpenAPI-Karte aller Endpunkte (api/__init__.py).
+      SADDLEQUEST_API_DOCS: ${SADDLEQUEST_API_DOCS:-false}
     # Bewusst KEIN ports-Eintrag: Das Backend ist nur im Docker-Netz erreichbar
     # (nginx im web-Container spricht backend:8000 an).
     volumes:
