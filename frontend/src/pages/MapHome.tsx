@@ -499,6 +499,8 @@ export default function MapHome() {
       map.remove();
       mapRef.current = null;
     };
+    // Karte genau EINMAL aufbauen; look3d kommt später per eigenem Effekt (unten).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Aussehen geändert (Identität/Garderobe) → der Welt-Raum-Layer baut sich neu.
@@ -591,7 +593,6 @@ export default function MapHome() {
         map.easeTo({ bearing: 0, duration: 500 });
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec.state]);
 
   const activeBikes = (user.bikes ?? []).filter((b) => !b.archived);
