@@ -1,7 +1,7 @@
 # Pflicht-Verifizierung neuer Konten: automatische Aufräumung (§17)
 
 Seit dem 08.10.2026 muss ein **neues** Konto seine E-Mail bestätigen, um die
-App nutzen zu können (`api/routes.py get_current_user` sperrt alles außer
+App nutzen zu können (`api/routes/common.py get_current_user` sperrt alles außer
 `/auth/me`, `/auth/logout`, `/auth/resend-verification`, `/me/email` mit
 403 `email_verification_required`, solange `email_verified_at` leer ist).
 **Bestandskonten sind davon ausgenommen** — eine Migration (`6fe467fb2d5b`)

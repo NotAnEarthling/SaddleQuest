@@ -25,7 +25,7 @@ PASSWORT = "geheim-passwort"
 def app(tmp_path, monkeypatch):
     database_url = f"sqlite:///{tmp_path / 'test.db'}"
     upgrade_head(database_url)
-    monkeypatch.setattr(routes, "send_mail", lambda *a, **k: "test-message-id")
+    monkeypatch.setattr(routes.mails, "send_mail", lambda *a, **k: "test-message-id")
     return create_app(database_url=database_url, osm_cache_dir=tmp_path / "cache")
 
 
@@ -196,7 +196,7 @@ def test_migration_schreibt_bestandsadressen_klein(tmp_path):
 
 def test_verifizierungsmail_enthaelt_keinen_fremdbestimmten_namen(app, monkeypatch):
     versendet = []
-    monkeypatch.setattr(routes, "send_mail", lambda **kw: versendet.append(kw) and "id")
+    monkeypatch.setattr(routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "id")
     boese = "<a href='https://evil.example'>Konto gesperrt</a>"
     _register(app, "opfer@example.com", "opfer", name=boese, verify=False)
     assert len(versendet) == 1
@@ -206,7 +206,7 @@ def test_verifizierungsmail_enthaelt_keinen_fremdbestimmten_namen(app, monkeypat
 
 def test_bestaetigte_anrede_nutzt_den_nutzernamen(app, monkeypatch):
     versendet = []
-    monkeypatch.setattr(routes, "send_mail", lambda **kw: versendet.append(kw) and "id")
+    monkeypatch.setattr(routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "id")
     _register(app, "max@example.com", "Max_1", name="<b>Jemand anderes</b>")
     TestClient(app).post("/auth/password-reset", json={"email": "max@example.com"})
     assert len(versendet) == 2
@@ -217,10 +217,10 @@ def test_bestaetigte_anrede_nutzt_den_nutzernamen(app, monkeypatch):
 def test_greeting_escaped_im_html():
     """Bestandskonten können noch freie Anzeigenamen haben — im HTML escaped."""
     user = User(name="<b>Max</b>", email_verified_at=datetime(2026, 1, 1))
-    assert routes._greeting(user) == "Hallo <b>Max</b>,"
+    assert routes.mails._greeting(user) == "Hallo <b>Max</b>,"
     from html import escape
 
-    assert escape(routes._greeting(user)) == "Hallo &lt;b&gt;Max&lt;/b&gt;,"
+    assert escape(routes.mails._greeting(user)) == "Hallo &lt;b&gt;Max&lt;/b&gt;,"
 
 
 # --- Sitzungen nach Passwortwechsel -----------------------------------------------

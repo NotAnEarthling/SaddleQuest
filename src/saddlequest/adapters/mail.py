@@ -13,7 +13,7 @@ Testbarkeit wie bei den anderen Adaptern (brouter/github_releases): der
 HTTP-Zugriff ist injizierbar (Default: urllib), sodass Versand-Logik und
 Fehlerbehandlung ohne echten Resend-Aufruf prüfbar sind. Der API-Key kommt
 IMMER von außen als Parameter (Umgebungsvariable RESEND_API_KEY, gelesen in
-api/routes.py) — dieses Modul speichert/cached ihn nirgends.
+api/routes/mails.py) — dieses Modul speichert/cached ihn nirgends.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ _USER_AGENT = "Saddlequest/0.1 (self-hosted Fahrrad-RPG)"
 class MailError(Exception):
     """Mail nicht versendbar — kein Key, Netzfehler oder von Resend abgelehnt.
 
-    Der Aufrufer (api/routes.py) fängt das gezielt ab und lässt die eigentliche
+    Der Aufrufer (api/routes/mails.py) fängt das gezielt ab und lässt die eigentliche
     Aktion (Registrierung, Reset-Anfrage) trotzdem durchlaufen: eine tote Mail
     darf nie ein Konto blockieren."""
 

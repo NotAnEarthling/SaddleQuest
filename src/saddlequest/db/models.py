@@ -30,7 +30,7 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     #: Wann die E-Mail-Adresse per Link bestätigt wurde (adapters/mail.py, §17).
     #: NULL = unbestätigt. Für NEUE Konten (verification_exempt=False) ein
-    #: echtes Nutzungs-Gate (api/routes.get_current_user) UND eine Löschfrist
+    #: echtes Nutzungs-Gate (api/routes/common.get_current_user) UND eine Löschfrist
     #: (db/cleanup.py) — für ausgenommene Bestandskonten reine Anzeige/Courtesy
     #: (z. B. nach einem E-Mail-Wechsel), nie ein Gate.
     email_verified_at: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -195,7 +195,7 @@ class User(Base):
 
     @property
     def verification_required(self) -> bool:
-        """Greift das Pflicht-Gate (api/routes.get_current_user) GERADE für
+        """Greift das Pflicht-Gate (api/routes/common.get_current_user) GERADE für
         dieses Konto? Dieselbe Bedingung wie dort, hier noch einmal berechnet
         statt dupliziert zu pflegen — das Frontend prüft damit exakt denselben
         Zustand wie der Server (§17), nicht nur `email_verified` allein (ein

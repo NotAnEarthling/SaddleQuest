@@ -1,10 +1,10 @@
 """Nutzer samt aller abhängigen Daten löschen — verlässlich und vollständig.
 
-Lebt in `db/`, nicht in `api/routes.py` (wo diese Logik zuerst stand): Der
+Lebt in `db/`, nicht in `api/routes/` (wo diese Logik zuerst stand): Der
 Konto-Aufräum-Job (`db/cleanup.py`, §17 — Pflicht-Verifizierung neuer Konten)
 braucht dieselbe Lösch-Garantie AUSSERHALB eines laufenden FastAPI-Requests.
 `db/` darf nichts aus `api/` importieren (Architektur-Grundsatz, CLAUDE.md) —
-also wandert die Funktion hierher, `api/routes.py` ruft sie importiert auf.
+also wandert die Funktion hierher, `api/routes/` ruft sie importiert auf.
 """
 
 from __future__ import annotations

@@ -670,7 +670,7 @@ Info-Mail, Spam-Bremse über einen Abkühl-Zeitstempel statt Ablauf) — und die
 Nutzernamen gleich mit, da die Adresse dort ohnehin schon bestätigt ist.
 
 **Pflicht-Verifizierung — gebaut (08.10.2026):** Nutzerentscheidung, nachdem Resend lief: NEUE
-Konten müssen ihre E-Mail bestätigen, um die App zu nutzen (`api/routes.get_current_user` sperrt
+Konten müssen ihre E-Mail bestätigen, um die App zu nutzen (`api/routes/common.get_current_user` sperrt
 fast jede Route mit 403 `email_verification_required`, Ausnahme nur eine kleine Liste — u. a. erneut
 Mail anfordern, abmelden, die eigene Adresse korrigieren). Bleibt ein Konto länger als
 `db/cleanup.VERIFY_GRACE_DAYS` (7 Tage) unbestätigt, löscht ein täglicher Job

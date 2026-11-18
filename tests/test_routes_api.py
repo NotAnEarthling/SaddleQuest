@@ -145,7 +145,7 @@ def test_poi_ausfall_kostet_die_route_nicht(client, monkeypatch):
 
 def test_geocode_liefert_treffer(client, monkeypatch):
     monkeypatch.setattr(
-        api_routes,
+        api_routes.explore,
         "geocode",
         lambda q, cache, **k: [GeoResult("Hbf", "Hauptbahnhof, Potsdam", 52.39, 13.07)],
     )
@@ -212,7 +212,7 @@ def test_app_update_feature_aus_ohne_token(client, monkeypatch):
 
 def test_app_update_kein_update_wenn_aktuell(client, monkeypatch):
     monkeypatch.setenv("SADDLEQUEST_GITHUB_TOKEN", "tok")
-    monkeypatch.setattr(api_routes, "fetch_latest_release", lambda *a, **k: _release("1.2.0"))
+    monkeypatch.setattr(api_routes.downloads, "fetch_latest_release", lambda *a, **k: _release("1.2.0"))
     _register(client)
     r = client.get("/me/app/update", params={"current": "1.2.0"})
     assert r.status_code == 200, r.text
@@ -223,7 +223,7 @@ def test_app_update_kein_update_wenn_aktuell(client, monkeypatch):
 
 def test_app_update_bietet_neueres_release_mit_token(client, monkeypatch):
     monkeypatch.setenv("SADDLEQUEST_GITHUB_TOKEN", "tok")
-    monkeypatch.setattr(api_routes, "fetch_latest_release", lambda *a, **k: _release("1.3.0"))
+    monkeypatch.setattr(api_routes.downloads, "fetch_latest_release", lambda *a, **k: _release("1.3.0"))
     _register(client)
     r = client.get("/me/app/update", params={"current": "1.2.0"})
     assert r.status_code == 200, r.text
@@ -234,7 +234,7 @@ def test_app_update_bietet_neueres_release_mit_token(client, monkeypatch):
     assert body["token"]
 
     # Der frische Token lädt die APK über den Pi (Asset-Bytes gemockt).
-    monkeypatch.setattr(api_routes, "fetch_asset_bytes", lambda url, token, **k: b"APKDATA")
+    monkeypatch.setattr(api_routes.downloads, "fetch_asset_bytes", lambda url, token, **k: b"APKDATA")
     d = client.get("/app/download", params={"t": body["token"]})
     assert d.status_code == 200, d.text
     assert d.content == b"APKDATA"

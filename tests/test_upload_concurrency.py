@@ -115,5 +115,5 @@ def test_uploads_werden_nacheinander_verarbeitet(app, monkeypatch):
     assert antworten == [422, 422, 422]
     assert hoechstens == 1
     # Das Semaphor ist danach wieder frei (kein Leck bei Fehlern).
-    assert routes._UPLOAD_PROCESSING.acquire(blocking=False)
-    routes._UPLOAD_PROCESSING.release()
+    assert routes.rides._UPLOAD_PROCESSING.acquire(blocking=False)
+    routes.rides._UPLOAD_PROCESSING.release()
