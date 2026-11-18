@@ -14,7 +14,7 @@ dependencies = [
     # Base.metadata liefen dann für ~25 Spalten auseinander (test_migrations.py rot,
     # reproduziert + verifiziert 02.10.2026). Hochziehen erst mit einer neuen
     # Migration, die die Spalten bewusst auf Double umstellt.
-    "sqlalchemy>=2.0,<2.1",
+    "sqlalchemy>=2.0,<2.2",
     "alembic>=1.13",
     "python-multipart>=0.0.9",
 ]
