@@ -165,6 +165,7 @@ def materials(style="real"):
         "decal": material("SQ_Decal", "#4d5259", 0.3, 0.40),           # dezente Felgen-Grafik
         "screen": material("SQ_Screen", "#0e1724", 0.0, 0.12, emission=0.35),
         "neon": material("SQ_Neon", "#34d9ff", 0.0, 0.40, emission=2.5),  # Status-LEDs
+        "bottle": material("SQ_Bottle", "#3b4048", 0.0, 0.45),
     }
     if style == "neon":
         M["paint"] = material("SQ_Paint", "#1b1d22", 0.35, 0.38, coat=0.5, coat_roughness=0.25)
@@ -654,7 +655,7 @@ def build_frame(P, M, coll, root):
     build_saddle(f, st, M)
     # Flaschenhalter-Ösen + Halter (Unterrohr oben, Sitzrohr vorn)
     bottle_cage(f, dt_a.lerp(dt_b, 0.22), dt_a.lerp(dt_b, 0.62), 0.026, M)
-    bottle_cage(f, bb + sdir * 0.13, bb + sdir * 0.40, -0.019, M)
+    bottle_cage(f, bb + sdir * 0.205, bb + sdir * 0.445, -0.019, M)
     ob = finish(f, coll, root)
     anchor("SQ_Anchor_Saddle", coll, (st.x - 0.075, 0.0, st.z), ob)   # Sitzknochen-Auflage
     return ob
@@ -678,6 +679,22 @@ def bottle_cage(part, a, b, off, M):
                 a + nrm * (base + 0.004) + Vector((0, 0.006, 0))], taper(0.003, 0.002, 0.003, 0.002, n=6), M["black"])
     for p in (a.lerp(b, 0.25), a.lerp(b, 0.75)):  # Schrauben
         tube(part, p + nrm * (base - 0.002), p + nrm * (base + 0.004), 0.003, mat=M["metal"], segs=6)
+    # Trinkflasche im Halter — ohne sie liest sich der dünne Halter wie lose Kabel (Feedback 18.11.)
+    axis_a = a + t * 0.012 + nrm * (base + 0.041)
+    blen = min(0.21, L - 0.02)
+
+    def bottle(u, _s):
+        x = u * blen
+        if x > blen - 0.030:                       # Schulter → Hals
+            r = _lerp(0.037, 0.016, min(1.0, (x - (blen - 0.030)) / 0.022))
+        else:
+            r = 0.037 - 0.0015 * math.sin(math.pi * x / 0.06) * (0.035 < x < 0.095)   # Griffmulde
+        return superellipse(16, r, r, 2.0)
+    pts = [axis_a + t * (blen * k / 14) for k in range(15)]
+    loft(part, pts, bottle, M["bottle"])
+    cap0 = axis_a + t * blen
+    tube(part, cap0 - t * 0.002, cap0 + t * 0.016, 0.0165, 0.015, mat=M["black"], segs=14)   # Deckel
+    tube(part, cap0 + t * 0.016, cap0 + t * 0.026, 0.006, 0.0045, mat=M["accent"], segs=10)  # Ventil
 
 
 def build_steer(P, M, coll, root):
@@ -1109,13 +1126,17 @@ def build_crank(P, M, coll, root):
     for side, sign, tag in ((-1, 1, "R"), (1, -1, "L")):
         center = bb + Vector((sign * L, side * 0.115, 0.0))
         pd = Part(f"SQ_Pedal_{tag}", center)
-        # Gravel-Klickpedal (beidseitig): Körper, Bindungsbügel oben/unten, Achse
-        tube(pd, Y(center, side * -0.026), Y(center, side * -0.010), 0.0065, mat=M["metal"], segs=10)
-        loft(pd, [Y(center, side * -0.012), Y(center, side * 0.0), Y(center, side * 0.026)],
-             lambda u, _s: superellipse(16, _lerp(0.030, 0.032, u), _lerp(0.0105, 0.009, u), 3.2),
-             M["black"], side=(1.0, 0.0, 0.0))
-        for dz in (-0.0095, 0.0095):
-            rbox(pd, center + Vector((0.0, side * 0.006, dz)), (0.044, 0.028, 0.0028), M["metal"], r=0.0012, segs=1)
+        # Gravel-Klickpedal mit Käfig (wie SPD-Trail): ovaler Rahmen um die Achse, in der Mitte
+        # die Bindung (vorn/hinten Klemmbügel), Achse aus dem Kurbelauge
+        off = lambda dy, c=center, s=side: c + Vector((0.0, s * dy, 0.0))  # noqa: E731 — Versatz zur Kurbel hin/weg
+        tube(pd, off(-0.028), off(0.034), 0.0058, mat=M["metal"], segs=10)                             # Achse
+        tube(pd, off(-0.028), off(-0.019), 0.0105, mat=M["black"], segs=12)                            # Lagerkörper
+        ring_pts = [center + Vector((0.040 * math.cos(TAU * k / 24), side * (0.009 + 0.029 * math.sin(TAU * k / 24)), 0.0))
+                    for k in range(24)]
+        loft(pd, ring_pts, lambda u, _s: superellipse(8, 0.0055, 0.0045, 3.0), M["black"], side=(0, 0, 1), cyclic=True)
+        rbox(pd, off(0.009), (0.032, 0.040, 0.013), M["black"], r=0.004)                               # Bindungskörper
+        for dx in (-0.019, 0.019):                                                                       # Klemmbügel
+            rbox(pd, off(0.009) + Vector((dx, 0.0, 0.0)), (0.006, 0.030, 0.020), M["alloy"], r=0.002)
         pob = finish(pd, coll, ob)
         anchor(f"SQ_Anchor_Pedal_{tag}", coll, center + Vector((0.0, 0.0, 0.012)), pob)
     return ob
