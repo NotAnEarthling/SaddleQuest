@@ -25,9 +25,6 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from enum import Enum
 
-#: Typ der übersetzbaren Interpolationswerte, die zu einem i18n-Schlüssel gehören.
-QuestParams = dict[str, int | str | bool]
-
 from .classification import FormStufe
 from .constants import (
     BOSS_MANA_FLOOR,
@@ -39,8 +36,11 @@ from .constants import (
     ONBOARDING_RIDES,
     SkillTree,
 )
-from .pmc import current_fitness, fitness_history, mana_share
+from .pmc import current_fitness, mana_share
 from .terrain import Terrain
+
+#: Typ der übersetzbaren Interpolationswerte, die zu einem i18n-Schlüssel gehören.
+QuestParams = dict[str, int | str | bool]
 
 
 class QuestType(Enum):

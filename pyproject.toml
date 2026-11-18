@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "ruff>=0.16",
     "pytest>=8",
     "httpx>=0.27",
 ]
@@ -34,3 +35,32 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Linter (ruff) — läuft in der CI vor den Tests. Bewusst kleiner Regelsatz:
+# nur Regeln, die echte Fehler finden, kein Stil-Streit. Formatierung (Zeilen-
+# länge, Anführungszeichen) prüft ruff hier NICHT.
+#   lokal: .venv/bin/ruff check          automatisch reparieren: … --fix
+[tool.ruff]
+target-version = "py312"
+# Blender-Skripte (art/3d) laufen im bpy-Interpreter, nicht in unserer venv.
+extend-exclude = ["art"]
+
+[tool.ruff.lint]
+select = [
+    "F",   # pyflakes: undefinierte/ungenutzte Namen, kaputte f-Strings, …
+    "E4", "E7", "E9",  # pycodestyle, nur Fehlerklassen: Imports, Anweisungen, Syntax
+    "B",   # bugbear: typische Logikfallen (veränderliche Defaults, raise ohne from, …)
+]
+ignore = [
+    # FastAPI-Idiom: `x = Depends(...)`/`Query(...)` im Default ist gewollt.
+    "B008",
+    # zip(strict=…): viele zips im Kern laufen absichtlich über ungleich lange
+    # Folgen (Punkt-Paare `zip(a, a[1:])`). Blind strict=True würde dort werfen.
+    "B905",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Fixtures, die aus einem anderen Test-Modul importiert werden (z. B. `app`
+# aus test_api), tauchen als Testparameter gleichen Namens wieder auf — das ist
+# pytests Mechanismus, kein Überschreiben.
+"tests/**" = ["F811"]

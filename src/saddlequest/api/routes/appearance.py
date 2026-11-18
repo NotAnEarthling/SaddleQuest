@@ -185,7 +185,7 @@ def set_character(
     try:
         cfg = character.deserialize(payload.config, strict=True)
     except ValueError as exc:
-        raise _api_error(422, "invalid_character", str(exc))
+        raise _api_error(422, "invalid_character", str(exc)) from exc
     user.character = character.serialize(cfg)
     session.commit()
     session.refresh(user)
