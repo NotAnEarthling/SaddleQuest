@@ -23,6 +23,7 @@ import {
   type DesignColors,
   type Motion,
 } from "./avatar3d";
+import { ENV_H, ENV_W, studioEnvPixels } from "./bikeEnv";
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
 const loader = new GLTFLoader();
@@ -102,6 +103,30 @@ export interface Built {
   update: (dt: number) => void;
   /** Tretlager in root-Koordinaten — Drehpunkt fürs Ausrichten auf der Karte. */
   pivot: THREE.Vector3;
+}
+
+let bikeEnv: THREE.DataTexture | null = null;
+
+/** Studio-Spiegelungen fürs Rad (bikeEnv.ts) — einmal erzeugt, von allen Rädern geteilt. */
+export function applyBikeEnvironment(bikeRoot: THREE.Object3D) {
+  if (!bikeEnv) {
+    bikeEnv = new THREE.DataTexture(studioEnvPixels(), ENV_W, ENV_H, THREE.RGBAFormat, THREE.FloatType);
+    bikeEnv.mapping = THREE.EquirectangularReflectionMapping;
+    bikeEnv.colorSpace = THREE.LinearSRGBColorSpace;
+    bikeEnv.magFilter = THREE.LinearFilter;
+    bikeEnv.needsUpdate = true;
+  }
+  const env = bikeEnv;
+  bikeRoot.traverse((o) => {
+    if (!isMesh(o)) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      // Materialien kommen aus dem GLTF-Cache und sind zwischen Klonen geteilt — einmal reicht
+      if (m instanceof THREE.MeshStandardMaterial && m.envMap !== env) {
+        m.envMap = env;
+        m.needsUpdate = true;
+      }
+    }
+  });
 }
 
 const FADE_S = 0.5; // Überblendung zwischen Clips (Stand → Fahren: Figur schwingt aufs Rad)
@@ -271,6 +296,7 @@ export function buildAvatar(
   bikeScene.traverse((o) => {
     if (o.name.startsWith("SQ_V_")) o.visible = variantVisible(o.name, choice);
   });
+  if (bike) applyBikeEnvironment(bikeScene);
   bikeScene.position.set(...blenderToThree(fig.stand_bike.bike_offset));
   bikeScene.scale.setScalar(fig.stand_bike.bike_scale);
   if (bike) root.add(bikeScene);
