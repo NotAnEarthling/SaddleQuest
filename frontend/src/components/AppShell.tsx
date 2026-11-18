@@ -10,7 +10,7 @@
 // Schloss, aber nicht anklickbar. Der Nutzer soll sehen, was ihn erwartet,
 // ohne in leere Screens zu laufen, deren Zahlen es noch nicht gibt.
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
@@ -196,7 +196,11 @@ export default function AppShell() {
           <WeightCheckinBanner />
 
           <main className="sq-main">
-            <Outlet />
+            {/* Seiten werden einzeln nachgeladen (App.tsx, React.lazy): Nur der
+                Inhalt zeigt kurz „Lade…", Kopf und Menü bleiben stehen. */}
+            <Suspense fallback={<p className="tagline">Lade…</p>}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>
