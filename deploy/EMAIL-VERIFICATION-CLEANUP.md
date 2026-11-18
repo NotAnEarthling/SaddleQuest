@@ -11,6 +11,11 @@ Bleibt ein neues Konto länger als `db/cleanup.VERIFY_GRACE_DAYS` (7 Tage)
 unbestätigt, löscht `deploy/cleanup-unverified.sh` es automatisch — samt aller
 Fahrten (dieselbe Lösch-Garantie wie bei der Selbstlöschung, `db/purge.py`).
 
+Im selben Lauf löscht `db/cleanup.purge_expired_tokens` abgelaufene
+Login-Sitzungen sowie abgelaufene Bestätigungs- und Passwort-Reset-Links.
+Noch gültige Sitzungen bleiben unberührt, niemand wird abgemeldet. Damit hält
+die App die Speicherdauern ein, die die Datenschutzerklärung (Abschnitt 12) nennt.
+
 ## Einrichten (auf dem Pi)
 
 ```bash

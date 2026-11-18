@@ -14,7 +14,17 @@ from pathlib import Path
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
-from .models import AuthSession, Friendship, PlannedRide, Poi, PoiDiscovery, RideParticipant, User
+from .models import (
+    AuthSession,
+    EmailVerificationToken,
+    Friendship,
+    PasswordResetToken,
+    PlannedRide,
+    Poi,
+    PoiDiscovery,
+    RideParticipant,
+    User,
+)
 
 
 def purge_user(session: Session, user: User) -> list[str]:
@@ -40,6 +50,12 @@ def purge_user(session: Session, user: User) -> list[str]:
     for ride in list(user.rides):
         session.delete(ride)
     session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    # Offene Mail-Tokens ebenfalls (sonst blieben verwaiste Zeilen mit user_id
+    # zurück — SQLite ohne PRAGMA foreign_keys löscht sie nicht per Cascade).
+    session.execute(
+        delete(EmailVerificationToken).where(EmailVerificationToken.user_id == user.id)
+    )
+    session.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
     session.execute(delete(PoiDiscovery).where(PoiDiscovery.user_id == user.id))
     # Freundschaften/Anfragen in BEIDE Richtungen (§20): der Nutzer kann requester
     # oder addressee sein. Explizit, nicht per DB-Cascade (SQLite ohne PRAGMA).
