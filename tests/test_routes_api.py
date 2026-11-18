@@ -68,8 +68,8 @@ def _fake_router(points, **_kw):
 
 def test_liefert_route_und_gpx(client, monkeypatch):
     monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
-    monkeypatch.setattr(services, "pois_in_bbox", lambda *a, **k: ([], set()))
-    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    monkeypatch.setattr(services.pois, "pois_in_bbox", lambda *a, **k: ([], set()))
+    monkeypatch.setattr(services.extern, "fetch_route", _fake_router)
     _register(client)
 
     r = client.post("/me/routes/suggest", json=_REQ)
@@ -87,8 +87,8 @@ def test_liefert_route_und_gpx(client, monkeypatch):
 
 def test_direkte_km_vorgabe(client, monkeypatch):
     monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
-    monkeypatch.setattr(services, "pois_in_bbox", lambda *a, **k: ([], set()))
-    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    monkeypatch.setattr(services.pois, "pois_in_bbox", lambda *a, **k: ([], set()))
+    monkeypatch.setattr(services.extern, "fetch_route", _fake_router)
     _register(client)
     # Distanz direkt (ohne Dauer): 40 km → Ziel 40, Route in der Größenordnung.
     r = client.post(
@@ -104,8 +104,8 @@ def test_direkte_km_vorgabe(client, monkeypatch):
 
 def test_km_hat_vorrang_vor_dauer(client, monkeypatch):
     monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
-    monkeypatch.setattr(services, "pois_in_bbox", lambda *a, **k: ([], set()))
-    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    monkeypatch.setattr(services.pois, "pois_in_bbox", lambda *a, **k: ([], set()))
+    monkeypatch.setattr(services.extern, "fetch_route", _fake_router)
     _register(client)
     # Beides gesetzt → die km-Vorgabe gewinnt (nicht die 60 min ≈ 20 km).
     r = client.post(
@@ -118,7 +118,7 @@ def test_km_hat_vorrang_vor_dauer(client, monkeypatch):
 
 def test_weder_km_noch_dauer_ist_422(client, monkeypatch):
     monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
-    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    monkeypatch.setattr(services.extern, "fetch_route", _fake_router)
     _register(client)
     r = client.post("/me/routes/suggest", json={"start_lat": 52.40, "start_lon": 13.06})
     assert r.status_code == 422
@@ -131,8 +131,8 @@ def test_poi_ausfall_kostet_die_route_nicht(client, monkeypatch):
         raise OSError("kein Netz")
 
     monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
-    monkeypatch.setattr(services, "pois_in_bbox", boom)
-    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    monkeypatch.setattr(services.pois, "pois_in_bbox", boom)
+    monkeypatch.setattr(services.extern, "fetch_route", _fake_router)
     _register(client)
 
     r = client.post("/me/routes/suggest", json=_REQ)
@@ -170,7 +170,7 @@ def test_route_to_feature_aus_ist_503(client, monkeypatch):
 
 def test_route_to_liefert_route_und_gpx(client, monkeypatch):
     monkeypatch.setenv("SADDLEQUEST_BROUTER_URL", "http://brouter:17777/brouter")
-    monkeypatch.setattr(services, "fetch_route", _fake_router)
+    monkeypatch.setattr(services.extern, "fetch_route", _fake_router)
     _register(client)
     r = client.post(
         "/me/routes/to",

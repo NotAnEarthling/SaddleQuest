@@ -33,7 +33,7 @@ from .constants import (
 )
 
 # best_effort_w ist trotz des Namens eine generische Bestwert-Funktion über ein
-# rollendes Fenster (api/services.py nutzt sie bereits für Herzfrequenz): Sie
+# rollendes Fenster (api/services/rides.py nutzt sie bereits für Herzfrequenz): Sie
 # resampelt auf 1 Hz und liefert None, wenn die Fahrt kürzer als das Fenster
 # ist — genau der „zu kurz zum Messen"-Fall.
 from .ftp import best_effort_w

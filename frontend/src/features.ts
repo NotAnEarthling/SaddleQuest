@@ -21,7 +21,7 @@ export const showSensors = false;
 
 // Hand-Auswahl des Saison-Fokus auf dem Spiegel (§12). Erstmal aus: Eine aktive
 // Kampagne setzt den Fokus ohnehin selbst (campaign.focus ueberschreibt user.focus
-// in services.py), darum ist die Hand-Auswahl fuer den Normalfall redundant.
+// in api/services/quests.py), darum ist die Hand-Auswahl fuer den Normalfall redundant.
 // Backend + FocusPicker bleiben — bei Bedarf hier auf true.
 export const showFocusPicker = false;
 

@@ -1,0 +1,396 @@
+"""Tages- und Wochen-Quests (§10).
+
+Teil der Service-Schicht (api/services/, s. dortiges __init__.py)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from ...core.classification import (
+    FormStufe,
+    classify_form_stufe,
+)
+from ...core.constants import (
+    Sex,
+    SkillTree,
+)
+from ...core.quests import (
+    QUEST_DAILY_GOLD,
+    WEEKLY_CONSISTENCY_GOLD,
+    DailyRideFacts,
+    Quest,
+    QuestType,
+    daily_quest,
+    daily_quest_done,
+    weekly_progress,
+    weekly_quest,
+    weekly_quest_done,
+)
+from ...core.terrain import (
+    Terrain,
+)
+from ...db.models import DailyQuest as DailyQuestRow
+from ...db.models import User as UserRow
+
+from .bikes import (
+    user_is_ebike_only,
+)
+from .campaigns import (
+    _campaign_view_readonly,
+    _hard_rides_by_day,
+    _ride_is_hard,
+    sync_campaign,
+)
+from .forecast import (
+    _last_ride_location,
+)
+from .history import (
+    _daily_load,
+    _exploration_status,
+    user_calibration,
+)
+from .progress import (
+    _location_terrain,
+    _terrain_profile,
+    _windy_today,
+    ftp_for_classification,
+    onboarding_done,
+    qualifying_ebike_rides,
+    qualifying_rides,
+)
+
+
+
+
+def _quest_to_payload(quest: Quest) -> dict:
+    """Quest → JSON-fähiges Dict fürs Einfrieren (db.models.DailyQuest.payload)."""
+    return {
+        "quest_type": quest.quest_type.value,
+        "title": quest.title,
+        "narrative": quest.narrative,
+        "workout": quest.workout,
+        "duration_min": quest.duration_min,
+        "intervals": list(quest.intervals) if quest.intervals is not None else None,
+        "reason": quest.reason,
+        "title_key": quest.title_key,
+        "narrative_key": quest.narrative_key,
+        "workout_key": quest.workout_key,
+        "reason_key": quest.reason_key,
+        "params": dict(quest.params),
+    }
+
+
+def _quest_from_payload(payload: dict) -> Quest:
+    """Eingefrorenes Dict → Quest (identisch zur ursprünglich erzeugten)."""
+    intervals = payload.get("intervals")
+    return Quest(
+        quest_type=QuestType(payload["quest_type"]),
+        title=payload["title"],
+        narrative=payload["narrative"],
+        workout=payload["workout"],
+        duration_min=payload["duration_min"],
+        intervals=tuple(intervals) if intervals is not None else None,
+        reason=payload["reason"],
+        title_key=payload.get("title_key", ""),
+        narrative_key=payload.get("narrative_key", ""),
+        workout_key=payload.get("workout_key", ""),
+        reason_key=payload.get("reason_key", ""),
+        params=payload.get("params", {}),
+    )
+
+
+#: „Harte" Quest-Typen (Intervalle/Boss). Nur diese darf die Bereitschafts-Bremse
+#: nachträglich herunterstufen (siehe _frozen_daily_quest).
+_HARD_QUEST_TYPES = frozenset({QuestType.HILL_BOSS, QuestType.SPRINT_AMBUSH})
+
+
+def _is_hard_quest(quest: Quest) -> bool:
+    return quest.quest_type in _HARD_QUEST_TYPES
+
+
+def _should_downgrade_frozen(
+    stored: Quest, fresh: Quest, rides_today: Sequence[DailyRideFacts]
+) -> bool:
+    """Darf die Sicherheit die eingefrorene Quest herunterstufen? Nur wenn ein
+    HARTER Auftrag steht, die frische Rechnung heute etwas Lockeres ergibt (Rast/
+    Grundlage) UND der harte Auftrag noch NICHT erledigt ist. In EINE Richtung."""
+    return (
+        _is_hard_quest(stored)
+        and not _is_hard_quest(fresh)
+        and not daily_quest_done(stored, rides_today)
+    )
+
+
+def _frozen_daily_quest(
+    session, user_id: int, day: date, fresh: Quest, rides_today: Sequence[DailyRideFacts] = ()
+) -> Quest:
+    """Die Tages-Quest des Tages festschreiben und zurückgeben (§9 Gedächtnis).
+
+    Beim ERSTEN Abruf eines Tages wird `fresh` gespeichert; jeder weitere Abruf
+    desselben Tages liefert exakt diese Quest — auch wenn inzwischen die Kampagne
+    weitergesprungen ist oder das Mana gekippt ist. So bleibt eine erledigte
+    Einheit den ganzen Tag „erledigt ✓"; Änderungen wirken erst morgen.
+
+    EINE Ausnahme, in EINE Richtung: Sicherheit darf herunterstufen. Steht ein
+    HARTER Auftrag (Boss/Intervalle) fest, den die Bereitschaft heute nicht mehr
+    hergibt (`fresh` ist locker — Rast oder Grundlage, z. B. nach einem Logik-Deploy
+    oder einer auslaugenden Fahrt), wird der stehende Boss durch die lockere Einheit
+    ERSETZT und neu festgeschrieben — außer er ist schon erledigt (dann zählt die
+    Leistung, §11). Nie umgekehrt: eine lockere Einheit wird nie zum Boss
+    hochgestuft (Stabilität), und ein erledigter Boss bleibt stehen.
+    """
+    row = session.scalar(
+        select(DailyQuestRow).where(
+            DailyQuestRow.user_id == user_id, DailyQuestRow.quest_date == day
+        )
+    )
+    if row is not None:
+        stored = _quest_from_payload(row.payload)
+        if _should_downgrade_frozen(stored, fresh, rides_today):
+            row.payload = _quest_to_payload(fresh)
+            session.commit()
+            return fresh
+        return stored
+    session.add(
+        DailyQuestRow(
+            user_id=user_id,
+            quest_date=day,
+            payload=_quest_to_payload(fresh),
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        )
+    )
+    try:
+        session.commit()
+    except IntegrityError:
+        # Zwei fast gleichzeitige Abrufe: der andere war zuerst da — dessen
+        # Fassung gilt, unsere verwerfen und die gespeicherte lesen.
+        session.rollback()
+        row = session.scalar(
+            select(DailyQuestRow).where(
+                DailyQuestRow.user_id == user_id, DailyQuestRow.quest_date == day
+            )
+        )
+        if row is not None:
+            return _quest_from_payload(row.payload)
+    return fresh
+
+
+def _grant_daily_quest_gold(
+    session, user: UserRow, day: date, quest: Quest, rides_today: Sequence[DailyRideFacts]
+) -> None:
+    """Zahlt QUEST_DAILY_GOLD einmalig aus, sobald die eingefrorene Tages-Quest
+    erledigt ist (§11 Ausdrucks-Ökonomie). Bewusst getrennt von
+    `_frozen_daily_quest`: die bleibt ausschließlich fürs Einfrieren zuständig,
+    hier geht es nur um die EINMALIGE Gutschrift (Idempotenz über
+    `DailyQuestRow.gold_granted`, s. db/models.py — der Erledigt-Status selbst
+    bleibt aus den Fahrten ableitbar, kein zweiter Wahrheitsspeicher)."""
+    if not daily_quest_done(quest, rides_today):
+        return
+    row = session.scalar(
+        select(DailyQuestRow).where(
+            DailyQuestRow.user_id == user.id, DailyQuestRow.quest_date == day
+        )
+    )
+    if row is None or row.gold_granted:
+        return
+    user.gold = (user.gold or 0) + QUEST_DAILY_GOLD
+    row.gold_granted = True
+    session.commit()
+
+
+def _grant_weekly_quest_gold(session, user: UserRow, today: date) -> None:
+    """Zahlt WEEKLY_CONSISTENCY_GOLD einmalig je Kalenderwoche aus, sobald die
+    Wochen-Konsistenz-Quest erfüllt ist — NUR außerhalb einer Kampagne: läuft
+    eine, zahlt stattdessen deren Kapitel-Abschluss (campaigns.py CHAPTER_GOLD)
+    — keine doppelte Vergütung für dieselbe Woche."""
+    monday = today - timedelta(days=today.weekday())
+    if user.last_weekly_gold_week == monday:
+        return
+    user.gold = (user.gold or 0) + WEEKLY_CONSISTENCY_GOLD
+    user.last_weekly_gold_week = monday
+    session.commit()
+
+
+def user_quests(
+    user: UserRow,
+    today: date | None = None,
+    *,
+    location: tuple[float, float] | None = None,
+    cache_dir: Path | None = None,
+    session=None,
+) -> dict:
+    """Tages- und Wochen-Quest für den Quest-Endpoint (§9/§10).
+
+    Die Gates entscheiden über die RPE-kalibrierte Last — wer die Fahrten
+    härter erlebt, als das GPS-Modell schätzt, bekommt früher Erholung.
+
+    `location` (§9, standortbasiert): der Ort, für den Gelände + Wetter gelten.
+    Übergeben = aktueller Standort (GPS, „ich fahre HIER"); sonst der Start der
+    jüngsten Fahrt mit Track. So passen sich Boss-Narrative und Wind dem
+    Urlaubsort an, während Form/Mana (der Trainingsstand) mit dem Körper reisen.
+    Ohne `cache_dir` (Tests, Offline) bleibt alles fahrtenbasiert wie zuvor."""
+    today = today or date.today()
+    rides = list(user.rides)
+    calibration = user_calibration(rides)
+    daily_load = _daily_load(rides, calibration)
+    focus = SkillTree(user.focus) if user.focus else None
+
+    stufe = None
+    ftp = ftp_for_classification(rides)
+    if ftp is not None:
+        age_years = today.year - user.birth_year
+        stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
+
+    # E-Bike-Explorer (§13): kein Watt-Fitness-Rang (form_stufe bleibt None fürs
+    # Display), aber nach der dauerbasierten Prüfung echte Quests + Kampagnen —
+    # dosiert auf einer neutralen Default-Stufe (WANDERER). Vor der Prüfung None →
+    # Aufnahme-Quest wie beim Muskelrad. `quest_stufe` ist rein die Dosier-/Gate-
+    # Stufe; der ANGEZEIGTE Rang (status.form_stufe) bleibt davon unberührt.
+    ebike = user_is_ebike_only(user)
+    if ebike:
+        quest_stufe = FormStufe.WANDERER if onboarding_done(user, rides) else None
+    else:
+        quest_stufe = stufe
+
+    # Kampagne (§10 Typ 3): schaltet anhand echter Fahrten fort (nur mit Session,
+    # sonst nur-lesend) und setzt für ihre Dauer den Fokus. Das aktuelle Kapitel
+    # liefert später die Wochenziele. Die Gates bleiben unangetastet.
+    campaign_view = None
+    if session is not None:
+        campaign_view = sync_campaign(session, user, quest_stufe, rides, calibration)
+    else:
+        campaign_view = _campaign_view_readonly(user, quest_stufe, rides, calibration)
+    # Die Kampagne setzt Fokus UND Trainingsphase: eine Aufbau-Etappe gibt
+    # Grundlage statt Boss, eine Erholungs-Etappe die Rast — echte Periodisierung.
+    campaign_base_phase = False
+    campaign_rest = False
+    if campaign_view and not campaign_view.get("just_completed"):
+        focus = SkillTree(campaign_view["focus"])
+        kind = campaign_view.get("chapter_kind")
+        campaign_base_phase = kind == "build"
+        campaign_rest = kind == "recovery"
+
+    # Ort bestimmen: expliziter Standort (GPS) schlägt den letzten Fahrort.
+    if location is not None:
+        loc, location_source = location, "gps"
+    else:
+        loc = _last_ride_location(rides)
+        location_source = "last_ride" if loc is not None else None
+
+    # Revier verpackt den harten Slot als „am Anstieg" oder „gegen den Wind"
+    # (§9 Gelände-Boss). Vorrang hat das ORTS-Relief (weiß sofort am Urlaubsort,
+    # ob es Anstiege gibt); scheitert der Abruf, greift die fahrtenbasierte
+    # Ableitung. Unbekanntes wird wie flach behandelt.
+    terrain: Terrain | None = None
+    terrain_source: str | None = None
+    if loc is not None and cache_dir is not None:
+        terrain = _location_terrain(loc, cache_dir)
+        if terrain is not None:
+            terrain_source = "location"
+    if terrain is None:
+        terrain = _terrain_profile(rides).terrain
+        terrain_source = "history" if terrain is not None else None
+
+    windy = (
+        _windy_today(loc, cache_dir, today)
+        if loc is not None and cache_dir is not None
+        else False
+    )
+
+    # Nur die 20-Min-Fahrten zaehlen fuer die Pruefung — genau das verspricht
+    # der Quest-Text (§7).
+    quest = daily_quest(
+        daily_load,
+        today,
+        quest_stufe,
+        rest_week=campaign_rest,
+        focus=focus,
+        rides_done=len(qualifying_ebike_rides(rides) if ebike else qualifying_rides(rides)),
+        terrain=terrain,
+        windy_today=windy,
+        base_phase=campaign_base_phase,
+        ebike=ebike,
+    )
+    # Erledigt-Status der Tages-Quest gegen die HEUTIGEN Fahrten (§10 „verifizierbar",
+    # §3.4 gesundes Coaching): Ist sie erfüllt, zeigt der Spiegel „erledigt ✓, jetzt
+    # ist Ruhe Teil des Plans" statt weiter zur selben Einheit zu drängen. Eine zweite
+    # Einheit ändert daran nichts — der Tages-XP-Cap (§14) bremst das Farmen ohnehin.
+    # Steht VOR dem Einfrieren, weil das Sicherheits-Downgrade (unten) wissen muss,
+    # ob ein festgeschriebener Boss schon erledigt ist.
+    rides_today = [
+        DailyRideFacts(moving_time_s=r.moving_time_s, is_hard=_ride_is_hard(r, calibration))
+        for r in rides
+        if r.start_time.date() == today
+    ]
+    # Tages-Quest einfrieren (§9 Gedächtnis): Nach der Einstufung wird die eben
+    # berechnete Quest beim ersten Abruf des Tages festgeschrieben und danach
+    # unverändert wiedergegeben — so kippt sie nicht mitten am Tag um (Kampagnen-
+    # Sprung, Mana-Wechsel). Die Aufnahmeprüfung (stufe None) bleibt bewusst
+    # lebendig: Sie zählt die Prüf-Ritte mit. Ohne Session (nur-lesend) wird nicht
+    # eingefroren — der einzige Aufrufer liefert aber ohnehin eine.
+    if quest_stufe is not None and session is not None:
+        quest = _frozen_daily_quest(session, user.id, today, quest, rides_today)
+        _grant_daily_quest_gold(session, user, today, quest, rides_today)
+    # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
+    # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
+    # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
+    campaign = campaign_view if (campaign_view and not campaign_view.get("just_completed")) else None
+    result: dict = {
+        "daily": quest,
+        "daily_done": daily_quest_done(quest, rides_today),
+        "weekly": None,
+        "exploration": _exploration_status(user, rides) if quest_stufe is not None else None,
+        "context": {
+            "terrain": terrain.value if terrain is not None else None,
+            "terrain_source": terrain_source,
+            "location_source": location_source,
+            "windy": windy,
+        },
+        "campaign": campaign,
+    }
+    if quest_stufe is not None:
+        progress = weekly_progress(daily_load, today, _hard_rides_by_day(rides, calibration))
+        # Läuft eine Kampagne, liefert das aktuelle Kapitel die Wochenziele —
+        # EIN stimmiger Zielsatz statt zwei konkurrierender.
+        if campaign is not None:
+            # Kampagnen-Woche: Titel/Erzählung sind Kampagnen-Inhalt. Das Frontend
+            # setzt sie aus dem ohnehin mitgelieferten `campaign`-Objekt zusammen
+            # (campaign_id + Kapitel-Index) — darum hier keine eigenen i18n-Keys,
+            # nur der deutsche Fallback-Text. Gold zahlt hier NICHT der Wochen-
+            # Bonus, sondern der Kapitel-Abschluss (campaign_progress/step_campaign).
+            result["weekly"] = {
+                "title": f"{campaign['title']} — {campaign['chapter_title']}",
+                "narrative": campaign["chapter_narrative"],
+                "rides_target": campaign["rides_target"],
+                "hard_rides_target": 0 if ebike else campaign["hard_rides_target"],
+                "rides_done": progress.rides_done,
+                "hard_rides_done": progress.hard_rides_done,
+            }
+        else:
+            weekly = weekly_quest(quest_stufe)
+            # E-Bike-Explorer (§13): keine Bossfights fordern — mit Motor sind
+            # harte Intervalle sinnlos. Das Wochenziel bleibt reines Volumen
+            # (Ausfahrten). Muss VOR dem Gold-Check greifen, sonst verlangt die
+            # Auszahlung einen Bossfight, den die Anzeige gar nicht fordert.
+            if ebike:
+                weekly = replace(weekly, hard_rides_target=0)
+            result["weekly"] = {
+                "title": weekly.title,
+                "narrative": weekly.narrative,
+                "rides_target": weekly.rides_target,
+                "hard_rides_target": weekly.hard_rides_target,
+                "rides_done": progress.rides_done,
+                "hard_rides_done": progress.hard_rides_done,
+                "title_key": weekly.title_key,
+                "narrative_key": weekly.narrative_key,
+                "params": dict(weekly.params),
+            }
+            if session is not None and weekly_quest_done(progress, weekly):
+                _grant_weekly_quest_gold(session, user, today)
+    return result

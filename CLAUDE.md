@@ -94,6 +94,11 @@ ist seit 11.11.2026 entfernt). **Tailscale nur noch für SSH/Administration** (l
   rides, explore, progress, community, …; Übersicht im `__init__.py`). Neue Route ins
   passende Modul. Tests, die per `monkeypatch` etwas ersetzen, müssen das Modul treffen,
   das den Namen benutzt (z. B. `routes.mails.send_mail`).
+- **Anwendungslogik** (zwischen Routen und Kern) liegt in `src/saddlequest/api/services/`,
+  ebenfalls nach Bereichen (rides, quests, campaigns, friends, …). Das `__init__.py`
+  re-exportiert alles, Routen rufen weiter `services.<name>`; neue Funktionen dort
+  ergänzen. Alle Netz-Adapter laufen über `services/extern.py` — Tests patchen
+  `services.extern.fetch_*` (bzw. `services.pois.pois_in_bbox`).
 - Tunebare Modell-Konstanten (Crr, CdA, ρ, g, …) liegen zentral in
   `src/saddlequest/core/constants.py` — klar benannt, mit Quelle/Begründung
   als Kommentar. Es sind fundierte Startwerte, keine Endwahrheiten (PROJECT.md §8/§21).

@@ -154,7 +154,7 @@ def weekly_quest_done(progress: WeeklyProgress, quest: WeeklyQuest) -> bool:
     """Ist die Wochen-Konsistenz-Quest durch die bisherige Woche erfüllt?
 
     Reiner Vergleich gegen die schon berechnete `WeeklyProgress` — keine eigene
-    Fahrten-Logik, damit Anzeige (user_quests) und Gold-Vergabe (services.py)
+    Fahrten-Logik, damit Anzeige (user_quests) und Gold-Vergabe (services/quests.py)
     nie auseinanderlaufen können."""
     return progress.rides_done >= quest.rides_target and progress.hard_rides_done >= quest.hard_rides_target
 
