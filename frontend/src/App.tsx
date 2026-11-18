@@ -13,6 +13,7 @@
 // laeuft noch". Wuerde man das mit „nicht angemeldet" zusammenwerfen, saehe
 // jeder eingeloggte Nutzer beim Laden kurz die Landingpage aufblitzen.
 
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import AppShell from "./components/AppShell";
 import { TutorialProvider } from "./components/Tutorial";
@@ -21,31 +22,40 @@ import { DashProvider, isOnboardingDone, useDash } from "./hooks/useDash";
 import { ThemeProvider } from "./hooks/useTheme";
 import { I18nProvider } from "./i18n";
 import { UnitsProvider } from "./units";
-import Abzeichen from "./pages/Abzeichen";
-import Ausfahrten from "./pages/Ausfahrten";
-import CharacterEditor from "./pages/CharacterEditor";
-import ConsentRequired from "./pages/ConsentRequired";
-import Dashboard from "./pages/Dashboard";
-import Door from "./pages/Door";
-import Einstellungen from "./pages/Einstellungen";
-import EmailBestaetigen from "./pages/EmailBestaetigen";
-import Erkundung from "./pages/Erkundung";
-import Freunde from "./pages/Freunde";
-import FreundProfil from "./pages/FreundProfil";
-import Kampagne from "./pages/Kampagne";
-import Landing from "./pages/Landing";
-import MapHome from "./pages/MapHome";
-import Onboarding from "./pages/Onboarding";
-import PasswortZuruecksetzen from "./pages/PasswortZuruecksetzen";
-import Profil from "./pages/Profil";
-import Progression from "./pages/Progression";
-import Quests from "./pages/Quests";
-import Rechtliches from "./pages/Rechtliches";
-import RideAnalysis from "./pages/RideAnalysis";
-import Rides from "./pages/Rides";
-import Rueckblick from "./pages/Rueckblick";
-import Shop from "./pages/Shop";
-import VerifyRequired from "./pages/VerifyRequired";
+
+// Bundle-Splitting (18.11.2026): Jede Seite ist ein eigener Chunk und wird erst
+// geladen, wenn man sie öffnet. Vorher holte schon die Landingpage den Code
+// ALLER Seiten — inklusive three.js (3D-Figur) und MapLibre (Karte), zusammen
+// ~3 MB. Login, Rechtstexte & Co. brauchen davon nichts.
+// Ladeanzeige: <Suspense> hier um alle Routen (für Seiten außerhalb der
+// AppShell) und in AppShell um den <Outlet>, damit Kopf und Menü beim
+// Seitenwechsel stehen bleiben. Veraltete Chunks nach einem Deploy fängt
+// main.tsx ab (vite:preloadError → einmal neu laden).
+const Abzeichen = lazy(() => import("./pages/Abzeichen"));
+const Ausfahrten = lazy(() => import("./pages/Ausfahrten"));
+const CharacterEditor = lazy(() => import("./pages/CharacterEditor"));
+const ConsentRequired = lazy(() => import("./pages/ConsentRequired"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Door = lazy(() => import("./pages/Door"));
+const Einstellungen = lazy(() => import("./pages/Einstellungen"));
+const EmailBestaetigen = lazy(() => import("./pages/EmailBestaetigen"));
+const Erkundung = lazy(() => import("./pages/Erkundung"));
+const Freunde = lazy(() => import("./pages/Freunde"));
+const FreundProfil = lazy(() => import("./pages/FreundProfil"));
+const Kampagne = lazy(() => import("./pages/Kampagne"));
+const Landing = lazy(() => import("./pages/Landing"));
+const MapHome = lazy(() => import("./pages/MapHome"));
+const Onboarding = lazy(() => import("./pages/Onboarding"));
+const PasswortZuruecksetzen = lazy(() => import("./pages/PasswortZuruecksetzen"));
+const Profil = lazy(() => import("./pages/Profil"));
+const Progression = lazy(() => import("./pages/Progression"));
+const Quests = lazy(() => import("./pages/Quests"));
+const Rechtliches = lazy(() => import("./pages/Rechtliches"));
+const RideAnalysis = lazy(() => import("./pages/RideAnalysis"));
+const Rides = lazy(() => import("./pages/Rides"));
+const Rueckblick = lazy(() => import("./pages/Rueckblick"));
+const Shop = lazy(() => import("./pages/Shop"));
+const VerifyRequired = lazy(() => import("./pages/VerifyRequired"));
 
 export default function App() {
   return (
@@ -54,6 +64,7 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
         <BrowserRouter>
+          <Suspense fallback={<Splash />}>
           <Routes>
             <Route element={<PublicOnly />}>
               <Route path="/" element={<Landing />} />
@@ -120,6 +131,7 @@ export default function App() {
                 Angemeldete von dort direkt weiter auf den Spiegel. */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
         </AuthProvider>
       </ThemeProvider>
