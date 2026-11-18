@@ -31,6 +31,8 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
   `uv sync --locked` ab). Gezielt aktualisieren: `uv lock --upgrade-package <name>`,
   danach Tests. uv-Version überall gleich halten (Dockerfile + `ci.yml`).
 - Tests: `.venv/bin/python -m pytest`
+- Linter: `.venv/bin/ruff check` (Regeln in `pyproject.toml`, läuft in der CI vor
+  den Tests; `--fix` repariert das Automatische). Rot im Linter = kein Deploy.
 - API-Server (Dev): `.venv/bin/uvicorn --factory saddlequest.api:create_app --reload`
 - Frontend (Dev, unter **Windows**, nicht WSL — Node läuft dort nativ, **mind. 22.12**
   wegen vitest 5; Dockerfile und CI nutzen ebenfalls Node 22):

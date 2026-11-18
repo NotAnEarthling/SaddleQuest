@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import pytest
+
 
 def mark_verified(app, user_id: int) -> None:
     from saddlequest.db.models import User
@@ -25,8 +27,6 @@ def mark_verified(app, user_id: int) -> None:
 # (api/security.hash_token). Tests, die einen Mail-Link „anklicken", brauchen
 # aber das ROHE Token. Darum merkt sich diese Fixture jedes ausgegebene Token
 # unter seinem Hash; `raw_token(hash)` liefert es zurück.
-
-import pytest
 
 _ISSUED: dict[str, str] = {}
 

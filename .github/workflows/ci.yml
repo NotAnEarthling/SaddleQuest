@@ -4,7 +4,7 @@
 #
 # Zwei unabhängige Jobs, damit ein Frontend-Fehler die Backend-Tests nicht
 # verdeckt (und umgekehrt):
-#   * backend  — pytest (inkl. Migrations-Diff gegen Base.metadata) auf SQLite,
+#   * backend  — ruff (Linter) + pytest (inkl. Migrations-Diff gegen Base.metadata) auf SQLite,
 #     Python 3.12 wie im Produktions-Image (Dockerfile python:3.12-slim).
 #   * frontend — vitest + tsc --noEmit + vite build, Node 22 für Vite 7.
 #
@@ -40,6 +40,10 @@ jobs:
         # --locked: bricht ab, wenn uv.lock nicht zu pyproject.toml passt
         # (Abhängigkeit geändert, aber `uv lock` vergessen).
         run: uv sync --locked --extra dev
+      - name: Lint (ruff)
+        # Findet Fehler, die kein Test abdeckt (undefinierte/ungenutzte Namen,
+        # raise ohne from, …). Regelsatz in pyproject.toml [tool.ruff].
+        run: uv run --no-sync ruff check
       - name: Tests
         # Der Domänen-Kern ist der Moat (CLAUDE.md) — hier läuft die ganze Suite,
         # SQLite wie in Produktion (keine Netz-Abhängigkeit).

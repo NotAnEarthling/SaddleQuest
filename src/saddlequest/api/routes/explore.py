@@ -352,11 +352,11 @@ def suggest_route(
             brouter_url=brouter_url,
         )
     except ValueError as err:
-        raise _api_error(422, "route_target_invalid", str(err))
+        raise _api_error(422, "route_target_invalid", str(err)) from err
     except BrouterError as err:
         raise _api_error(
             502, "route_engine_error", f"Route konnte nicht berechnet werden: {err}"
-        )
+        ) from err
     return RouteSuggestOut(**result)
 
 
@@ -378,7 +378,7 @@ def geocode_search(
     try:
         results = geocode(q, request.app.state.osm_cache_dir, near=near)
     except NominatimError as err:
-        raise _api_error(502, "geocode_error", f"Ortssuche fehlgeschlagen: {err}")
+        raise _api_error(502, "geocode_error", f"Ortssuche fehlgeschlagen: {err}") from err
     return [GeoResultOut(name=r.name, label=r.label, lat=r.lat, lon=r.lon) for r in results]
 
 
@@ -411,7 +411,7 @@ def route_to(
     except BrouterError as err:
         raise _api_error(
             502, "route_engine_error", f"Route konnte nicht berechnet werden: {err}"
-        )
+        ) from err
     return RouteToOut(**result)
 
 

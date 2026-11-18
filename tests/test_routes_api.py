@@ -5,6 +5,9 @@ Dienste prüfbar. Der „Feature-aus"-Pfad (leere SADDLEQUEST_BROUTER_URL) ist d
 Default im Testlauf.
 """
 
+from datetime import date, datetime
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,6 +16,7 @@ from saddlequest.api import create_app
 from saddlequest.api import routes as api_routes
 from saddlequest.api import services
 from saddlequest.adapters.brouter import RoutedTrack
+from saddlequest.adapters.github_releases import LatestRelease, ReleaseAsset
 from saddlequest.adapters.nominatim import GeoResult
 from saddlequest.core.physics import haversine_m
 from saddlequest.db.migrate import upgrade_head
@@ -193,7 +197,6 @@ def test_route_to_liefert_route_und_gpx(client, monkeypatch):
 # --- In-App-Updater (Android-Stufe 3) ----------------------------------------
 
 
-from saddlequest.adapters.github_releases import LatestRelease, ReleaseAsset
 
 
 def _release(version, *, with_apk=True):
@@ -250,8 +253,6 @@ def test_app_download_ungueltiger_token_ist_404(client, monkeypatch):
 
 # --- Fahrt-Belohnungs-Karte (§8/§9) ------------------------------------------
 
-from datetime import date, datetime
-from types import SimpleNamespace
 
 
 def _ride_stub(rid, effort, when, rpe=None, dur=3600.0):

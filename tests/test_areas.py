@@ -2,7 +2,6 @@
 
 from datetime import datetime, timezone
 
-import pytest
 
 from saddlequest.core.areas import (
     tile_of,
