@@ -139,8 +139,17 @@ def material(name, color, metallic=0.0, roughness=0.5, emission=0.0, coat=0.0, c
     return mat
 
 
-def materials():
-    return {
+# Zwei Looks desselben Modells (gleiche Geometrie, Anker, Varianten):
+#   "real" → bike/gravel.glb       Salbei-Metallic, Tanwall, dezente Felgengrafik (Standard in der App)
+#   "neon" → bike/gravel_neon.glb  mattschwarz mit leuchtenden Cyan-Streifen auf Rahmen, Gabel und
+#                                  Felgen, schwarze Reifen — der bisherige SaddleQuest-Look
+# Umschalten: STYLE setzen bzw. build(style="neon"), danach export_glb.export_bike(m, "gravel_neon").
+STYLES = ("real", "neon")
+STYLE = "real"
+
+
+def materials(style="real"):
+    M = {
         # Rahmen/Gabel: Metallic-Lack „Salbei“ unter Klarlack — Rahmenfarbe der Stall-Räder
         "paint": material("SQ_Paint", "#5d6b5a", 0.45, 0.42, coat=1.0, coat_roughness=0.06),
         "carbon": material("SQ_Carbon", "#16171a", 0.15, 0.32, coat=0.6, coat_roughness=0.12),
@@ -157,6 +166,30 @@ def materials():
         "screen": material("SQ_Screen", "#0e1724", 0.0, 0.12, emission=0.35),
         "neon": material("SQ_Neon", "#34d9ff", 0.0, 0.40, emission=2.5),  # Status-LEDs
     }
+    if style == "neon":
+        M["paint"] = material("SQ_Paint", "#1b1d22", 0.35, 0.38, coat=0.5, coat_roughness=0.25)
+        M["tan"] = M["rubber"]          # schwarze Reifenflanke
+        M["decal"] = M["neon"]          # Felgen-Bögen leuchten
+    return M
+
+
+def neon_stripe(part, pts, ab, u0, u1, where, mat, width=0.005, t=0.0012):
+    """Leuchtstreifen auf einem loft()-Rohr: ab(u) → Halbachsen (seitlich, Normale) des Rohrs.
+    where = +1/-1: auf der linken/rechten Flanke; "top": auf der Normalen-Seite (oben)."""
+    path = resample(pts, 0.01)
+    L = [0.0]
+    for a, b in zip(path, path[1:]):
+        L.append(L[-1] + (b - a).length)
+    sub = [p for p, s in zip(path, L) if u0 <= s / L[-1] <= u1]
+
+    def sec(u, _s):
+        a, b = ab(_lerp(u0, u1, u))
+        if where == "top":
+            cx, cy, hx, hy = 0.0, b + t / 2, width / 2, t / 2
+        else:
+            cx, cy, hx, hy = where * (a + t / 2), 0.0, t / 2, width / 2
+        return [(cx - hx, cy - hy), (cx + hx, cy - hy), (cx + hx, cy + hy), (cx - hx, cy + hy)]
+    loft(part, sub, sec, mat)
 
 
 # ---------------------------------------------------------------- Geometrie-Helfer
@@ -570,10 +603,17 @@ def build_frame(P, M, coll, root):
     # Oberrohr: oben abgeflacht, zum Steuerrohr hin breiter
     tt_a, tt_b = bb + sdir * 0.495, P["ht_top"] + sd * 0.030
     loft(f, [tt_a, tt_a.lerp(tt_b, 0.5), tt_b], taper(0.0155, 0.0150, 0.0215, 0.0185, p=2.7, n=16), paint)
+    if M["style"] == "neon":  # Cyan-Streifen: oben aufs Oberrohr (aus der Karten-Kamera sichtbar)
+        neon_stripe(f, [tt_a, tt_b], lambda u: (_lerp(0.0155, 0.0215, u), _lerp(0.0150, 0.0185, u)),
+                    0.12, 0.86, "top", M["neon"], width=0.004)
     # Unterrohr: großer, flacher Querschnitt (Steifigkeit), am Tretlager am breitesten
     dt_a, dt_b = bb + Vector((0.010, 0.0, 0.012)), P["ht_bot"] - sd * 0.040
     loft(f, [dt_a, dt_a.lerp(dt_b, 0.3), dt_a.lerp(dt_b, 0.7), dt_b],
          lambda u, _s: superellipse(16, _lerp(0.031, 0.024, u), _lerp(0.022, 0.026, u), 2.6), paint)
+    if M["style"] == "neon":  # … und auf beide Unterrohr-Flanken zum Steuerrohr hin
+        for side in (-1, 1):
+            neon_stripe(f, [dt_a, dt_b], lambda u: (_lerp(0.031, 0.024, u), _lerp(0.022, 0.026, u)),
+                        0.60, 0.93, side, M["neon"])
     # Steuerrohr: konisch (1,5" unten → 1⅛" oben), taillierte Silhouette
     ht_a, ht_b = P["ht_top"] - sd * 0.008, P["ht_bot"] + sd * 0.010
     loft(f, resample([ht_a, ht_b], 0.02),
@@ -662,6 +702,9 @@ def build_steer(P, M, coll, root):
         leg = bez(a, Y(crown + sd * 0.012, side * 0.044), knee.lerp(b, 0.45) + cdir * 0.010, b, 14)
         loft(s, leg, lambda u, _s: superellipse(14, _lerp(0.0150, 0.0085, u ** 0.8), _lerp(0.0225, 0.0125, u ** 0.8), 2.4),
              paint, side=(0, 1, 0))
+        if M["style"] == "neon":  # Streifen außen auf der Gabelscheide
+            neon_stripe(s, leg, lambda u: (_lerp(0.0150, 0.0085, u ** 0.8), _lerp(0.0225, 0.0125, u ** 0.8)),
+                        0.25, 0.72, side, M["neon"], width=0.004)
         rbox(s, Y(fa + Vector((0.002, 0.0, 0.006)), side * 0.054), (0.030, 0.010, 0.032), paint)
         for k in range(3):  # Cargo-Ösen an den Scheiden
             p = a.lerp(b, 0.30 + 0.12 * k) + Vector((0.0, side * 0.0115, 0.0))
@@ -983,9 +1026,10 @@ def build_wheel_variants(M, coll, wheels):
                 for side in (-1, 1):
                     strip = [(r0, side * z0), (r1, side * (z0 + 0.0004)),
                              (r1, side * (z0 + 0.0011)), (r0, side * (z0 + 0.0007))]
-                    for k in range(2):
-                        a0 = math.radians(30 + 180 * k)
-                        lathe(part, c, strip, M["decal"], segs=14, a0=a0, a1=a0 + math.radians(75))
+                    n_arc, span = (3, 50) if M["style"] == "neon" else (2, 75)   # Neon: 3 Bögen wie bisher
+                    for k in range(n_arc):
+                        a0 = math.radians(30 + 360 / n_arc * k)
+                        lathe(part, c, strip, M["decal"], segs=14, a0=a0, a1=a0 + math.radians(span))
             finish(part, coll, wheel)
         for name, (amp_sh, amp_c, segs, tan) in TIRES.items():
             part = Part(f"SQ_V_tire_{name}_{tag}", c)
@@ -1171,10 +1215,13 @@ def tri_count(ob):
     return len(ob.data.loop_triangles)
 
 
-def build():
+def build(style=None):
+    style = style or STYLE
+    assert style in STYLES, style
     PIVOTS.clear()
     coll = reset_collection(COLLECTION)
-    M = materials()
+    M = materials(style)
+    M["style"] = style
     P = geometry_points()
     root = bpy.data.objects.new("SQ_Bike", None)
     root.empty_display_type = "ARROWS"
@@ -1183,6 +1230,7 @@ def build():
     place(root, (0.0, 0.0, 0.0), None)
     root["sq_geometry"] = json.dumps(G)
     root["sq_variants"] = json.dumps({"slots": VARIANTS, "default": DEFAULT})
+    root["sq_style"] = style
     frame = build_frame(P, M, coll, root)
     steer = build_steer(P, M, coll, root)
     wheel_f = build_wheel("SQ_Wheel_F", P["fa"], G["front_hub_half"], M, coll, steer, rear=False)
