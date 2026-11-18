@@ -168,7 +168,7 @@ export default function Dashboard() {
       </div>
 
       {/* Fokus erstmal ausgeblendet: Eine aktive Kampagne setzt den Fokus ohnehin
-          selbst (services.py überschreibt user.focus mit campaign.focus), darum ist
+          selbst (api/services/quests.py überschreibt user.focus mit campaign.focus), darum ist
           die Hand-Auswahl hier für den Normalfall redundant. Komponente + Backend
           bleiben — bei Bedarf showFocusPicker (features.ts) auf true. */}
       {showFocusPicker && (

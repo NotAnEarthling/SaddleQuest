@@ -69,9 +69,9 @@ def _hermetic_network(monkeypatch):
     def _kein_netz(*args, **kwargs):
         raise OSError("Test: kein Netz (hermetisch)")
 
-    monkeypatch.setattr(services, "fetch_relief", _kein_netz)
-    monkeypatch.setattr(services, "fetch_ways", _kein_netz)
-    monkeypatch.setattr(services, "fetch_forecast", lambda *a, **k: [])
+    monkeypatch.setattr(services.extern, "fetch_relief", _kein_netz)
+    monkeypatch.setattr(services.extern, "fetch_ways", _kein_netz)
+    monkeypatch.setattr(services.extern, "fetch_forecast", lambda *a, **k: [])
     # Mail-Versand (Registrierung/Verifizierung/Passwort-Reset, §17): ohne
     # RESEND_API_KEY würde send_mail ohnehin sofort mit MailError abbrechen
     # (abgefangen, nur geloggt) — dieser Patch macht das explizit und lässt
@@ -1553,7 +1553,7 @@ def test_osm_ausfall_bricht_den_upload_nicht_ab(client, monkeypatch):
     def _boom(points, cache_dir):
         raise TimeoutError("Overpass antwortet nicht")
 
-    monkeypatch.setattr("saddlequest.api.services.fetch_ways", _boom)
+    monkeypatch.setattr("saddlequest.api.services.extern.fetch_ways", _boom)
     user = _create_user(client)
     resp = _upload_osm(client, user["id"], "training.gpx", _long_gpx_bytes())
     assert resp.status_code == 201
@@ -1602,7 +1602,7 @@ def test_ohne_osm_kein_neuer_schotter(client):
 
 def test_neuer_schotter_wird_gezaehlt_und_in_der_historie_gemerkt(client, monkeypatch):
     monkeypatch.setattr(
-        "saddlequest.api.services.fetch_ways", lambda points, cache_dir: _gravel_ways()
+        "saddlequest.api.services.extern.fetch_ways", lambda points, cache_dir: _gravel_ways()
     )
     user = _create_user(client)
     # Der Erkundungs-Status haengt am Quest-Endpoint und damit an der
@@ -1643,7 +1643,7 @@ def test_nachgereichte_aeltere_fahrt_bekommt_ihr_neuland(client, monkeypatch):
     GEFAHREN ist — nicht, wer zuerst hochgeladen hat.
     """
     monkeypatch.setattr(
-        "saddlequest.api.services.fetch_ways", lambda points, cache_dir: _gravel_ways()
+        "saddlequest.api.services.extern.fetch_ways", lambda points, cache_dir: _gravel_ways()
     )
     user = _create_user(client)
     mai = datetime(2026, 5, 20, 10, 0, 0, tzinfo=timezone.utc)
@@ -1729,7 +1729,7 @@ def test_wanderung_verbrennt_kein_neuland(client, monkeypatch):
     # user.explored_cells landen — auch fuer spaetere echte Fahrten. Die
     # Ablehnung muss VOR jeder Nebenwirkung greifen, nicht erst danach.
     monkeypatch.setattr(
-        "saddlequest.api.services.fetch_ways", lambda points, cache_dir: _gravel_ways()
+        "saddlequest.api.services.extern.fetch_ways", lambda points, cache_dir: _gravel_ways()
     )
     user = _create_user(client)
     antwort = client.post(
@@ -2049,7 +2049,7 @@ _BBOX = {"south": 52.50, "west": 13.40, "north": 52.51, "east": 13.41}
 @pytest.fixture()
 def fake_overpass_pois(monkeypatch):
     """Ersetzt den Overpass-Abruf durch feste POIs — die Verdrahtung zählt, nicht das Netz."""
-    monkeypatch.setattr(services, "fetch_pois", lambda *a, **k: list(_FAKE_POIS))
+    monkeypatch.setattr(services.extern, "fetch_pois", lambda *a, **k: list(_FAKE_POIS))
 
 
 def _poi_ids(client) -> dict[str, int]:
@@ -2169,7 +2169,7 @@ def test_konto_loeschen_entfernt_poi_entdeckungen(app, monkeypatch):
     # nur der Melder-Verweis wird auf NULL gesetzt.
     from saddlequest.db.models import Poi, PoiDiscovery
 
-    monkeypatch.setattr(services, "fetch_pois", lambda *a, **k: list(_FAKE_POIS))
+    monkeypatch.setattr(services.extern, "fetch_pois", lambda *a, **k: list(_FAKE_POIS))
     with TestClient(app) as client:
         _register(client)
         poi_id = _poi_ids(client)["viewpoint"]
@@ -2249,7 +2249,7 @@ def test_upload_holt_wetter_wenn_aktiviert(client, app, monkeypatch):
     # Regen-Stunde (Code 63) fuer die Stunde der Synthetik-Fahrt (10:00 UTC) —
     # kein Netz.
     monkeypatch.setattr(
-        services,
+        services.extern,
         "fetch_weather",
         lambda *a, **k: {_dt(2026, 7, 1, 10, 0): HourWeather(63, 9.0, 4.0, 200.0, 1.5)},
     )
@@ -2318,7 +2318,7 @@ def test_wetter_backfill_fuellt_alte_fahrten(client, app, monkeypatch):
 
     # Backfill mit klarem Wetter (Code 0) fuer die Fahrt-Stunde (10:00 UTC).
     monkeypatch.setattr(
-        services,
+        services.extern,
         "fetch_weather",
         lambda *a, **k: {_dt(2026, 7, 1, 10, 0): HourWeather(0, 20.0, 2.0, 180.0)},
     )
@@ -2349,7 +2349,7 @@ def test_radwetter_forecast_bewertet_tage(client, monkeypatch):
     from saddlequest.core.weather import DailyForecast
 
     monkeypatch.setattr(
-        services,
+        services.extern,
         "fetch_forecast",
         lambda *a, **k: [
             DailyForecast(_d(2026, 7, 1), 1, 22.0, 12.0, 0.0, 3.0),  # trocken, mild
@@ -2379,7 +2379,7 @@ def test_radwetter_folgt_dem_gps_standort(client, monkeypatch):
     from saddlequest.core.weather import DailyForecast
 
     monkeypatch.setattr(
-        services,
+        services.extern,
         "fetch_forecast",
         lambda *a, **k: [DailyForecast(_d(2026, 7, 1), 1, 24.0, 12.0, 0.0, 3.0)],
     )
@@ -2437,7 +2437,7 @@ def test_calendar_default_nicht_verbunden(client):
 
 
 def test_calendar_verbinden_und_trennen(client, monkeypatch):
-    monkeypatch.setattr(services, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
+    monkeypatch.setattr(services.extern, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
     _register(client)
     r = client.put("/me/calendar", json={"ics_url": "https://cal.example.com/x.ics"})
     assert r.status_code == 200, r.text
@@ -2457,7 +2457,7 @@ def test_calendar_ungueltige_url_422(client):
 
 
 def test_calendar_webcal_wird_akzeptiert(client, monkeypatch):
-    monkeypatch.setattr(services, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
+    monkeypatch.setattr(services.extern, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
     _register(client)
     r = client.put("/me/calendar", json={"ics_url": "webcal://cal.example.com/x.ics"})
     assert r.status_code == 200, r.text
@@ -2469,7 +2469,7 @@ def test_calendar_unerreichbar_ist_400(client, monkeypatch):
     def _boom(*a, **k):
         raise CalendarError("Feed nicht erreichbar: nope")
 
-    monkeypatch.setattr(services, "fetch_ics", _boom)
+    monkeypatch.setattr(services.extern, "fetch_ics", _boom)
     _register(client)
     r = client.put("/me/calendar", json={"ics_url": "https://cal.example.com/x.ics"})
     assert r.status_code == 400
@@ -2482,14 +2482,14 @@ def test_calendar_belegter_tag_faellt_in_der_vorhersage_auf(client, monkeypatch)
     from saddlequest.core.weather import DailyForecast
 
     monkeypatch.setattr(
-        services,
+        services.extern,
         "fetch_forecast",
         lambda *a, **k: [
             DailyForecast(_d(2026, 7, 1), 1, 22.0, 12.0, 0.0, 3.0),
             DailyForecast(_d(2026, 7, 2), 1, 22.0, 12.0, 0.0, 3.0),
         ],
     )
-    monkeypatch.setattr(services, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
+    monkeypatch.setattr(services.extern, "fetch_ics", lambda *a, **k: _ICS_BUSY_2)
     user = _create_user(client)
     assert _upload(client, user["id"], "tour.gpx", _long_gpx_bytes()).status_code == 201
     client.put("/me/calendar", json={"ics_url": "https://cal.example.com/x.ics"})
@@ -2505,7 +2505,7 @@ def test_calendar_ohne_verbindung_ist_nie_busy(client, monkeypatch):
     from saddlequest.core.weather import DailyForecast
 
     monkeypatch.setattr(
-        services,
+        services.extern,
         "fetch_forecast",
         lambda *a, **k: [DailyForecast(_d(2026, 7, 2), 1, 22.0, 12.0, 0.0, 3.0)],
     )
@@ -2539,8 +2539,8 @@ def test_quests_context_immer_dabei(client):
 def test_quests_gps_relief_macht_huegeliges_gelaende(client, monkeypatch):
     # Höhen-Relief am (per GPS übergebenen) Ort entscheidet das Gelände sofort —
     # ohne dass dort je eine Fahrt vorliegen muss (Urlaubsort).
-    monkeypatch.setattr(services, "fetch_relief", lambda *a, **k: 600.0)  # alpin
-    monkeypatch.setattr(services, "fetch_forecast", _windy_forecast())
+    monkeypatch.setattr(services.extern, "fetch_relief", lambda *a, **k: 600.0)  # alpin
+    monkeypatch.setattr(services.extern, "fetch_forecast", _windy_forecast())
     _register(client)
     ctx = client.get("/me/quests/today", params={"lat": 47.0, "lon": 11.0}).json()["context"]
     assert ctx["terrain"] == "huegelig"
@@ -2550,8 +2550,8 @@ def test_quests_gps_relief_macht_huegeliges_gelaende(client, monkeypatch):
 
 
 def test_quests_flaches_relief_ist_flach(client, monkeypatch):
-    monkeypatch.setattr(services, "fetch_relief", lambda *a, **k: 20.0)  # Tiefland
-    monkeypatch.setattr(services, "fetch_forecast", lambda *a, **k: [])
+    monkeypatch.setattr(services.extern, "fetch_relief", lambda *a, **k: 20.0)  # Tiefland
+    monkeypatch.setattr(services.extern, "fetch_forecast", lambda *a, **k: [])
     _register(client)
     ctx = client.get("/me/quests/today", params={"lat": 52.5, "lon": 13.4}).json()["context"]
     assert ctx["terrain"] == "flach"
@@ -2565,8 +2565,8 @@ def test_quests_relief_ausfall_faellt_auf_historie_zurueck(client, monkeypatch):
     def _boom(*a, **k):
         raise OSError("kein Netz")
 
-    monkeypatch.setattr(services, "fetch_relief", _boom)
-    monkeypatch.setattr(services, "fetch_forecast", lambda *a, **k: [])
+    monkeypatch.setattr(services.extern, "fetch_relief", _boom)
+    monkeypatch.setattr(services.extern, "fetch_forecast", lambda *a, **k: [])
     _register(client)
     ctx = client.get("/me/quests/today", params={"lat": 47.0, "lon": 11.0}).json()["context"]
     assert ctx["terrain_source"] in (None, "history")
@@ -2574,7 +2574,7 @@ def test_quests_relief_ausfall_faellt_auf_historie_zurueck(client, monkeypatch):
 
 
 def test_quests_ohne_gps_ohne_fahrt_hat_keinen_ort(client, monkeypatch):
-    monkeypatch.setattr(services, "fetch_relief", lambda *a, **k: 600.0)
+    monkeypatch.setattr(services.extern, "fetch_relief", lambda *a, **k: 600.0)
     _register(client)  # keine Fahrt → kein letzter Fahrort
     ctx = client.get("/me/quests/today").json()["context"]
     assert ctx["location_source"] is None
