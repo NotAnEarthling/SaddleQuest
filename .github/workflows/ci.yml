@@ -6,7 +6,7 @@
 # verdeckt (und umgekehrt):
 #   * backend  — ruff (Linter) + pytest (inkl. Migrations-Diff gegen Base.metadata) auf SQLite,
 #     Python 3.12 wie im Produktions-Image (Dockerfile python:3.12-slim).
-#   * frontend — vitest + tsc --noEmit + vite build, Node 22 für Vite 7.
+#   * frontend — ESLint + vitest + tsc --noEmit + vite build, Node 22 für Vite 7.
 #
 # Deploy-Freigabe: Nur wenn BEIDE Jobs auf main grün sind, schiebt der Job
 # `freigabe` den Branch `deploy-ready` auf genau diesen Commit. Der Pi
@@ -64,6 +64,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install (reproduzierbar aus dem Lockfile)
         run: npm ci
+      - name: Lint (ESLint)
+        # Regelsatz in frontend/eslint.config.js; --max-warnings 0, damit
+        # Warnungen nicht unbemerkt liegen bleiben.
+        run: npm run lint
       - name: Unit-Tests (vitest)
         run: npm test
       - name: Typecheck + Build
