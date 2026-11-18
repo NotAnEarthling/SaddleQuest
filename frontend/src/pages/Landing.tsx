@@ -65,7 +65,7 @@ export default function Landing() {
         identifier: String(data.get("identifier")),
         password: String(data.get("password")),
         // Steuert serverseitig, ob es ein dauerhaftes Cookie gibt oder nur
-        // eines bis zum Schliessen des Browsers (api/routes.py _issue_session).
+        // eines bis zum Schliessen des Browsers (api/routes/common.py _issue_session).
         remember_me: remember,
       });
     } catch (err) {

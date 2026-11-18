@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from saddlequest.api import create_app, routes, services
-from saddlequest.api.routes import MAX_UPLOAD_BYTES
+from saddlequest.api.routes.rides import MAX_UPLOAD_BYTES
 from saddlequest.api.security import hash_token
 from conftest import raw_token
 from saddlequest.core.constants import ONBOARDING_RIDES, Surface
@@ -76,7 +76,7 @@ def _hermetic_network(monkeypatch):
     # RESEND_API_KEY würde send_mail ohnehin sofort mit MailError abbrechen
     # (abgefangen, nur geloggt) — dieser Patch macht das explizit und lässt
     # einzelne Tests gezielt mitschneiden, was "verschickt" worden wäre.
-    monkeypatch.setattr(routes, "send_mail", lambda *a, **k: "test-message-id")
+    monkeypatch.setattr(routes.mails, "send_mail", lambda *a, **k: "test-message-id")
 
 
 #: Fortlaufende Nummer -> eindeutige E-Mail/Nutzername je Registrierung. Nur die
@@ -108,7 +108,7 @@ def _register(client, *, verify: bool = True, **overrides) -> dict:
     `verify=True` (Default): markiert das frische Konto sofort als bestätigt,
     damit die ganz überwiegende Mehrheit der Tests (die mit geschützten Routen
     arbeiten, nicht mit der Verifizierung selbst) vom Pflicht-Gate (§17,
-    api/routes.get_current_user) unberührt bleibt. `verify=False` für Tests, die
+    api/routes/common.get_current_user) unberührt bleibt. `verify=False` für Tests, die
     genau den unbestätigten Zustand oder den echten Token-Flow prüfen wollen."""
     n = next(_user_seq)
     payload = {
@@ -415,7 +415,7 @@ def _letzter_reset_token(app, user_id: int) -> str:
 def test_registrierung_legt_verifizierungs_token_an_und_versendet(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes,
+        routes.mails,
         "send_mail",
         lambda **kw: versendet.append(kw) and "msg-id",
     )
@@ -468,7 +468,7 @@ def test_email_verifizieren_abgelaufenes_token(app):
 def test_email_aendern_setzt_bestaetigung_zurueck_und_versendet_neu(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -486,7 +486,7 @@ def test_email_aendern_setzt_bestaetigung_zurueck_und_versendet_neu(app, monkeyp
 def test_email_aendern_auf_dieselbe_adresse_bleibt_bestaetigt(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -502,7 +502,7 @@ def test_email_aendern_auf_dieselbe_adresse_bleibt_bestaetigt(app, monkeypatch):
 def test_resend_verification_bei_unbestaetigter_adresse(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         _create_user(client, verify=False)
@@ -515,7 +515,7 @@ def test_resend_verification_bei_unbestaetigter_adresse(app, monkeypatch):
 def test_resend_verification_bei_bestaetigter_adresse_tut_nichts(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -536,7 +536,7 @@ def test_passwort_reset_anfrage_fuer_unbekannte_adresse_bleibt_neutral(client):
 def test_passwort_reset_anfrage_legt_token_an_und_versendet(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -552,7 +552,7 @@ def test_passwort_reset_anfrage_legt_token_an_und_versendet(app, monkeypatch):
 def test_passwort_reset_anfrage_wiederholt_spammt_nicht(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -614,7 +614,7 @@ def test_passwort_reset_confirm_mit_ungueltigem_token(client):
 def test_passwort_reset_mail_nennt_den_nutzernamen(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -689,7 +689,7 @@ def test_nutzername_vergessen_fuer_unbekannte_adresse_bleibt_neutral(client):
 def test_nutzername_vergessen_versendet_den_nutzernamen(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -704,7 +704,7 @@ def test_nutzername_vergessen_versendet_den_nutzernamen(app, monkeypatch):
 def test_nutzername_vergessen_wiederholt_spammt_nicht(app, monkeypatch):
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -719,7 +719,7 @@ def test_nutzername_vergessen_nach_abkuehlzeit_erneut(app, monkeypatch):
 
     versendet = []
     monkeypatch.setattr(
-        routes, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
+        routes.mails, "send_mail", lambda **kw: versendet.append(kw) and "msg-id"
     )
     with TestClient(app) as client:
         user = _create_user(client)
@@ -1768,15 +1768,15 @@ def test_fahrt_ohne_sportart_kommt_durch(client):
 
 def test_zu_grosse_datei_wird_abgelehnt(client, monkeypatch):
     # Grenze heruntergesetzt statt 16 MB durch den TestClient zu schieben: Die
-    # Mechanik ist dieselbe, der echte Wert ist in routes.py hergeleitet.
-    monkeypatch.setattr("saddlequest.api.routes.MAX_UPLOAD_BYTES", 1024)
+    # Mechanik ist dieselbe, der echte Wert ist in api/routes/rides.py hergeleitet.
+    monkeypatch.setattr("saddlequest.api.routes.rides.MAX_UPLOAD_BYTES", 1024)
     user = _create_user(client)
     response = _upload(client, user["id"], "riesig.gpx", b"x" * 2048)
     assert response.status_code == 413
 
 
 def test_datei_an_der_groessengrenze_kommt_durch(client, monkeypatch):
-    monkeypatch.setattr("saddlequest.api.routes.MAX_UPLOAD_BYTES", len(_long_gpx_bytes()))
+    monkeypatch.setattr("saddlequest.api.routes.rides.MAX_UPLOAD_BYTES", len(_long_gpx_bytes()))
     user = _create_user(client)
     assert _upload(client, user["id"], "gerade_so.gpx", _long_gpx_bytes()).status_code == 201
 
@@ -1992,7 +1992,7 @@ def test_track_verlangt_anmeldung(client):
 
 def test_konto_loeschen_entfernt_den_track(app):
     # ride_tracks haengt per delete-orphan an der Fahrt; Konto-Loeschung raeumt
-    # Fahrten explizit ab (routes.delete_account) — der Track muss mitgehen.
+    # Fahrten explizit ab (routes.auth.delete_account) — der Track muss mitgehen.
     from saddlequest.db.models import RideTrack
 
     with TestClient(app) as client:
@@ -2012,7 +2012,7 @@ def test_konto_loeschen_entfernt_den_track(app):
 def test_kachel_wird_ueber_den_proxy_geliefert(client, monkeypatch):
     # §15: Der Browser holt die Kachel vom eigenen Server, nicht direkt von OSM.
     # Der Netzabruf ist gemockt (adapters/tiles hat eigene Tests).
-    monkeypatch.setattr("saddlequest.api.routes.fetch_tile", lambda z, x, y, cache: b"PNGBYTES")
+    monkeypatch.setattr("saddlequest.api.routes.explore.fetch_tile", lambda z, x, y, cache: b"PNGBYTES")
     _create_user(client)
     antwort = client.get("/tiles/14/8800/5370.png")
     assert antwort.status_code == 200

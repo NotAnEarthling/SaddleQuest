@@ -90,6 +90,10 @@ ist seit 11.11.2026 entfernt). **Tailscale nur noch für SSH/Administration** (l
 
 ## Konventionen
 
+- **API-Routen** liegen nach Bereichen in `src/saddlequest/api/routes/` (auth, account,
+  rides, explore, progress, community, …; Übersicht im `__init__.py`). Neue Route ins
+  passende Modul. Tests, die per `monkeypatch` etwas ersetzen, müssen das Modul treffen,
+  das den Namen benutzt (z. B. `routes.mails.send_mail`).
 - Tunebare Modell-Konstanten (Crr, CdA, ρ, g, …) liegen zentral in
   `src/saddlequest/core/constants.py` — klar benannt, mit Quelle/Begründung
   als Kommentar. Es sind fundierte Startwerte, keine Endwahrheiten (PROJECT.md §8/§21).

@@ -77,7 +77,7 @@ class RegisterIn(UserCreate):
     Registrierung und blockiert SIE nicht — das Konto entsteht, die Sitzung
     startet sofort. Die weitere NUTZUNG ist seit 08.10.2026 aber Pflicht:
     unbestätigt kommt man nur noch an eine kleine Ausnahmeliste (u. a. erneut
-    Mail anfordern, abmelden) — s. api/routes.get_current_user. Passwort hier
+    Mail anfordern, abmelden) — s. api/routes/common.get_current_user. Passwort hier
     im Klartext nur auf dem Weg zum Hash (api/security), es wird nie
     gespeichert oder zurückgegeben."""
 
@@ -85,7 +85,7 @@ class RegisterIn(UserCreate):
     username: str = Field(min_length=3, max_length=40)
     password: str = Field(min_length=8, max_length=200)
     #: Wird IGNORIERT: Der Anzeigename ist serverseitig immer der Nutzername
-    #: (api/routes.register, Schutz vor Nachahmung). Bleibt optional erlaubt,
+    #: (api/routes/auth.register, Schutz vor Nachahmung). Bleibt optional erlaubt,
     #: damit bestehende Clients, die ihn mitschicken, nicht brechen.
     name: str | None = Field(default=None, max_length=80)
     #: Zustimmungen aus dem Registrierungsformular (Rechtstexte, Gesundheitsdaten

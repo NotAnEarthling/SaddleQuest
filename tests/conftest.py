@@ -2,7 +2,7 @@
 
 `mark_verified`: Testkonten müssen nach der Registrierung sofort als bestätigt
 gelten, sonst blockiert das Pflicht-Verifizierungs-Gate (§17,
-api/routes.get_current_user) fast jede geschützte Route — alle Test-Dateien,
+api/routes/common.get_current_user) fast jede geschützte Route — alle Test-Dateien,
 die sich selbst Konten anlegen, rufen das direkt nach `/auth/register` auf.
 """
 
@@ -41,7 +41,10 @@ def _record_issued_tokens(monkeypatch):
         _ISSUED[hash_token(raw)] = raw
         return raw
 
-    monkeypatch.setattr(routes, "new_session_token", recording)
+    # Jedes Routen-Modul, das Tokens erzeugt, hat seinen eigenen Namen dafür
+    # (from ..security import new_session_token) — darum alle drei ersetzen.
+    for modul in (routes.common, routes.mails, routes.auth):
+        monkeypatch.setattr(modul, "new_session_token", recording)
     yield
     _ISSUED.clear()
 

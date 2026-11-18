@@ -5,7 +5,7 @@
 
 Verifizierung ist seit dem 08.10.2026 für NEUE Konten Pflicht (Nutzerentscheidung;
 Bestandskonten sind per Migration dauerhaft `verification_exempt` — "Alte haben
-Glück", s. Revision 6fe467fb2d5b). api/routes.py sperrt die Nutzung eines
+Glück", s. Revision 6fe467fb2d5b). api/routes/common.py sperrt die Nutzung eines
 unbestätigten neuen Kontos bereits (get_current_user), löscht aber nichts —
 das übernimmt dieser separate, periodisch laufende Job, NACH einer Gnadenfrist.
 
@@ -61,7 +61,7 @@ def delete_unverified(database_url: str | None = None, now: datetime | None = No
 
 
 #: Tabellen mit befristeten Zeilen. Abgelaufene Zeilen weist die API ohnehin
-#: ab (api/routes.py prüft `expires_at`), sie blieben aber für immer liegen:
+#: ab (api/routes/ prüft `expires_at`), sie blieben aber für immer liegen:
 #: Jede Anmeldung ohne Abmelden hinterließ eine Sitzung, jede angeforderte,
 #: nie eingelöste Mail ein Token. Das ist Datenmüll mit Personenbezug
 #: (user_id, Zeitpunkte), den es nach DSGVO-Speicherbegrenzung nicht braucht.
