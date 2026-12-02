@@ -10,8 +10,12 @@
 #   3. Neu anbinden: bind_to_body aus avatar_clothes.py überträgt die Körperbau-Morphs
 #      (M<muskel>_W<gewicht>) auf die neue Geometrie; Skelett-Gewichte bleiben aus Schritt 1.
 #
-# Läuft in der Arbeitsdatei NACH avatar_clothes.py (ersetzt das Objekt SQ_C_<…>_<g> durch die
-# feine Fassung), oder headless direkt auf den exportierten GLBs (art/3d/hires_from_glb.py).
+# Läuft in der Arbeitsdatei NACH avatar_clothes.py und VOR export_glb.py (ersetzt das Objekt
+# SQ_C_<…>_<g> durch die feine Fassung), oder headless direkt auf den exportierten GLBs
+# (art/3d/hires_from_glb.py). Ohne diesen Schritt überschreibt ein neuer Export die feinen
+# GLBs wieder mit der groben Fassung.
+#   p = r"C:\Users\enils\Desktop\Fahrrad RPG\art\3d\clothes_hires.py"
+#   exec(compile(open(p, encoding="utf-8").read(), p, "exec"), {"__name__": "__main__"})
 
 import heapq
 import json
@@ -27,8 +31,6 @@ PRESETS = {
     # mehr Zugabe wirft unruhige Beulen; Glätten (smooth) nimmt das Facetten-Rauschen der Haut.
     "top_jersey": dict(levels=2, grow=0.05, pin_bones=("neck_01", "clavicle_l", "clavicle_r"),
                        pin_above=0.05, frames=40, mass=0.15, tension=15.0, bending=1.0, smooth=6),
-    "top_tshirt": dict(levels=2, grow=0.06, pin_bones=("neck_01", "clavicle_l", "clavicle_r"),
-                       pin_above=0.06, frames=50, mass=0.2, tension=6.0, bending=0.08),
 }
 
 
@@ -86,7 +88,7 @@ def _pin_group(ob, rig, bones, above, hem_band):
     heapq.heapify(heap)
     while heap:
         d, v = heapq.heappop(heap)
-        if d > dist[v] or d > hem_band:
+        if d > dist[v] or d > max(hem_band, 0.03):
             continue
         for u, w in adj[v]:
             if d + w < dist[u]:
@@ -98,6 +100,15 @@ def _pin_group(ob, rig, bones, above, hem_band):
         w = 1.0 - dist[v.index] / hem_band
         if w > 0.01:
             pin.add([v.index], min(1.0, w), "REPLACE")
+    # Für die Normal-Map (Steppnähte am Saum) der gerade Abstand zur nächsten Kante — der
+    # Kanten-Graph-Abstand oben ist stufig und gäbe zackige Stiche.
+    from mathutils.kdtree import KDTree
+    rim = [v for v in range(len(me.vertices)) if dist[v] == 0.0]
+    kd = KDTree(len(rim))
+    for i, v in enumerate(rim):
+        kd.insert(me.vertices[v].co, i)
+    kd.balance()
+    ob["sq_hem_dist"] = [kd.find(v.co)[2] for v in me.vertices]
     return pin
 
 
@@ -122,6 +133,125 @@ def _pad_islands(img, cov, steps=12):
     out = img.copy()
     out[..., :3] = np.where(w[..., None] > 0, rgb, img[..., :3])
     return out
+
+
+def _raster(garment, values, size):
+    """Interpoliert Punkt-Werte (n × k) in den UV-Raum: (size, size, k) + Abdeckung (0/1)."""
+    me = garment.data
+    me.calc_loop_triangles()
+    uv = me.uv_layers.active.data
+    k = values.shape[1]
+    out = np.zeros((size, size, k), np.float32)
+    cov = np.zeros((size, size), np.float32)
+    for lt in me.loop_triangles:
+        uvs = np.array([uv[i].uv[:] for i in lt.loops]) * size
+        (x0, y0), (x1, y1), (x2, y2) = uvs
+        det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(det) < 1e-12:
+            continue
+        lo = np.clip(np.floor(uvs.min(0)).astype(int), 0, size - 1)
+        hi = np.clip(np.ceil(uvs.max(0)).astype(int), 0, size - 1)
+        xs, ys = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1))
+        px, py = xs + 0.5, ys + 0.5
+        l0 = ((y1 - y2) * (px - x2) + (x2 - x1) * (py - y2)) / det
+        l1 = ((y2 - y0) * (px - x2) + (x0 - x2) * (py - y2)) / det
+        l2 = 1 - l0 - l1
+        inside = (l0 >= -1e-4) & (l1 >= -1e-4) & (l2 >= -1e-4)
+        if not inside.any():
+            continue
+        vs = values[list(lt.vertices)]
+        out[ys[inside], xs[inside]] = (l0[inside, None] * vs[0] + l1[inside, None] * vs[1]
+                                       + l2[inside, None] * vs[2])
+        cov[ys[inside], xs[inside]] = 1.0
+    return out, cov
+
+
+def _groove(d, width, depth):
+    """Rinne mit Gauß-Profil (Naht/Steppstich), d = Abstand in Metern."""
+    return -depth * np.exp(-(d / width) ** 2)
+
+
+# Nähte etwas kräftiger als in echt (1 mm Rinne wäre im Editor unter einem Pixel breit)
+SEAM_W, SEAM_D = 0.002, 0.0009
+
+
+def seam_height(P, hem, L, kind):
+    """Relief in Metern: Nähte, Steppstiche am Saum, feines Strickbild. Wie die Design-Muster
+    an den Knochen definiert, damit es auf jedem Körperbau gleich sitzt."""
+    h = np.zeros(len(P))
+    sleeve = clothes_module_ref._sleeve_t(P, L)
+    on_torso = sleeve < 0
+    sh_z = L["upperarm_l"][0].z
+    x_arm = L["upperarm_l"][0].x - 0.01
+    az = np.abs(clothes_module_ref._azimuth(P, L["spine_y"]))
+    below_pit = P[:, 2] < sh_z - 0.06
+    # Seitennaht (Rumpf, unter der Achsel) und eingesetzte Ärmel (Ring an der Schulter)
+    h += np.where(on_torso & below_pit, _groove(np.radians(np.abs(az - 90)) * 0.15, SEAM_W, SEAM_D), 0)
+    h += np.where(P[:, 2] > sh_z - 0.09, _groove(np.abs(np.abs(P[:, 0]) - x_arm), SEAM_W, SEAM_D), 0)
+    # Schulternaht oben: vom Kragen zum Ärmel, mittig zwischen vorn und hinten
+    top = (P[:, 2] > sh_z - 0.02) & (np.abs(P[:, 0]) < x_arm)
+    h += np.where(top, _groove(np.abs(P[:, 1] - L["spine_y"]), SEAM_W, SEAM_D), 0)
+    # Saum: Umschlag-Kante + Doppelnaht (8 und 12 mm von der Kante)
+    h += 0.0004 * np.clip(1 - hem / 0.015, 0, 1)
+    h += _groove(np.abs(hem - 0.008), 0.0008, 0.0004) + _groove(np.abs(hem - 0.013), 0.0008, 0.0004)
+    if kind == "jersey":  # Reißverschluss: erhabene Leiste vorn
+        front = P[:, 1] < L["spine_y"]
+        h += np.where(front, 0.0008 * np.exp(-(P[:, 0] / 0.004) ** 4), 0)
+    return h
+
+
+clothes_module_ref = None
+
+
+def bake_normal(garment, rig, clothes_module, rest, hem, size, kind, strength=1.0):
+    """Tangentenraum-Normal-Map aus seam_height (auf der Ruheform, wie die Maske). three.js
+    berechnet die Tangenten aus den UVs; der Gradient im UV-Raum ist darum direkt die
+    Tangenten-Neigung (UVs von smart_project haben überall denselben Maßstab)."""
+    global clothes_module_ref
+    clothes_module_ref = clothes_module
+    L = clothes_module._landmarks(rig)
+    vals, cov = _raster(garment, np.column_stack([rest, hem]), size)
+    flat = vals.reshape(-1, 4)
+    hgt = np.zeros(size * size, np.float32)
+    m = cov.ravel() > 0
+    hgt[m] = seam_height(flat[m, :3], flat[m, 3], L, kind)
+    hgt = hgt.reshape(size, size)
+    # Weltmaß eines Texels: UV-Fläche ↔ 3D-Fläche über alle Dreiecke
+    me = garment.data
+    uvl = me.uv_layers.active.data
+    a3 = a2 = 0.0
+    for lt in me.loop_triangles:
+        p = rest[list(lt.vertices)]
+        q = np.array([uvl[i].uv[:] for i in lt.loops])
+        a3 += np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])) / 2
+        a2 += abs(np.cross(q[1] - q[0], q[2] - q[0])) / 2
+    texel = np.sqrt(a3 / a2) / size
+    # Gradient nur innerhalb der Inseln (sonst Kante zur leeren Fläche = falsche Steilwand)
+    hp = _pad_islands(np.dstack([hgt, hgt, hgt, np.ones_like(hgt)]), cov, steps=4)[..., 0]
+    gx = (np.roll(hp, -1, 1) - np.roll(hp, 1, 1)) / (2 * texel) * strength
+    gy = (np.roll(hp, -1, 0) - np.roll(hp, 1, 0)) / (2 * texel) * strength
+    n = np.dstack([-gx, -gy, np.ones_like(gx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    img = np.dstack([n * 0.5 + 0.5, np.ones_like(gx)])
+    img = _pad_islands(img, cov)
+    return img.astype(np.float32), texel
+
+
+def attach_normal_map(garment, img, name):
+    mat = garment.active_material
+    nt = mat.node_tree
+    size = img.shape[0]
+    im = bpy.data.images.new(name, size, size, alpha=True)
+    im.colorspace_settings.name = "Non-Color"
+    im.pixels.foreach_set(img.ravel())
+    im.pack()
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = im
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return im
 
 
 def rebake_mask(garment, rig, clothes_module, size, oversample=2):
@@ -149,7 +279,7 @@ def rebake_mask(garment, rig, clothes_module, size, oversample=2):
     return new
 
 
-DEFAULTS = dict(mask=2048, smooth=0, hem_band=0.025, min_off=0.004, outer=0.0015, dist=0.0015, gravity=1.0)
+DEFAULTS = dict(mask=2048, normal=2048, smooth=0, hem_band=0.025, min_off=0.004, outer=0.0015, dist=0.0015, gravity=1.0)
 
 
 def make_hires(garment, body, rig, item, clothes_module, **override):
@@ -210,6 +340,11 @@ def make_hires(garment, body, rig, item, clothes_module, **override):
     s.vertex_group_mass = pin.name
     del pin  # Referenz wird nach modifier_apply ungültig
     s.use_pressure = False
+    if p["normal"]:
+        hem = np.array(garment["sq_hem_dist"])
+        img, _ = bake_normal(garment, rig, clothes_module, rest, hem, p["normal"], p.get("kind", "jersey"))
+        attach_normal_map(garment, img, f"SQ_Normal_{garment.name}")
+    del garment["sq_hem_dist"]
     s.effector_weights.gravity = p["gravity"]
     s.air_damping = p.get("air", 1.0)
     s.quality = p.get("quality", 8)
@@ -254,6 +389,29 @@ def make_hires(garment, body, rig, item, clothes_module, **override):
         garment.modifiers.remove(m)
     garment.parent = None
     stats = clothes_module.bind_to_body(garment, body, rig)
+    garment["sq_hires"] = 1  # landet als glTF-extras im GLB: Schutz vor doppeltem Unterteilen
     return {"faces_before": n_before, "welded": welded, "faces_after": len(garment.data.polygons),
             "moved_mm_p50": round(float(np.median(moved)) * 1000, 1),
             "moved_mm_p99": round(float(np.percentile(moved, 99)) * 1000, 1), **stats}
+
+
+def build(figures=("M", "F")):
+    """Arbeitsdatei: nach avatar_clothes.py ausführen, danach export_glb.py."""
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatar_clothes.py")
+    spec = importlib.util.spec_from_file_location("avatar_clothes", path)
+    clothes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(clothes)
+    out = {}
+    for g in figures:
+        for item in PRESETS:
+            ob = bpy.data.objects.get(f"SQ_C_{item}_{g}")
+            if ob is not None:
+                out[ob.name] = make_hires(ob, bpy.data.objects[f"SQ_Body_{g}"], bpy.data.objects[f"SQ_Rig_{g}"],
+                                          item, clothes)
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps(build(), indent=1))

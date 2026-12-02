@@ -25,6 +25,7 @@ import {
   type DesignColors,
   type Motion,
 } from "./avatar3d";
+import { TriangleGrid } from "./triangleGrid";
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
 const loader = new GLTFLoader();
@@ -144,18 +145,11 @@ function bindPositions(mesh: THREE.SkinnedMesh): Float32Array {
  *  Geometrien zurück (die Originale gehören dem GLTF-Cache und bleiben unberührt). */
 function hideCoveredSkin(skins: THREE.SkinnedMesh[], garments: THREE.SkinnedMesh[]): THREE.BufferGeometry[] {
   if (!skins.length || !garments.length) return [];
-  const targets = garments.map((g) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(bindPositions(g), 3));
-    if (g.geometry.index) geo.setIndex(g.geometry.index);
-    geo.computeBoundingBox();
-    geo.computeBoundingSphere();
-    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  });
+  const targets = garments.map((g) => ({ pos: bindPositions(g), index: g.geometry.index?.array ?? null }));
   const box = new THREE.Box3();
-  for (const t of targets) box.union(t.geometry.boundingBox!);
+  for (const t of targets) box.union(new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(t.pos, 3)));
   box.expandByScalar(COVER_IN);
-  const ray = new THREE.Raycaster();
+  const grid = new TriangleGrid(targets);
   const p = new THREE.Vector3();
   const n = new THREE.Vector3();
   const made: THREE.BufferGeometry[] = [];
@@ -173,17 +167,13 @@ function hideCoveredSkin(skins: THREE.SkinnedMesh[], garments: THREE.SkinnedMesh
       if (!box.containsPoint(p)) continue;
       n.fromBufferAttribute(normal, i).applyMatrix3(nm).normalize();
       // nach außen: Stoff liegt darüber …
-      ray.set(p, n);
-      ray.far = COVER_OUT;
-      let hit = ray.intersectObjects(targets, false).length > 0;
+      let hit = grid.nearest(p, n, COVER_OUT) !== null;
       sink[i] = COVER_SINK;
       if (!hit) {
         // … oder die Haut steckt schon (knapp) außerhalb des Stoffs → unter ihn zurückziehen
-        ray.set(p, n.negate());
-        ray.far = COVER_IN;
-        const below = ray.intersectObjects(targets, false)[0];
-        hit = below !== undefined;
-        if (below) sink[i] = below.distance + COVER_SINK;
+        const below = grid.nearest(p, n.negate(), COVER_IN);
+        hit = below !== null;
+        if (below !== null) sink[i] = below + COVER_SINK;
       }
       covered[i] = hit;
       any ||= hit;
@@ -202,10 +192,6 @@ function hideCoveredSkin(skins: THREE.SkinnedMesh[], garments: THREE.SkinnedMesh
     made.push(thinned);
     if (!keep.length) skin.visible = false;
   }
-  targets.forEach((t) => {
-    t.geometry.dispose();
-    (t.material as THREE.Material).dispose();
-  });
   return made;
 }
 

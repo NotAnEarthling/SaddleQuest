@@ -37,6 +37,9 @@ def main(g, item, out=None, override="{}"):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=src)
     garment = bpy.data.objects[f"SQ_C_{item}_{g}"]
+    if garment.get("sq_hires"):
+        raise SystemExit(f"{src} ist schon die feine Fassung — ein zweiter Lauf würde nochmals "
+                         "unterteilen. Erst die grobe Fassung neu exportieren (export_glb.py).")
     body = bpy.data.objects[f"SQ_Body_{g}"]
     rig = bpy.data.objects[f"SQ_Rig_{g}"]
     stats = hires.make_hires(garment, body, rig, item, clothes, **json.loads(override))
