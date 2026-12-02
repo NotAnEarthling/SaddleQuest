@@ -248,7 +248,7 @@ def make_hires(garment, body, rig, item, clothes_module, **override):
     garment.vertex_groups.remove(garment.vertex_groups["SQ_Pin"])
 
     # 3. Neu anbinden (Morphs vom Körper; Gewichte aus der Unterteilung bleiben)
-    for o, m, vis in arm_mods:
+    for _o, m, vis in arm_mods:
         m.show_viewport = vis
     for m in list(garment.modifiers):
         garment.modifiers.remove(m)
