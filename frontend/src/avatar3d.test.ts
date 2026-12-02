@@ -33,6 +33,8 @@ import {
   variantVisible,
   wornItems,
   uncoveredTriangles,
+  sunLight,
+  sunPosition,
   COVERING_SLOTS,
   type AvatarItemInfo,
 } from "./avatar3d";
@@ -450,5 +452,36 @@ describe("verdeckte Haut ausdünnen (Schulter-Clipping, 02.12.2026)", () => {
 
   it("nur eng anliegende Teile verdecken Haut — nie Helm, Brille, Haare", () => {
     expect([...COVERING_SLOTS].sort()).toEqual(["bottom", "shoes", "top"]);
+  });
+});
+
+describe("Sonnenstand", () => {
+  // Referenz: NOAA Solar Calculator, Berlin 52.52 N / 13.405 E
+  it("Sommersonnenwende Berlin, Mittag: Süden, ~61° hoch", () => {
+    const s = sunPosition(new Date("2026-06-21T11:12:00Z"), 52.52, 13.405);
+    expect(Math.abs(s.azimuthDeg - 180)).toBeLessThan(2);
+    expect(Math.abs(s.altitudeDeg - 60.9)).toBeLessThan(1);
+  });
+
+  it("Wintermorgen Berlin, kurz nach Aufgang: Südosten, knapp über dem Horizont", () => {
+    const s = sunPosition(new Date("2026-12-21T07:30:00Z"), 52.52, 13.405);
+    expect(s.azimuthDeg).toBeGreaterThan(125);
+    expect(s.azimuthDeg).toBeLessThan(135);
+    expect(s.altitudeDeg).toBeGreaterThan(0);
+    expect(s.altitudeDeg).toBeLessThan(4);
+  });
+
+  it("Mitternacht: Sonne unter dem Horizont → schwaches kühles Licht, kein Schatten", () => {
+    const l = sunLight(sunPosition(new Date("2026-12-02T23:00:00Z"), 52.52, 13.405));
+    expect(l.shadow).toBe(0);
+    expect(l.intensity).toBeLessThan(1);
+  });
+
+  it("Mittag: Licht kommt von Süden und oben, mit Schatten", () => {
+    const l = sunLight({ azimuthDeg: 180, altitudeDeg: 50 });
+    expect(l.dir[1]).toBeLessThan(0); // Nord-Anteil negativ = von Süden
+    expect(l.dir[2]).toBeGreaterThan(0.7);
+    expect(l.shadow).toBeGreaterThan(0.3);
+    expect(l.color).toBe("#fff4e8");
   });
 });

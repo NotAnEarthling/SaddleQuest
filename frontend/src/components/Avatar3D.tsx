@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadAvatar, type Built } from "../avatar3dLoader";
 import type { AvatarLook, EditorFocus } from "../avatar3d";
+import { avatarEnvironment, avatarLights, castAvatarShadows, ENV_INTENSITY, shadowCatcher } from "../avatarLighting";
 
 interface Goal {
   target: THREE.Vector3;
@@ -159,6 +160,26 @@ function Orbit({ root, focus }: { root: THREE.Object3D | null; focus: EditorFocu
   return null;
 }
 
+function Lighting({ shadows, root }: { shadows: boolean; root: THREE.Object3D | null }) {
+  const { gl, scene, invalidate } = useThree();
+  useLayoutEffect(() => {
+    scene.environment = avatarEnvironment(gl);
+    scene.environmentIntensity = ENV_INTENSITY;
+    const added = [...avatarLights(shadows), ...(shadows ? [shadowCatcher()] : [])];
+    scene.add(...added);
+    invalidate();
+    return () => {
+      scene.remove(...added);
+      scene.environment = null;
+    };
+  }, [gl, scene, shadows, invalidate]);
+  useLayoutEffect(() => {
+    if (root && shadows) castAvatarShadows(root);
+    invalidate();
+  }, [root, shadows, invalidate]);
+  return null;
+}
+
 function Redraw({ token }: { token: unknown }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -232,17 +253,15 @@ export default function Avatar3D({
         dpr={[1, 1.75]}
         camera={{ position: view.position, fov: view.fov, near: 0.05, far: 50 }}
         gl={{ antialias: true, alpha: true }}
+        shadows={variant === "editor" ? "soft" : false}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.NeutralToneMapping;
         }}
         style={{ background: "transparent" }}
       >
-        {/* Cyan-Gegenlicht gedämpft (1,4 → 0,7) und Himmelslicht neutraler: auf blondem Haar
-            und heller Haut mischte sich das zu Grün (Feedback 06.10.2026). */}
-        <hemisphereLight args={["#dfe3f5", "#1a1a24", 1.1]} />
-        <directionalLight position={[1.2, 2.2, 1.6]} intensity={2.2} color="#fff2e6" />
-        <directionalLight position={[-1.8, 1.4, -1.2]} intensity={0.7} color="#34d9ff" />
-        <directionalLight position={[-0.5, 0.4, 2.5]} intensity={0.6} color="#b16bff" />
+        {/* Licht aus avatarLighting.ts: Umgebungslicht + Hauptlicht,
+            Neon-Akzente gedämpft; Schatten nur im Editor/Spiegel. */}
+        <Lighting shadows={variant === "editor"} root={built?.root ?? null} />
         {variant === "editor" ? (
           <Orbit root={built?.root ?? null} focus={focus} />
         ) : (

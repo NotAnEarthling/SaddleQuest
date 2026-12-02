@@ -486,3 +486,66 @@ function safeStorage(): Storage | null {
     return null;
   }
 }
+
+// ---------------------------------------------------------------- Sonnenstand (Karte)
+// Licht auf der Karten-Figur nach echter Uhrzeit und Position (Wunsch 02.12.2026). Genauigkeit
+// der vereinfachten Sonnenbahn (Astronomical Almanac, „low precision“): rund 1° — mehr als
+// genug für die Richtung eines Schattens.
+
+export interface SunPosition {
+  /** Himmelsrichtung, ° von Nord im Uhrzeigersinn (90 = Ost). */
+  azimuthDeg: number;
+  /** Höhe über dem Horizont in ° (negativ = Sonne untergegangen). */
+  altitudeDeg: number;
+}
+
+export function sunPosition(date: Date, lat: number, lng: number): SunPosition {
+  const rad = Math.PI / 180;
+  const d = date.getTime() / 864e5 - 10957.5; // Tage seit J2000.0 (01.01.2000, 12:00 UTC)
+  const g = (357.529 + 0.98560028 * d) * rad; // mittlere Anomalie
+  const q = 280.459 + 0.98564736 * d; // mittlere Länge (°)
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad; // ekliptikale Länge
+  const e = (23.439 - 0.00000036 * d) * rad; // Schiefe der Ekliptik
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const gmst = (((18.697374558 + 24.06570982441908 * d) % 24) + 24) % 24; // Sternzeit Greenwich (h)
+  const H = (gmst * 15 + lng) * rad - ra; // Stundenwinkel
+  const phi = lat * rad;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+  const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(phi) - Math.sin(phi) * Math.cos(H));
+  return { azimuthDeg: ((az / rad) % 360 + 360) % 360, altitudeDeg: alt / rad };
+}
+
+export interface SunLight {
+  /** Richtung ZUR Sonne in Ost/Nord/Oben (Einheitsvektor). */
+  dir: [number, number, number];
+  color: string;
+  intensity: number;
+  /** 0..1: wie kräftig der Schatten am Boden ist (0 = keiner, nachts/Dämmerung). */
+  shadow: number;
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
+const mixHex = (a: string, b: string, t: number) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return "#" + pa.map((v, k) => Math.round(lerp(v, pb[k], t)).toString(16).padStart(2, "0")).join("");
+};
+
+/** Sonnenlicht für die Figur: tagsüber hell und neutral, tief stehend warm, nachts ein
+ *  schwaches kühles Licht von oben (die Figur soll nie im Dunkeln verschwinden). */
+export function sunLight(sun: SunPosition): SunLight {
+  const rad = Math.PI / 180;
+  const day = (sun.altitudeDeg + 4) / 10; // 0 bei −4° (Dämmerung) … 1 bei +6°
+  const high = sun.altitudeDeg / 35; // 0 am Horizont … 1 ab 35° (neutrales Mittagslicht)
+  const alt = Math.max(sun.altitudeDeg, 8) * rad; // nie flacher als 8°: endlose Schatten vermeiden
+  const az = sun.azimuthDeg * rad;
+  const dir: [number, number, number] = [Math.cos(alt) * Math.sin(az), Math.cos(alt) * Math.cos(az), Math.sin(alt)];
+  if (day <= 0) return { dir: [0.3, -0.3, 0.9], color: "#9fb4ff", intensity: 0.6, shadow: 0 };
+  return {
+    dir,
+    color: mixHex("#ffb37a", "#fff4e8", high),
+    intensity: lerp(0.6, 2.4, day) * lerp(0.8, 1, high),
+    shadow: lerp(0, 0.32, day),
+  };
+}
