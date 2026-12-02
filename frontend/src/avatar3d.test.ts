@@ -32,6 +32,8 @@ import {
   saveBodyPreset,
   variantVisible,
   wornItems,
+  uncoveredTriangles,
+  COVERING_SLOTS,
   type AvatarItemInfo,
 } from "./avatar3d";
 import type { CharacterRegistry } from "./types";
@@ -431,5 +433,22 @@ describe("Editor-Modell", () => {
     expect(thumbs.beard("FH05")).toMatch(/models\/thumbs\/beard\/FH05\.webp$/);
     expect(thumbs.item("top_neon")).toMatch(/models\/thumbs\/item\/top_neon\.webp$/);
     expect(thumbs.body("kraeftig", "M")).toMatch(/models\/thumbs\/body\/kraeftig_M\.webp$/);
+  });
+});
+
+describe("verdeckte Haut ausdünnen (Schulter-Clipping, 02.12.2026)", () => {
+  it("entfernt nur Dreiecke, deren drei Ecken alle verdeckt sind", () => {
+    // 0-1-2 ganz verdeckt, 1-2-3 halb (am Saum) → bleibt, sonst Loch in den Körper
+    const index = [0, 1, 2, 1, 2, 3, 3, 4, 5];
+    const covered = [true, true, true, false, false, false];
+    expect(uncoveredTriangles(index, covered)).toEqual([1, 2, 3, 3, 4, 5]);
+  });
+
+  it("lässt alles stehen, wenn nichts verdeckt ist", () => {
+    expect(uncoveredTriangles([0, 1, 2], [false, false, false])).toEqual([0, 1, 2]);
+  });
+
+  it("nur eng anliegende Teile verdecken Haut — nie Helm, Brille, Haare", () => {
+    expect([...COVERING_SLOTS].sort()).toEqual(["bottom", "shoes", "top"]);
   });
 });
