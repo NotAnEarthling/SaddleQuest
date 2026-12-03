@@ -10,6 +10,8 @@
 #   avatar/<g>/<teil>.glb    je Frisur (HSxx), Bart (FHxx), Kleidungsstück, Zubehör — mit
 #                            demselben Skelett; die App bindet das Mesh ans Skelett der Basis
 #   bike/gravel.glb          das ganze Rad mit allen Varianten (SQ_V_<slot>_<variante>)
+#   bike/gravel_neon.glb     dasselbe Rad im Neon-Look (bike_gravel.build(style="neon"), dann
+#                            export_bike(m, "gravel_neon")) — noch nicht im Manifest/in der App
 #   manifest.json            was es gibt + welche Haut-Zonen ein Teil verdeckt
 #
 # Materialien werden für den Export vorübergehend vereinfacht (Principled + Bild), weil
@@ -274,16 +276,19 @@ def export_figure(g, manifest):
     return sizes
 
 
-def export_bike(manifest):
+def export_bike(manifest, name="gravel"):
+    """Das gerade gebaute Rad als bike/<name>.glb. Nur "gravel" (realistisch) steht im Manifest;
+    "gravel_neon" (bike_gravel.build(style="neon")) liegt als Alternative daneben."""
     root = bpy.data.objects["SQ_Bike"]
     loc, scale = root.location.copy(), root.scale.copy()
     root.location, root.scale = (0, 0, 0), (1, 1, 1)
     bpy.context.view_layer.update()
     try:
-        size = export_objects([root] + list(root.children_recursive), os.path.join(OUT, "bike", "gravel.glb"))
+        size = export_objects([root] + list(root.children_recursive), os.path.join(OUT, "bike", f"{name}.glb"))
     finally:
         root.location, root.scale = loc, scale
-    manifest["bike"] = {"file": "bike/gravel.glb", "variants": json.loads(root["sq_variants"])}
+    if name == "gravel":
+        manifest["bike"] = {"file": "bike/gravel.glb", "variants": json.loads(root["sq_variants"])}
     return size
 
 
