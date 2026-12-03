@@ -12,6 +12,9 @@
 #   bike/gravel.glb          das ganze Rad mit allen Varianten (SQ_V_<slot>_<variante>)
 #   bike/gravel_neon.glb     dasselbe Rad im Neon-Look (bike_gravel.build(style="neon"), dann
 #                            export_bike(m, "gravel_neon")) — noch nicht im Manifest/in der App
+#   bike/road.glb, mtb.glb   weitere Rahmen-Familien aus demselben Baukasten
+#                            (bike_gravel.build(family="road"|"mtb"), dann export_bike(m, "road"|"mtb"))
+#                            — gleiche Objekt-, Varianten- und Ankernamen, noch nicht im Manifest/in der App
 #   manifest.json            was es gibt + welche Haut-Zonen ein Teil verdeckt
 #
 # Materialien werden für den Export vorübergehend vereinfacht (Principled + Bild), weil
@@ -278,7 +281,8 @@ def export_figure(g, manifest):
 
 def export_bike(manifest, name="gravel"):
     """Das gerade gebaute Rad als bike/<name>.glb. Nur "gravel" (realistisch) steht im Manifest;
-    "gravel_neon" (bike_gravel.build(style="neon")) liegt als Alternative daneben."""
+    "gravel_neon" (bike_gravel.build(style="neon")) sowie die Familien "road" und "mtb"
+    (bike_gravel.build(family=…)) liegen als Alternativen daneben."""
     root = bpy.data.objects["SQ_Bike"]
     loc, scale = root.location.copy(), root.scale.copy()
     root.location, root.scale = (0, 0, 0), (1, 1, 1)
