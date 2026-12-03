@@ -1,11 +1,14 @@
-# Gravel-Rad für den 3D-Karten-Avatar (components/CharacterRig3D.tsx) — reproduzierbar aus
+# Rad-Baukasten für den 3D-Karten-Avatar (components/CharacterRig3D.tsx) — reproduzierbar aus
 # Code gebaut, damit das Asset reviewbar bleibt und sich mit anderen Maßen jederzeit neu
-# erzeugen lässt (statt einer .blend als einziger Quelle).
+# erzeugen lässt (statt einer .blend als einziger Quelle). Der Dateiname ist historisch:
+# Das Skript baut alle Rahmen-Familien (FAMILIES: gravel · road · mtb) aus demselben Code,
+# build(family="road") usw.; Standard bleibt "gravel".
 #
 # Ausführen in Blender (Blender-MCP oder Scripting-Tab):
 #   p = r"C:\Users\enils\Desktop\Fahrrad RPG\art\3d\bike_gravel.py"
 #   exec(compile(open(p, encoding="utf-8").read(), p, "exec"), {"__name__": "__main__"})
-# Ein zweiter Lauf ersetzt die Collection SQ_Bike_Gravel komplett (idempotent).
+# Ein zweiter Lauf ersetzt die Collection SQ_Bike_<Familie> komplett (idempotent); es liegt
+# immer nur ein Rad in der Szene, weil alle Familien dieselben Objektnamen tragen.
 # Läuft auch headless mit dem PyPI-Paket `bpy` (Python 3.11): bpy.ops.wm.read_factory_settings
 # (use_empty=True), dann dieses Skript und export_glb.export_bike().
 #
@@ -22,7 +25,7 @@
 # nur noch als eloxierte Kleinteile — die leuchtenden Neon-Streifen sind raus.
 # SQ_Paint ist der Rahmenlack — den färbt die App später je Stall-Rad um.
 #
-# Rahmengeometrie (G), Drehpunkte und alle Anker sind gegenüber dem Vorgänger UNVERÄNDERT:
+# Gravel: Rahmengeometrie (G), Drehpunkte und alle Anker sind gegenüber dem Vorgänger UNVERÄNDERT:
 # Stand-/Fahr-/Schiebe-Posen der Figur (avatar_pose.py, avatar_anim.py) sind auf diese
 # Punkte gebacken und passen ohne neuen Export der Figur weiter.
 #
@@ -33,6 +36,8 @@
 #                    ─ SQ_Crank (dreht um Y) ─ SQ_Pedal_L/R (gegenläufig → bleiben waagrecht)
 # Ankerpunkte für den Fahrer (Empties → benannte Nodes im glTF):
 #   SQ_Anchor_Saddle · SQ_Anchor_Pedal_L/R · SQ_Anchor_BB · SQ_Anchor_Grip_L/R_<lenker>
+# Rennrad/MTB haben dieselben Namen, aber andere Lagen (Geometrie): die Posen der Figur sind
+# bisher nur auf das Gravel gebacken — vor dem Einsatz in der App je Familie neu backen.
 #
 # Baukasten für den Rad-Editor: Für jeden Slot in VARIANTS liegen ALLE Varianten im selben
 # glTF, benannt SQ_V_<slot>_<variante>[_<teil>]; die App blendet je Slot genau eine ein
@@ -51,35 +56,124 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-COLLECTION = "SQ_Bike_Gravel"
 TAU = 2 * math.pi
 CHAIN_PITCH = 0.0127  # ½ Zoll
 
-# Rahmengeometrie Gravel Größe M (typische Herstellerwerte), alles in Metern/Grad.
-G = {
-    "wheel_r": 0.350,         # 700×40c: 622-mm-Felge + 2×40 mm Reifen ≈ 702 mm Ø
-    "bb_drop": 0.070,
-    "chainstay": 0.425,
-    "wheelbase": 1.040,
-    "stack": 0.580,
-    "reach": 0.385,
-    "head_angle": 71.0,
-    "head_len": 0.150,
-    "seat_angle": 73.5,
-    "seat_len": 0.520,        # Sitzrohr, Mitte Tretlager → Oberkante
-    "saddle_h": 0.710,        # Tretlager → Sattel-Oberkante entlang der Sitzrohrachse
-    "crank": 0.1725,
-    "spacer": 0.035,
-    "stem": 0.090,
-    "stem_angle": -6.0,
-    "rear_hub_half": 0.071,   # 142 mm Steckachse
-    "front_hub_half": 0.050,  # 100 mm
-}
+# ---------------------------------------------------------------- Rahmen-Familien
+# Der Baukasten baut jede Familie aus DEMSELBEN Code — nur die Zahlen unten unterscheiden sich.
+# Familie = Stall-Radtyp (core/constants.py BikeType: road · gravel · mtb), d. h. die Physik
+# hängt daran, das Aussehen (VARIANTS) nicht. Alle Werte Größe M, typische Herstellerwerte
+# ohne Vorbild eines bestimmten Modells, alles in Metern/Grad.
+#   wheel_r = 0,311 (622er Felge, Radius) + 1,95 × halbe Reifenbreite (Reifen leicht oval).
+# Abgeleitet und in build() ausgegeben (Plausibilitäts-Check): Gabel-Einbaulänge, Vorlauf, Nachlauf.
 
-# Antrieb 2×12: Kettenblätter und Kassette (Zähne), Kette liegt auf CHAIN_COG der Kassette.
-RINGS = (46, 33)
-CASSETTE = (36, 32, 28, 24, 21, 19, 17, 15, 13, 12, 11, 10)  # innen (groß) → außen (klein)
-CHAIN_COG = 7                                                 # 15er — gerade Kettenlinie
+FAMILIES = {
+    "gravel": {
+        "label": "Gravel",
+        "G": {
+            "wheel_r": 0.350,         # 700×40c: 622-mm-Felge + 2×40 mm Reifen ≈ 702 mm Ø
+            "bb_drop": 0.070,
+            "chainstay": 0.425,
+            "wheelbase": 1.040,
+            "stack": 0.580,
+            "reach": 0.385,
+            "head_angle": 71.0,
+            "head_len": 0.150,
+            "seat_angle": 73.5,
+            "seat_len": 0.520,        # Sitzrohr, Mitte Tretlager → Oberkante
+            "saddle_h": 0.710,        # Tretlager → Sattel-Oberkante entlang der Sitzrohrachse
+            "crank": 0.1725,
+            "spacer": 0.035,
+            "stem": 0.090,
+            "stem_angle": -6.0,
+            "rear_hub_half": 0.071,   # 142 mm Steckachse
+            "front_hub_half": 0.050,  # 100 mm
+        },
+        "tire_w": 0.040,
+        "rings": (46, 33),
+        "cassette": (36, 32, 28, 24, 21, 19, 17, 15, 13, 12, 11, 10),
+        "chain_cog": 7,               # 15er — gerade Kettenlinie
+        "rd": ((0.004, -0.066), (0.030, -0.142)),   # Schaltwerksrollen oben/unten relativ zur Achse (x, z)
+        "fork": "rigid",
+        "fork_mounts": True,          # Cargo-Ösen an der Gabel
+        "seat_bottle": True,          # zweiter Flaschenhalter am Sitzrohr
+        "default": {"bar": "drop", "brake": "disc", "wheel": "deep", "tire": "gravel"},
+    },
+    "road": {
+        "label": "Rennrad",
+        # Endurance-Race-Geometrie: kürzer, steiler, tiefer als Gravel; 28 mm Reifen.
+        "G": {
+            "wheel_r": 0.3385,        # 700×28c
+            "bb_drop": 0.072,
+            "chainstay": 0.410,
+            "wheelbase": 0.995,
+            "stack": 0.560,
+            "reach": 0.390,
+            "head_angle": 73.0,
+            "head_len": 0.140,
+            "seat_angle": 73.5,
+            "seat_len": 0.510,
+            "saddle_h": 0.710,
+            "crank": 0.1725,
+            "spacer": 0.020,
+            "stem": 0.100,
+            "stem_angle": -6.0,
+            "rear_hub_half": 0.071,
+            "front_hub_half": 0.050,
+        },
+        "tire_w": 0.028,
+        "rings": (50, 34),
+        "cassette": (34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11),
+        "chain_cog": 7,
+        "rd": ((0.004, -0.064), (0.028, -0.132)),
+        "fork": "rigid",
+        "fork_mounts": False,
+        "seat_bottle": True,
+        "default": {"bar": "drop", "brake": "disc", "wheel": "deep", "tire": "slick"},
+    },
+    "mtb": {
+        "label": "MTB Hardtail",
+        # 29er-Trail-Hardtail: flacher Lenkwinkel, langer Reach, kurzer Vorbau, 120-mm-Federgabel,
+        # 1×12 mit großer Kassette, 2,3"-Reifen, abfallendes Oberrohr.
+        "G": {
+            "wheel_r": 0.368,         # 29×2,3" (≈ 58 mm)
+            "bb_drop": 0.058,
+            "chainstay": 0.435,
+            "wheelbase": 1.165,
+            "stack": 0.620,
+            "reach": 0.440,
+            "head_angle": 66.5,
+            "head_len": 0.100,
+            "seat_angle": 75.5,
+            "seat_len": 0.430,
+            "saddle_h": 0.710,
+            "crank": 0.170,
+            "spacer": 0.015,
+            "stem": 0.050,
+            "stem_angle": 0.0,
+            "rear_hub_half": 0.071,
+            "front_hub_half": 0.050,
+        },
+        "tire_w": 0.058,
+        "rings": (32,),
+        "cassette": (51, 45, 39, 33, 28, 24, 21, 18, 16, 14, 12, 10),
+        "chain_cog": 7,               # 18er
+        "rd": ((-0.010, -0.122), (0.022, -0.198)),  # langer Käfig unter der 51er-Kassette
+        "fork": "suspension",
+        "fork_mounts": False,
+        "seat_bottle": False,         # kurzes Sitzrohr: nur ein Halter am Unterrohr
+        "default": {"bar": "riser", "brake": "disc", "wheel": "shallow", "tire": "knobby"},
+    },
+}
+FAMILY = "gravel"
+
+# Aktive Familie — die Bau-Funktionen lesen diese Modul-Werte (use_family setzt sie).
+G = {}
+F = {}
+RINGS = ()
+CASSETTE = ()
+CHAIN_COG = 0
+TIRE_W = 0.0
 COG_Z0, COG_STEP = -0.0235, 0.00395                           # Y-Lage des größten Ritzels, Abstand
 PULLEY_T = 11
 
@@ -89,7 +183,20 @@ VARIANTS = {
 }
 VARIANTS["wheel"] = ("deep", "shallow", "classic")   # Carbon-Hochprofil · Alu-Flachprofil · Kastenfelge
 VARIANTS["tire"] = ("slick", "gravel", "knobby")
-DEFAULT = {"bar": "drop", "brake": "disc", "wheel": "deep", "tire": "gravel"}
+DEFAULT = {}
+
+
+def use_family(name):
+    """Setzt Geometrie, Antrieb und Standard-Ausstattung der Familie als Modul-Werte."""
+    global G, F, RINGS, CASSETTE, CHAIN_COG, TIRE_W, DEFAULT, CHAIN_Y
+    F = FAMILIES[name]
+    G = dict(F["G"])
+    RINGS, CASSETTE, CHAIN_COG = F["rings"], F["cassette"], F["chain_cog"]
+    TIRE_W = F["tire_w"]
+    DEFAULT = dict(F["default"])
+    CHAIN_Y = 0.0   # Y-Lage der Kette — use_family() setzt sie
+    return F
+
 
 PIVOTS = {}  # Objektname → Welt-Drehpunkt (Ruhelage), für die Eltern-relative Platzierung
 
@@ -166,6 +273,7 @@ def materials(style="real"):
         "screen": material("SQ_Screen", "#0e1724", 0.0, 0.12, emission=0.35),
         "neon": material("SQ_Neon", "#34d9ff", 0.0, 0.40, emission=2.5),  # Status-LEDs
         "bottle": material("SQ_Bottle", "#3b4048", 0.0, 0.45),
+        "stanchion": material("SQ_Stanchion", "#2b2c31", 0.85, 0.16),  # beschichtete Federgabel-Standrohre
     }
     if style == "neon":
         M["paint"] = material("SQ_Paint", "#1b1d22", 0.35, 0.38, coat=0.5, coat_roughness=0.25)
@@ -549,7 +657,7 @@ def pitch_radius(teeth):
     return CHAIN_PITCH / (2 * math.sin(math.pi / teeth))
 
 
-CHAIN_Y = cog_z(CHAIN_COG)
+CHAIN_Y = 0.0   # Y-Lage der Kette — use_family() setzt sie
 
 
 def build_saddle(part, top, M):
@@ -602,7 +710,7 @@ def build_frame(P, M, coll, root):
          lambda u, _s: superellipse(16, _lerp(0.024, 0.0175, min(1, u * 2.2)), _lerp(0.021, 0.0175, min(1, u * 1.6)), 2.3),
          paint)
     # Oberrohr: oben abgeflacht, zum Steuerrohr hin breiter
-    tt_a, tt_b = bb + sdir * 0.495, P["ht_top"] + sd * 0.030
+    tt_a, tt_b = bb + sdir * (G["seat_len"] - 0.025), P["ht_top"] + sd * 0.030
     loft(f, [tt_a, tt_a.lerp(tt_b, 0.5), tt_b], taper(0.0155, 0.0150, 0.0215, 0.0185, p=2.7, n=16), paint)
     if M["style"] == "neon":  # Cyan-Streifen: oben aufs Oberrohr (aus der Karten-Kamera sichtbar)
         neon_stripe(f, [tt_a, tt_b], lambda u: (_lerp(0.0155, 0.0215, u), _lerp(0.0150, 0.0185, u)),
@@ -622,14 +730,17 @@ def build_frame(P, M, coll, root):
          paint, side=(0, 1, 0))
     # Steuersatz-Abdeckung oben (Leitungen laufen voll integriert hier hinein)
     tube(f, P["ht_top"] - sd * 0.010, P["ht_top"] - sd * 0.002, 0.0215, 0.020, mat=M["black"], segs=18)
-    # Kettenstreben: aus dem Tretlager breit nach außen (Reifen- und Kettenblattfreiheit)
+    # Kettenstreben: aus dem Tretlager breit nach außen (Reifen- und Kettenblattfreiheit);
+    # breite Reifen (MTB) drücken die Streben weiter nach außen
+    rt = TIRE_W / 2
+    cs_mid, cs_rear, ss_mid = max(0.031, rt + 0.011), max(0.050, rt + 0.030), max(0.040, rt + 0.020)
     for s in (-1, 1):
-        cs = bez((bb.x - 0.005, s * 0.024, bb.z), (bb.x - 0.08, s * 0.031, bb.z + 0.008),
-                 (ra.x + 0.20, s * 0.050, ra.z - 0.012), (ra.x + 0.014, s * 0.064, ra.z), 12)
+        cs = bez((bb.x - 0.005, s * 0.024, bb.z), (bb.x - 0.08, s * cs_mid, bb.z + 0.008),
+                 (ra.x + 0.20, s * cs_rear, ra.z - 0.012), (ra.x + 0.014, s * 0.064, ra.z), 12)
         loft(f, cs, taper(0.0095, 0.0165, 0.0065, 0.0095, p=2.4, n=12), paint)
         # abgesenkte Sitzstreben, leicht nach außen gebogen
-        sj = bb + sdir * 0.425
-        ss = bez(Y(sj, s * 0.013), Y(sj.lerp(ra, 0.30), s * 0.040), Y(sj.lerp(ra, 0.72), s * 0.061),
+        sj = bb + sdir * (G["seat_len"] - 0.095)
+        ss = bez(Y(sj, s * 0.013), Y(sj.lerp(ra, 0.30), s * ss_mid), Y(sj.lerp(ra, 0.72), s * 0.061),
                  Y(ra + Vector((0.010, 0.0, 0.014)), s * 0.064), 12)
         loft(f, ss, taper(0.0075, 0.0105, 0.0060, 0.0075, p=2.2, n=12), paint)
         # Ausfallenden (Steckachse 12 mm)
@@ -655,7 +766,8 @@ def build_frame(P, M, coll, root):
     build_saddle(f, st, M)
     # Flaschenhalter-Ösen + Halter (Unterrohr oben, Sitzrohr vorn)
     bottle_cage(f, dt_a.lerp(dt_b, 0.22), dt_a.lerp(dt_b, 0.62), 0.026, M)
-    bottle_cage(f, bb + sdir * 0.205, bb + sdir * 0.445, -0.019, M)
+    if F["seat_bottle"]:
+        bottle_cage(f, bb + sdir * 0.205, bb + sdir * (G["seat_len"] - 0.075), -0.019, M)
     ob = finish(f, coll, root)
     anchor("SQ_Anchor_Saddle", coll, (st.x - 0.075, 0.0, st.z), ob)   # Sitzknochen-Auflage
     return ob
@@ -697,15 +809,9 @@ def bottle_cage(part, a, b, off, M):
     tube(part, cap0 + t * 0.016, cap0 + t * 0.026, 0.006, 0.0045, mat=M["accent"], segs=10)  # Ventil
 
 
-def build_steer(P, M, coll, root):
-    s = Part("SQ_Steer", P["ht_bot"])
+def fork_rigid(s, P, M, crown):
+    """Carbon-Starrgabel (Gravel/Rennrad): Krone geht in leicht nach vorn gebogene Scheiden über."""
     sd, fa, paint = P["steer_down"], P["fa"], M["paint"]
-    crown = P["ht_bot"] + sd * 0.018
-    tube(s, P["ht_bot"], P["ht_top"] - sd * (G["spacer"] + 0.045), 0.0143, mat=M["black"])   # Gabelschaft
-    # Spacer (D-förmig, zur Oberrohr-Linie), oben Vorbau
-    for k, (z0, z1) in enumerate(((0.002, 0.016), (0.017, G["spacer"]))):
-        loft(s, [P["ht_top"] - sd * z0, P["ht_top"] - sd * z1],
-             taper(0.0195, 0.0205 - 0.0004 * k, 0.0193, 0.0202 - 0.0004 * k, p=2.3, n=16), M["black"])
     # Gabel: breite Krone, die in die Scheiden übergeht; Scheiden leicht nach vorn gebogen
     cdir = Vector((-sd.z, 0.0, sd.x)) * -1          # senkrecht zur Lenkachse, nach vorn
     # Krone: flacher Übergang unter dem Steuerrohr, aus dem die Scheiden seitlich herauswachsen
@@ -723,13 +829,80 @@ def build_steer(P, M, coll, root):
             neon_stripe(s, leg, lambda u: (_lerp(0.0150, 0.0085, u ** 0.8), _lerp(0.0225, 0.0125, u ** 0.8)),
                         0.25, 0.72, side, M["neon"], width=0.004)
         rbox(s, Y(fa + Vector((0.002, 0.0, 0.006)), side * 0.054), (0.030, 0.010, 0.032), paint)
-        for k in range(3):  # Cargo-Ösen an den Scheiden
+        for k in range(3 if F["fork_mounts"] else 0):  # Cargo-Ösen an den Scheiden
             p = a.lerp(b, 0.30 + 0.12 * k) + Vector((0.0, side * 0.0115, 0.0))
             tube(s, p, p + Vector((0.0, side * 0.003, 0.0)), 0.0028, mat=M["metal"], segs=6)
     # Steckachse vorn
     tube(s, Y(fa, 0.059), Y(fa, 0.066), 0.0098, 0.0092, mat=M["black"], segs=16)
     tube(s, Y(fa, 0.066), Y(fa, 0.0672), 0.007, mat=M["accent"], segs=16)
     tube(s, Y(fa, -0.059), Y(fa, -0.062), 0.0085, mat=M["black"], segs=12)
+
+
+def fork_suspension(s, P, M):
+    """Federgabel (MTB, 120 mm, 34er Standrohre): Brücke mit Versatz nach vorn, Standrohre
+    parallel zur Lenkachse, Tauchrohre mit Bogen vor dem Reifen, Steckachse 15 mm.
+    Einbaulänge ergibt sich aus der Rahmengeometrie (FAMILIES) — die Zahlen hier sind nur
+    Proportionen relativ zur Achse, damit der Reifen frei bleibt."""
+    sd, fa, ht_bot = P["steer_down"], P["fa"], P["ht_bot"]
+    along = (fa - ht_bot).dot(sd)                  # Einbaulänge Steuerrohr-Unterkante → Achse
+    off = (fa - ht_bot) - sd * along                # Vorlauf (senkrecht zur Lenkachse, nach vorn)
+    fwd = off.normalized()
+    ly = 0.068                                       # Standrohr-Mitte seitlich (Platz für die Scheibe)
+
+    def leg(t, side):
+        return Y(ht_bot + off + sd * t, side * ly)
+    t_crown, t_seal = 0.026, along - 0.400            # Tauchrohre enden knapp über dem Reifen
+    lower_mat = M["black"]
+    # Gabelkrone: von der Schaftmitte V-förmig zu beiden Standrohren + Querverbindung
+    for side in (-1, 1):
+        a = Y(ht_bot + sd * t_crown, side * 0.012)
+        loft(s, [a, a.lerp(leg(t_crown, side), 0.5), leg(t_crown, side)],
+             taper(0.016, 0.019, 0.022, 0.017, p=2.6, n=14), lower_mat, side=(sd.x, sd.y, sd.z))
+    loft(s, [leg(t_crown, -1), Y(ht_bot + off * 0.6 + sd * t_crown, 0.0), leg(t_crown, 1)],
+         taper(0.014, 0.016, 0.014, 0.016, p=2.6, n=14), lower_mat, side=(sd.x, sd.y, sd.z))
+    for side in (-1, 1):
+        # Standrohre (beschichtet, dunkel glänzend) mit Krone-Klemmung
+        tube(s, leg(t_crown - 0.016, side), leg(t_crown + 0.018, side), 0.0215, mat=lower_mat, segs=18)
+        tube(s, leg(t_crown - 0.019, side), leg(t_crown - 0.016, side), 0.012, mat=M["accent"], segs=12)  # Einstellknopf
+        tube(s, leg(t_crown + 0.018, side), leg(t_seal, side), 0.017, mat=M["stanchion"], segs=20)
+        # Tauchrohr: Abstreifring, dann leicht konisch bis zum Ausfallende
+        tube(s, leg(t_seal - 0.004, side), leg(t_seal + 0.012, side), 0.0205, 0.0215, mat=M["rubber"], segs=18)
+        loft(s, resample([leg(t_seal + 0.012, side), leg(along - 0.02, side)], 0.03),
+             lambda u, _s: superellipse(18, _lerp(0.0215, 0.0175, u), _lerp(0.0225, 0.0185, u), 2.2),
+             lower_mat, side=(0, 1, 0))
+        rbox(s, leg(along, side) + fwd * 0.004, (0.034, 0.020, 0.040), lower_mat, rot=frame_rot(sd))  # Ausfallende
+        if M["style"] == "neon":
+            stripe_a, stripe_b = leg(t_seal + 0.05, side), leg(along - 0.06, side)
+            neon_stripe(s, [stripe_a, stripe_b], lambda u: (0.0205, 0.0215), 0.0, 1.0, side, M["neon"], width=0.004)
+    # Gabelbrücke (Bogen) vor dem Reifen, nach oben gewölbt
+    arch = []
+    for k in range(13):
+        y = -ly + 2 * ly * k / 12
+        w = 1.0 - (y / ly) ** 2
+        arch.append(Y(ht_bot + off + sd * (t_seal + 0.030 - 0.028 * w) + fwd * (0.010 + 0.030 * w), y))
+    loft(s, arch, taper(0.013, 0.010, 0.013, 0.010, p=2.4, n=14), lower_mat, side=(sd.x, sd.y, sd.z))
+    # Steckachse 15 mm (Hebel links, Cyan-Ring)
+    tube(s, Y(fa, ly + 0.012), Y(fa, ly + 0.020), 0.0105, mat=M["black"], segs=16)
+    tube(s, Y(fa, ly + 0.020), Y(fa, ly + 0.0215), 0.0075, mat=M["accent"], segs=16)
+    tube(s, Y(fa, -ly - 0.012), Y(fa, -ly - 0.016), 0.009, mat=M["black"], segs=12)
+    return along
+
+
+def build_steer(P, M, coll, root):
+    s = Part("SQ_Steer", P["ht_bot"])
+    sd = P["steer_down"]
+    crown = P["ht_bot"] + sd * 0.018
+    tube(s, P["ht_bot"], P["ht_top"] - sd * (G["spacer"] + 0.045), 0.0143, mat=M["black"])   # Gabelschaft
+    # Spacer (D-förmig, zur Oberrohr-Linie), oben Vorbau
+    for k, (z0, z1) in enumerate(((0.002, min(0.016, G["spacer"] - 0.001)), (0.017, G["spacer"]))):
+        if z1 <= z0:
+            continue
+        loft(s, [P["ht_top"] - sd * z0, P["ht_top"] - sd * z1],
+             taper(0.0195, 0.0205 - 0.0004 * k, 0.0193, 0.0202 - 0.0004 * k, p=2.3, n=16), M["black"])
+    if F["fork"] == "suspension":
+        fork_suspension(s, P, M)
+    else:
+        fork_rigid(s, P, M, crown)
     # Vorbau: Schaftklemme, geformter Körper, Frontplatte mit 4 Schrauben, Abdeckkappe
     sb, bar = P["stem_base"], P["bar"]
     loft(s, [sb + sd * 0.021, sb - sd * 0.021], taper(0.0185, 0.0205, 0.0185, 0.0205, p=2.6, n=16), M["black"])
@@ -904,15 +1077,17 @@ def build_bars(P, M, coll, steer):
 
 def rim_caliper(part, axle, toward, M):
     """Seitenzug-Felgenbremse: Körper knapp über dem Reifen auf der Linie Achse → `toward`,
-    Arme links/rechts um den Reifen bis zur Felgenflanke, Beläge tangential."""
+    Arme links/rechts um den Reifen bis zur Felgenflanke, Beläge tangential. Breite folgt
+    dem Reifen der Familie (MTB-Reifen brauchen weit ausladende Arme)."""
     d = (Vector(toward) - Vector(axle)).normalized()
     t = Vector((d.z, 0.0, -d.x))  # Tangente in der Radebene
-    body = Vector(axle) + d * 0.372
+    body = Vector(axle) + d * (G["wheel_r"] + 0.022)
     pad = Vector(axle) + d * 0.293
-    rbox(part, body, (0.030, 0.056, 0.022), M["black"], rot=rot_to(d))
+    hw = max(0.026, TIRE_W / 2 + 0.006)
+    rbox(part, body, (0.030, 2 * hw + 0.004, 0.022), M["black"], rot=rot_to(d))
     pad_rot = rot_to(t)
     for s in (-1, 1):
-        tube(part, Y(body, s * 0.026), Y(pad + d * 0.006, s * 0.019), 0.0045, mat=M["alloy"], segs=6)
+        tube(part, Y(body, s * hw), Y(pad + d * 0.006, s * 0.019), 0.0045, mat=M["alloy"], segs=6)
         box(part, Y(pad, s * 0.0168), (0.008, 0.005, 0.036), M["rubber"], rot=pad_rot)
 
 
@@ -964,9 +1139,9 @@ def build_brakes(P, M, coll, steer, frame, wheel_f, wheel_r):
     front = Part("SQ_V_brake_rim_F", crown)
     rim_caliper(front, fa, crown, M)
     finish(front, coll, steer)
-    cluster = P["bb"] + P["seat_dir"] * 0.42
+    cluster = P["bb"] + P["seat_dir"] * (G["seat_len"] - 0.10)
     d = (cluster - ra).normalized()
-    bridge = ra + d * 0.385
+    bridge = ra + d * (G["wheel_r"] + 0.035)
     rear = Part("SQ_V_brake_rim_R", bridge)
     tube(rear, Y(bridge, -0.042), Y(bridge, 0.042), 0.006, mat=M["paint"], segs=8)   # Bremsbrücke
     rim_caliper(rear, ra, cluster, M)
@@ -988,9 +1163,6 @@ def show_variants(**choice):
         ob.hide_viewport = hidden
         ob.hide_render = hidden
     return sel
-
-
-TIRE_W = 0.040  # Reifenbreite (Gravel 40 mm) — folgt später der Rahmen-Familie
 
 
 def flange_z(rear):
@@ -1100,17 +1272,21 @@ def build_crank(P, M, coll, root):
     bb, L = P["bb"], G["crank"]
     k = Part("SQ_Crank", bb)
     tube(k, Y(bb, -0.072), Y(bb, 0.072), 0.0145, mat=M["metal"])                     # Achse (DUB)
-    big, small = RINGS
+    big = RINGS[0]
     zb, zs = -0.0520, -0.0445
-    # Kettenblätter: Zahnkranz poliert, Innenteil schwarz; Spider schwarz
+    # Kettenblätter: Zahnkranz poliert, Innenteil schwarz; Spider schwarz. 1-fach (MTB): ein
+    # Direct-Mount-Blatt, der Spider endet innerhalb des Blatts.
     toothed(k, bb, pitch_radius(big) - 0.012, pitch_radius(big), zb, 0.0032, big, M["alloy"], mat_in=M["black"])
     lathe(k, bb, ring(pitch_radius(big) - 0.024, pitch_radius(big) - 0.011, zb + 0.0004, 0.0036), M["black"], segs=48)
-    toothed(k, bb, pitch_radius(small) - 0.010, pitch_radius(small), zs, 0.003, small, M["alloy"], mat_in=M["black"])
+    for small in RINGS[1:]:
+        toothed(k, bb, pitch_radius(small) - 0.010, pitch_radius(small), zs, 0.003, small, M["alloy"], mat_in=M["black"])
+    r_arm = min(0.072, pitch_radius(big) - 0.016)
     for i in range(4):
         a = math.radians(45 + 90 * i)
-        arm = [wheel_point(bb, r, a + 0.15 * (r - 0.02) / 0.06, -0.049) for r in (0.018, 0.045, 0.072)]
+        arm = [wheel_point(bb, r, a + 0.15 * (r - 0.02) / 0.06, -0.049) for r in (0.018, (0.018 + r_arm) / 2, r_arm)]
         loft(k, arm, taper(0.0035, 0.0105, 0.0030, 0.0070, p=3, n=8), M["black"])
-        tube(k, wheel_point(bb, 0.070, a + 0.15 * 0.83, -0.0535), wheel_point(bb, 0.070, a + 0.15 * 0.83, -0.0555),
+        rb = r_arm - 0.002
+        tube(k, wheel_point(bb, rb, a + 0.15 * (rb - 0.02) / 0.06, -0.0535), wheel_point(bb, rb, a + 0.15 * (rb - 0.02) / 0.06, -0.0555),
              0.0032, mat=M["metal"], segs=6)                                           # Blattschrauben
     # Hohlgeschmiedete Kurbelarme: rechts (Antrieb, -Y) nach vorn, links nach hinten
     for side, sign in ((-1, 1), (1, -1)):
@@ -1193,8 +1369,9 @@ def build_chain(P, M, coll, root):
     c = Part("SQ_Chain", (0.0, 0.0, 0.0))
     y = CHAIN_Y
     rp = pitch_radius(PULLEY_T)
-    up = Vector((ra.x + 0.004, y, ra.z - 0.066))    # obere Schaltwerksrolle
-    lp = Vector((ra.x + 0.030, y, ra.z - 0.142))    # untere
+    (ux, uz), (lx, lz) = F["rd"]
+    up = Vector((ra.x + ux, y, ra.z + uz))          # obere Schaltwerksrolle
+    lp = Vector((ra.x + lx, y, ra.z + lz))          # untere
     v2 = lambda p: Vector((p.x, p.z))  # noqa: E731
     circles = [(v2(bb), pitch_radius(RINGS[0]), 1), (v2(ra), pitch_radius(CASSETTE[CHAIN_COG]), 1),
                (v2(up), rp, -1), (v2(lp), rp, 1)]
@@ -1218,11 +1395,14 @@ def build_chain(P, M, coll, root):
         toothed(c, p, 0.005, rp, y, 0.0032, PULLEY_T, M["black"], tip=0.0026)
         tube(c, Y(p, y - 0.0095), Y(p, y + 0.009), 0.0035, mat=M["alloy"], segs=8)
     tube(c, Y(up, y - 0.0092), Y(up, y - 0.0102), 0.0048, mat=M["accent"], segs=10)
+    if len(RINGS) < 2:  # 1-fach: kein Umwerfer
+        return finish(c, coll, root)
     # Umwerfer (Funk): Käfig über dem großen Blatt, Motor + Akku am Sitzrohr
     sdir = P["seat_dir"]
-    for yy, r0, r1 in ((-0.0625, 0.098, 0.116), (-0.0445, 0.100, 0.110)):
+    pb = pitch_radius(RINGS[0])
+    for yy, r0, r1 in ((-0.0625, pb + 0.005, pb + 0.023), (-0.0445, pb + 0.007, pb + 0.017)):
         lathe(c, bb, ring(r0, r1, yy, 0.0018), M["black"], segs=8, a0=-math.radians(140), a1=-math.radians(96))
-    fd = bb + Vector((math.cos(math.radians(118)), 0.0, math.sin(math.radians(118)))) * 0.122
+    fd = bb + Vector((math.cos(math.radians(118)), 0.0, math.sin(math.radians(118)))) * (pb + 0.029)
     rbox(c, Y(fd, -0.050), (0.028, 0.026, 0.022), M["black"], r=0.006)
     rbox(c, Y(bb + sdir * 0.155 + Vector((-0.004, 0, 0)), -0.026), (0.018, 0.030, 0.030), M["black"], r=0.005)
     rbox(c, Y(fd + Vector((-0.012, 0.0, 0.016)), -0.044), (0.026, 0.012, 0.014), M["black"], r=0.004)  # Akku
@@ -1236,11 +1416,36 @@ def tri_count(ob):
     return len(ob.data.loop_triangles)
 
 
-def build(style=None):
+def fork_report(P):
+    """Abgeleitete Vorderbau-Maße zum Gegenprüfen mit echten Rädern (in mm): Einbaulänge
+    (Steuerrohr-Unterkante → Achse), Gabel-Vorlauf und Nachlauf."""
+    sd, fa, ht_bot = P["steer_down"], P["fa"], P["ht_bot"]
+    along = (fa - ht_bot).dot(sd)
+    offset = ((fa - ht_bot) - sd * along).length
+    ha = math.radians(G["head_angle"])
+    trail = (G["wheel_r"] * math.cos(ha) - offset) / math.sin(ha)
+    return {"fork_length": round(along * 1000), "fork_offset": round(offset * 1000), "trail": round(trail * 1000)}
+
+
+def collection_name(family):
+    return "SQ_Bike_" + {"mtb": "MTB"}.get(family, family.capitalize())
+
+
+def build(style=None, family=None):
     style = style or STYLE
+    family = family or FAMILY
     assert style in STYLES, style
+    assert family in FAMILIES, family
+    use_family(family)
     PIVOTS.clear()
-    coll = reset_collection(COLLECTION)
+    for name in FAMILIES:   # immer nur EIN Rad in der Szene — die Objektnamen sind für alle gleich
+        if name != family:
+            old = bpy.data.collections.get(collection_name(name))
+            if old is not None:
+                for ob in list(old.all_objects):
+                    bpy.data.objects.remove(ob, do_unlink=True)
+                bpy.data.collections.remove(old)
+    coll = reset_collection(collection_name(family))
     M = materials(style)
     M["style"] = style
     P = geometry_points()
@@ -1252,6 +1457,7 @@ def build(style=None):
     root["sq_geometry"] = json.dumps(G)
     root["sq_variants"] = json.dumps({"slots": VARIANTS, "default": DEFAULT})
     root["sq_style"] = style
+    root["sq_family"] = family
     frame = build_frame(P, M, coll, root)
     steer = build_steer(P, M, coll, root)
     wheel_f = build_wheel("SQ_Wheel_F", P["fa"], G["front_hub_half"], M, coll, steer, rear=False)
@@ -1266,7 +1472,8 @@ def build(style=None):
     show_variants()
     # Dreiecke eines Rads mit Standard-Ausstattung (was die App tatsächlich zeichnet)
     shown = sum(n for name, n in tris.items() if not bpy.data.objects[name].hide_render)
-    return {"objects": len(coll.objects), "tris": tris, "tris_default_bike": shown}
+    return {"family": family, "objects": len(coll.objects), "tris": tris, "tris_default_bike": shown,
+            "geometry": fork_report(P)}
 
 
 if __name__ == "__main__":
