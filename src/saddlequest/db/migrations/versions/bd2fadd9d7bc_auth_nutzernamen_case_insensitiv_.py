@@ -1,7 +1,7 @@
 """auth: Nutzernamen case-insensitiv eindeutig
 
 Bisher war nur die exakte Schreibweise eindeutig (`uq_users_username`):
-„NotAnEarthling" und „notanearthling" konnten zwei verschiedene Konten sein —
+„MaxMuster" und „maxmuster" konnten zwei verschiedene Konten sein —
 Verwechslungs-/Nachahmungsgefahr, und der Login traf nur die exakte Form.
 Neu: funktionaler Unique-Index auf lower(username) (SQLite ≥ 3.9 und Postgres
 können das beide). Die gewählte Schreibweise bleibt gespeichert und sichtbar.

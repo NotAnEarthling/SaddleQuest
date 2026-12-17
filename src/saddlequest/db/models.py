@@ -81,7 +81,7 @@ class User(Base):
         UniqueConstraint("username", name="uq_users_username"),
         UniqueConstraint("friend_code", name="uq_users_friend_code"),
         # Nutzernamen sind OHNE Rücksicht auf Groß-/Kleinschreibung eindeutig:
-        # „NotAnEarthling" und „notanearthling" sind derselbe Name (sonst
+        # „MaxMuster" und „maxmuster" sind derselbe Name (sonst
         # Verwechslung/Nachahmung, auch beim Login). Gespeichert bleibt die
         # gewählte Schreibweise; die DB erzwingt die Eindeutigkeit selbst
         # (funktionaler Index) — kein Prüf-Rennen in der API.
