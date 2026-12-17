@@ -95,7 +95,7 @@ def register(
         created_at=_now_utc(),
         # Anzeigename = Nutzername, IMMER (Nutzerentscheidung 11.11.2026). Freunde
         # sehen nur `name` (PublicRiderMixin) — wäre er frei wählbar, könnte sich
-        # „fake123" per direktem API-Aufruf als „NotAnEarthling" zeigen. Der
+        # „fake123" per direktem API-Aufruf als „MaxMuster" zeigen. Der
         # Nutzername ist case-insensitiv eindeutig und nur ASCII; so erbt der
         # Anzeigename beides. Ein mitgeschicktes `name` wird ignoriert (die
         # Web-Oberfläche schickt ohnehin denselben Wert).

@@ -10,7 +10,17 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, ForeignKey, Index, String, UniqueConstraint, false, func, text
+from sqlalchemy import (
+    JSON,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+    false,
+    func,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -71,7 +81,7 @@ class User(Base):
         UniqueConstraint("username", name="uq_users_username"),
         UniqueConstraint("friend_code", name="uq_users_friend_code"),
         # Nutzernamen sind OHNE Rücksicht auf Groß-/Kleinschreibung eindeutig:
-        # „NotAnEarthling" und „notanearthling" sind derselbe Name (sonst
+        # „MaxMuster" und „maxmuster" sind derselbe Name (sonst
         # Verwechslung/Nachahmung, auch beim Login). Gespeichert bleibt die
         # gewählte Schreibweise; die DB erzwingt die Eindeutigkeit selbst
         # (funktionaler Index) — kein Prüf-Rennen in der API.
@@ -164,6 +174,12 @@ class User(Base):
     #: bedingungen/Datenschutzerklärung, der zugestimmt wurde (saddlequest/legal.py).
     #: ``health_consent_at``: ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a
     #: DSGVO für Gesundheitsdaten (Körpergewicht, Herzfrequenz/Leistung aus Dateien).
+    #: Home-Bildschirm-Widget (Opt-in, 17.12.2026): Darf der öffentliche Feed
+    #: ``GET /widget/{username}`` Level, Quests und das Avatar-Porträt OHNE Login
+    #: ausliefern? Ein Widget kann sich nicht anmelden und soll kein Passwort oder
+    #: Sitzungs-Token tragen — darum ein bewusst eingeschalteter, schmaler Feed
+    #: (keine Orte, keine Watt, keine Gesundheitswerte). Default aus.
+    widget_public: Mapped[bool] = mapped_column(default=False, server_default=false())
     terms_accepted_at: Mapped[datetime | None] = mapped_column(nullable=True)
     terms_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
     health_consent_at: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -242,6 +258,11 @@ class User(Base):
     #: kaskadiert (ORM, greift auch auf SQLite ohne PRAGMA — wie rides).
     bikes: Mapped[list["Bike"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
+    )
+    #: Porträt des 3D-Avatars fürs Widget (höchstens eins). Löschen kaskadiert
+    #: (ORM, greift auch auf SQLite ohne PRAGMA — wie rides).
+    widget_portrait: Mapped["WidgetPortrait | None"] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
     )
 
 
@@ -827,3 +848,24 @@ class DailyQuest(Base):
     gold_granted: Mapped[bool] = mapped_column(default=False)
 
     user: Mapped[User] = relationship(back_populates="daily_quests")
+
+
+class WidgetPortrait(Base):
+    """Ein PNG-Porträt des eigenen 3D-Avatars für das Home-Bildschirm-Widget.
+
+    Der Avatar wird nur im Browser/der App gerendert (three.js) — der Pi hat
+    weder GPU noch Blender. Darum schickt das Frontend nach dem Rendern ein
+    Standbild hoch; der öffentliche Widget-Feed liefert es nur aus, solange
+    ``User.widget_public`` an ist. Eigene Tabelle, damit das Bild nicht bei
+    jedem Laden des Nutzers mitkommt.
+    """
+
+    __tablename__ = "widget_portraits"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    png: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship(back_populates="widget_portrait")

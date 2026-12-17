@@ -1436,3 +1436,43 @@ class GpxTokenOut(BaseModel):
     """Token für den GPX-Download-Link (kurzlebig)."""
 
     token: str
+
+
+# --- Home-Bildschirm-Widget (Opt-in-Feed, 17.12.2026) -------------------------
+
+
+class WidgetSettingsOut(BaseModel):
+    """Eigene Widget-Einstellung: Feed an/aus und ob schon ein Porträt da ist."""
+
+    enabled: bool
+    username: str | None
+    has_portrait: bool
+
+
+class WidgetSettingsIn(BaseModel):
+    enabled: bool
+
+
+class WidgetQuestOut(BaseModel):
+    """Eine Quest, so knapp wie das Widget sie zeigt."""
+
+    #: "daily" | "weekly" | "exploration" | "campaign"
+    kind: str
+    title: str
+    detail: str
+    done: bool
+    #: Zähler/Ziel (Wochenfahrten, Kampagnen-Kapitel) oder null.
+    count: int | None
+    target: int | None
+
+
+class WidgetFeedOut(BaseModel):
+    """Der öffentliche Feed — nur bei eingeschaltetem Widget, ohne Orte/Watt/Gesundheit."""
+
+    username: str | None
+    level: int
+    xp_into_level: float
+    xp_for_next_level: float
+    #: Zeitstempel des Porträts (für den Cache-Busting-Parameter) oder null.
+    portrait_version: int | None
+    quests: list[WidgetQuestOut]

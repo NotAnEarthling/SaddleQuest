@@ -224,6 +224,7 @@ def user_quests(
     location: tuple[float, float] | None = None,
     cache_dir: Path | None = None,
     session=None,
+    read_session=None,
 ) -> dict:
     """Tages- und Wochen-Quest für den Quest-Endpoint (§9/§10).
 
@@ -234,7 +235,11 @@ def user_quests(
     Übergeben = aktueller Standort (GPS, „ich fahre HIER"); sonst der Start der
     jüngsten Fahrt mit Track. So passen sich Boss-Narrative und Wind dem
     Urlaubsort an, während Form/Mana (der Trainingsstand) mit dem Körper reisen.
-    Ohne `cache_dir` (Tests, Offline) bleibt alles fahrtenbasiert wie zuvor."""
+    Ohne `cache_dir` (Tests, Offline) bleibt alles fahrtenbasiert wie zuvor.
+
+    `read_session` (nur ohne `session`): rein LESENDER Blick auf die heute schon
+    eingefrorene Tages-Quest — für den öffentlichen Widget-Feed. Er schreibt
+    nichts fest und zahlt kein Gold aus; das bleibt dem Abruf in der App."""
     today = today or date.today()
     rides = list(user.rides)
     calibration = user_calibration(rides)
@@ -337,6 +342,16 @@ def user_quests(
     if quest_stufe is not None and session is not None:
         quest = _frozen_daily_quest(session, user.id, today, quest, rides_today)
         _grant_daily_quest_gold(session, user, today, quest, rides_today)
+    elif quest_stufe is not None and read_session is not None:
+        stored_row = read_session.scalar(
+            select(DailyQuestRow).where(
+                DailyQuestRow.user_id == user.id, DailyQuestRow.quest_date == today
+            )
+        )
+        if stored_row is not None:
+            stored = _quest_from_payload(stored_row.payload)
+            if not _should_downgrade_frozen(stored, quest, rides_today):
+                quest = stored
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
