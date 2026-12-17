@@ -6,6 +6,11 @@ liefert der Feed NUR, wenn der Nutzer ihn eingeschaltet hat, und NUR Level,
 Quests und das Porträt — keine Orte, Watt oder Gesundheitswerte. Ist er aus
 (oder den Namen gibt es nicht), antworten beide Wege gleich mit 404: Der Feed
 verrät nicht, welche Nutzernamen existieren.
+
+Das Porträt gehört seit 17.12.2026 zu JEDEM Konto (nicht nur zum Opt-in): Die
+Widgets der Android- und iOS-App holen es angemeldet über
+``/me/widget/portrait.png``. Öffentlich (``/widget/{username}/portrait.png``) gibt
+es es weiterhin nur bei eingeschaltetem Feed.
 """
 
 from __future__ import annotations
@@ -47,10 +52,9 @@ def set_widget_settings(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> WidgetSettingsOut:
-    """Feed ein- oder ausschalten. Ausschalten löscht auch das Porträt."""
+    """Öffentlichen Feed ein- oder ausschalten. Das Porträt bleibt: die App-Widgets
+    brauchen es, und ohne Feed ist es nur noch angemeldet abrufbar."""
     user.widget_public = payload.enabled
-    if not payload.enabled:
-        user.widget_portrait = None
     session.commit()
     services.clear_widget_cache(user.id)
     return _settings(session, user)
@@ -62,9 +66,8 @@ async def upload_widget_portrait(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> WidgetSettingsOut:
-    """Porträt des 3D-Avatars (PNG, Body roh) — nur bei eingeschaltetem Widget."""
-    if not user.widget_public:
-        raise _api_error(409, "widget_disabled", "Das Widget ist ausgeschaltet.")
+    """Porträt des 3D-Avatars (PNG, Body roh). Die Web-App schickt es, sobald sich
+    die Figur ändert; die App-Widgets holen es angemeldet wieder ab."""
     data = b""
     async for chunk in request.stream():
         data += chunk
@@ -75,6 +78,26 @@ async def upload_widget_portrait(
     except ValueError as err:
         raise _api_error(422, "invalid_portrait", str(err)) from err
     return _settings(session, user)
+
+
+def _png_response(png: bytes, cache: str) -> Response:
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/me/widget/portrait.png")
+def get_own_widget_portrait(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Das eigene Porträt — für die Widgets der Android- und iOS-App (mit Login)."""
+    row = session.get(WidgetPortrait, user.id)
+    if row is None:
+        raise _api_error(404, "portrait_missing", "Noch kein Porträt gespeichert.")
+    return _png_response(row.png, "private, max-age=300")
 
 
 @router.get("/widget/{username}", response_model=WidgetFeedOut)
@@ -99,11 +122,4 @@ def get_widget_portrait(
     row = session.get(WidgetPortrait, user.id) if user is not None else None
     if row is None:
         raise _api_error(404, *_NOT_FOUND)
-    return Response(
-        content=row.png,
-        media_type="image/png",
-        headers={
-            "Cache-Control": "public, max-age=3600",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return _png_response(row.png, "public, max-age=3600")

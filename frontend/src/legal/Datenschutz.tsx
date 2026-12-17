@@ -195,8 +195,13 @@ export default function Datenschutz() {
           Handy ohne Anmeldung lesen kann. Er ist unter deinem Nutzernamen <b>für jeden
           abrufbar</b>, der ihn kennt, und enthält nur deinen Nutzernamen, dein Level, deine
           aktuellen Quests und ein Bild deiner Figur, das deine App dafür erzeugt und hochlädt.
-          Orte, Leistungswerte und Gesundheitsdaten enthält er nicht. Ausschalten beendet den Feed
-          und löscht das Bild sofort.
+          Orte, Leistungswerte und Gesundheitsdaten enthält er nicht. Ausschalten beendet den Feed.
+        </li>
+        <li>
+          <b>Bild deiner Figur für die App-Widgets:</b> Damit die Home-Bildschirm-Widgets der
+          SaddleQuest-App deine Figur zeigen können, erzeugt die App ein Bild deiner Figur und
+          speichert es in deinem Konto. Nur du kannst es angemeldet abrufen (öffentlich nur bei
+          eingeschaltetem Widget-Feed, s. o.). Es wird mit deinem Konto gelöscht.
         </li>
       </ul>
       <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>

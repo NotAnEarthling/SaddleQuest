@@ -99,7 +99,7 @@ export const en = {
     widget: {
       title: "Home Screen widget",
       reason:
-        "Shows your character, level and current quests as a widget on iPhone or iPad. A widget can't log in, so it reads a public feed under your username. It holds only level, quests and a picture of your character: no places, no watts, no health data. Turning it off deletes the picture at once.",
+        "Shows your character, level and current quests as a widget on iPhone or iPad. A widget can't log in, so it reads a public feed under your username. It holds only level, quests and a picture of your character: no places, no watts, no health data. Turning it off ends the feed; the character picture stays for the SaddleQuest app widgets.",
       on: "Widget feed is on.",
       off: "Widget feed is off.",
       enable: "Turn on widget feed",

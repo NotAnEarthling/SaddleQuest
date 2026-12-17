@@ -2,11 +2,15 @@ package net.saddlequest.app.widget;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -19,7 +23,8 @@ import java.nio.charset.StandardCharsets;
  * Sitzungs-Cookie mit, das der WebView nach dem Anmelden hält (Android-CookieManager, im
  * selben App-Prozess). Es gibt keinen eigenen Widget-Schlüssel und keinen öffentlichen
  * Feed: jeder Nutzer sieht automatisch seine eigenen Daten. Dieselben Endpunkte wie die
- * iOS-App (ios/Sources/SaddleQuestShared/API.swift): /auth/me, /me/status, /me/quests/today.
+ * iOS-App (ios/Sources/SaddleQuestShared/API.swift): /auth/me, /me/status, /me/quests/today,
+ * dazu das Porträt der eigenen Figur unter /me/widget/portrait.png.
  *
  * Der letzte gute Stand liegt als JSON in privaten SharedPreferences, damit das Widget
  * bei fehlendem Netz den alten Stand zeigt statt leer zu werden.
@@ -31,6 +36,8 @@ public final class WidgetData {
     private static final String KEY_SNAPSHOT = "snapshot";
     private static final String KEY_ERROR = "error";
     private static final int TIMEOUT_MS = 10_000;
+    private static final String PORTRAIT_FILE = "sq_widget_portrait.png";
+    private static final int MAX_BYTES = 512 * 1024;
 
     /** Eine Quest, so knapp wie das Widget sie zeigt. */
     public static final class Quest {
@@ -91,6 +98,12 @@ public final class WidgetData {
         } catch (WidgetException e) {
             // Quests hängen an Wetter/OSM und dauern manchmal länger: Level zeigen wir trotzdem.
         }
+        try {
+            savePortrait(context, getBytes("/me/widget/portrait.png", cookie, "image/png"));
+        } catch (WidgetException e) {
+            // Noch kein Porträt (404) oder Netzfehler: das alte Bild bzw. das App-Icon bleibt.
+            if ("404".equals(e.getMessage())) portraitFile(context).delete();
+        }
         Snapshot s = parse(me, status, quests);
         s.fetchedAt = System.currentTimeMillis();
         prefs(context).edit()
@@ -125,6 +138,40 @@ public final class WidgetData {
     /** Abmelden in der App: alten Stand verwerfen, damit kein fremder Stand stehen bleibt. */
     public static void clear(Context context) {
         prefs(context).edit().clear().apply();
+        portraitFile(context).delete();
+    }
+
+    /**
+     * Das Porträt der eigenen 3D-Figur (die Web-App rendert es und lädt es hoch), auf
+     * höchstens maxSide Pixel verkleinert — RemoteViews tragen Bitmaps nur begrenzt. Null,
+     * solange es keins gibt.
+     */
+    public static Bitmap portrait(Context context, int maxSide) {
+        File f = portraitFile(context);
+        if (!f.isFile()) return null;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), bounds);
+        int sample = 1;
+        while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2;
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = sample;
+        return BitmapFactory.decodeFile(f.getPath(), opts);
+    }
+
+    private static File portraitFile(Context context) {
+        return new File(context.getFilesDir(), PORTRAIT_FILE);
+    }
+
+    private static void savePortrait(Context context, byte[] png) {
+        File tmp = new File(context.getFilesDir(), PORTRAIT_FILE + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(png);
+        } catch (Exception e) {
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(portraitFile(context))) tmp.delete();
     }
 
     private static SharedPreferences prefs(Context context) {
@@ -196,6 +243,16 @@ public final class WidgetData {
     }
 
     private static JSONObject getJson(String path, String cookie) throws WidgetException {
+        byte[] body = getBytes(path, cookie, "application/json");
+        try {
+            return new JSONObject(new String(body, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new WidgetException("Unerwartete Antwort von saddlequest.de.");
+        }
+    }
+
+    /** GET mit dem Sitzungs-Cookie. Bei 404 ist die Meldung genau "404". */
+    private static byte[] getBytes(String path, String cookie, String accept) throws WidgetException {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(API + path).openConnection();
@@ -203,10 +260,11 @@ public final class WidgetData {
             c.setReadTimeout(TIMEOUT_MS);
             c.setInstanceFollowRedirects(false);
             c.setRequestProperty("Cookie", cookie);
-            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("Accept", accept);
             int code = c.getResponseCode();
             if (code == 401) throw new WidgetException("Anmeldung abgelaufen. Öffne die App und melde dich an.");
             if (code == 403) throw new WidgetException("Öffne die App, dort wartet etwas auf dich.");
+            if (code == 404) throw new WidgetException("404");
             if (code != 200) throw new WidgetException("saddlequest.de antwortet mit " + code + ".");
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -214,9 +272,9 @@ public final class WidgetData {
                 int n;
                 while ((n = in.read(buf)) != -1) {
                     out.write(buf, 0, n);
-                    if (out.size() > 512 * 1024) throw new WidgetException("Antwort zu groß.");
+                    if (out.size() > MAX_BYTES) throw new WidgetException("Antwort zu groß.");
                 }
-                return new JSONObject(out.toString(StandardCharsets.UTF_8.name()));
+                return out.toByteArray();
             }
         } catch (WidgetException e) {
             throw e;

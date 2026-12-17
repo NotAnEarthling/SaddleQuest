@@ -112,8 +112,6 @@ def test_feed_schreibt_keine_tagesquest_fest(app):
 def test_portraet_hochladen_und_ausliefern(app):
     nils = _register(app, "nils")
     png = _png()
-    # Erst nach dem Einschalten.
-    assert nils.put("/me/widget/portrait", content=png).status_code == 409
     nils.put("/me/widget", json={"enabled": True})
     resp = nils.put("/me/widget/portrait", content=png, headers={"content-type": "image/png"})
     assert resp.status_code == 200, resp.text
@@ -128,7 +126,7 @@ def test_portraet_hochladen_und_ausliefern(app):
     assert anon.get("/widget/nils").json()["portrait_version"] is not None
 
 
-def test_ausschalten_loescht_portraet_und_sperrt_feed(app):
+def test_ausschalten_sperrt_feed_porträt_bleibt_fuer_die_app(app):
     nils = _register(app, "nils")
     nils.put("/me/widget", json={"enabled": True})
     nils.put("/me/widget/portrait", content=_png())
@@ -136,8 +134,25 @@ def test_ausschalten_loescht_portraet_und_sperrt_feed(app):
     anon = TestClient(app)
     assert anon.get("/widget/nils").status_code == 404
     assert anon.get("/widget/nils/portrait.png").status_code == 404
-    nils.put("/me/widget", json={"enabled": True})
-    assert nils.get("/me/widget").json()["has_portrait"] is False
+    # Die App-Widgets holen es weiter mit Login.
+    assert nils.get("/me/widget/portrait.png").status_code == 200
+    assert nils.get("/me/widget").json()["has_portrait"] is True
+
+
+def test_portraet_ohne_feed_nur_mit_login(app):
+    """Jedes Konto hat sein Porträt für die App-Widgets, auch ohne öffentlichen Feed."""
+    nils = _register(app, "nils")
+    kai = _register(app, "kai")
+    png = _png()
+    assert nils.get("/me/widget/portrait.png").status_code == 404
+    assert nils.put("/me/widget/portrait", content=png).status_code == 200
+    own = nils.get("/me/widget/portrait.png")
+    assert own.status_code == 200 and own.content == png
+    assert own.headers["cache-control"].startswith("private")
+    # Andere sehen es weder angemeldet (eigener Endpunkt = eigenes Bild) noch öffentlich.
+    assert kai.get("/me/widget/portrait.png").status_code == 404
+    assert TestClient(app).get("/widget/nils/portrait.png").status_code == 404
+    assert TestClient(app).get("/me/widget/portrait.png").status_code == 401
 
 
 @pytest.mark.parametrize(
@@ -151,7 +166,6 @@ def test_ausschalten_loescht_portraet_und_sperrt_feed(app):
 )
 def test_ungueltige_portraets_werden_abgelehnt(app, data):
     nils = _register(app, "nils")
-    nils.put("/me/widget", json={"enabled": True})
     assert nils.put("/me/widget/portrait", content=data).status_code == 422
 
 
@@ -167,6 +181,7 @@ def test_einstellung_braucht_anmeldung(app):
     assert anon.get("/me/widget").status_code == 401
     assert anon.put("/me/widget", json={"enabled": True}).status_code == 401
     assert anon.put("/me/widget/portrait", content=_png()).status_code == 401
+    assert anon.get("/me/widget/portrait.png").status_code == 401
 
 
 def test_konto_loeschen_entfernt_portraet(app):

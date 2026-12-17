@@ -2,8 +2,9 @@
 //
 // Der Pi kann die Figur nicht rendern (keine GPU, kein Blender) — darum zeichnet das
 // Gerät, das die Figur ohnehin zeigt, einmal ein Standbild in einen eigenen, unsichtbaren
-// WebGL-Renderer und schickt es als PNG an /me/widget/portrait. Der öffentliche Feed
-// liefert es nur aus, solange der Nutzer das Widget eingeschaltet hat.
+// WebGL-Renderer und schickt es als PNG an /me/widget/portrait. Die Widgets der
+// Android- und iOS-App holen es angemeldet ab; der öffentliche Feed liefert es nur aus,
+// solange der Nutzer ihn eingeschaltet hat.
 //
 // Neu hochgeladen wird nur, wenn sich der Look geändert hat (Schlüssel in localStorage),
 // damit die Karte/der Spiegel nicht bei jedem Öffnen ein Bild rendert.
@@ -94,8 +95,8 @@ function lastKey(): string | null {
 }
 
 /**
- * Hält das Widget-Porträt aktuell: Ist das Widget an und hat sich der Look seit dem
- * letzten Hochladen geändert, wird still neu gerendert. Fehler bleiben still — das
+ * Hält das Widget-Porträt aktuell: Hat sich der Look seit dem letzten Hochladen
+ * geändert, wird still neu gerendert (für die App-Widgets jedes Nutzers). Fehler bleiben still — das
  * Widget zeigt dann eben das alte Bild.
  */
 export function useWidgetPortraitSync(look: AvatarLook | null): void {
@@ -103,12 +104,14 @@ export function useWidgetPortraitSync(look: AvatarLook | null): void {
   useEffect(() => {
     if (!look || !key || key === lastKey()) return;
     let alive = true;
-    api
-      .getWidgetSettings()
-      .then((s) => (alive && s.enabled ? uploadPortrait(look) : null))
-      .catch(() => undefined);
+    // Kurz warten: Seiten bauen den Look in mehreren Schritten auf — nur der
+    // stehende Stand wird gerendert.
+    const timer = setTimeout(() => {
+      if (alive) uploadPortrait(look).catch(() => undefined);
+    }, 1500);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
     // key fasst den Look inhaltlich zusammen
     // eslint-disable-next-line react-hooks/exhaustive-deps

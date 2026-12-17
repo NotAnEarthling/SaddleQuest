@@ -1,18 +1,22 @@
 package net.saddlequest.app.widget;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.view.View;
 import android.widget.RemoteViews;
 
 import net.saddlequest.app.R;
 
-/** Widget „Figur": Level, XP-Balken und die wichtigste offene Quest. */
+/** Widget „Figur": Porträt der eigenen Figur, Level, XP-Balken und die wichtigste offene Quest. */
 public class FigureWidgetProvider extends BaseWidgetProvider {
     @Override
     protected RemoteViews render(Context context, WidgetData.Snapshot s, String error) {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.sq_widget_figure);
         v.setOnClickPendingIntent(R.id.sq_root, openApp(context, 10));
         v.setOnClickPendingIntent(R.id.sq_refresh, refreshIntent(context, 11));
+        Bitmap portrait = s == null ? null : WidgetData.portrait(context, 320);
+        if (portrait != null) v.setImageViewBitmap(R.id.sq_portrait, portrait);
+        else v.setImageViewResource(R.id.sq_portrait, R.mipmap.ic_launcher);
 
         if (s == null) {
             v.setTextViewText(R.id.sq_level, "–");

@@ -100,7 +100,7 @@ export const de = {
     widget: {
       title: "Home-Bildschirm-Widget",
       reason:
-        "Zeigt deine Figur, dein Level und deine aktuellen Quests als Widget auf dem iPhone oder iPad. Ein Widget kann sich nicht anmelden — darum liest es einen öffentlichen Feed unter deinem Nutzernamen. Er enthält nur Level, Quests und ein Bild deiner Figur: keine Orte, keine Watt, keine Gesundheitswerte. Ausschalten löscht das Bild sofort.",
+        "Zeigt deine Figur, dein Level und deine aktuellen Quests als Widget auf dem iPhone oder iPad. Ein Widget kann sich nicht anmelden — darum liest es einen öffentlichen Feed unter deinem Nutzernamen. Er enthält nur Level, Quests und ein Bild deiner Figur: keine Orte, keine Watt, keine Gesundheitswerte. Ausschalten beendet den Feed; das Bild deiner Figur bleibt für die Widgets der SaddleQuest-App.",
       on: "Widget-Feed ist an.",
       off: "Widget-Feed ist aus.",
       enable: "Widget-Feed einschalten",
