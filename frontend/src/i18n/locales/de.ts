@@ -97,6 +97,20 @@ export const de = {
         "An welchen Wochentagen kannst du fahren? Der „bester Fahrtag“-Vorschlag in den Quests berücksichtigt dann nur deine freien Tage.",
       submit: "Verfügbarkeit speichern",
     },
+    widget: {
+      title: "Home-Bildschirm-Widget",
+      reason:
+        "Zeigt deine Figur, dein Level und deine aktuellen Quests als Widget auf dem iPhone oder iPad. Ein Widget kann sich nicht anmelden — darum liest es einen öffentlichen Feed unter deinem Nutzernamen. Er enthält nur Level, Quests und ein Bild deiner Figur: keine Orte, keine Watt, keine Gesundheitswerte. Ausschalten löscht das Bild sofort.",
+      on: "Widget-Feed ist an.",
+      off: "Widget-Feed ist aus.",
+      enable: "Widget-Feed einschalten",
+      disable: "Ausschalten",
+      address: "Adresse des Feeds",
+      refresh: "Bild der Figur aktualisieren",
+      busy: "Einen Moment …",
+      portraitOk: "Bild der Figur ist gespeichert.",
+      noPortrait: "Noch kein Bild der Figur gespeichert.",
+    },
     calendar: {
       title: "Kalender",
       reason:

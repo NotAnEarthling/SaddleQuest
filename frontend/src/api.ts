@@ -337,6 +337,33 @@ export function setStatsVisibility(
   });
 }
 
+// --- Home-Bildschirm-Widget (Opt-in-Feed, 17.12.2026) ---------------------------
+export interface WidgetSettings {
+  enabled: boolean;
+  username: string | null;
+  has_portrait: boolean;
+}
+
+export function getWidgetSettings(): Promise<WidgetSettings> {
+  return request<WidgetSettings>("/me/widget");
+}
+
+export function setWidgetEnabled(enabled: boolean): Promise<WidgetSettings> {
+  return request<WidgetSettings>("/me/widget", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function uploadWidgetPortrait(png: Blob): Promise<WidgetSettings> {
+  return request<WidgetSettings>("/me/widget/portrait", {
+    method: "PUT",
+    headers: { "Content-Type": "image/png" },
+    body: png,
+  });
+}
+
 export function getFriendStats(userId: number): Promise<FriendStats> {
   return request<FriendStats>(`/me/friends/${userId}/stats`);
 }

@@ -189,6 +189,15 @@ export default function Datenschutz() {
           Position), sind für alle Nutzer sichtbar. Sie bleiben auch nach dem Löschen deines
           Kontos bestehen, aber <b>ohne Bezug zu dir</b>.
         </li>
+        <li>
+          <b>Home-Bildschirm-Widget (nur wenn du es einschaltest):</b> Unter „Einstellungen“ →
+          „Home-Bildschirm-Widget“ kannst du einen Feed einschalten, den ein Widget auf deinem
+          Handy ohne Anmeldung lesen kann. Er ist unter deinem Nutzernamen <b>für jeden
+          abrufbar</b>, der ihn kennt, und enthält nur deinen Nutzernamen, dein Level, deine
+          aktuellen Quests und ein Bild deiner Figur, das deine App dafür erzeugt und hochlädt.
+          Orte, Leistungswerte und Gesundheitsdaten enthält er nicht. Ausschalten beendet den Feed
+          und löscht das Bild sofort.
+        </li>
       </ul>
       <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
 

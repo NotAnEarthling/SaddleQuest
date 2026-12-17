@@ -96,6 +96,20 @@ export const en = {
         "Which weekdays can you ride? The “best ride day” suggestion in Quests then only considers your free days.",
       submit: "Save availability",
     },
+    widget: {
+      title: "Home Screen widget",
+      reason:
+        "Shows your character, level and current quests as a widget on iPhone or iPad. A widget can't log in, so it reads a public feed under your username. It holds only level, quests and a picture of your character: no places, no watts, no health data. Turning it off deletes the picture at once.",
+      on: "Widget feed is on.",
+      off: "Widget feed is off.",
+      enable: "Turn on widget feed",
+      disable: "Turn off",
+      address: "Feed address",
+      refresh: "Update character picture",
+      busy: "One moment …",
+      portraitOk: "Character picture saved.",
+      noPortrait: "No character picture saved yet.",
+    },
     calendar: {
       title: "Calendar",
       reason:
