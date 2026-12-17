@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 import SaddleQuestShared
 
@@ -45,16 +46,25 @@ struct ProgressBar: View {
 }
 
 struct Portrait: View {
+    var image: UIImage?
     var size: CGFloat
 
     var body: some View {
-        // Version 1: Symbol statt 3D-Porträt (siehe README, „Nächste Schritte").
+        // Porträt der 3D-Figur (GET /api/me/widget/portrait.png); solange es
+        // keins gibt (404), das Rad-Symbol.
         ZStack {
             Circle().fill(Theme.goldDim)
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(Circle())
+            } else {
+                Image(systemName: "figure.outdoor.cycle")
+                    .font(.system(size: size * 0.5, weight: .semibold))
+                    .foregroundStyle(Theme.gold)
+            }
             Circle().stroke(Theme.gold, lineWidth: 2)
-            Image(systemName: "figure.outdoor.cycle")
-                .font(.system(size: size * 0.5, weight: .semibold))
-                .foregroundStyle(Theme.gold)
         }
         .frame(width: size, height: size)
     }
@@ -108,7 +118,7 @@ struct FigurView: View {
     private func small(_ snap: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                Portrait(size: 44)
+                Portrait(image: entry.portrait, size: 44)
                 Spacer()
                 if entry.stale { StaleMark(date: snap.fetchedAt) }
             }
@@ -125,7 +135,7 @@ struct FigurView: View {
 
     private func medium(_ snap: WidgetSnapshot) -> some View {
         HStack(spacing: 14) {
-            Portrait(size: 84)
+            Portrait(image: entry.portrait, size: 84)
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text(snap.user.name)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 import SaddleQuestShared
 
@@ -47,6 +48,8 @@ struct Entry: TimelineEntry {
     let problem: String?
     /// Daten vom letzten erfolgreichen Abruf, weil der Server gerade nicht antwortet.
     let stale: Bool
+    /// Porträt der 3D-Figur; nil → Symbol.
+    var portrait: UIImage? = nil
 }
 
 struct Provider: TimelineProvider {
@@ -74,15 +77,18 @@ struct Provider: TimelineProvider {
 
     private func load() async -> Entry {
         do {
-            let snapshot = try await SQClient.fromSharedStore().fetchSnapshot()
+            let client = try SQClient.fromSharedStore()
+            async let portraitData = client.fetchPortrait()
+            let snapshot = try await client.fetchSnapshot()
             SharedStore.saveSnapshot(snapshot)
-            return Entry(date: Date(), snapshot: snapshot, problem: nil, stale: false)
+            if let data = await portraitData { SharedStore.savePortrait(data) }
+            return Entry(date: Date(), snapshot: snapshot, problem: nil, stale: false, portrait: Self.cachedPortrait())
         } catch let error as SQError {
             switch error {
             case .network, .http:
                 // Pi kurz weg: lieber den letzten Stand zeigen als eine leere Kachel.
                 if let last = SharedStore.lastSnapshot {
-                    return Entry(date: Date(), snapshot: last, problem: nil, stale: true)
+                    return Entry(date: Date(), snapshot: last, problem: nil, stale: true, portrait: Self.cachedPortrait())
                 }
                 return Entry(date: Date(), snapshot: nil, problem: error.message, stale: false)
             case .notLoggedIn, .sessionExpired, .actionRequired:
@@ -90,9 +96,23 @@ struct Provider: TimelineProvider {
             }
         } catch {
             if let last = SharedStore.lastSnapshot {
-                return Entry(date: Date(), snapshot: last, problem: nil, stale: true)
+                return Entry(date: Date(), snapshot: last, problem: nil, stale: true, portrait: Self.cachedPortrait())
             }
             return Entry(date: Date(), snapshot: nil, problem: "Unerwartete Antwort vom Server.", stale: false)
+        }
+    }
+}
+
+extension Provider {
+    /// Das 512er-PNG auf Widget-Größe verkleinern: Widgets haben ein knappes
+    /// Speicherlimit, und mehr als ~200 px zeigt keine Kachel.
+    static func cachedPortrait() -> UIImage? {
+        guard let data = SharedStore.portrait, let image = UIImage(data: data) else { return nil }
+        let side: CGFloat = 200
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            image.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
         }
     }
 }

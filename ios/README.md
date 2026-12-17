@@ -3,7 +3,8 @@
 Eine kleine iOS-App, die https://saddlequest.de anzeigt (wie die Android-App), plus
 zwei Home-Bildschirm-Widgets:
 
-- **SaddleQuest: Figur** (klein/mittel): Level, XP-Balken, Form und Mana
+- **SaddleQuest: Figur** (klein/mittel): Porträt deiner 3D-Figur, Level, XP-Balken,
+  Form und Mana
 - **SaddleQuest: Quests** (mittel/groß): Tages-Quest, Wochen-Quest, auf groß auch
   Erkundung und Kampagne
 
@@ -17,7 +18,9 @@ Du meldest dich in der App ganz normal an, **mit Haken bei „Angemeldet bleiben
 Der Server setzt dabei das httponly-Cookie `sq_session`. JavaScript kommt da nicht
 heran, die App selbst schon: Sie legt den Wert im gemeinsamen Speicher (App-Gruppe)
 von App und Widget ab. Das Widget ruft damit alle 30 Minuten die vorhandenen
-Endpunkte `/api/auth/me`, `/api/me/status` und `/api/me/quests/today` auf.
+Endpunkte `/api/auth/me`, `/api/me/status` und `/api/me/quests/today` auf, dazu
+das Porträt `/api/me/widget/portrait.png`. Das rendert die Web-App aus deiner
+3D-Figur (kommt mit PR #178); solange es keins gibt, zeigt das Widget ein Rad-Symbol.
 
 - Am Server ändert sich dafür **nichts**.
 - Ohne „Angemeldet bleiben" hält der Login nur 12 Stunden (die App sagt es dir).
@@ -191,7 +194,6 @@ Die CI (`.github/workflows/ios.yml`) baut App und Widget bei jeder Änderung unt
 
 ## Nächste Schritte (noch offen)
 
-- Das echte 3D-Porträt statt des Rad-Symbols im Figur-Widget.
 - Für alle Nutzer: ein eigener, widerrufbarer App-Schlüssel statt des Cookies und
   eine Verteilung über TestFlight (braucht den bezahlten Apple-Entwickler-Account).
 - Aufzeichnen im Hintergrund wie bei Android (native Standort-Erweiterung).

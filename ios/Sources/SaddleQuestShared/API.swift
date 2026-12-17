@@ -194,6 +194,19 @@ public struct SQClient: Sendable {
         return try Self.decoder.decode(T.self, from: data)
     }
 
+    /// Porträt der eigenen 3D-Figur (PNG, rendert die Web-App und lädt es hoch).
+    /// nil bei 404 (noch keins hochgeladen) oder Fehler: dann zeigt das Widget das Symbol.
+    public func fetchPortrait() async -> Data? {
+        var request = URLRequest(url: SQConfig.apiBase.appendingPathComponent("me/widget/portrait.png"))
+        request.timeoutInterval = 15
+        request.httpShouldHandleCookies = false
+        request.setValue("\(SQConfig.sessionCookie)=\(token)", forHTTPHeaderField: "Cookie")
+        guard let result = try? await URLSession.shared.data(for: request),
+              (result.1 as? HTTPURLResponse)?.statusCode == 200,
+              !result.0.isEmpty else { return nil }
+        return result.0
+    }
+
     private func optionalQuests() async -> SQQuests? {
         try? await get("me/quests/today", as: SQQuests.self, timeout: 20)
     }

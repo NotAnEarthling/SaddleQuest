@@ -86,6 +86,7 @@ public enum SharedStore {
     public static func clearSession() {
         remove("session.json")
         remove("snapshot.json")
+        remove("portrait.png")
     }
 
     // MARK: Letzter guter Stand (falls der Pi gerade nicht erreichbar ist)
@@ -93,4 +94,16 @@ public enum SharedStore {
     public static var lastSnapshot: WidgetSnapshot? { read(WidgetSnapshot.self, from: "snapshot.json") }
 
     public static func saveSnapshot(_ snapshot: WidgetSnapshot) { write(snapshot, to: "snapshot.json") }
+
+    // MARK: Porträt (letztes erfolgreich geladenes PNG)
+
+    public static var portrait: Data? {
+        guard let url = fileURL("portrait.png") else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    public static func savePortrait(_ data: Data) {
+        guard let url = fileURL("portrait.png") else { return }
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
 }
