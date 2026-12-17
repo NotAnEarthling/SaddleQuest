@@ -1,0 +1,13 @@
+version: 1
+# Wie die Android-App (mobile/capacitor.config.json). Mit einer kostenlosen
+# Apple-ID setzt xtool beim Signieren ein Präfix davor (XTL-…); der Code kommt
+# damit klar (SharedStore.containerURL).
+bundleID: net.saddlequest.app
+product: SaddleQuest
+infoPath: Support/SaddleQuest-Info.plist
+entitlementsPath: Support/SaddleQuest.entitlements
+iconPath: Support/AppIcon.png
+extensions:
+  - product: SaddleQuestWidget
+    infoPath: Support/SaddleQuestWidget-Info.plist
+    entitlementsPath: Support/SaddleQuestWidget.entitlements
