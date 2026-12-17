@@ -131,7 +131,7 @@ public struct WidgetSnapshot: Codable, Sendable {
 }
 
 public enum SQError: Error, Sendable {
-    /// In der App noch nicht angemeldet (kein Login in der App-Gruppe).
+    /// In der App noch nicht angemeldet (kein Login im gemeinsamen Schlüsselbund).
     case notLoggedIn
     /// Der Server kennt die Sitzung nicht mehr (abgelaufen, abgemeldet, Passwort geändert).
     case sessionExpired
@@ -156,7 +156,7 @@ public struct SQClient: Sendable {
 
     public init(token: String) { self.token = token }
 
-    /// Nimmt den Login aus der App-Gruppe.
+    /// Nimmt den Login aus dem gemeinsamen Schlüsselbund.
     public static func fromSharedStore() throws -> SQClient {
         guard let session = SharedStore.session else { throw SQError.notLoggedIn }
         return SQClient(token: session.token)

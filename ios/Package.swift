@@ -17,7 +17,7 @@ let package = Package(
         .library(name: "SaddleQuestWidget", targets: ["SaddleQuestWidget"]),
     ],
     targets: [
-        // Gemeinsamer Code: Login-Ablage in der App-Gruppe + API-Abruf.
+        // Gemeinsamer Code: Login-Ablage im gemeinsamen Schlüsselbund + API-Abruf.
         .target(name: "SaddleQuestShared"),
         .target(name: "SaddleQuest", dependencies: ["SaddleQuestShared"]),
         .target(name: "SaddleQuestWidget", dependencies: ["SaddleQuestShared"]),

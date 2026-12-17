@@ -16,8 +16,8 @@ Legst du beide übereinander (Smart Stack), wischst du zwischen „Seite 1" und
 
 Du meldest dich in der App ganz normal an, **mit Haken bei „Angemeldet bleiben"**.
 Der Server setzt dabei das httponly-Cookie `sq_session`. JavaScript kommt da nicht
-heran, die App selbst schon: Sie legt den Wert im gemeinsamen Speicher (App-Gruppe)
-von App und Widget ab. Das Widget ruft damit alle 30 Minuten die vorhandenen
+heran, die App selbst schon: Sie legt den Wert in einer gemeinsamen
+Schlüsselbund-Gruppe von App und Widget ab. Das Widget ruft damit alle 30 Minuten die vorhandenen
 Endpunkte `/api/auth/me`, `/api/me/status` und `/api/me/quests/today` auf, dazu
 das Porträt `/api/me/widget/portrait.png`. Das rendert die Web-App aus deiner
 3D-Figur (kommt mit PR #178); solange es keins gibt, zeigt das Widget ein Rad-Symbol.
@@ -106,7 +106,14 @@ Paketen fragt, den angezeigten `apt install`-Befehl ausführen.
 ### 4. xtool 2.0 (Beta) installieren
 
 Wichtig: die **2.0-Beta**, nicht die „latest"-Version 1.x. Erst ab 2.0 klappen das
-Signieren von Widgets und App-Gruppen mit kostenloser Apple-ID.
+Signieren von Widgets mit kostenloser Apple-ID.
+
+> **Wichtig, Stand Dezember 2026:** App und Widget teilen den Login über eine
+> Schlüsselbund-Gruppe, weil Apple kostenlosen Apple-IDs keine neuen App-Gruppen
+> mehr erlaubt. xtool 2.0.0-beta.2 wirft solche Gruppen beim Signieren aber noch
+> weg. Bis der Fix ([xtool PR 482](https://github.com/xtool-org/xtool/pull/482))
+> in einer Version steckt, baust du xtool einmal selbst, siehe „xtool mit
+> Schlüsselbund-Fix" unten.
 
 ```bash
 curl -fL "https://github.com/xtool-org/xtool/releases/download/2.0.0-beta.2/xtool-$(uname -m).AppImage" -o xtool
@@ -116,6 +123,20 @@ xtool --help
 ```
 
 Meckert es über FUSE, hilft `export APPIMAGE_EXTRACT_AND_RUN=1` vor dem Aufruf.
+
+### 4b. xtool mit Schlüsselbund-Fix (bis PR 482 in einer Version ist)
+
+```bash
+git clone https://github.com/xtool-org/xtool ~/xtool-src
+cd ~/xtool-src
+git fetch origin pull/482/head:pr482 && git checkout pr482
+swift build -c release --product xtool
+cp "$(swift build -c release --show-bin-path)/xtool" ~/.local/bin/xtool
+xtool --version
+```
+
+Das dauert beim ersten Mal 15 bis 30 Minuten. Liegt dein xtool woanders (z. B.
+`/usr/local/bin`), kopier es dorthin.
 
 ### 5. xtool einrichten
 
@@ -172,7 +193,8 @@ Dasselbe geht auf dem iPad, wenn es per USB am PC hängt (Schritt 2 mit seiner B
 | Meldung | Was tun |
 |---|---|
 | `AFCClient.Error.muxError` | USB über iTunes statt usbipd: siehe [xtool-Issue #19](https://github.com/xtool-org/xtool/issues/19#issuecomment-2898986718) |
-| „Widget-Speicher fehlt (App-Gruppe)" in der App | Die App-Gruppe wurde beim Signieren nicht vergeben. xtool-Version prüfen (`xtool --version`, muss 2.0 sein), dann `xtool dev` erneut |
+| `Application Group … is not available` | Alte Code-Version mit App-Gruppe: `git pull`, dann `xtool dev` |
+| „Login konnte nicht ans Widget übergeben werden" in der App | Die Schlüsselbund-Gruppe fehlt in der Signatur: xtool ohne den Fix aus Schritt 4b. Den bauen, dann `xtool dev` |
 | Widget: „Öffne die SaddleQuest-App und melde dich an." | App öffnen, einmal neu laden (nach unten ziehen) oder ab- und wieder anmelden |
 | Fehler beim „strip" | Nicht `xtool dev -c release` benutzen, der Standard (Debug) geht (xtool-Issue #497) |
 | App startet nicht mehr | Die 7 Tage sind um: Schritt 6 wiederholen |
@@ -183,10 +205,10 @@ Dasselbe geht auf dem iPad, wenn es per USB am PC hängt (Schritt 2 mit seiner B
 ios/
   Package.swift              SwiftPM: App, Widget, gemeinsamer Code
   xtool.yml                  Was ist App, was Erweiterung; Entitlements, Icon
-  Support/                   Info.plist + Entitlements (App-Gruppe), App-Icon
+  Support/                   Info.plist + Entitlements (Schlüsselbund-Gruppe), App-Icon
   Sources/SaddleQuest/       App: Web-Ansicht + Login-Übernahme (SessionBridge)
   Sources/SaddleQuestWidget/ Widgets (Figur, Quests)
-  Sources/SaddleQuestShared/ App-Gruppen-Ablage, API-Abruf
+  Sources/SaddleQuestShared/ Login im Schlüsselbund, API-Abruf
 ```
 
 Die CI (`.github/workflows/ios.yml`) baut App und Widget bei jeder Änderung unter

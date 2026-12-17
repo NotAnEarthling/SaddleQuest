@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 public enum SQConfig {
     /// Die App lädt die Web-App live von hier (wie die Android-App, mobile/README.md).
@@ -8,8 +9,9 @@ public enum SQConfig {
     /// Name des httponly-Session-Cookies (src/saddlequest/api/routes/common.py).
     public static let sessionCookie = "sq_session"
     public static let cookieDomain = "saddlequest.de"
-    /// App-Gruppe ohne das Präfix, das xtool bei kostenlosen Apple-IDs davorsetzt.
-    public static let groupSuffix = "net.saddlequest.app"
+    /// Gemeinsame Schlüsselbund-Gruppe von App und Widget, ohne Team-Präfix
+    /// (steht so in Support/*.entitlements hinter $(AppIdentifierPrefix)).
+    public static let keychainGroupSuffix = "net.saddlequest.shared"
 }
 
 /// Der Login, den die App aus ihrer Web-Ansicht übernimmt.
@@ -27,83 +29,117 @@ public struct StoredSession: Codable, Sendable {
     }
 }
 
-/// Ablage im gemeinsamen Container von App und Widget.
+/// Wie App und Widget den Login teilen: über eine gemeinsame Schlüsselbund-Gruppe.
 ///
-/// Mit einer kostenlosen Apple-ID benennt xtool beim Signieren Bundle- und
-/// Gruppen-IDs um: aus `net.saddlequest.app` wird `XTL-<ID>.net.saddlequest.app`,
-/// aus der Gruppe `group.XTL-<ID>.net.saddlequest.app` (xtool,
-/// ProvisioningIdentifiers.swift). Das Präfix lesen wir aus der eigenen Bundle-ID,
-/// damit App und Widget dieselbe Gruppe finden, egal unter welcher Apple-ID gebaut.
+/// Eigentlich wäre das eine App-Gruppe. Apple lässt kostenlose Apple-IDs aber
+/// keine neuen App-Gruppen mehr anlegen („Application Group … is not available",
+/// siehe xtool PR 482). Schlüsselbund-Gruppen unter dem eigenen Team-Präfix
+/// erlauben Entwicklungsprofile dagegen (`<TeamID>.*`). Das Team-Präfix kennt
+/// erst die signierte App; wir lesen es zur Laufzeit aus dem Schlüsselbund.
+///
+/// Der Rest (letzter Stand, Porträt) ist nur Zwischenspeicher des Widgets und
+/// liegt in dessen eigenem Caches-Ordner, nicht geteilt.
 public enum SharedStore {
-    public static func groupCandidates(bundleID: String?) -> [String] {
-        var ids: [String] = []
-        if let bundleID,
-           let first = bundleID.split(separator: ".").first,
-           first.hasPrefix("XTL-") {
-            ids.append("group.\(first).\(SQConfig.groupSuffix)")
+    private static let service = "net.saddlequest.session"
+    private static let account = "sq_session"
+
+    /// Team-Präfix (z. B. „ABCDE12345"), ausgelesen über einen Hilfseintrag:
+    /// Ohne angegebene Gruppe landet er in der Standardgruppe `<Präfix>.<BundleID>`.
+    public static let teamPrefix: String? = {
+        let probe: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "net.saddlequest.prefix-probe",
+            kSecAttrAccount as String: "probe",
+        ]
+        var query = probe
+        query[kSecReturnAttributes as String] = true
+        var result: CFTypeRef?
+        var status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            var add = probe
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            add[kSecReturnAttributes as String] = true
+            status = SecItemAdd(add as CFDictionary, &result)
         }
-        ids.append("group.\(SQConfig.groupSuffix)")
-        return ids
+        guard status == errSecSuccess,
+              let attrs = result as? [String: Any],
+              let group = attrs[kSecAttrAccessGroup as String] as? String,
+              let prefix = group.split(separator: ".").first else { return nil }
+        return String(prefix)
+    }()
+
+    public static var accessGroup: String? {
+        teamPrefix.map { "\($0).\(SQConfig.keychainGroupSuffix)" }
     }
 
-    /// nil, wenn keine der Gruppen in den Entitlements steht (iOS liefert dann nil).
-    public static func containerURL() -> URL? {
-        for id in groupCandidates(bundleID: Bundle.main.bundleIdentifier) {
-            if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) {
-                return url
-            }
-        }
-        return nil
-    }
-
-    private static func fileURL(_ name: String) -> URL? {
-        containerURL()?.appendingPathComponent(name)
-    }
-
-    private static func write<T: Encodable>(_ value: T, to name: String) {
-        guard let url = fileURL(name), let data = try? JSONEncoder().encode(value) else { return }
-        // Lesbar nach dem ersten Entsperren seit dem Neustart, damit das Widget
-        // auch bei gesperrtem Gerät aktualisieren kann.
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-
-    private static func read<T: Decodable>(_ type: T.Type, from name: String) -> T? {
-        guard let url = fileURL(name), let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(type, from: data)
-    }
-
-    private static func remove(_ name: String) {
-        guard let url = fileURL(name) else { return }
-        try? FileManager.default.removeItem(at: url)
+    private static func baseQuery() -> [String: Any]? {
+        guard let accessGroup else { return nil }
+        return [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrAccessGroup as String: accessGroup,
+        ]
     }
 
     // MARK: Login
 
-    public static var session: StoredSession? { read(StoredSession.self, from: "session.json") }
-
-    public static func saveSession(_ session: StoredSession) { write(session, to: "session.json") }
-
-    public static func clearSession() {
-        remove("session.json")
-        remove("snapshot.json")
-        remove("portrait.png")
+    public static var session: StoredSession? {
+        guard var query = baseQuery() else { return nil }
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return try? JSONDecoder().decode(StoredSession.self, from: data)
     }
 
-    // MARK: Letzter guter Stand (falls der Pi gerade nicht erreichbar ist)
+    /// true, wenn der Login im gemeinsamen Schlüsselbund liegt.
+    @discardableResult
+    public static func saveSession(_ session: StoredSession) -> Bool {
+        guard let query = baseQuery(), let data = try? JSONEncoder().encode(session) else { return false }
+        let update: [String: Any] = [kSecValueData as String: data]
+        var status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = query
+            add[kSecValueData as String] = data
+            // Lesbar nach dem ersten Entsperren seit dem Neustart, damit das
+            // Widget auch bei gesperrtem Gerät aktualisieren kann. Nicht in Backups.
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        return status == errSecSuccess
+    }
 
-    public static var lastSnapshot: WidgetSnapshot? { read(WidgetSnapshot.self, from: "snapshot.json") }
+    public static func clearSession() {
+        guard let query = baseQuery() else { return }
+        SecItemDelete(query as CFDictionary)
+    }
 
-    public static func saveSnapshot(_ snapshot: WidgetSnapshot) { write(snapshot, to: "snapshot.json") }
+    // MARK: Zwischenspeicher des Widgets (letzter guter Stand, Porträt)
 
-    // MARK: Porträt (letztes erfolgreich geladenes PNG)
+    private static func cacheURL(_ name: String) -> URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent(name)
+    }
+
+    public static var lastSnapshot: WidgetSnapshot? {
+        guard let url = cacheURL("snapshot.json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+    }
+
+    public static func saveSnapshot(_ snapshot: WidgetSnapshot) {
+        guard let url = cacheURL("snapshot.json"), let data = try? JSONEncoder().encode(snapshot) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
 
     public static var portrait: Data? {
-        guard let url = fileURL("portrait.png") else { return nil }
+        guard let url = cacheURL("portrait.png") else { return nil }
         return try? Data(contentsOf: url)
     }
 
     public static func savePortrait(_ data: Data) {
-        guard let url = fileURL("portrait.png") else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        guard let url = cacheURL("portrait.png") else { return }
+        try? data.write(to: url, options: .atomic)
     }
 }

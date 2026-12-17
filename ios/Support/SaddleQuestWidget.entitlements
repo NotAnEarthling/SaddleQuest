@@ -2,11 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- App und Widget teilen sich diese Gruppe: die App legt dort den Login ab,
-	     das Widget liest ihn. Kostenlose Apple-IDs dürfen genau eine Gruppe je App. -->
-	<key>com.apple.security.application-groups</key>
+	<!-- App und Widget teilen den Login über diese Schlüsselbund-Gruppe. Eine
+	     App-Gruppe geht nicht: Apple lässt kostenlose Apple-IDs keine neuen mehr
+	     anlegen. xtool setzt beim Signieren das Team-Präfix ein (ab xtool PR 482). -->
+	<key>keychain-access-groups</key>
 	<array>
-		<string>group.net.saddlequest.app</string>
+		<string>$(AppIdentifierPrefix)net.saddlequest.shared</string>
 	</array>
 </dict>
 </plist>

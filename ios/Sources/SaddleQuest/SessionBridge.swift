@@ -7,7 +7,7 @@ import SaddleQuestShared
 ///
 /// Die Web-App meldet sich wie im Browser an: Der Server setzt das httponly-Cookie
 /// `sq_session`. JavaScript kommt da bewusst nicht heran, nativer Code über den
-/// Cookie-Speicher der Web-Ansicht schon. Wir legen den Wert in der App-Gruppe ab,
+/// Cookie-Speicher der Web-Ansicht schon. Wir legen den Wert im gemeinsamen Schlüsselbund ab,
 /// das Widget schickt ihn als Cookie an dieselbe API. Am Server ändert sich nichts.
 @MainActor
 final class SessionBridge: NSObject, ObservableObject, WKHTTPCookieStoreObserver {
@@ -19,9 +19,9 @@ final class SessionBridge: NSObject, ObservableObject, WKHTTPCookieStoreObserver
 
     override init() {
         super.init()
-        if SharedStore.containerURL() == nil {
-            // Ohne App-Gruppe kann das Widget den Login nicht lesen (Signier-Problem).
-            show("Widget-Speicher fehlt (App-Gruppe). Das Widget bleibt leer.", seconds: 8)
+        if SharedStore.accessGroup == nil {
+            // Ohne Team-Präfix kein gemeinsamer Schlüsselbund (Signier-Problem).
+            show("Widget-Speicher nicht erreichbar. Das Widget bleibt leer.", seconds: 8)
         }
     }
 
@@ -54,8 +54,12 @@ final class SessionBridge: NSObject, ObservableObject, WKHTTPCookieStoreObserver
 
         if let cookie {
             guard cookie.value != knownToken else { return }
+            guard SharedStore.saveSession(StoredSession(token: cookie.value, expires: cookie.expiresDate)) else {
+                // Meist fehlt die Schlüsselbund-Gruppe in der Signatur (xtool ohne PR 482).
+                show("Login konnte nicht ans Widget übergeben werden (Schlüsselbund-Gruppe fehlt).", seconds: 8)
+                return
+            }
             knownToken = cookie.value
-            SharedStore.saveSession(StoredSession(token: cookie.value, expires: cookie.expiresDate))
             WidgetCenter.shared.reloadAllTimelines()
             if cookie.expiresDate == nil {
                 // Ohne „Angemeldet bleiben" verwirft der Server die Sitzung nach 12 h.
