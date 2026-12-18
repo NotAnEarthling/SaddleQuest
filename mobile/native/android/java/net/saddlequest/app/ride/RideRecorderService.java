@@ -37,6 +37,8 @@ public class RideRecorderService extends Service {
     public static final String ACTION_VEHICLE = "net.saddlequest.app.ride.VEHICLE";
     public static final String ACTION_NOT_VEHICLE = "net.saddlequest.app.ride.NOT_VEHICLE";
     public static final String ACTION_STOP = "net.saddlequest.app.ride.STOP";
+    /** Nur aufs Ende prüfen (beim Öffnen der App). */
+    public static final String ACTION_CHECK = "net.saddlequest.app.ride.CHECK";
 
     private static final long WATCHDOG_MS = 30_000L;
     private static volatile boolean running;
@@ -139,9 +141,21 @@ public class RideRecorderService extends Service {
         if (Build.VERSION.SDK_INT >= 34 && loc.hasMslAltitude()) ele = loc.getMslAltitudeMeters();
         else if (loc.hasAltitude()) ele = loc.getAltitude();
         points.add(new AutoRide.Point(loc.getLatitude(), loc.getLongitude(), ele, loc.getTime()));
-        if (loc.hasSpeed() && loc.getSpeed() >= AutoRide.MOVING_SPEED_MPS && !inVehicle) {
+        // Nur saubere Fixes zählen als Bewegung: In Gebäuden springt GPS und meldet sonst
+        // Tempo, obwohl man steht, dann endet die Fahrt nie (iOS, 18.12.2026: GPS-Anzeige blieb an).
+        if (trustedSpeed(loc) && loc.getSpeed() >= AutoRide.MOVING_SPEED_MPS && !inVehicle) {
             lastActive = Math.max(lastActive, loc.getTime());
         }
+    }
+
+    /** Tempo nur glauben, wenn der Fix genau ist (gleiche Schwellen wie iOS). */
+    static boolean trustedSpeed(Location loc) {
+        if (!loc.hasSpeed() || !loc.hasAccuracy() || loc.getAccuracy() > AutoRide.TRUSTED_ACCURACY_M) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && loc.hasSpeedAccuracy()) {
+            return loc.getSpeedAccuracyMetersPerSecond() <= AutoRide.TRUSTED_SPEED_ACCURACY_MPS;
+        }
+        // Ältere Geräte ohne Tempo-Genauigkeit: nur sehr genaue Fixes.
+        return loc.getAccuracy() <= AutoRide.TRUSTED_ACCURACY_NO_SPEED_ACC_M;
     }
 
     private void checkEnd(long now) {

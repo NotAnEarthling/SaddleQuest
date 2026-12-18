@@ -47,10 +47,14 @@ public final class RideNotifications {
                 .setSmallIcon(R.drawable.sq_ride_notify)
                 .setColor(ACCENT)
                 .setContentTitle("Fahrt wird aufgezeichnet 🚲")
-                .setContentText("SaddleQuest hat erkannt, dass du Rad fährst. Danach fragt die App, ob sie die Fahrt speichern soll.")
+                .setContentText("Endet von selbst 5 Minuten nach dem Anhalten. Sonst hier beenden.")
                 .setOngoing(true)
                 .setSilent(true)
                 .setContentIntent(openApp(context, 70))
+                // Falls die App das Ende einmal nicht von selbst erkennt (wie iOS, 18.12.2026).
+                .addAction(0, "Fahrt beenden", PendingIntent.getService(context, 72,
+                        new Intent(context, RideRecorderService.class).setAction(RideRecorderService.ACTION_STOP),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                 .build();
     }
 

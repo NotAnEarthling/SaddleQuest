@@ -27,6 +27,12 @@ public final class AutoRide {
     public static final double MAX_AVG_KMH = 40;
     /** Ab diesem GPS-Tempo gilt man als „in Bewegung“ (7,2 km/h). */
     public static final double MOVING_SPEED_MPS = 2.0;
+    /** Tempo zählt nur als Bewegung, wenn der Fix so genau ist (sonst täuscht springendes GPS in Gebäuden Bewegung vor). */
+    public static final double TRUSTED_ACCURACY_M = 25;
+    /** … und das Tempo selbst höchstens so ungenau (m/s). */
+    public static final double TRUSTED_SPEED_ACCURACY_MPS = 1.5;
+    /** Geräte, die keine Tempo-Genauigkeit melden: nur Fixes bis zu dieser Genauigkeit. */
+    public static final double TRUSTED_ACCURACY_NO_SPEED_ACC_M = 15;
     /** So lange ohne Bewegung (Ampel, Bäcker) läuft die Aufzeichnung weiter. */
     public static final long STOP_AFTER_MS = 5 * 60_000L;
     /** Sitzt man so lange im Auto/Zug, ist die Fahrt vorbei. */
