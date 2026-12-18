@@ -22,9 +22,16 @@ struct WebView: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = true
         web.isInspectable = true
 
-        let refresh = UIRefreshControl()
-        refresh.addTarget(context.coordinator, action: #selector(Coordinator.reload(_:)), for: .valueChanged)
-        web.scrollView.refreshControl = refresh
+        // Randlos wie die Web-App: Die Seite nutzt viewport-fit=cover und
+        // env(safe-area-inset-*) selbst. Ohne das hält die WebView Abstand zu
+        // Aussparung und Home-Indikator, und dort bleibt ein weißer Balken.
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        // Kein Nachfedern und kein Pull-to-Refresh: sonst zieht ein Wischen
+        // auf der Karte oder der Kopfleiste die ganze Seite mit.
+        web.scrollView.bounces = false
+        web.isOpaque = false
+        web.backgroundColor = SQTheme.background
+        web.scrollView.backgroundColor = SQTheme.background
 
         context.coordinator.webView = web
         bridge.attach(config.websiteDataStore.httpCookieStore)
@@ -40,11 +47,6 @@ struct WebView: UIViewRepresentable {
         weak var webView: WKWebView?
 
         init(bridge: SessionBridge) { self.bridge = bridge }
-
-        @objc func reload(_ sender: UIRefreshControl) {
-            webView?.reload()
-            sender.endRefreshing()
-        }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             bridge.pageDidLoad(webView.configuration.websiteDataStore.httpCookieStore)
@@ -90,4 +92,10 @@ struct WebView: UIViewRepresentable {
             return nil
         }
     }
+}
+
+/// Hintergrund der Web-App (theme-color in frontend/index.html), damit beim
+/// Laden und an den Rändern kein Weiß aufblitzt.
+enum SQTheme {
+    static let background = UIColor(red: 0x07 / 255, green: 0x0B / 255, blue: 0x12 / 255, alpha: 1)
 }

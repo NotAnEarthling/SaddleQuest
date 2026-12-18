@@ -10,6 +10,8 @@ struct SaddleQuestApp: App {
     var body: some Scene {
         WindowGroup {
             WebView(bridge: bridge)
+                .ignoresSafeArea()
+                .background(Color(SQTheme.background).ignoresSafeArea())
                 .overlay(alignment: .bottom) {
                     if let notice = bridge.notice {
                         NoticeBanner(text: notice)
