@@ -50,44 +50,54 @@ xtool braucht die iOS-Bibliotheken aus Xcode. Öffne am PC
 Apple-ID an und lade **Xcode 27.1** herunter (eine `.xip`-Datei, mehrere GB).
 Sie landet normalerweise in `C:\Users\<du>\Downloads`.
 
-### 2. USB-Durchreichung einrichten (Windows, PowerShell als Administrator)
+### 2. iPhone für WSL erreichbar machen (Windows, PowerShell als Administrator)
 
-WSL sieht USB-Geräte nicht von selbst. Dafür gibt es `usbipd`:
+WSL sieht USB-Geräte nicht von selbst. Die Übertragung per `usbipd` scheitert
+mit iPhones an einem bekannten Fehler (`muxError`, „message was too large“).
+Deshalb bleibt das iPhone an Windows, und WSL spricht über das interne Netz mit
+Apples Windows-Dienst (der kommt mit iTunes bzw. der App „Apple Geräte“).
 
-```powershell
-winget install --exact dorssel.usbipd-win
-```
-
-Danach das iPhone per Kabel anschließen, entsperren und **„Diesem Computer
-vertrauen"** bestätigen. Dann:
-
-```powershell
-usbipd list
-```
-
-Such die Zeile mit **Apple Mobile Device** und merk dir die BUSID vorne (z. B. `2-3`).
+iPhone per Kabel anschließen, entsperren, **„Diesem Computer vertrauen"**. Dann
+einmalig Port 27015 für das WSL-Netz öffnen. `172.22.128.1` ist die
+Windows-Adresse aus Sicht von WSL, nachzusehen in Ubuntu mit
+`ip route | awk '/default/ {print $3}'`:
 
 ```powershell
-usbipd bind --busid 2-3
-usbipd attach --wsl --busid 2-3
+New-NetFirewallRule -DisplayName "WSL usbmuxd" -Direction Inbound -InterfaceAlias "vEthernet (WSL (Hyper-V firewall))" -LocalPort 27015 -Protocol TCP -Action Allow
+netsh interface portproxy set v4tov4 listenport=27015 listenaddress=172.22.128.1 connectport=27015 connectaddress=127.0.0.1
+Restart-Service "Apple Mobile Device Service"
 ```
 
-`bind` nur einmal; `attach` jedes Mal, wenn du das iPhone neu einsteckst.
+Nach `Restart-Service` das iPhone einmal ab- und wieder anstecken.
+
+Rückgängig machen: `netsh interface portproxy delete v4tov4 listenport=27015 listenaddress=172.22.128.1`
+und `Remove-NetFirewallRule -DisplayName "WSL usbmuxd"`.
 
 ### 3. Werkzeuge in WSL installieren (Ubuntu-Terminal)
 
 ```bash
 sudo apt update
-sudo apt install -y usbmuxd libimobiledevice-utils libfuse2t64 git curl
+sudo apt install -y usbmuxd libimobiledevice-utils libfuse2t64 git curl \
+  binutils-gold unzip zip gnupg2 libc6-dev libcurl4-openssl-dev libgcc-15-dev \
+  libpython3-dev libstdc++-15-dev libxml2-dev libncurses-dev libz3-dev pkg-config zlib1g-dev
 ```
+
+(Alles ab `binutils-gold` braucht Swift. Stand Ubuntu 26.04; auf älteren
+Versionen können die Zahlen in `libgcc-15-dev`/`libstdc++-15-dev` anders sein.)
 
 (Auf älterem Ubuntu heißt das Paket `libfuse2` statt `libfuse2t64`.)
 
-Prüfen, ob WSL das iPhone sieht, es sollte den Gerätenamen zeigen:
+WSL auf Apples Windows-Dienst zeigen lassen (dauerhaft) und prüfen, ob es das
+iPhone sieht, es sollte den Gerätenamen zeigen:
 
 ```bash
+echo 'export USBMUXD_SOCKET_ADDRESS=172.22.128.1:27015' >> ~/.bashrc
+export USBMUXD_SOCKET_ADDRESS=172.22.128.1:27015
 ideviceinfo -k DeviceName
 ```
+
+Kommt „No device found“: in der Admin-PowerShell
+`Restart-Service "Apple Mobile Device Service"`, iPhone ab- und wieder anstecken.
 
 Swift installieren (über `swiftly`, das offizielle Installationsprogramm):
 
@@ -127,6 +137,7 @@ Meckert es über FUSE, hilft `export APPIMAGE_EXTRACT_AND_RUN=1` vor dem Aufruf.
 ### 4b. xtool mit Schlüsselbund-Fix (bis PR 482 in einer Version ist)
 
 ```bash
+sudo apt install -y libsqlite3-dev libimobiledevice-dev libimobiledevice-glue-dev libplist-dev libusbmuxd-dev libssl-dev
 git clone https://github.com/xtool-org/xtool ~/xtool-src
 cd ~/xtool-src
 git fetch origin pull/482/head:pr482 && git checkout pr482
@@ -186,13 +197,14 @@ Beim **allerersten** Mal auf dem iPhone:
 3. Für die zweite Seite: „Quests" (mittel) hinzufügen und auf das Figur-Widget
    ziehen. Dann bilden beide einen Stapel, durch den du wischst.
 
-Dasselbe geht auf dem iPad, wenn es per USB am PC hängt (Schritt 2 mit seiner BUSID).
+Dasselbe geht auf dem iPad, wenn es per USB am PC hängt.
 
 ## Wenn etwas hakt
 
 | Meldung | Was tun |
 |---|---|
-| `AFCClient.Error.muxError` | USB über iTunes statt usbipd: siehe [xtool-Issue #19](https://github.com/xtool-org/xtool/issues/19#issuecomment-2898986718) |
+| `muxError` beim Installieren | Läuft die Verbindung noch über usbipd? Dann Schritt 2 (Apples Windows-Dienst) nehmen, siehe [xtool-Issue #19](https://github.com/xtool-org/xtool/issues/19) |
+| `No device found` | `Restart-Service "Apple Mobile Device Service"`, iPhone ab- und wieder anstecken. Hat sich die WSL-Adresse geändert (`ip route`), Portweiterleitung und `~/.bashrc` anpassen |
 | `Application Group … is not available` | Alte Code-Version mit App-Gruppe: `git pull`, dann `xtool dev` |
 | „Login konnte nicht ans Widget übergeben werden" in der App | Die Schlüsselbund-Gruppe fehlt in der Signatur: xtool ohne den Fix aus Schritt 4b. Den bauen, dann `xtool dev` |
 | Widget: „Öffne die SaddleQuest-App und melde dich an." | App öffnen, einmal neu laden (nach unten ziehen) oder ab- und wieder anmelden |
