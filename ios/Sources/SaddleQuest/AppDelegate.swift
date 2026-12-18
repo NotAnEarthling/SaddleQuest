@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         switch response.actionIdentifier {
         case RideNotifications.saveAction:
             await RideInbox.shared.save(id)
+        case RideNotifications.computerAction:
+            await RideInbox.shared.useComputerFile(id)
         case RideNotifications.discardAction:
             await RideInbox.shared.discard(id)
         default:

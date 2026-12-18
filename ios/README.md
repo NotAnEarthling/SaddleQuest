@@ -242,7 +242,8 @@ So läuft es (`Sources/SaddleQuest/RideDetector.swift`):
    Hintergrund (blaue Standort-Anzeige oben).
 3. Fünf Minuten ohne Bewegung oder drei Minuten im Auto/Zug: Ende.
 4. Mindestens 10 Minuten, 1,5 km und Ø 8–40 km/h? Dann kommt „Fahrt speichern?“
-   mit den Knöpfen Speichern/Verwerfen. Erst dann geht die Fahrt als GPX an
+   mit den Knöpfen Speichern, „Radcomputer lief mit“ (verwirft die Handy-Fahrt,
+   damit es keine Doppelfahrt gibt; dann die .fit hochladen) und Verwerfen. Erst dann geht die Fahrt als GPX an
    `POST /api/me/rides`, wie ein normaler Import. Ohne Netz wird es beim nächsten
    Öffnen der App nachgeholt.
 

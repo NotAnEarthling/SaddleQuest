@@ -45,9 +45,10 @@ struct SaddleQuestApp: App {
                         presenting: rides.next
                     ) { ride in
                         Button("Speichern") { Task { await rides.save(ride.id) } }
+                        Button("Radcomputer lief mit") { rides.useComputerFile(ride.id) }
                         Button("Verwerfen", role: .destructive) { rides.discard(ride.id) }
                     } message: { ride in
-                        Text("\(ride.startText): \(ride.summary)")
+                        Text("\(ride.startText): \(ride.summary)\n\nLief ein Radcomputer oder eine Uhr mit? Dann nimm lieber deren Datei, sie hat Puls, Trittfrequenz und Watt.")
                     }
                 )
         }

@@ -9,12 +9,18 @@ enum RideNotifications {
     static let category = "SQ_RIDE"
     static let saveAction = "SQ_RIDE_SAVE"
     static let discardAction = "SQ_RIDE_DISCARD"
+    static let computerAction = "SQ_RIDE_COMPUTER"
     static let rideKey = "rideID"
 
     static func register() {
         let save = UNNotificationAction(identifier: saveAction, title: "Speichern", options: [])
+        // Lief ein Radcomputer/eine Uhr mit, ist dessen Datei besser (Puls,
+        // Trittfrequenz, Watt). Beide hochladen ergäbe eine Doppelfahrt: Die
+        // Handy-Aufzeichnung startet 1–2 min später, der Server erkennt Dubletten
+        // nur an gleicher Startzeit (services/rides.py, Stufe 2).
+        let computer = UNNotificationAction(identifier: computerAction, title: "Radcomputer lief mit", options: [])
         let discard = UNNotificationAction(identifier: discardAction, title: "Verwerfen", options: [.destructive])
-        let cat = UNNotificationCategory(identifier: category, actions: [save, discard], intentIdentifiers: [])
+        let cat = UNNotificationCategory(identifier: category, actions: [save, computer, discard], intentIdentifiers: [])
         UNUserNotificationCenter.current().setNotificationCategories([cat])
     }
 
@@ -68,6 +74,15 @@ final class RideInbox: ObservableObject {
         PendingRides.remove(id)
         RideNotifications.clear(id)
         refresh()
+    }
+
+    /// Radcomputer/Uhr lief mit: Handy-Fahrt verwerfen, an die Datei erinnern.
+    func useComputerFile(_ id: UUID) {
+        discard(id)
+        RideNotifications.info(
+            "Lade die Datei deines Radcomputers hoch",
+            "Mit Puls, Trittfrequenz und Watt ist sie genauer. In SaddleQuest unter „Fahrt hochladen“ (.fit, .gpx oder .tcx)."
+        )
     }
 
     /// „Speichern": merken, dann hochladen. Klappt der Upload nicht, bleibt die
