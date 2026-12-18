@@ -199,6 +199,8 @@ export const en = {
     doneKicker: "DONE TODAY",
     doneBadge: "done",
     doneRestHint: "Strong ride — today's session is in the bag. Rest is now part of the plan.",
+    doneMeasured: "Verified: enough time in zone 2 according to power or heart rate.",
+    doneEstimated: "Estimated: without power or heart rate the zone can't be measured. Duration and easy pace counted.",
     minutes: "~{{min}} min",
     intervals: "{{count}}×{{min}} min",
     whatBehind: "What's behind this?",

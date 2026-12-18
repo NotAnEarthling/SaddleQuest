@@ -180,6 +180,8 @@ export const fr = {
     doneKicker: "FAIT AUJOURD'HUI",
     doneBadge: "terminé",
     doneRestHint: "Belle sortie — la séance du jour est bouclée. Le repos fait maintenant partie du plan.",
+    doneMeasured: "Vérifié : assez de temps en zone 2 d'après la puissance ou le pouls.",
+    doneEstimated: "Estimé : sans puissance ni pouls, la zone ne peut pas être mesurée. La durée et l'allure facile ont compté.",
     minutes: "~{{min}} min",
     intervals: "{{count}}×{{min}} min",
     whatBehind: "Qu'y a-t-il derrière ?",

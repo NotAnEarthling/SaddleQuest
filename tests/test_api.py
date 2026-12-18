@@ -2780,11 +2780,76 @@ def test_tagesquest_gold_wird_einmalig_gutschrieben(app):
         quests = _quests_at(app, user["id"], _HEUTE.date())
         assert quests["daily"].quest_type is QuestType.ZONE2_PATROL
         assert quests["daily_done"] is True
+        # Reine GPS-Fahrt: erfüllt nur über die Näherung, gekennzeichnet (18.12.2026).
+        assert quests["daily_done_basis"] == "estimated"
         assert client.get("/auth/me").json()["gold"] == QUEST_DAILY_GOLD
 
         _quests_at(app, user["id"], _HEUTE.date())  # zweiter Abruf, selber Tag
         assert client.get("/auth/me").json()["gold"] == QUEST_DAILY_GOLD
 
+
+
+def _ride_zone2_s(app, ride_id: int) -> float | None:
+    from saddlequest.db.models import Ride as RideRow
+
+    with app.state.session_factory() as session:
+        return session.get(RideRow, ride_id).zone2_s
+
+
+@pytest.mark.parametrize(
+    ("anteil", "erledigt"),
+    [(0.65, True), (0.45, False)],  # 65 % FTP = Zone 2, 45 % FTP = zu locker
+)
+def test_zonen_quest_mit_powermeter_wird_echt_geprueft(app, anteil, erledigt):
+    """Entscheidung 18.12.2026: Mit Watt zählt die echte Zone, nicht nur die Dauer."""
+    from saddlequest.core.quests import QuestType
+
+    with TestClient(app) as client:
+        user = _onboarded_in_fester_woche(client)
+        ftp = client.get("/me/status").json()["ftp_w"]
+        resp = _upload(
+            client,
+            user["id"],
+            "power.gpx",
+            _power_gpx_bytes(duration_s=3000, step_s=13, watts=anteil * ftp, start=_HEUTE),
+        )
+        assert resp.status_code == 201
+        assert resp.json()["score_source"] == "power"
+        zone2_s = _ride_zone2_s(app, resp.json()["id"])
+        assert zone2_s is not None
+        assert (zone2_s > 0) is erledigt
+
+        quests = _quests_at(app, user["id"], _HEUTE.date())
+        assert quests["daily"].quest_type is QuestType.ZONE2_PATROL
+        assert quests["daily_done"] is erledigt
+        assert quests["daily_done_basis"] == ("measured" if erledigt else None)
+
+
+def test_zone2_zeit_nur_mit_messdaten(client):
+    """GPS-Fahrt: keine Zonenzahl. Puls-Fahrt: Zone gegen die LTHR."""
+    user = _create_user(client)
+    gps = _upload(client, user["id"], "gps.gpx", _long_gpx_bytes())
+    assert gps.json()["score_source"] == "gps"
+    # Erste Puls-Fahrt setzt die LTHR (0,97 × 150 ≈ 145,5) und liegt selbst darüber.
+    hart = _upload(
+        client,
+        user["id"],
+        "hf1.gpx",
+        _hr_gpx_bytes(bpm=150, start=datetime(2026, 7, 2, 10, 0, 0, tzinfo=timezone.utc)),
+    )
+    # 125 bpm ≈ 86 % LTHR = Zone 2.
+    locker = _upload(
+        client,
+        user["id"],
+        "hf2.gpx",
+        _hr_gpx_bytes(bpm=125, start=datetime(2026, 7, 3, 10, 0, 0, tzinfo=timezone.utc)),
+    )
+    app = client.app
+    assert _ride_zone2_s(app, gps.json()["id"]) is None
+    assert hart.json()["score_source"] == "hr"
+    assert _ride_zone2_s(app, hart.json()["id"]) == 0
+    assert locker.json()["score_source"] == "hr"
+    assert _ride_zone2_s(app, locker.json()["id"]) > 1000
 
 def test_wochenquest_gold_bei_konsistenz_und_bossfight(app):
     """§11: Der Wochen-Konsistenz-Bonus (WEEKLY_CONSISTENCY_GOLD) zahlt NUR,

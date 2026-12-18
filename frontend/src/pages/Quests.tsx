@@ -23,7 +23,8 @@ import { ONBOARDING_RIDES, isOnboardingDone, isQualifyingRide, useDash } from ".
 import { useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
 import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
-import type { DailyQuest, ForecastDay, Quests as QuestsData } from "../types";
+import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData } from "../types";
+import DoneBasisHint from "../components/DoneBasisHint";
 
 export default function Quests() {
   const { quests: dashQuests, status, rides } = useDash();
@@ -157,7 +158,7 @@ export default function Quests() {
       {ruhetag ? (
         <RuheGebot quest={quests.daily} mana={mana} />
       ) : (
-        <TagesQuest quest={quests.daily} done={quests.daily_done} />
+        <TagesQuest quest={quests.daily} done={quests.daily_done} basis={quests.daily_done_basis} />
       )}
 
       {quests.weekly && (
@@ -293,7 +294,15 @@ function geländeLabel(t: TFunc, terrain: string | null): string {
 // `done` = die Tages-Quest ist heute durch echte Fahrten erfüllt (§10). Dann
 // zeigt die Karte „erledigt ✓" und den Ruhe-Hinweis (§3.4 gesundes Coaching),
 // statt weiter zum Hochladen zu drängen — eine zweite Einheit ist nicht das Ziel.
-function TagesQuest({ quest, done }: { quest: DailyQuest; done: boolean }) {
+function TagesQuest({
+  quest,
+  done,
+  basis,
+}: {
+  quest: DailyQuest;
+  done: boolean;
+  basis?: DoneBasis | null;
+}) {
   const t = useT();
   return (
     <div className={`sq-quest-hero${done ? " erledigt" : ""}`}>
@@ -317,6 +326,7 @@ function TagesQuest({ quest, done }: { quest: DailyQuest; done: boolean }) {
             ? t("quests.doneRestHint")
             : questText(t, quest.narrative_key, quest.params, quest.narrative)}
         </div>
+        {done && <DoneBasisHint basis={basis} />}
         <div className="sq-quest-meta">
           {quest.duration_min !== null && (
             <span>⏱️ {t("quests.minutes", { min: quest.duration_min })}</span>

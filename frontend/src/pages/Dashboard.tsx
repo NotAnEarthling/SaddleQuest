@@ -190,6 +190,7 @@ export default function Dashboard() {
           <QuestHero
             quest={quests.daily}
             done={quests.daily_done}
+            basis={quests.daily_done_basis}
             action={{ label: t("dashboard.toQuests"), to: "/quests" }}
           />
         ) : (

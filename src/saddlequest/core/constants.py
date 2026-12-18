@@ -240,6 +240,33 @@ HR_COVERAGE_MIN = 0.8
 LTHR_FROM_20MIN_FACTOR = 0.97
 
 
+# --- Trainingszonen für Zonen-Quests (PROJECT.md §10 „verifizierbar", §15) ------
+# Echte Zonenprüfung NUR mit Messdaten (Powermeter oder Puls) — Entscheidung des
+# Nutzers 18.12.2026: Eine reine GPS-Physik-Schätzung ist für Zonen zu unscharf,
+# GPS-Fahrten erfüllen die Quest weiter über die Näherung (Dauer + nicht hart),
+# werden aber als „geschätzt" gekennzeichnet. Die Schwellen (FTP/LTHR) stammen
+# aus der Aufnahmeprüfung — vor der Einstufung gibt es keine Zonen-Quests.
+
+#: Zone 2 nach Leistung (Coggan-Zonen: „Endurance" 56–75 % FTP).
+ZONE2_POWER_BAND = (0.56, 0.75)
+
+#: Zone 2 nach Herzfrequenz (Friel-Radzonen: Z2 81–89 % der Schwellen-HF LTHR).
+ZONE2_HR_BAND = (0.81, 0.89)
+
+#: Glättung der Leistung vor der Zonenzuordnung [s] — wie beim NP-Fenster (30 s):
+#: Einzelne Tritt-Spitzen und kurze Rollphasen sollen die Zone nicht zerreißen.
+#: Puls ist von sich aus träge und wird nicht geglättet.
+ZONE_POWER_SMOOTHING_S = 30
+
+#: Längere Lücken zwischen zwei Messpunkten [s] gelten als Pause (Auto-Pause,
+#: Ampel mit gestopptem Gerät) und zählen nicht als Zeit in einer Zone.
+ZONE_MAX_GAP_S = 30
+
+#: Anteil der geforderten Quest-Dauer, der WIRKLICH in Zone 2 liegen muss.
+#: Ein echtes Grundlagen-Training hat Aufwärmen, Ampeln, Abfahrten — 100 % am
+#: Stück wäre auf der Straße kaum machbar. STARTWERT (§21), tunebar.
+ZONE2_REQUIRED_SHARE = 0.75
+
 # --- RPE / Selbsteinschätzung (PROJECT.md §8) ------------------------------------
 # „Wie hart war das?" (1–10) nach jeder Fahrt — validierte Session-RPE-Methode
 # (Foster: Anstrengung × Dauer). Rettet das sensorfreie Szenario und wäscht

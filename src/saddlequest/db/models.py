@@ -398,6 +398,13 @@ class Ride(Base):
     #: Woher die Watt-Serie kam (§15): "power" = Powermeter (Goldstandard),
     #: "gps" = Physik-Schätzung. Transparenz statt Schein-Präzision.
     score_source: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    #: GEMESSENE Zeit in Zone 2 [s] (core/zones) — für die echte Prüfung der
+    #: Zonen-Quests (Entscheidung 18.12.2026). Nur mit Powermeter (gegen die FTP)
+    #: oder Puls (gegen die LTHR) und erst ab bekannter Schwelle (nach der
+    #: Aufnahmeprüfung). None = keine Messdaten (reine GPS-Fahrt, Bestandsfahrt)
+    #: → die Quest gilt dann nur als „geschätzt" erfüllt. Beim Upload eingefroren,
+    #: weil die Trackpunkte danach weg sind.
+    zone2_s: Mapped[float | None] = mapped_column(nullable=True)
     #: Untergrund-Anteile, z. B. {"asphalt": 0.87, "gravel_compacted": 0.12, "unmatched": 0.01}
     surface_shares: Mapped[dict] = mapped_column(JSON, default=dict)
     #: Auto-Skilling (§12): Skillpunkte je Tree, z. B. {"climber": 12.5, "rouleur": 30.1};

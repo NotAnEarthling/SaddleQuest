@@ -202,6 +202,8 @@ export const de = {
     doneKicker: "HEUTE ERLEDIGT",
     doneBadge: "erledigt",
     doneRestHint: "Stark gefahren — die heutige Einheit sitzt. Ruhe ist jetzt Teil des Plans.",
+    doneMeasured: "Echt geprüft: genug Zeit in Zone 2 laut Watt bzw. Puls.",
+    doneEstimated: "Geschätzt: Ohne Watt oder Puls lässt sich die Zone nicht messen. Gezählt haben Dauer und lockeres Tempo.",
     minutes: "~{{min}} Min",
     intervals: "{{count}}×{{min}} Min",
     whatBehind: "Was steckt dahinter?",

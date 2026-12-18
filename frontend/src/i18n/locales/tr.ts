@@ -179,6 +179,8 @@ export const tr = {
     doneKicker: "BUGÜN TAMAMLANDI",
     doneBadge: "tamamlandı",
     doneRestHint: "Güçlü bir sürüş — bugünkü antrenman tamam. Dinlenmek artık planın bir parçası.",
+    doneMeasured: "Doğrulandı: güç veya nabza göre 2. bölgede yeterli süre.",
+    doneEstimated: "Tahmini: güç veya nabız olmadan bölge ölçülemez. Süre ve rahat tempo sayıldı.",
     minutes: "~{{min}} dk",
     intervals: "{{count}}×{{min}} dk",
     whatBehind: "Ardında ne var?",

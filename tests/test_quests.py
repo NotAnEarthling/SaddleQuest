@@ -3,13 +3,15 @@
 from datetime import date, timedelta
 
 from saddlequest.core.classification import FormStufe
-from saddlequest.core.constants import SkillTree
+from saddlequest.core.constants import ZONE2_REQUIRED_SHARE, SkillTree
 from saddlequest.core.pmc import current_fitness, mana_share
 from saddlequest.core.quests import (
     DailyRideFacts,
+    QuestBasis,
     QuestType,
     WeeklyProgress,
     daily_quest,
+    daily_quest_check,
     daily_quest_done,
     recovery_gate_active,
     weekly_progress,
@@ -386,6 +388,56 @@ def test_ohne_fahrten_ist_nichts_erfuellt():
     assert not daily_quest_done(_zone2_quest(), [])
     assert not daily_quest_done(_boss_quest(), [])
 
+
+
+# --- Echte Zonenprüfung mit Watt/Puls (Entscheidung 18.12.2026) -------------------
+
+
+def test_gemessene_zone2_erfuellt_echt():
+    rides = [DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=50 * 60)]
+    check = daily_quest_check(_zone2_quest(), rides)
+    assert check.done and check.basis is QuestBasis.MEASURED
+
+
+def test_gemessen_lang_aber_nicht_in_zone2_bleibt_offen():
+    # Mit Watt/Puls zählt die echte Zone: 90 min locker getrödelt (Zone 1) oder
+    # knapp unter „hart" im Sweetspot sind keine Zone-2-Einheit.
+    rides = [DailyRideFacts(moving_time_s=90 * 60, is_hard=False, zone2_s=10 * 60)]
+    check = daily_quest_check(_zone2_quest(), rides)
+    assert not check.done and check.basis is None
+
+
+def test_gemessene_zone2_braucht_den_mindestanteil():
+    need = 60 * 60
+    knapp = DailyRideFacts(moving_time_s=need, is_hard=False, zone2_s=ZONE2_REQUIRED_SHARE * need)
+    drunter = DailyRideFacts(moving_time_s=need, is_hard=False, zone2_s=ZONE2_REQUIRED_SHARE * need - 1)
+    assert daily_quest_done(_zone2_quest(), [knapp])
+    assert not daily_quest_done(_zone2_quest(), [drunter])
+
+
+def test_gps_fahrt_erfuellt_nur_geschaetzt():
+    rides = [DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=None)]
+    check = daily_quest_check(_zone2_quest(), rides)
+    assert check.done and check.basis is QuestBasis.ESTIMATED
+
+
+def test_messung_geht_der_schaetzung_vor():
+    rides = [
+        DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=None),
+        DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=55 * 60),
+    ]
+    assert daily_quest_check(_zone2_quest(), rides).basis is QuestBasis.MEASURED
+
+
+def test_gemessene_harte_fahrt_erfuellt_zone2_nicht():
+    rides = [DailyRideFacts(moving_time_s=90 * 60, is_hard=True, zone2_s=80 * 60)]
+    assert not daily_quest_done(_zone2_quest(), rides)
+
+
+def test_boss_quest_hat_keine_zonen_basis():
+    rides = [DailyRideFacts(moving_time_s=50 * 60, is_hard=True)]
+    check = daily_quest_check(_boss_quest(), rides)
+    assert check.done and check.basis is None
 
 # --- Wochen-Konsistenz-Quest: Erledigt-Status (§11 Gold-Vergabe) ------------------
 
