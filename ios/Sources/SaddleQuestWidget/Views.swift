@@ -3,18 +3,13 @@ import UIKit
 import WidgetKit
 import SaddleQuestShared
 
-/// Rot/Gold wie das bisherige Widget-Artifact.
+/// Farben wie im Spiel (frontend/src/styles.css): fast schwarzer Grund,
+/// Neon-Lila als Hauptakzent (--color-accent #b16bff).
 enum Theme {
-    static let gold = Color(red: 0.95, green: 0.76, blue: 0.32)
-    static let goldDim = Color(red: 0.95, green: 0.76, blue: 0.32).opacity(0.25)
+    static let accent = Color(red: 0xB1 / 255, green: 0x6B / 255, blue: 0xFF / 255)
+    static let accentDim = accent.opacity(0.25)
     static let text = Color.white
     static let muted = Color.white.opacity(0.7)
-    // Durchscheinend statt deckend: Das Hintergrundbild schimmert durch.
-    static let background = LinearGradient(
-        colors: [Color(red: 0.42, green: 0.06, blue: 0.09).opacity(0.55), Color(red: 0.18, green: 0.02, blue: 0.05).opacity(0.65)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
 
     /// Hintergrund siehe WidgetBackground.
     static var glass: some View { WidgetBackground() }
@@ -41,8 +36,8 @@ struct ProgressBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.goldDim)
-                Capsule().fill(Theme.gold).frame(width: max(height, geo.size.width * value))
+                Capsule().fill(Theme.accentDim)
+                Capsule().fill(Theme.accent).frame(width: max(height, geo.size.width * value))
             }
         }
         .frame(height: height)
@@ -57,7 +52,7 @@ struct Portrait: View {
         // Porträt der 3D-Figur (GET /api/me/widget/portrait.png); solange es
         // keins gibt (404), das Rad-Symbol.
         ZStack {
-            Circle().fill(Theme.goldDim)
+            Circle().fill(Theme.accentDim)
             if let image {
                 Image(uiImage: image)
                     .resizable()
@@ -67,9 +62,9 @@ struct Portrait: View {
             } else {
                 Image(systemName: "figure.outdoor.cycle")
                     .font(.system(size: size * 0.5, weight: .semibold))
-                    .foregroundStyle(Theme.gold)
+                    .foregroundStyle(Theme.accent)
             }
-            Circle().stroke(Theme.gold, lineWidth: 2)
+            Circle().stroke(Theme.accent, lineWidth: 2)
         }
         .frame(width: size, height: size)
     }
@@ -80,7 +75,7 @@ struct ProblemView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: "bicycle").font(.title2).foregroundStyle(Theme.gold)
+            Image(systemName: "bicycle").font(.title2).foregroundStyle(Theme.accent)
             Text(text)
                 .font(.caption)
                 .multilineTextAlignment(.center)
@@ -130,7 +125,8 @@ struct FigurView: View {
             Spacer(minLength: 0)
             Text("Level \(snap.status.level)")
                 .font(.title3.weight(.bold))
-                .foregroundStyle(Theme.gold)
+                .foregroundStyle(Theme.accent)
+                .neonGlow()
             ProgressBar(value: snap.status.levelProgress)
             Text("\(Int(snap.status.xpIntoLevel)) / \(Int(snap.status.xpForNextLevel)) XP")
                 .font(.caption2)
@@ -152,7 +148,8 @@ struct FigurView: View {
                 }
                 Text("Level \(snap.status.level)")
                     .font(.title2.weight(.bold))
-                    .foregroundStyle(Theme.gold)
+                    .foregroundStyle(Theme.accent)
+                    .neonGlow()
                 ProgressBar(value: snap.status.levelProgress)
                 Text("\(Int(snap.status.xpIntoLevel)) / \(Int(snap.status.xpForNextLevel)) XP")
                     .font(.caption2)
@@ -161,7 +158,7 @@ struct FigurView: View {
                     HStack(spacing: 6) {
                         Text(form).font(.caption.weight(.semibold)).foregroundStyle(Theme.text)
                         if let mana = snap.status.mana {
-                            Image(systemName: "drop.fill").font(.caption2).foregroundStyle(Theme.gold)
+                            Image(systemName: "drop.fill").font(.caption2).foregroundStyle(Theme.accent)
                             ProgressBar(value: mana, height: 4).frame(width: 50)
                         }
                     }
@@ -192,7 +189,7 @@ struct QuestsView: View {
     private func content(_ snap: WidgetSnapshot, _ q: SQQuests) -> some View {
         VStack(alignment: .leading, spacing: family == .systemLarge ? 12 : 7) {
             HStack {
-                Text("Quests").font(.caption.weight(.bold)).foregroundStyle(Theme.gold)
+                Text("Quests").font(.caption.weight(.bold)).foregroundStyle(Theme.accent).neonGlow()
                 Spacer()
                 if entry.stale { StaleMark(date: snap.fetchedAt) }
             }
@@ -210,7 +207,7 @@ struct QuestsView: View {
         let done = q.dailyDone ?? false
         return HStack(alignment: .top, spacing: 8) {
             Image(systemName: done ? "checkmark.seal.fill" : "flag.fill")
-                .foregroundStyle(Theme.gold)
+                .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(q.daily.title)
                     .font(.subheadline.weight(.semibold))
@@ -235,7 +232,7 @@ struct QuestsView: View {
         let total = max(w.ridesTarget, 1)
         return VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Image(systemName: "calendar").foregroundStyle(Theme.gold)
+                Image(systemName: "calendar").foregroundStyle(Theme.accent)
                 Text(w.title).font(.caption.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Spacer()
                 Text("\(w.ridesDone)/\(w.ridesTarget) Fahrten")
@@ -248,7 +245,7 @@ struct QuestsView: View {
 
     private func exploration(_ ex: SQExploration) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: ex.completed ? "checkmark.seal.fill" : "map.fill").foregroundStyle(Theme.gold)
+            Image(systemName: ex.completed ? "checkmark.seal.fill" : "map.fill").foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(ex.quest.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Text("\(ex.exploredCellCount) Schotter-Felder entdeckt")
@@ -260,7 +257,7 @@ struct QuestsView: View {
 
     private func campaign(_ c: SQCampaign) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "book.fill").foregroundStyle(Theme.gold)
+            Image(systemName: "book.fill").foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(c.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Text("Kapitel \(c.chapterIndex + 1)/\(c.chapterCount): \(c.chapterTitle)")
@@ -288,7 +285,7 @@ private extension Image {
 
 /// Hintergrund der Widgets.
 /// - „Standard“/„Dunkel“ (fullColor): iOS zeigt dort nie das Hintergrundbild,
-///   auch nicht bei Apple-Widgets. Darum eine dezente Glasfläche mit Rot-Hauch.
+///   auch nicht bei Apple-Widgets. Darum dunkles Grau/Schwarz wie im Spiel.
 /// - „Transparent“/„Eingefärbt“ (accented): gar kein eigener Hintergrund, damit
 ///   das Glas bzw. die Farbe des Systems durchkommt.
 struct WidgetBackground: View {
@@ -296,17 +293,21 @@ struct WidgetBackground: View {
 
     var body: some View {
         if renderingMode == .fullColor {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                LinearGradient(
-                    colors: [Color(red: 0.42, green: 0.06, blue: 0.09).opacity(0.22),
-                             Color(red: 0.18, green: 0.02, blue: 0.05).opacity(0.30)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            }
+            // Dunkles Grau bis Schwarz, wie der Spielhintergrund (--color-page).
+            LinearGradient(
+                colors: [Color(red: 0.11, green: 0.11, blue: 0.14), Color(red: 0.03, green: 0.035, blue: 0.07)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
         } else {
             Color.clear
         }
+    }
+}
+
+extension View {
+    /// Neon-Leuchten wie die Überschriften im Spiel (text-shadow in styles.css).
+    func neonGlow() -> some View {
+        shadow(color: Theme.accent.opacity(0.8), radius: 6)
     }
 }
