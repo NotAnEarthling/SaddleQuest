@@ -49,6 +49,8 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         RideDetection.sync(this);
+        // App wurde beendet, während eine Fahrt lief? Fortsetzen oder abschließen.
+        RideRecorderService.restoreOpenRide(this, true);
         // Ist eine laufende Aufzeichnung längst vorbei? (wie iOS checkEndNow)
         if (RideRecorderService.isRunning()) {
             startService(new Intent(this, RideRecorderService.class).setAction(RideRecorderService.ACTION_CHECK));
