@@ -15,6 +15,9 @@ struct WebView: UIViewRepresentable {
         // Persistenter Speicher: Login und Einstellungen überleben einen App-Neustart.
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
+        // Erkennungszeichen für die Web-App: Hier ist der Standort schon freigegeben,
+        // die Karte darf sich ohne Tipp selbst verorten (MapHome.tsx).
+        config.applicationNameForUserAgent = "Mobile/15E148 SaddleQuestiOS"
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
