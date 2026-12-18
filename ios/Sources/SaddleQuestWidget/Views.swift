@@ -16,19 +16,8 @@ enum Theme {
         endPoint: .bottomTrailing
     )
 
-    /// Glas wie die System-Widgets: unscharfer Hintergrund, darüber nur ein
-    /// Hauch SaddleQuest-Rot. In allen Designs durchscheinend; bei
-    /// „Eingefärbt“ ersetzt iOS den Hintergrund ohnehin durch die gewählte Farbe.
-    static var glass: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial)
-            LinearGradient(
-                colors: [Color(red: 0.42, green: 0.06, blue: 0.09).opacity(0.22), Color(red: 0.18, green: 0.02, blue: 0.05).opacity(0.30)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-    }
+    /// Hintergrund siehe WidgetBackground.
+    static var glass: some View { WidgetBackground() }
 
     static func formLabel(_ stufe: String?, division: Int?) -> String? {
         guard let stufe else { return nil }
@@ -293,6 +282,31 @@ private extension Image {
             self.widgetAccentedRenderingMode(.fullColor)
         } else {
             self
+        }
+    }
+}
+
+/// Hintergrund der Widgets.
+/// - „Standard“/„Dunkel“ (fullColor): iOS zeigt dort nie das Hintergrundbild,
+///   auch nicht bei Apple-Widgets. Darum eine dezente Glasfläche mit Rot-Hauch.
+/// - „Transparent“/„Eingefärbt“ (accented): gar kein eigener Hintergrund, damit
+///   das Glas bzw. die Farbe des Systems durchkommt.
+struct WidgetBackground: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        if renderingMode == .fullColor {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(
+                    colors: [Color(red: 0.42, green: 0.06, blue: 0.09).opacity(0.22),
+                             Color(red: 0.18, green: 0.02, blue: 0.05).opacity(0.30)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+        } else {
+            Color.clear
         }
     }
 }
