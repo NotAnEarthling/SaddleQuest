@@ -1,0 +1,172 @@
+import CoreLocation
+import Foundation
+
+/// Grenzen der automatischen Fahrterkennung. Fundierte Startwerte, keine
+/// Endwahrheiten: Was sich im Alltag als zu streng oder zu locker zeigt, hier drehen.
+enum AutoRide {
+    /// Kürzer zählt nicht als Fahrt. Erst 10 min; am 18.12. auf 5 min gesenkt,
+    /// weil kurze Alltagswege (13 min laut Uhr) sonst durchfielen.
+    static let minDuration: TimeInterval = 5 * 60
+    /// Mindeststrecke, damit ein langes Herumstehen mit Rad keine Fahrt wird.
+    static let minDistanceM: Double = 1_000
+    /// Ab so viel Aufzeichnung gibt es einen Hinweis, wenn sie zu kurz war.
+    /// Darunter war es wohl nur ein Fehlalarm des Sensors.
+    static let shortNoticeAfter: TimeInterval = 60
+    /// Ø-Tempo über die bewegte Zeit. Darunter eher Schieben/Gehen, darüber eher Auto/Bahn.
+    static let minAvgKmh: Double = 8
+    static let maxAvgKmh: Double = 40
+    /// Ab diesem GPS-Tempo gilt man als „in Bewegung" (7,2 km/h).
+    static let movingSpeedMps: Double = 2.0
+    /// So lange ohne Bewegung (Ampel, Bäcker) läuft die Aufzeichnung weiter,
+    /// danach ist die Fahrt zu Ende.
+    static let stopAfter: TimeInterval = 5 * 60
+    /// Sitzt man so lange im Auto/Zug, ist die Fahrt vorbei.
+    static let automotiveStop: TimeInterval = 3 * 60
+    /// Fixes, die ungenauer sind, verwerfen (wie MAX_ACCURACY_M der Web-Aufzeichnung).
+    static let maxAccuracyM: Double = 50
+    /// Notbremse: länger zeichnet die App am Stück nicht auf.
+    static let maxDuration: TimeInterval = 8 * 3600
+    /// Unbeantwortete Fahrten nach so vielen Tagen wegwerfen.
+    static let keepPendingDays: Double = 7
+}
+
+struct TrackPoint: Codable, Sendable {
+    var lat: Double
+    var lon: Double
+    var ele: Double?
+    var t: Date
+
+    init(_ loc: CLLocation) {
+        lat = loc.coordinate.latitude
+        lon = loc.coordinate.longitude
+        ele = loc.verticalAccuracy >= 0 ? loc.altitude : nil
+        t = loc.timestamp
+    }
+
+    var location: CLLocation { CLLocation(latitude: lat, longitude: lon) }
+}
+
+/// Eine erkannte Fahrt, die auf „Speichern?" wartet (oder auf den Upload).
+struct PendingRide: Codable, Identifiable, Sendable {
+    var id: UUID
+    var points: [TrackPoint]
+    var distanceM: Double
+    var detectedAt: Date
+    /// Nutzer hat „Speichern" gesagt, der Upload steht aber noch aus (offline, Login abgelaufen).
+    var approved: Bool = false
+
+    var start: Date { points.first?.t ?? detectedAt }
+    var end: Date { points.last?.t ?? detectedAt }
+    var duration: TimeInterval { end.timeIntervalSince(start) }
+    var avgKmh: Double { duration > 0 ? distanceM / duration * 3.6 : 0 }
+
+    /// „8,4 km in 24 min (Ø 21 km/h)"
+    var summary: String {
+        let km = String(format: "%.1f", distanceM / 1000).replacingOccurrences(of: ".", with: ",")
+        let minutes = Int((duration / 60).rounded())
+        return "\(km) km in \(minutes) min (Ø \(Int(avgKmh.rounded())) km/h)"
+    }
+
+    var startText: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.dateFormat = "EEEE, HH:mm"
+        return f.string(from: start)
+    }
+
+    /// Prüft eine Aufzeichnung gegen die Grenzen oben. nil = keine Fahrt.
+    enum Verdict {
+        case ride(PendingRide)
+        /// Sah nach Radfahren aus, reicht aber nicht für eine Fahrt.
+        case tooShort(duration: TimeInterval, distanceM: Double)
+        /// Kein Radfahren (zu langsam/schnell) oder fast nichts aufgezeichnet.
+        case none
+    }
+
+    static func evaluate(_ points: [TrackPoint]) -> Verdict {
+        guard points.count >= 2, let first = points.first, let last = points.last else { return .none }
+        let duration = last.t.timeIntervalSince(first.t)
+        guard duration > 0, duration <= AutoRide.maxDuration + 600 else { return .none }
+        var distance = 0.0
+        for (a, b) in zip(points, points.dropFirst()) {
+            distance += b.location.distance(from: a.location)
+        }
+        let avg = distance / duration * 3.6
+        guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else { return .none }
+        guard duration >= AutoRide.minDuration, distance >= AutoRide.minDistanceM else {
+            return duration >= AutoRide.shortNoticeAfter
+                ? .tooShort(duration: duration, distanceM: distance) : .none
+        }
+        return .ride(PendingRide(id: UUID(), points: points, distanceM: distance, detectedAt: Date()))
+    }
+
+    /// GPX 1.1 mit <type>cycling</type>: Der Server (core/activity.py) nimmt
+    /// die Datei damit ohne Tempo-Rätselraten als Radfahrt an.
+    func gpx() -> Data {
+        let iso = ISO8601DateFormatter()
+        var s = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" creator="SaddleQuest iOS (automatisch erkannt)" xmlns="http://www.topografix.com/GPX/1/1">
+        <trk><name>Alltagsfahrt</name><type>cycling</type><trkseg>
+
+        """
+        for p in points {
+            s += "<trkpt lat=\"\(p.lat)\" lon=\"\(p.lon)\">"
+            if let ele = p.ele { s += "<ele>\(String(format: "%.1f", ele))</ele>" }
+            s += "<time>\(iso.string(from: p.t))</time></trkpt>\n"
+        }
+        s += "</trkseg></trk></gpx>\n"
+        return Data(s.utf8)
+    }
+
+    var filename: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd_HHmm"
+        return "alltag_\(f.string(from: start)).gpx"
+    }
+}
+
+/// Ablage der wartenden Fahrten: eine JSON-Datei je Fahrt im App-Ordner.
+/// Verlässt das Gerät erst, wenn der Nutzer „Speichern" sagt.
+enum PendingRides {
+    private static var dir: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let url = base.appendingPathComponent("pending-rides", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private static func file(_ id: UUID) -> URL { dir.appendingPathComponent("\(id.uuidString).json") }
+
+    static func save(_ ride: PendingRide) {
+        guard let data = try? JSONEncoder().encode(ride) else { return }
+        try? data.write(to: file(ride.id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static func load(_ id: UUID) -> PendingRide? {
+        guard let data = try? Data(contentsOf: file(id)) else { return nil }
+        return try? JSONDecoder().decode(PendingRide.self, from: data)
+    }
+
+    static func remove(_ id: UUID) {
+        try? FileManager.default.removeItem(at: file(id))
+    }
+
+    /// Alle wartenden Fahrten, älteste zuerst. Räumt dabei Uraltes weg.
+    static func all() -> [PendingRide] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        let cutoff = Date().addingTimeInterval(-AutoRide.keepPendingDays * 86_400)
+        var rides: [PendingRide] = []
+        for url in files where url.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: url),
+                  let ride = try? JSONDecoder().decode(PendingRide.self, from: data) else { continue }
+            if ride.detectedAt < cutoff && !ride.approved {
+                try? FileManager.default.removeItem(at: url)
+            } else {
+                rides.append(ride)
+            }
+        }
+        return rides.sorted { $0.start < $1.start }
+    }
+}

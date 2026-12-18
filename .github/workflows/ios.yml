@@ -1,0 +1,43 @@
+# Prüft, ob die iOS-App (ios/) kompiliert. Signiert und installiert wird lokal
+# mit xtool (ios/README.md); hier geht es nur darum, Tippfehler und API-Fehler
+# früh zu sehen, ohne dass jemand einen Mac braucht. Läuft nur, wenn sich etwas
+# unter ios/ ändert (macOS-Runner sind langsam). Kein Teil der Deploy-Freigabe.
+name: iOS (Kompiliertest)
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: App + Widget für den iOS-Simulator bauen
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Xcode-Version
+        run: xcodebuild -version
+      - name: Bauen
+        run: |
+          set -euo pipefail
+          for scheme in SaddleQuest SaddleQuestWidget; do
+            echo "::group::$scheme"
+            xcodebuild build \
+              -scheme "$scheme" \
+              -destination 'generic/platform=iOS Simulator' \
+              CODE_SIGNING_ALLOWED=NO
+            echo "::endgroup::"
+          done
