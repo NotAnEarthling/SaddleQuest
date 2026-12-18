@@ -17,6 +17,7 @@ alle Namen seiner Module. Die eigentliche Logik liegt in:
 - ``routing``       — automatische Quest-Routen und Routen zu einem Ziel
 - ``friends``       — Freundes-Code, Freundschaften, Sichtbarkeit
 - ``planned_rides`` — geplante Ausfahrten
+- ``widget``        — öffentlicher Opt-in-Feed fürs Home-Bildschirm-Widget
 
 Wichtig für ``monkeypatch``: einen Namen dort ersetzen, wo er BENUTZT wird —
 also im Untermodul (z. B. ``services.extern.fetch_route``), nicht hier im Paket.
@@ -188,4 +189,13 @@ from .planned_rides import (  # noqa: F401
     ride_view,
     my_planned_rides,
     discover_planned_rides,
+)
+
+from .widget import (  # noqa: F401
+    PORTRAIT_MAX_BYTES,
+    check_portrait_png,
+    clear_widget_cache,
+    find_public_user,
+    save_portrait,
+    widget_feed,
 )

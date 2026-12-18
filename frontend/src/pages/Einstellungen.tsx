@@ -14,6 +14,8 @@ import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT } from "../i18n";
 import { useTutorial } from "../components/Tutorial";
+import { useAvatarLook } from "../hooks/useAvatarLook";
+import { uploadPortrait } from "../widgetPortrait";
 import type { VersionInfo } from "../types";
 
 type Ton = "ok" | "fehler";
@@ -43,6 +45,7 @@ export default function Einstellungen() {
       <TutorialKarte />
       <VerfuegbarkeitKarte />
       <KalenderKarte />
+      <WidgetKarte />
       <EinstufungKarte onReload={reload} />
       <KontoKarte email={user.email ?? null} username={user.username ?? null} onReload={reload} />
       <DatenKarte />
@@ -239,6 +242,95 @@ function KalenderKarte() {
             onClick={() => void connect()}
           >
             {busy ? t("settings.calendar.checking") : t("settings.calendar.connect")}
+          </button>
+        </>
+      )}
+      {meldung && <p className={meldung.ton === "ok" ? "sq-ok" : "error"}>{meldung.text}</p>}
+    </section>
+  );
+}
+
+// --- Home-Bildschirm-Widget: öffentlicher Opt-in-Feed (17.12.2026) ------------
+
+function WidgetKarte() {
+  const t = useT();
+  const look = useAvatarLook();
+  const [settings, setSettings] = useState<api.WidgetSettings | null>(null);
+  const [meldung, setMeldung] = useState<Meldung | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getWidgetSettings()
+      .then((s) => alive && setSettings(s))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function run(step: () => Promise<api.WidgetSettings>, ok?: string) {
+    setBusy(true);
+    setMeldung(null);
+    try {
+      setSettings(await step());
+      if (ok) setMeldung({ ton: "ok", text: ok });
+    } catch (err) {
+      setMeldung({ ton: "fehler", text: fehlerText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Einschalten lädt gleich das Bild der Figur hoch, damit das Widget sofort etwas zeigt.
+  const enable = () =>
+    run(async () => {
+      const on = await api.setWidgetEnabled(true);
+      return look ? uploadPortrait(look) : on;
+    }, t("settings.widget.portraitOk"));
+  const refreshPortrait = () => run(() => uploadPortrait(look!), t("settings.widget.portraitOk"));
+  const disable = () => run(() => api.setWidgetEnabled(false));
+
+  if (!settings) return null;
+  const feed = `https://saddlequest.de/api/widget/${settings.username ?? ""}`;
+  return (
+    <section className="card sq-settings">
+      <h2>📱 {t("settings.widget.title")}</h2>
+      <p className="reason">{t("settings.widget.reason")}</p>
+      {settings.enabled ? (
+        <>
+          <p className="sq-ok">✓ {t("settings.widget.on")}</p>
+          <label>
+            <span className="sq-label">{t("settings.widget.address")}</span>
+            <input className="sq-input" readOnly value={feed} onFocus={(e) => e.target.select()} />
+          </label>
+          {!settings.has_portrait && <p className="reason">{t("settings.widget.noPortrait")}</p>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || !look}
+              onClick={() => void refreshPortrait()}
+            >
+              {busy ? t("settings.widget.busy") : t("settings.widget.refresh")}
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void disable()}>
+              {t("settings.widget.disable")}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="reason">{t("settings.widget.off")}</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ alignSelf: "flex-start" }}
+            disabled={busy || !settings.username}
+            onClick={() => void enable()}
+          >
+            {busy ? t("settings.widget.busy") : t("settings.widget.enable")}
           </button>
         </>
       )}

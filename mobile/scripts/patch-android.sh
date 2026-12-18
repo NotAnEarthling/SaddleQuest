@@ -114,6 +114,87 @@ print("Cleartext aus: usesCleartextTraffic=false, networkSecurityConfig gesetzt.
 PY
 fi
 
+# Home-Bildschirm-Widgets „Figur" und „Quests" (17.12.2026). Der Code liegt
+# eingecheckt unter mobile/native/android/ und wird ins frisch generierte Projekt
+# kopiert; das Manifest bekommt die beiden Receiver. Die Widgets lesen das
+# Sitzungs-Cookie des App-WebViews (gleicher Prozess) — kein Schlüssel, kein
+# öffentlicher Feed, jeder Nutzer sieht seine eigenen Daten.
+NATIVE="$SCRIPT_DIR/../native/android"
+APP_MAIN="$SCRIPT_DIR/../android/app/src/main"
+mkdir -p "$APP_MAIN/java/net/saddlequest/app/widget"
+cp "$NATIVE"/java/net/saddlequest/app/widget/*.java "$APP_MAIN/java/net/saddlequest/app/widget/"
+for sub in drawable layout xml; do
+  mkdir -p "$APP_MAIN/res/$sub"
+  cp "$NATIVE/res/$sub"/*.xml "$APP_MAIN/res/$sub/"
+done
+python3 - "$MANIFEST" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+
+receivers = [
+    ("FigureWidgetProvider", "SaddleQuest: Figur", "sq_widget_figure_info"),
+    ("QuestsWidgetProvider", "SaddleQuest: Quests", "sq_widget_quests_info"),
+]
+blocks = []
+for cls, label, info in receivers:
+    if f".widget.{cls}" in text:
+        continue
+    blocks.append(f"""        <receiver
+            android:name=".widget.{cls}"
+            android:exported="false"
+            android:label="{label}">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/{info}" />
+        </receiver>
+""")
+if not blocks:
+    print("Widget-Receiver bereits vorhanden — nichts zu tun.")
+    sys.exit(0)
+idx = text.rfind("    </application>")
+if idx == -1:
+    print("Kein </application> gefunden — Manifest unerwartet.", file=sys.stderr)
+    sys.exit(1)
+text = text[:idx] + "".join(blocks) + text[idx:]
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(text)
+print("Widget-Receiver eingesetzt.")
+PY
+
+# MainActivity: Geht die App in den Hintergrund (z. B. nach dem Anmelden oder einer
+# Fahrt), Cookies sichern und beide Widgets sofort neu laden.
+ACTIVITY="$APP_MAIN/java/net/saddlequest/app/MainActivity.java"
+if [ -f "$ACTIVITY" ] && ! grep -q "refreshAll" "$ACTIVITY"; then
+  cat > "$ACTIVITY" <<'JAVA'
+package net.saddlequest.app;
+
+import android.webkit.CookieManager;
+
+import com.getcapacitor.BridgeActivity;
+
+import net.saddlequest.app.widget.BaseWidgetProvider;
+
+// Erzeugt von mobile/scripts/patch-android.sh — nicht von Hand ändern.
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
+        BaseWidgetProvider.refreshAll(this);
+    }
+}
+JAVA
+  echo "MainActivity: Widgets laden beim Verlassen der App neu."
+elif [ ! -f "$ACTIVITY" ]; then
+  echo "WARN: MainActivity.java nicht gefunden ($ACTIVITY) — Widgets laden nur im 30-min-Takt neu." >&2
+fi
+
 # versionCode / versionName setzen (§ Stufe 3, In-App-Updater).
 # `cap add` erzeugt immer versionCode 1 / versionName "1.0" — damit ließe sich
 # keine neue Version drüber-installieren (Android verlangt einen HÖHEREN

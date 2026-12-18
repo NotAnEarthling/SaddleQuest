@@ -22,6 +22,7 @@ import { AvatarMapLayer } from "../components/AvatarMapLayer";
 import CharacterFigure, { MirrorStatusBackdrop } from "../components/CharacterFigure";
 import { showMapAvatar3D } from "../features";
 import { useAvatarLook } from "../hooks/useAvatarLook";
+import { useWidgetPortraitSync } from "../widgetPortrait";
 import MirrorRing from "../components/MirrorRing";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
@@ -164,6 +165,8 @@ export default function MapHome() {
   const avatarLayerRef = useRef<AvatarMapLayer | null>(null);
   const [avatarLayerReady, setAvatarLayerReady] = useState(false);
   const look3d = useAvatarLook(showMapAvatar3D ? {} : { config: null, registry: null, slots: null });
+  // Widget-Porträt still nachziehen, wenn sich die Figur geändert hat (nur bei Opt-in).
+  useWidgetPortraitSync(look3d);
   const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
 
   // Erstes Gestalten (Entscheidung Nils, 06.10.2026): wer seine Figur noch nie gespeichert
