@@ -170,3 +170,33 @@ enum PendingRides {
         return rides.sorted { $0.start < $1.start }
     }
 }
+
+/// Laufende Aufzeichnung, alle paar Sekunden auf dem Gerät zwischengespeichert.
+/// Wird die App beendet (Wegwischen, Absturz, iOS räumt auf), ist die Fahrt so
+/// nicht verloren: Beim nächsten Start setzt RideDetector sie fort oder schließt
+/// sie ab (18.12.: Rückweg ging beim Wegwischen verloren).
+struct OpenRide: Codable {
+    var points: [TrackPoint]
+    var startedAt: Date
+    var lastActive: Date
+
+    private static var file: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("open-ride.json")
+    }
+
+    func save() {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static func load() -> OpenRide? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode(OpenRide.self, from: data)
+    }
+
+    static func clear() {
+        try? FileManager.default.removeItem(at: file)
+    }
+}
