@@ -16,6 +16,20 @@ enum Theme {
         endPoint: .bottomTrailing
     )
 
+    /// Glas wie die System-Widgets: unscharfer Hintergrund, darüber nur ein
+    /// Hauch SaddleQuest-Rot. In allen Designs durchscheinend; bei
+    /// „Eingefärbt“ ersetzt iOS den Hintergrund ohnehin durch die gewählte Farbe.
+    static var glass: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            LinearGradient(
+                colors: [Color(red: 0.42, green: 0.06, blue: 0.09).opacity(0.22), Color(red: 0.18, green: 0.02, blue: 0.05).opacity(0.30)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
+
     static func formLabel(_ stufe: String?, division: Int?) -> String? {
         guard let stufe else { return nil }
         let names = [

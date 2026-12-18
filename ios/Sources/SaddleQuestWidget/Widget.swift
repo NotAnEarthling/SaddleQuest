@@ -19,7 +19,7 @@ struct FigurWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SaddleQuestFigur", provider: Provider()) { entry in
             FigurView(entry: entry)
-                .containerBackground(for: .widget) { Theme.background }
+                .containerBackground(for: .widget) { Theme.glass }
         }
         .configurationDisplayName("SaddleQuest: Figur")
         .description("Deine Figur mit Level, XP und Form.")
@@ -31,7 +31,7 @@ struct QuestsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SaddleQuestQuests", provider: Provider()) { entry in
             QuestsView(entry: entry)
-                .containerBackground(for: .widget) { Theme.background }
+                .containerBackground(for: .widget) { Theme.glass }
         }
         .configurationDisplayName("SaddleQuest: Quests")
         .description("Deine Quests für heute und diese Woche.")
