@@ -9,8 +9,9 @@ enum Theme {
     static let goldDim = Color(red: 0.95, green: 0.76, blue: 0.32).opacity(0.25)
     static let text = Color.white
     static let muted = Color.white.opacity(0.7)
+    // Durchscheinend statt deckend: Das Hintergrundbild schimmert durch.
     static let background = LinearGradient(
-        colors: [Color(red: 0.42, green: 0.06, blue: 0.09), Color(red: 0.18, green: 0.02, blue: 0.05)],
+        colors: [Color(red: 0.42, green: 0.06, blue: 0.09).opacity(0.55), Color(red: 0.18, green: 0.02, blue: 0.05).opacity(0.65)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -57,6 +58,7 @@ struct Portrait: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
+                    .fullColorInTintedModes()
                     .scaledToFit()
                     .clipShape(Circle())
             } else {
@@ -263,6 +265,20 @@ struct QuestsView: View {
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
             }
+        }
+    }
+}
+
+private extension Image {
+    /// In den Designs „Transparent“ und „Eingefärbt“ macht iOS aus jedem Bild
+    /// sonst eine einfarbige Silhouette. So bleibt die Figur erkennbar (iOS
+    /// entsättigt sie dort nur).
+    @ViewBuilder
+    func fullColorInTintedModes() -> some View {
+        if #available(iOS 18.0, *) {
+            self.widgetAccentedRenderingMode(.fullColor)
+        } else {
+            self
         }
     }
 }
