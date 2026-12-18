@@ -123,6 +123,30 @@ bereits installierte App gespielt werden.
   ein Release-Keystore als Actions-Secret (sonst gilt jede neu signierte APK als
   „andere App" und lässt sich nicht drüber-installieren).
 
+## Automatische Fahrterkennung und Widgets (wie die iOS-App)
+
+Native Teile liegen unter `native/android/` und werden von `scripts/patch-android.sh`
+ins frisch erzeugte Projekt kopiert (samt `MainActivity.java`, Manifest-Einträgen und
+`play-services-location` in `app/build.gradle`).
+
+- **Erkennen:** Aktivitätserkennung der Play-Dienste (`ON_BICYCLE`) meldet sich auch
+  bei geschlossener App → `RideTransitionReceiver` startet den Vordergrund-Dienst
+  `RideRecorderService` (GPS, Mitteilung „Fahrt wird aufgezeichnet“).
+- **Ende:** 5 min ohne Bewegung, 3 min im Auto/Zug oder 8 h. Grenzen in
+  `ride/AutoRide.java` (gleich wie `ios/…/RideLog.swift`): mind. 5 min, 1 km,
+  Ø 8–40 km/h. Zu kurz → Hinweis „Fahrt zu kurz“.
+- **Fragen:** Mitteilung „Fahrt erkannt“ mit Speichern / Radcomputer lief mit /
+  Verwerfen, beim Öffnen der App derselbe Dialog. Upload als GPX an
+  `POST /api/me/rides` mit dem Login-Cookie des WebViews.
+- Läuft gerade eine Aufnahme von Hand (Ortungs-Plugin im Vordergrund), zeichnet die
+  Erkennung nicht zusätzlich auf.
+- **Einschalten:** Beim ersten Öffnen fragt die App; danach „Körperliche
+  Aktivitäten“, Mitteilungen, Standort und „Immer zulassen“. Ausschalten: eine der
+  Berechtigungen in den Android-Einstellungen entziehen.
+- Ohne Google-Play-Dienste (z. B. Huawei) gibt es keine Erkennung.
+- **Widgets:** dunkles Grau/Schwarz mit Neon-Lila `#b16bff` wie im Spiel, rundes
+  Porträt der eigenen Figur mit Lila-Ring.
+
 ## Lokal entwickeln (optional, Rechner mit Android-SDK)
 
 ```sh

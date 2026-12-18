@@ -640,8 +640,8 @@ export default function MapHome() {
   // Echter Gerätekompass für „Blickrichtung oben" beim Aufzeichnen. iOS 13+
   // verlangt die Sensor-Freigabe in einer Nutzer-Geste (Aufnahme-Start-Button).
   // Fällt der Sensor aus/abgelehnt, bleibt die GPS-Fahrtrichtung als Fallback.
-  // Standort von selbst holen, wenn er schon freigegeben ist: in der iOS-App
-  // (Standort hat man dort beim Einrichten erlaubt) oder wenn der Browser die
+  // Standort von selbst holen, wenn er schon freigegeben ist: in der iOS- und
+  // Android-App (Standort hat man dort beim Einrichten erlaubt) oder wenn der Browser die
   // Freigabe als „granted" meldet. Sonst bleibt es beim Tipp-Knopf, weil
   // Safari den Dialog nur nach einem Tipp zeigt.
   useEffect(() => {
@@ -1385,6 +1385,9 @@ export default function MapHome() {
 async function geoAlreadyAllowed(): Promise<boolean> {
   // Die iOS-App hängt das an ihren User-Agent (ios/Sources/SaddleQuest/WebView.swift).
   if (navigator.userAgent.includes("SaddleQuestiOS")) return true;
+  // Android-App (Capacitor): keine Tipp-Pflicht für den Dialog; ist der Standort noch
+  // nicht erlaubt, fragt Android selbst einmal nach.
+  if (isNative()) return true;
   try {
     const p = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
     return p?.state === "granted";
