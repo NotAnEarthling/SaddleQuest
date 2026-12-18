@@ -4,10 +4,14 @@ import Foundation
 /// Grenzen der automatischen Fahrterkennung. Fundierte Startwerte, keine
 /// Endwahrheiten: Was sich im Alltag als zu streng oder zu locker zeigt, hier drehen.
 enum AutoRide {
-    /// Kürzer zählt nicht als Fahrt (Wunsch des Nutzers: „nach 10 min").
-    static let minDuration: TimeInterval = 10 * 60
+    /// Kürzer zählt nicht als Fahrt. Erst 10 min; am 18.12. auf 5 min gesenkt,
+    /// weil kurze Alltagswege (13 min laut Uhr) sonst durchfielen.
+    static let minDuration: TimeInterval = 5 * 60
     /// Mindeststrecke, damit ein langes Herumstehen mit Rad keine Fahrt wird.
-    static let minDistanceM: Double = 1_500
+    static let minDistanceM: Double = 1_000
+    /// Ab so viel Aufzeichnung gibt es einen Hinweis, wenn sie zu kurz war.
+    /// Darunter war es wohl nur ein Fehlalarm des Sensors.
+    static let shortNoticeAfter: TimeInterval = 60
     /// Ø-Tempo über die bewegte Zeit. Darunter eher Schieben/Gehen, darüber eher Auto/Bahn.
     static let minAvgKmh: Double = 8
     static let maxAvgKmh: Double = 40
@@ -71,18 +75,29 @@ struct PendingRide: Codable, Identifiable, Sendable {
     }
 
     /// Prüft eine Aufzeichnung gegen die Grenzen oben. nil = keine Fahrt.
-    static func evaluate(_ points: [TrackPoint]) -> PendingRide? {
-        guard points.count >= 2, let first = points.first, let last = points.last else { return nil }
+    enum Verdict {
+        case ride(PendingRide)
+        /// Sah nach Radfahren aus, reicht aber nicht für eine Fahrt.
+        case tooShort(duration: TimeInterval, distanceM: Double)
+        /// Kein Radfahren (zu langsam/schnell) oder fast nichts aufgezeichnet.
+        case none
+    }
+
+    static func evaluate(_ points: [TrackPoint]) -> Verdict {
+        guard points.count >= 2, let first = points.first, let last = points.last else { return .none }
         let duration = last.t.timeIntervalSince(first.t)
-        guard duration >= AutoRide.minDuration, duration <= AutoRide.maxDuration + 600 else { return nil }
+        guard duration > 0, duration <= AutoRide.maxDuration + 600 else { return .none }
         var distance = 0.0
         for (a, b) in zip(points, points.dropFirst()) {
             distance += b.location.distance(from: a.location)
         }
-        guard distance >= AutoRide.minDistanceM else { return nil }
         let avg = distance / duration * 3.6
-        guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else { return nil }
-        return PendingRide(id: UUID(), points: points, distanceM: distance, detectedAt: Date())
+        guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else { return .none }
+        guard duration >= AutoRide.minDuration, distance >= AutoRide.minDistanceM else {
+            return duration >= AutoRide.shortNoticeAfter
+                ? .tooShort(duration: duration, distanceM: distance) : .none
+        }
+        return .ride(PendingRide(id: UUID(), points: points, distanceM: distance, detectedAt: Date()))
     }
 
     /// GPX 1.1 mit <type>cycling</type>: Der Server (core/activity.py) nimmt

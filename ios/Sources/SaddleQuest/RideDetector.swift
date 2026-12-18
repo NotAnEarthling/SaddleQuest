@@ -7,18 +7,21 @@ import UIKit
 /// im Hintergrund ist.
 ///
 /// Ablauf:
-/// 1. Im Ruhezustand läuft nur die „wesentliche Standortänderung" von iOS. Sie
-///    kostet fast keinen Akku und weckt die App etwa alle 500 m Bewegung, auch
-///    wenn sie gar nicht läuft.
-/// 2. Beim Wecken fragt die App den Bewegungssensor, ob man gerade Rad fährt
-///    (CoreMotion erkennt „Radfahren" selbst, auf dem Gerät).
+/// 1. Im Ruhezustand läuft eine grobe Standortabfrage (Funkzelle/WLAN, kein
+///    GPS). Sie hält die App im Hintergrund wach, damit der Bewegungssensor
+///    den Beginn einer Fahrt sofort meldet. Kostet etwas Akku (Wunsch des
+///    Nutzers 18.12.: lieber das, als dass der Anfang fehlt). Dazu als Netz die
+///    „wesentliche Standortänderung": Sie startet die App wieder, falls iOS sie
+///    beendet hat.
+/// 2. Meldet der Bewegungssensor „Radfahren" (CoreMotion, auf dem Gerät),
+///    beginnt die Aufzeichnung.
 /// 3. Wenn ja: GPS-Aufzeichnung im Hintergrund (blaue Anzeige oben).
 /// 4. Fünf Minuten ohne Bewegung, oder drei Minuten im Auto/Zug: Ende. Hält die
 ///    Aufzeichnung den Grenzen in `AutoRide` stand, kommt die Mitteilung
 ///    „Fahrt speichern?". Hochgeladen wird erst nach dem Ja.
 ///
-/// Die ersten ein, zwei Minuten einer Fahrt fehlen dabei meist: So lange
-/// braucht iOS, um die App zu wecken und das Radfahren zu erkennen.
+/// Die erste Minute einer Fahrt fehlt meist: So lange braucht der Sensor, um
+/// das Radfahren zu erkennen. War die Aufzeichnung zu kurz, kommt ein Hinweis.
 @MainActor
 final class RideDetector: NSObject, ObservableObject {
     static let shared = RideDetector()
@@ -38,6 +41,7 @@ final class RideDetector: NSObject, ObservableObject {
     private var automotiveSince: Date?
     private var inVehicle = false
     private var watchdog: Timer?
+    private var lastWakeCheck: Date?
 
     var enabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
     /// Wurde der Nutzer schon einmal gefragt, ob er das will?
@@ -57,11 +61,14 @@ final class RideDetector: NSObject, ObservableObject {
         switch location.authorizationStatus {
         case .authorizedAlways:
             location.startMonitoringSignificantLocationChanges()
+            if !recording { startIdleUpdates() }
             startMotionUpdates()
         default:
             // „Beim Verwenden" oder „Nie": So schaltet man die Erkennung in den
             // iPhone-Einstellungen aus (steht so in der Datenschutzerklärung).
             if recording { finish() }
+            location.stopUpdatingLocation()
+            location.allowsBackgroundLocationUpdates = false
             location.stopMonitoringSignificantLocationChanges()
             motion.stopActivityUpdates()
         }
@@ -90,6 +97,16 @@ final class RideDetector: NSObject, ObservableObject {
     }
 
     // MARK: - Erkennen
+
+    /// Grob und sparsam: hält die App im Hintergrund am Leben, ohne GPS.
+    private func startIdleUpdates() {
+        location.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+        location.distanceFilter = 500
+        location.pausesLocationUpdatesAutomatically = false
+        location.allowsBackgroundLocationUpdates = true
+        location.showsBackgroundLocationIndicator = false
+        location.startUpdatingLocation()
+    }
 
     private func startMotionUpdates() {
         motion.startActivityUpdates(to: .main) { [weak self] activity in
@@ -177,8 +194,13 @@ final class RideDetector: NSObject, ObservableObject {
         recording = false
         watchdog?.invalidate()
         watchdog = nil
-        location.stopUpdatingLocation()
-        location.allowsBackgroundLocationUpdates = false
+        location.showsBackgroundLocationIndicator = false
+        if enabled && location.authorizationStatus == .authorizedAlways {
+            startIdleUpdates()
+        } else {
+            location.stopUpdatingLocation()
+            location.allowsBackgroundLocationUpdates = false
+        }
         // Wartezeit am Ende (Stehen, Auto) abschneiden: Die Fahrt endet mit der letzten Bewegung.
         let end = lastActive ?? Date()
         let track = points.filter { $0.t <= end }
@@ -186,10 +208,16 @@ final class RideDetector: NSObject, ObservableObject {
         lastActive = nil
         automotiveSince = nil
         startedAt = nil
-        guard let ride = PendingRide.evaluate(track) else { return }
-        PendingRides.save(ride)
-        RideNotifications.announce(ride)
-        RideInbox.shared.refresh()
+        switch PendingRide.evaluate(track) {
+        case .ride(let ride):
+            PendingRides.save(ride)
+            RideNotifications.announce(ride)
+            RideInbox.shared.refresh()
+        case .tooShort(let duration, let distance):
+            RideNotifications.tooShort(duration: duration, distanceM: distance)
+        case .none:
+            break
+        }
     }
 }
 
@@ -198,7 +226,9 @@ extension RideDetector: CLLocationManagerDelegate {
         MainActor.assumeIsolated {
             if recording {
                 record(locations)
-            } else {
+            } else if lastWakeCheck.map({ Date().timeIntervalSince($0) >= 60 }) ?? true {
+                // Von iOS geweckt oder grobe Abfrage: höchstens einmal pro Minute nachsehen.
+                lastWakeCheck = Date()
                 checkRecentCycling()
             }
         }

@@ -236,12 +236,15 @@ später nach, sonst in den Einstellungen unter SaddleQuest → Standort umstelle
 
 So läuft es (`Sources/SaddleQuest/RideDetector.swift`):
 
-1. Im Ruhezustand nur die „wesentliche Standortänderung“ von iOS (kaum Akku). Sie
-   weckt die App etwa alle 500 m Bewegung, auch wenn sie geschlossen ist.
+1. Im Ruhezustand eine grobe Standortabfrage (Funkzelle/WLAN, kein GPS, etwas Akku).
+   Sie hält die App im Hintergrund wach, damit der Bewegungssensor den Start sofort
+   meldet. Dazu die „wesentliche Standortänderung“, die die App neu startet, falls
+   iOS sie beendet hat.
 2. Meldet der Bewegungssensor „Radfahren“, startet die GPS-Aufzeichnung im
    Hintergrund (blaue Standort-Anzeige oben).
 3. Fünf Minuten ohne Bewegung oder drei Minuten im Auto/Zug: Ende.
-4. Mindestens 10 Minuten, 1,5 km und Ø 8–40 km/h? Dann kommt „Fahrt speichern?“
+4. Mindestens 5 Minuten, 1 km und Ø 8–40 km/h? (Kürzer, aber über 1 min: Hinweis
+   „Fahrt zu kurz“.) Dann kommt „Fahrt speichern?“
    mit den Knöpfen Speichern, „Radcomputer lief mit“ (verwirft die Handy-Fahrt,
    damit es keine Doppelfahrt gibt; dann die .fit hochladen) und Verwerfen. Erst dann geht die Fahrt als GPX an
    `POST /api/me/rides`, wie ein normaler Import. Ohne Netz wird es beim nächsten

@@ -38,6 +38,16 @@ enum RideNotifications {
         post(id: ride.id.uuidString, content)
     }
 
+    /// Aufzeichnung lief, war aber zu kurz für eine Fahrt: lieber sagen als schweigen.
+    static func tooShort(duration: TimeInterval, distanceM: Double) {
+        let min = Int((duration / 60).rounded())
+        let km = String(format: "%.1f", distanceM / 1000).replacingOccurrences(of: ".", with: ",")
+        let needMin = Int(AutoRide.minDuration / 60)
+        let needKm = String(format: "%.0f", AutoRide.minDistanceM / 1000)
+        info("Fahrt zu kurz",
+             "Aufgezeichnet: \(min) min, \(km) km. Gespeichert wird ab \(needMin) min und \(needKm) km.")
+    }
+
     static func info(_ title: String, _ body: String, id: String = UUID().uuidString) {
         let content = UNMutableNotificationContent()
         content.title = title

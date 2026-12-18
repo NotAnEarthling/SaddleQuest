@@ -163,7 +163,10 @@ export default function Datenschutz() {
         iOS-App kann Radfahrten von selbst erkennen. Dafür nutzt sie den Bewegungssensor deines
         iPhones („Bewegung &amp; Fitness“) und, mit der Freigabe „Standort: Immer“, die
         Standortbestimmung auch im Hintergrund. Erkennt das iPhone, dass du Rad fährst, zeichnet
-        die App die Strecke auf (erkennbar an der Standort-Anzeige oben am Bildschirm). Diese
+        die App die Strecke auf (erkennbar an der Standort-Anzeige oben am Bildschirm). Damit
+        der Beginn einer Fahrt nicht verloren geht, fragt die App im Hintergrund außerdem
+        laufend einen groben Standort ab (Funkzelle/WLAN); dieser wird nicht gespeichert und
+        verlässt dein Gerät nicht. Diese
         Daten bleiben zunächst auf deinem Gerät. Erst wenn du die Frage „Fahrt speichern?“
         bestätigst, wird die Fahrt wie ein normaler Upload an uns übertragen (siehe oben).
         Verwirfst du sie oder antwortest sieben Tage nicht, löscht die App sie. Daten des
