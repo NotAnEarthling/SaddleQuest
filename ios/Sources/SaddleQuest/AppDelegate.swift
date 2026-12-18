@@ -29,9 +29,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        if response.notification.request.content.categoryIdentifier == RideNotifications.recordingCategory {
-            if response.actionIdentifier == RideNotifications.stopAction {
-                RideDetector.shared.stopNow()
+        let cat = response.notification.request.content.categoryIdentifier
+        if cat == RideNotifications.recordingCategory || cat == RideNotifications.pauseCategory {
+            switch response.actionIdentifier {
+            case RideNotifications.stopAction: RideDetector.shared.stopNow()
+            case RideNotifications.pauseAction: RideDetector.shared.pauseNow()
+            default: break
             }
             return
         }

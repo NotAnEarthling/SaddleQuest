@@ -16,9 +16,11 @@ import UIKit
 /// 2. Meldet der Bewegungssensor „Radfahren" (CoreMotion, auf dem Gerät),
 ///    beginnt die Aufzeichnung.
 /// 3. Wenn ja: GPS-Aufzeichnung im Hintergrund (blaue Anzeige oben).
-/// 4. Fünf Minuten ohne Bewegung, oder drei Minuten im Auto/Zug: Ende. Hält die
-///    Aufzeichnung den Grenzen in `AutoRide` stand, kommt die Mitteilung
-///    „Fahrt speichern?". Hochgeladen wird erst nach dem Ja.
+/// 4. Fünf Minuten ohne Bewegung: Mitteilung „Pausieren oder beenden?". Pause
+///    = sparsam orten, weiter ab 150 m Abstand oder wenn der Sensor wieder
+///    Radfahren meldet, Ende nach 2 h. Ohne Antwort Ende nach 30 min Stillstand.
+///    Drei Minuten im Auto/Zug: sofort Ende. Hält die Aufzeichnung den Grenzen
+///    in `AutoRide` stand, kommt „Fahrt speichern?". Hochgeladen wird erst nach dem Ja.
 ///
 /// Die erste Minute einer Fahrt fehlt meist: So lange braucht der Sensor, um
 /// das Radfahren zu erkennen. War die Aufzeichnung zu kurz, kommt ein Hinweis.
@@ -43,6 +45,11 @@ final class RideDetector: NSObject, ObservableObject {
     private var watchdog: Timer?
     private var lastWakeCheck: Date?
     private var lastPersist: Date?
+    /// Pause (vom Nutzer gewählt): GPS sparsam, keine Punkte, weiter bei Bewegung.
+    private var pausedAt: Date?
+    private var pauseAnchor: CLLocation?
+    /// Wann die Frage „Pausieren oder beenden?" kam (nil = noch nicht gefragt).
+    private var askedPauseAt: Date?
 
     var enabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
     /// Wurde der Nutzer schon einmal gefragt, ob er das will?
@@ -127,7 +134,7 @@ final class RideDetector: NSObject, ObservableObject {
         }
         if activity.cycling && !activity.stationary && activity.confidence != .low {
             lastActive = now
-            if !recording { beginRecording() }
+            if !recording { beginRecording() } else if pausedAt != nil { resumeFromPause() }
         }
         if recording { checkEnd(now: now) }
     }
@@ -159,11 +166,15 @@ final class RideDetector: NSObject, ObservableObject {
         points = open.points
         startedAt = open.startedAt
         lastActive = open.lastActive
-        if Date().timeIntervalSince(open.lastActive) >= AutoRide.stopAfter {
+        let now = Date()
+        let over = open.pausedAt.map { now.timeIntervalSince($0) >= AutoRide.maxPause }
+            ?? (now.timeIntervalSince(open.lastActive) >= AutoRide.autoEndAfter)
+        if over {
             recording = true // damit finish() sauber durchläuft
             finish()
         } else {
             beginRecording(resume: true)
+            if let p = open.pausedAt { enterPause(since: p) }
         }
     }
 
@@ -191,6 +202,16 @@ final class RideDetector: NSObject, ObservableObject {
     }
 
     private func record(_ locations: [CLLocation]) {
+        if pausedAt != nil {
+            // In der Pause nur schauen, ob man sich weit genug wegbewegt hat.
+            if let anchor = pauseAnchor,
+               let loc = locations.last(where: { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 100 }),
+               loc.distance(from: anchor) >= AutoRide.resumeDistanceM {
+                resumeFromPause()
+            }
+            checkEnd(now: Date())
+            return
+        }
         for loc in locations where loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= AutoRide.maxAccuracyM {
             points.append(TrackPoint(loc))
             // Nur saubere Fixes zählen als Bewegung: In Gebäuden springt GPS und
@@ -207,12 +228,59 @@ final class RideDetector: NSObject, ObservableObject {
 
     private func checkEnd(now: Date) {
         guard recording else { return }
-        let idle = now.timeIntervalSince(lastActive ?? now)
         let inCar = automotiveSince.map { now.timeIntervalSince($0) >= AutoRide.automotiveStop } ?? false
-        let tooLong = now.timeIntervalSince(startedAt ?? now) >= AutoRide.maxDuration
-        if idle >= AutoRide.stopAfter || inCar || tooLong {
-            finish()
+        let tooLong = now.timeIntervalSince(startedAt ?? now) >= AutoRide.maxDuration + AutoRide.maxPause
+        if inCar || tooLong { finish(); return }
+        if let p = pausedAt {
+            if now.timeIntervalSince(p) >= AutoRide.maxPause { finish() }
+            return
         }
+        let idle = now.timeIntervalSince(lastActive ?? now)
+        if idle >= AutoRide.autoEndAfter {
+            finish()
+        } else if idle >= AutoRide.stopAfter {
+            if askedPauseAt == nil {
+                askedPauseAt = now
+                RideNotifications.askPause()
+            }
+        } else if askedPauseAt != nil {
+            // Weitergefahren, bevor jemand geantwortet hat: Frage zurückziehen.
+            askedPauseAt = nil
+            RideNotifications.clearPauseQuestion()
+        }
+    }
+
+    /// Knopf „Pausieren".
+    func pauseNow() {
+        guard recording, pausedAt == nil else { return }
+        enterPause(since: Date())
+        persistNow()
+    }
+
+    private func enterPause(since: Date) {
+        pausedAt = since
+        askedPauseAt = nil
+        pauseAnchor = points.last?.location
+        RideNotifications.clearPauseQuestion()
+        RideNotifications.paused()
+        // Sparsam orten: reicht, um „losgefahren" zu erkennen.
+        location.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        location.distanceFilter = 50
+    }
+
+    private func resumeFromPause() {
+        pausedAt = nil
+        pauseAnchor = nil
+        lastActive = Date()
+        location.desiredAccuracy = kCLLocationAccuracyBest
+        location.distanceFilter = kCLDistanceFilterNone
+        RideNotifications.recordingStarted()
+        persistNow()
+    }
+
+    private func persistNow() {
+        lastPersist = nil
+        persistIfDue()
     }
 
     /// Höchstens alle 15 s schreiben: genug, dass beim Beenden der App fast nichts fehlt.
@@ -220,7 +288,7 @@ final class RideDetector: NSObject, ObservableObject {
         let now = Date()
         if let last = lastPersist, now.timeIntervalSince(last) < 15 { return }
         lastPersist = now
-        OpenRide(points: points, startedAt: startedAt ?? now, lastActive: lastActive ?? now).save()
+        OpenRide(points: points, startedAt: startedAt ?? now, lastActive: lastActive ?? now, pausedAt: pausedAt).save()
     }
 
     /// Beim Öffnen der App: Ist die Fahrt längst vorbei?
@@ -235,6 +303,9 @@ final class RideDetector: NSObject, ObservableObject {
     private func finish() {
         recording = false
         lastPersist = nil
+        pausedAt = nil
+        pauseAnchor = nil
+        askedPauseAt = nil
         OpenRide.clear()
         RideNotifications.recordingEnded()
         watchdog?.invalidate()

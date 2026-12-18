@@ -17,9 +17,19 @@ enum AutoRide {
     static let maxAvgKmh: Double = 40
     /// Ab diesem GPS-Tempo gilt man als „in Bewegung" (7,2 km/h).
     static let movingSpeedMps: Double = 2.0
-    /// So lange ohne Bewegung (Ampel, Bäcker) läuft die Aufzeichnung weiter,
-    /// danach ist die Fahrt zu Ende.
+    /// So lange ohne Bewegung (Ampel, Bäcker) läuft die Aufzeichnung still weiter.
+    /// Danach fragt eine Mitteilung: „Pausieren" oder „Fahrt beenden"?
     static let stopAfter: TimeInterval = 5 * 60
+    /// Keine Antwort auf die Frage und weiter keine Bewegung: Fahrt endet von selbst.
+    static let autoEndAfter: TimeInterval = 30 * 60
+    /// Pausierte Fahrt geht weiter, sobald man sich so weit vom Pausenort entfernt
+    /// (oder der Sensor wieder Radfahren meldet). Größer als die Ungenauigkeit
+    /// der sparsamen Ortung in der Pause (~100 m).
+    static let resumeDistanceM: Double = 150
+    /// Länger pausiert: Fahrt endet von selbst.
+    static let maxPause: TimeInterval = 2 * 3600
+    /// Lücken zwischen zwei Punkten über so viel zählen nicht als Fahrzeit (Pause).
+    static let gapS: TimeInterval = 60
     /// Sitzt man so lange im Auto/Zug, ist die Fahrt vorbei.
     static let automotiveStop: TimeInterval = 3 * 60
     /// Fixes, die ungenauer sind, verwerfen (wie MAX_ACCURACY_M der Web-Aufzeichnung).
@@ -85,17 +95,24 @@ struct PendingRide: Codable, Identifiable, Sendable {
 
     static func evaluate(_ points: [TrackPoint]) -> Verdict {
         guard points.count >= 2, let first = points.first, let last = points.last else { return .none }
-        let duration = last.t.timeIntervalSince(first.t)
-        guard duration > 0, duration <= AutoRide.maxDuration + 600 else { return .none }
+        guard last.t.timeIntervalSince(first.t) <= AutoRide.maxDuration + AutoRide.maxPause + 600 else { return .none }
+        // Fahrzeit = Zeit in Bewegung: Pausen (Lücken) und Herumstehen zählen nicht,
+        // sonst drückt eine Kaffeepause den Schnitt unter 8 km/h.
         var distance = 0.0
+        var moving: TimeInterval = 0
         for (a, b) in zip(points, points.dropFirst()) {
-            distance += b.location.distance(from: a.location)
+            let d = b.location.distance(from: a.location)
+            let dt = b.t.timeIntervalSince(a.t)
+            guard dt > 0, dt <= AutoRide.gapS else { continue }
+            distance += d
+            if d / dt >= 1.0 { moving += dt }
         }
-        let avg = distance / duration * 3.6
+        guard moving > 0 else { return .none }
+        let avg = distance / moving * 3.6
         guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else { return .none }
-        guard duration >= AutoRide.minDuration, distance >= AutoRide.minDistanceM else {
-            return duration >= AutoRide.shortNoticeAfter
-                ? .tooShort(duration: duration, distanceM: distance) : .none
+        guard moving >= AutoRide.minDuration, distance >= AutoRide.minDistanceM else {
+            return moving >= AutoRide.shortNoticeAfter
+                ? .tooShort(duration: moving, distanceM: distance) : .none
         }
         return .ride(PendingRide(id: UUID(), points: points, distanceM: distance, detectedAt: Date()))
     }
@@ -179,6 +196,8 @@ struct OpenRide: Codable {
     var points: [TrackPoint]
     var startedAt: Date
     var lastActive: Date
+    /// Gesetzt, solange die Fahrt pausiert ist.
+    var pausedAt: Date?
 
     private static var file: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

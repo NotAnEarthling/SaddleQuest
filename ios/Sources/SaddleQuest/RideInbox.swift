@@ -14,6 +14,9 @@ enum RideNotifications {
     static let recordingCategory = "SQ_RECORDING"
     static let stopAction = "SQ_RECORDING_STOP"
     static let recordingID = "sq.recording"
+    static let pauseCategory = "SQ_PAUSE"
+    static let pauseAction = "SQ_PAUSE_PAUSE"
+    static let pauseID = "sq.pause"
 
     static func register() {
         let save = UNNotificationAction(identifier: saveAction, title: "Speichern", options: [])
@@ -26,7 +29,9 @@ enum RideNotifications {
         let cat = UNNotificationCategory(identifier: category, actions: [save, computer, discard], intentIdentifiers: [])
         let stop = UNNotificationAction(identifier: stopAction, title: "Fahrt beenden", options: [])
         let rec = UNNotificationCategory(identifier: recordingCategory, actions: [stop], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([cat, rec])
+        let pause = UNNotificationAction(identifier: pauseAction, title: "Pausieren", options: [])
+        let ask = UNNotificationCategory(identifier: pauseCategory, actions: [pause, stop], intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([cat, rec, ask])
     }
 
     static func requestPermission() {
@@ -55,7 +60,30 @@ enum RideNotifications {
     }
 
     static func recordingEnded() {
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [recordingID])
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [recordingID, pauseID])
+    }
+
+    /// Nach `AutoRide.stopAfter` ohne Bewegung: Pause oder Ende?
+    static func askPause() {
+        let content = UNMutableNotificationContent()
+        content.title = "Du stehst seit \(Int(AutoRide.stopAfter / 60)) Minuten"
+        content.body = "Fahrt pausieren oder beenden? Ohne Antwort endet sie nach \(Int(AutoRide.autoEndAfter / 60)) Minuten Stillstand."
+        content.sound = .default
+        content.categoryIdentifier = pauseCategory
+        post(id: pauseID, content)
+    }
+
+    static func clearPauseQuestion() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [pauseID])
+    }
+
+    static func paused() {
+        let content = UNMutableNotificationContent()
+        content.title = "Fahrt pausiert ⏸"
+        content.body = "Geht von selbst weiter, sobald du losfährst. Nach \(Int(AutoRide.maxPause / 3600)) Stunden Pause endet sie."
+        content.categoryIdentifier = recordingCategory
+        content.interruptionLevel = .passive
+        post(id: recordingID, content)
     }
 
     /// Aufzeichnung lief, war aber zu kurz für eine Fahrt: lieber sagen als schweigen.
