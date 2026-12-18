@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hintergrund der SaddleQuest-Widgets: dunkles Grau bis Schwarz wie der Spielhintergrund
-     (--color-page), feiner Neon-Lila-Rand (--color-accent #b16bff). Wie das iOS-Widget. -->
+     (Spielfarbe „page“), feiner Neon-Lila-Rand (Spielfarbe „accent“ #b16bff). Wie das iOS-Widget. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
