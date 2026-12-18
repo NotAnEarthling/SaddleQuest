@@ -2656,7 +2656,13 @@ th {
 /* z-index: 0 macht die Karte zu einem eigenen Stacking-Context — sonst „entkommen"
    die internen Karten-Ebenen und verdecken das HUD. Dunkler Grund = kein weißes
    Aufblitzen, bis der MapLibre-Vektorstil geladen hat. */
-.sq-map-canvas { position: absolute; inset: 0; z-index: 0; background: #0a0e1f; }
+/* Doppelte Klasse mit Absicht: MapLibre hängt .maplibregl-map an genau dieses
+   div, und dessen CSS (`position: relative`) kommt als eigener Chunk erst mit der
+   Karten-Seite, also NACH styles.css. Bei gleicher Spezifität gewinnt die spätere
+   Regel: das div wird relativ, hat keine Höhe mehr, Karte und 3D-Avatar sind
+   unsichtbar. `.sq-map-canvas.maplibregl-map` ist spezifischer und gewinnt immer. */
+.sq-map-canvas,
+.sq-map-canvas.maplibregl-map { position: absolute; inset: 0; z-index: 0; background: #0a0e1f; }
 /* Fog-of-War-Overlay (Erkundungs-Seite): Canvas über der Karte, unter dem HUD.
    pointer-events:none → die Karte bleibt bedienbar. */
 .sq-fog-overlay { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
