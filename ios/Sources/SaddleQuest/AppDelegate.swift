@@ -29,6 +29,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        if response.notification.request.content.categoryIdentifier == RideNotifications.recordingCategory {
+            if response.actionIdentifier == RideNotifications.stopAction {
+                RideDetector.shared.stopNow()
+            }
+            return
+        }
         guard let raw = response.notification.request.content.userInfo[RideNotifications.rideKey] as? String,
               let id = UUID(uuidString: raw) else { return }
         switch response.actionIdentifier {

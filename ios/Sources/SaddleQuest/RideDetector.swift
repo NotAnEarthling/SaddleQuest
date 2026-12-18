@@ -123,7 +123,7 @@ final class RideDetector: NSObject, ObservableObject {
         } else {
             automotiveSince = nil
         }
-        if activity.cycling && activity.confidence != .low {
+        if activity.cycling && !activity.stationary && activity.confidence != .low {
             lastActive = now
             if !recording { beginRecording() }
         }
@@ -164,6 +164,7 @@ final class RideDetector: NSObject, ObservableObject {
             location.showsBackgroundLocationIndicator = true
         }
         location.startUpdatingLocation()
+        RideNotifications.recordingStarted()
         // Falls im Stand keine Fixes mehr kommen: trotzdem regelmäßig aufs Ende prüfen.
         watchdog = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkEnd(now: Date()) }
@@ -173,7 +174,11 @@ final class RideDetector: NSObject, ObservableObject {
     private func record(_ locations: [CLLocation]) {
         for loc in locations where loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= AutoRide.maxAccuracyM {
             points.append(TrackPoint(loc))
-            if loc.speed >= AutoRide.movingSpeedMps && !inVehicle {
+            // Nur saubere Fixes zählen als Bewegung: In Gebäuden springt GPS und
+            // meldet sonst Tempo, obwohl man steht – dann endet die Fahrt nie.
+            let trustedSpeed = loc.speedAccuracy >= 0 && loc.speedAccuracy <= 1.5
+                && loc.horizontalAccuracy <= 25
+            if trustedSpeed && loc.speed >= AutoRide.movingSpeedMps && !inVehicle {
                 lastActive = max(lastActive ?? loc.timestamp, loc.timestamp)
             }
         }
@@ -190,8 +195,18 @@ final class RideDetector: NSObject, ObservableObject {
         }
     }
 
+    /// Beim Öffnen der App: Ist die Fahrt längst vorbei?
+    func checkEndNow() { checkEnd(now: Date()) }
+
+    /// Knopf „Fahrt beenden" in der Mitteilung.
+    func stopNow() {
+        guard recording else { RideNotifications.recordingEnded(); return }
+        finish()
+    }
+
     private func finish() {
         recording = false
+        RideNotifications.recordingEnded()
         watchdog?.invalidate()
         watchdog = nil
         location.showsBackgroundLocationIndicator = false

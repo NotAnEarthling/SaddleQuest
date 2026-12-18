@@ -11,6 +11,9 @@ enum RideNotifications {
     static let discardAction = "SQ_RIDE_DISCARD"
     static let computerAction = "SQ_RIDE_COMPUTER"
     static let rideKey = "rideID"
+    static let recordingCategory = "SQ_RECORDING"
+    static let stopAction = "SQ_RECORDING_STOP"
+    static let recordingID = "sq.recording"
 
     static func register() {
         let save = UNNotificationAction(identifier: saveAction, title: "Speichern", options: [])
@@ -21,7 +24,9 @@ enum RideNotifications {
         let computer = UNNotificationAction(identifier: computerAction, title: "Radcomputer lief mit", options: [])
         let discard = UNNotificationAction(identifier: discardAction, title: "Verwerfen", options: [.destructive])
         let cat = UNNotificationCategory(identifier: category, actions: [save, computer, discard], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([cat])
+        let stop = UNNotificationAction(identifier: stopAction, title: "Fahrt beenden", options: [])
+        let rec = UNNotificationCategory(identifier: recordingCategory, actions: [stop], intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([cat, rec])
     }
 
     static func requestPermission() {
@@ -36,6 +41,21 @@ enum RideNotifications {
         content.categoryIdentifier = category
         content.userInfo = [rideKey: ride.id.uuidString]
         post(id: ride.id.uuidString, content)
+    }
+
+    /// Still (ohne Ton): Aufzeichnung läuft. Mit Knopf zum Beenden, falls die
+    /// App das Ende einmal nicht von selbst erkennt (18.12.: blaue Anzeige blieb).
+    static func recordingStarted() {
+        let content = UNMutableNotificationContent()
+        content.title = "Fahrt wird aufgezeichnet 🚲"
+        content.body = "Endet von selbst 5 Minuten nach dem Anhalten. Sonst hier beenden."
+        content.categoryIdentifier = recordingCategory
+        content.interruptionLevel = .passive
+        post(id: recordingID, content)
+    }
+
+    static func recordingEnded() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [recordingID])
     }
 
     /// Aufzeichnung lief, war aber zu kurz für eine Fahrt: lieber sagen als schweigen.
