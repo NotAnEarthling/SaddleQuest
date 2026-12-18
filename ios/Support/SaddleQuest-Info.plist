@@ -9,6 +9,17 @@
 	     die App beim ersten Zugriff ab. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>SaddleQuest nutzt deinen Standort für Quests am aktuellen Ort und zum Aufzeichnen von Fahrten.</string>
+	<!-- Automatische Fahrterkennung (Sources/SaddleQuest/RideDetector.swift):
+	     „Immer" für das Wecken bei Bewegung und die Aufzeichnung im Hintergrund,
+	     Bewegung & Fitness für die Rad-Erkennung auf dem Gerät. -->
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Damit SaddleQuest deine Radfahrten auch im Hintergrund erkennt und aufzeichnet. Gespeichert wird eine Fahrt erst, wenn du sie bestätigst.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>SaddleQuest erkennt am Bewegungssensor, wann du Rad fährst. Das passiert nur auf deinem iPhone.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>SaddleQuest nutzt die Kamera, wenn du ein Foto hochladen möchtest.</string>
 	<key>UISupportedInterfaceOrientations</key>

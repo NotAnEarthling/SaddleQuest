@@ -1,0 +1,210 @@
+import CoreLocation
+import CoreMotion
+import Foundation
+import UIKit
+
+/// Erkennt Alltagsfahrten (Arbeit, Uni, Einkauf) von selbst, auch wenn die App
+/// im Hintergrund ist.
+///
+/// Ablauf:
+/// 1. Im Ruhezustand läuft nur die „wesentliche Standortänderung" von iOS. Sie
+///    kostet fast keinen Akku und weckt die App etwa alle 500 m Bewegung, auch
+///    wenn sie gar nicht läuft.
+/// 2. Beim Wecken fragt die App den Bewegungssensor, ob man gerade Rad fährt
+///    (CoreMotion erkennt „Radfahren" selbst, auf dem Gerät).
+/// 3. Wenn ja: GPS-Aufzeichnung im Hintergrund (blaue Anzeige oben).
+/// 4. Fünf Minuten ohne Bewegung, oder drei Minuten im Auto/Zug: Ende. Hält die
+///    Aufzeichnung den Grenzen in `AutoRide` stand, kommt die Mitteilung
+///    „Fahrt speichern?". Hochgeladen wird erst nach dem Ja.
+///
+/// Die ersten ein, zwei Minuten einer Fahrt fehlen dabei meist: So lange
+/// braucht iOS, um die App zu wecken und das Radfahren zu erkennen.
+@MainActor
+final class RideDetector: NSObject, ObservableObject {
+    static let shared = RideDetector()
+
+    private static let enabledKey = "autoRide.enabled"
+    private static let askedKey = "autoRide.asked"
+
+    @Published private(set) var recording = false
+
+    private let location = CLLocationManager()
+    private let motion = CMMotionActivityManager()
+
+    private var points: [TrackPoint] = []
+    private var startedAt: Date?
+    /// Zuletzt Rad gefahren laut Sensor oder in Bewegung laut GPS (nicht im Auto).
+    private var lastActive: Date?
+    private var automotiveSince: Date?
+    private var inVehicle = false
+    private var watchdog: Timer?
+
+    var enabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
+    /// Wurde der Nutzer schon einmal gefragt, ob er das will?
+    var asked: Bool { UserDefaults.standard.bool(forKey: Self.askedKey) }
+
+    static var available: Bool { CMMotionActivityManager.isActivityAvailable() }
+
+    override init() {
+        super.init()
+        location.delegate = self
+        location.activityType = .fitness
+    }
+
+    /// Beim App-Start, auch beim stillen Start im Hintergrund durch iOS.
+    func resume() {
+        guard enabled, Self.available else { return }
+        switch location.authorizationStatus {
+        case .authorizedAlways:
+            location.startMonitoringSignificantLocationChanges()
+            startMotionUpdates()
+        default:
+            // „Beim Verwenden" oder „Nie": So schaltet man die Erkennung in den
+            // iPhone-Einstellungen aus (steht so in der Datenschutzerklärung).
+            if recording { finish() }
+            location.stopMonitoringSignificantLocationChanges()
+            motion.stopActivityUpdates()
+        }
+    }
+
+    /// Nutzer hat „Einschalten" gewählt: Berechtigungen anfragen, dann loslegen.
+    func enable() {
+        UserDefaults.standard.set(true, forKey: Self.askedKey)
+        UserDefaults.standard.set(true, forKey: Self.enabledKey)
+        RideNotifications.requestPermission()
+        // Erste Abfrage löst die Frage nach „Bewegung & Fitness" aus.
+        motion.queryActivityStarting(from: Date().addingTimeInterval(-60), to: Date(), to: .main) { _, _ in }
+        switch location.authorizationStatus {
+        case .notDetermined, .authorizedWhenInUse:
+            // iOS fragt das höchstens einmal. Wer es abgelehnt hat, muss es in den
+            // Einstellungen ändern; dann meldet sich locationManagerDidChangeAuthorization.
+            location.requestAlwaysAuthorization()
+        default:
+            resume()
+        }
+    }
+
+    func decline() {
+        UserDefaults.standard.set(true, forKey: Self.askedKey)
+        UserDefaults.standard.set(false, forKey: Self.enabledKey)
+    }
+
+    // MARK: - Erkennen
+
+    private func startMotionUpdates() {
+        motion.startActivityUpdates(to: .main) { [weak self] activity in
+            guard let self, let activity else { return }
+            MainActor.assumeIsolated { self.handle(activity) }
+        }
+    }
+
+    private func handle(_ activity: CMMotionActivity) {
+        let now = Date()
+        inVehicle = activity.automotive && activity.confidence != .low
+        if inVehicle {
+            if automotiveSince == nil { automotiveSince = now }
+        } else {
+            automotiveSince = nil
+        }
+        if activity.cycling && activity.confidence != .low {
+            lastActive = now
+            if !recording { beginRecording() }
+        }
+        if recording { checkEnd(now: now) }
+    }
+
+    /// Von iOS geweckt (wesentliche Standortänderung): Fährt man gerade Rad?
+    private func checkRecentCycling() {
+        guard !recording, enabled else { return }
+        // Ein paar Sekunden Hintergrundzeit erbitten, bis der Sensor antwortet.
+        let task = UIApplication.shared.beginBackgroundTask(withName: "sq.ride-check")
+        let since = Date().addingTimeInterval(-5 * 60)
+        motion.queryActivityStarting(from: since, to: Date(), to: .main) { [weak self] activities, _ in
+            MainActor.assumeIsolated {
+                if let self, let last = activities?.last(where: { $0.confidence != .low && !$0.unknown }),
+                   last.cycling {
+                    self.lastActive = Date()
+                    self.beginRecording()
+                }
+                UIApplication.shared.endBackgroundTask(task)
+            }
+        }
+    }
+
+    // MARK: - Aufzeichnen
+
+    private func beginRecording() {
+        guard !recording else { return }
+        recording = true
+        points = []
+        startedAt = Date()
+        if lastActive == nil { lastActive = Date() }
+        location.desiredAccuracy = kCLLocationAccuracyBest
+        location.distanceFilter = kCLDistanceFilterNone // auch im Stand Fixes, damit das Ende erkannt wird
+        location.pausesLocationUpdatesAutomatically = false
+        if location.authorizationStatus == .authorizedAlways {
+            location.allowsBackgroundLocationUpdates = true
+            location.showsBackgroundLocationIndicator = true
+        }
+        location.startUpdatingLocation()
+        // Falls im Stand keine Fixes mehr kommen: trotzdem regelmäßig aufs Ende prüfen.
+        watchdog = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkEnd(now: Date()) }
+        }
+    }
+
+    private func record(_ locations: [CLLocation]) {
+        for loc in locations where loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= AutoRide.maxAccuracyM {
+            points.append(TrackPoint(loc))
+            if loc.speed >= AutoRide.movingSpeedMps && !inVehicle {
+                lastActive = max(lastActive ?? loc.timestamp, loc.timestamp)
+            }
+        }
+        checkEnd(now: Date())
+    }
+
+    private func checkEnd(now: Date) {
+        guard recording else { return }
+        let idle = now.timeIntervalSince(lastActive ?? now)
+        let inCar = automotiveSince.map { now.timeIntervalSince($0) >= AutoRide.automotiveStop } ?? false
+        let tooLong = now.timeIntervalSince(startedAt ?? now) >= AutoRide.maxDuration
+        if idle >= AutoRide.stopAfter || inCar || tooLong {
+            finish()
+        }
+    }
+
+    private func finish() {
+        recording = false
+        watchdog?.invalidate()
+        watchdog = nil
+        location.stopUpdatingLocation()
+        location.allowsBackgroundLocationUpdates = false
+        // Wartezeit am Ende (Stehen, Auto) abschneiden: Die Fahrt endet mit der letzten Bewegung.
+        let end = lastActive ?? Date()
+        let track = points.filter { $0.t <= end }
+        points = []
+        lastActive = nil
+        automotiveSince = nil
+        startedAt = nil
+        guard let ride = PendingRide.evaluate(track) else { return }
+        PendingRides.save(ride)
+        RideNotifications.announce(ride)
+        RideInbox.shared.refresh()
+    }
+}
+
+extension RideDetector: CLLocationManagerDelegate {
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        MainActor.assumeIsolated {
+            if recording {
+                record(locations)
+            } else {
+                checkRecentCycling()
+            }
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        MainActor.assumeIsolated { resume() }
+    }
+}

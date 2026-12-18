@@ -218,7 +218,8 @@ ios/
   Package.swift              SwiftPM: App, Widget, gemeinsamer Code
   xtool.yml                  Was ist App, was Erweiterung; Entitlements, Icon
   Support/                   Info.plist + Entitlements (Schlüsselbund-Gruppe), App-Icon
-  Sources/SaddleQuest/       App: Web-Ansicht + Login-Übernahme (SessionBridge)
+  Sources/SaddleQuest/       App: Web-Ansicht + Login-Übernahme (SessionBridge),
+                             automatische Fahrterkennung (RideDetector, RideInbox)
   Sources/SaddleQuestWidget/ Widgets (Figur, Quests)
   Sources/SaddleQuestShared/ Login im Schlüsselbund, API-Abruf
 ```
@@ -226,8 +227,33 @@ ios/
 Die CI (`.github/workflows/ios.yml`) baut App und Widget bei jeder Änderung unter
 `ios/` auf einem macOS-Runner für den Simulator, nur als Kompiliertest.
 
+## Automatische Fahrterkennung
+
+Beim ersten Öffnen fragt die App, ob sie Radfahrten selbst erkennen soll. Mit
+„Einschalten“ fragt iOS nach Mitteilungen, „Bewegung & Fitness“ und dem Standort.
+Für die Erkennung im Hintergrund braucht es **„Immer“**. iOS fragt danach oft erst
+später nach, sonst in den Einstellungen unter SaddleQuest → Standort umstellen.
+
+So läuft es (`Sources/SaddleQuest/RideDetector.swift`):
+
+1. Im Ruhezustand nur die „wesentliche Standortänderung“ von iOS (kaum Akku). Sie
+   weckt die App etwa alle 500 m Bewegung, auch wenn sie geschlossen ist.
+2. Meldet der Bewegungssensor „Radfahren“, startet die GPS-Aufzeichnung im
+   Hintergrund (blaue Standort-Anzeige oben).
+3. Fünf Minuten ohne Bewegung oder drei Minuten im Auto/Zug: Ende.
+4. Mindestens 10 Minuten, 1,5 km und Ø 8–40 km/h? Dann kommt „Fahrt speichern?“
+   mit den Knöpfen Speichern/Verwerfen. Erst dann geht die Fahrt als GPX an
+   `POST /api/me/rides`, wie ein normaler Import. Ohne Netz wird es beim nächsten
+   Öffnen der App nachgeholt.
+
+Die Grenzen stehen in `RideLog.swift` (`AutoRide`). Die ersten ein, zwei Minuten
+einer Fahrt fehlen meist: So lange braucht iOS zum Wecken und Erkennen.
+**Ausschalten:** Standort auf „Beim Verwenden“ oder „Nie“ stellen. Eine aus dem
+App-Umschalter weggewischte App weckt iOS unter Umständen nicht mehr.
+
 ## Nächste Schritte (noch offen)
 
 - Für alle Nutzer: ein eigener, widerrufbarer App-Schlüssel statt des Cookies und
   eine Verteilung über TestFlight (braucht den bezahlten Apple-Entwickler-Account).
-- Aufzeichnen im Hintergrund wie bei Android (native Standort-Erweiterung).
+- Fahrterkennung auch für Android.
+- Schalter für die Fahrterkennung in den Einstellungen der Web-App.

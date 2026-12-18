@@ -1,0 +1,120 @@
+import Foundation
+import UserNotifications
+import WidgetKit
+import SaddleQuestShared
+
+/// Mitteilungen rund um erkannte Fahrten: „Fahrt speichern?" mit zwei Knöpfen
+/// direkt in der Mitteilung, ohne die App öffnen zu müssen.
+enum RideNotifications {
+    static let category = "SQ_RIDE"
+    static let saveAction = "SQ_RIDE_SAVE"
+    static let discardAction = "SQ_RIDE_DISCARD"
+    static let rideKey = "rideID"
+
+    static func register() {
+        let save = UNNotificationAction(identifier: saveAction, title: "Speichern", options: [])
+        let discard = UNNotificationAction(identifier: discardAction, title: "Verwerfen", options: [.destructive])
+        let cat = UNNotificationCategory(identifier: category, actions: [save, discard], intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([cat])
+    }
+
+    static func requestPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    static func announce(_ ride: PendingRide) {
+        let content = UNMutableNotificationContent()
+        content.title = "Fahrt erkannt 🚲"
+        content.body = "\(ride.startText): \(ride.summary). Speichern?"
+        content.sound = .default
+        content.categoryIdentifier = category
+        content.userInfo = [rideKey: ride.id.uuidString]
+        post(id: ride.id.uuidString, content)
+    }
+
+    static func info(_ title: String, _ body: String, id: String = UUID().uuidString) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        post(id: id, content)
+    }
+
+    static func clear(_ id: UUID) {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id.uuidString])
+    }
+
+    private static func post(id: String, _ content: UNNotificationContent) {
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
+    }
+}
+
+/// Die wartenden Fahrten für die App: zeigt beim Öffnen „Fahrt speichern?",
+/// lädt freigegebene Fahrten hoch und versucht Fehlgeschlagenes später erneut.
+@MainActor
+final class RideInbox: ObservableObject {
+    static let shared = RideInbox()
+
+    /// Die nächste Fahrt, über die der Nutzer noch entscheiden muss.
+    @Published private(set) var next: PendingRide?
+
+    private var uploading = Set<UUID>()
+
+    func refresh() {
+        next = PendingRides.all().first { !$0.approved }
+    }
+
+    func discard(_ id: UUID) {
+        PendingRides.remove(id)
+        RideNotifications.clear(id)
+        refresh()
+    }
+
+    /// „Speichern": merken, dann hochladen. Klappt der Upload nicht, bleibt die
+    /// Fahrt freigegeben liegen und geht beim nächsten Öffnen der App raus.
+    func save(_ id: UUID) async {
+        guard var ride = PendingRides.load(id) else { return }
+        ride.approved = true
+        PendingRides.save(ride)
+        RideNotifications.clear(id)
+        refresh()
+        await upload(ride, quiet: false)
+    }
+
+    /// Beim Öffnen der App: alles Freigegebene, das noch nicht oben ist.
+    func retryApproved() async {
+        for ride in PendingRides.all() where ride.approved {
+            await upload(ride, quiet: true)
+        }
+    }
+
+    private func upload(_ ride: PendingRide, quiet: Bool) async {
+        guard !uploading.contains(ride.id) else { return }
+        uploading.insert(ride.id)
+        defer { uploading.remove(ride.id) }
+
+        guard let client = try? SQClient.fromSharedStore() else {
+            report("Fahrt wartet", SQError.notLoggedIn.message, quiet: quiet)
+            return
+        }
+        switch await client.uploadRide(gpx: ride.gpx(), filename: ride.filename) {
+        case .saved:
+            PendingRides.remove(ride.id)
+            WidgetCenter.shared.reloadAllTimelines()
+            report("Fahrt gespeichert ✓", ride.summary, quiet: false)
+        case .duplicate:
+            PendingRides.remove(ride.id)
+        case .rejected(let reason):
+            PendingRides.remove(ride.id)
+            report("Fahrt nicht gespeichert", reason, quiet: false)
+        case .failed(let error):
+            report("Fahrt wartet", "\(error.message) Sie wird beim nächsten Öffnen der App gespeichert.", quiet: quiet)
+        }
+        refresh()
+    }
+
+    private func report(_ title: String, _ body: String, quiet: Bool) {
+        if quiet { return }
+        RideNotifications.info(title, body)
+    }
+}

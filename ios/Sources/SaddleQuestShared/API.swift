@@ -207,6 +207,57 @@ public struct SQClient: Sendable {
         return result.0
     }
 
+    /// Ergebnis eines Fahrt-Uploads (POST /api/me/rides).
+    public enum UploadResult: Sendable {
+        case saved
+        /// 409: Die Fahrt kennt der Server schon. Für uns dasselbe wie gespeichert.
+        case duplicate
+        /// 422: Der Server lehnt die Fahrt ab (keine Radfahrt, unplausibel). Nicht erneut versuchen.
+        case rejected(String)
+        /// Netz, 5xx, abgelaufener Login: später erneut versuchen.
+        case failed(SQError)
+    }
+
+    /// Lädt eine Fahrt als GPX hoch, genau wie ein Datei-Import in der Web-App.
+    public func uploadRide(gpx: Data, filename: String) async -> UploadResult {
+        let boundary = "sq-\(UUID().uuidString)"
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n".utf8))
+        body.append(Data("Content-Type: application/gpx+xml\r\n\r\n".utf8))
+        body.append(gpx)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+
+        var request = URLRequest(url: SQConfig.apiBase.appendingPathComponent("me/rides"))
+        request.httpMethod = "POST"
+        // Der Server rechnet Untergrund und Höhe nach, das dauert auf dem Pi.
+        request.timeoutInterval = 120
+        request.httpShouldHandleCookies = false
+        request.setValue("\(SQConfig.sessionCookie)=\(token)", forHTTPHeaderField: "Cookie")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.upload(for: request, from: body)
+        } catch {
+            return .failed(.network)
+        }
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200..<300: return .saved
+        case 409: return .duplicate
+        case 401: return .failed(.sessionExpired)
+        case 403: return .failed(.actionRequired)
+        case 422:
+            // detail = {code, message[, params]} (routes/common.py: _api_error)
+            struct Body: Decodable { struct Detail: Decodable { let message: String? }; let detail: Detail? }
+            let text = (try? JSONDecoder().decode(Body.self, from: data))?.detail?.message
+            return .rejected(text ?? "Der Server hat die Fahrt nicht angenommen.")
+        case let code: return .failed(.http(code))
+        }
+    }
+
     private func optionalQuests() async -> SQQuests? {
         try? await get("me/quests/today", as: SQQuests.self, timeout: 20)
     }
