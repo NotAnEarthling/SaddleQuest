@@ -49,8 +49,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
+                android:shadowColor="#CCB16BFF"
+                android:shadowRadius="12"
                 android:text="–"
-                android:textColor="#FFFFFF"
+                android:textColor="#B16BFF"
                 android:textSize="34sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -109,7 +111,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="#FFD57B"
+        android:textColor="#B16BFF"
         android:textSize="13sp" />
 </LinearLayout>
 </LinearLayout>

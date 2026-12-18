@@ -37,9 +37,16 @@ perms = [
     "android.permission.ACCESS_BACKGROUND_LOCATION",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_LOCATION",
+    # Automatische Fahrterkennung (18.12.2026): Aktivitätserkennung „Radfahren"
+    # (Android 10+ bzw. Play-Dienste-Variante für ältere), Mitteilung
+    # „Fahrt speichern?" (Android 13+) und Neuanmeldung nach dem Neustart.
+    "android.permission.ACTIVITY_RECOGNITION",
+    "com.google.android.gms.permission.ACTIVITY_RECOGNITION",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
 ]
 
-missing = [p for p in perms if p not in text]
+missing = [p for p in perms if f'"{p}"' not in text]
 if not missing:
     print("Berechtigungen bereits vorhanden — nichts zu tun.")
     sys.exit(0)
@@ -121,8 +128,10 @@ fi
 # öffentlicher Feed, jeder Nutzer sieht seine eigenen Daten.
 NATIVE="$SCRIPT_DIR/../native/android"
 APP_MAIN="$SCRIPT_DIR/../android/app/src/main"
-mkdir -p "$APP_MAIN/java/net/saddlequest/app/widget"
-cp "$NATIVE"/java/net/saddlequest/app/widget/*.java "$APP_MAIN/java/net/saddlequest/app/widget/"
+# Seit der Fahrterkennung (18.12.2026) kommt alles unter native/android/java/ mit,
+# auch MainActivity.java (überschreibt die von Capacitor erzeugte).
+mkdir -p "$APP_MAIN/java"
+cp -R "$NATIVE/java/." "$APP_MAIN/java/"
 for sub in drawable layout xml; do
   mkdir -p "$APP_MAIN/res/$sub"
   cp "$NATIVE/res/$sub"/*.xml "$APP_MAIN/res/$sub/"
@@ -167,32 +176,66 @@ with open(path, "w", encoding="utf-8") as fh:
 print("Widget-Receiver eingesetzt.")
 PY
 
-# MainActivity: Geht die App in den Hintergrund (z. B. nach dem Anmelden oder einer
-# Fahrt), Cookies sichern und beide Widgets sofort neu laden.
-ACTIVITY="$APP_MAIN/java/net/saddlequest/app/MainActivity.java"
-if [ -f "$ACTIVITY" ] && ! grep -q "refreshAll" "$ACTIVITY"; then
-  cat > "$ACTIVITY" <<'JAVA'
-package net.saddlequest.app;
+# Automatische Fahrterkennung (18.12.2026, Gegenstück zur iOS-App): ein
+# Vordergrund-Dienst für die GPS-Aufzeichnung, ein Empfänger für die Meldungen der
+# Aktivitätserkennung (auch nach Neustart/Update), einer für die Knöpfe der
+# Mitteilung „Fahrt speichern?". Code: native/android/java/net/saddlequest/app/ride/.
+# MainActivity.java kommt oben mit dem Java-Code (Widgets neu laden, Fahrt-Dialoge).
+python3 - "$MANIFEST" <<'PY'
+import sys
 
-import android.webkit.CookieManager;
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+if ".ride.RideRecorderService" in text:
+    print("Fahrterkennung bereits im Manifest — nichts zu tun.")
+    sys.exit(0)
+block = """        <service
+            android:name=".ride.RideRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <receiver
+            android:name=".ride.RideTransitionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".ride.RideActionReceiver"
+            android:exported="false" />
+"""
+idx = text.rfind("    </application>")
+if idx == -1:
+    print("Kein </application> gefunden — Manifest unerwartet.", file=sys.stderr)
+    sys.exit(1)
+text = text[:idx] + block + text[idx:]
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(text)
+print("Fahrterkennung: Dienst + Empfänger eingesetzt.")
+PY
 
-import com.getcapacitor.BridgeActivity;
+# Aktivitätserkennung und Fused-Standort stecken in den Play-Diensten. Das
+# Ortungs-Plugin bringt sie zwar mit, aber nur für sich (implementation), die App
+# braucht sie direkt. Gleiche Version wie das Plugin.
+if [ -f "$GRADLE" ] && ! grep -q "play-services-location" "$GRADLE"; then
+  python3 - "$GRADLE" <<'PY'
+import re, sys
 
-import net.saddlequest.app.widget.BaseWidgetProvider;
-
-// Erzeugt von mobile/scripts/patch-android.sh — nicht von Hand ändern.
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onPause() {
-        super.onPause();
-        CookieManager.getInstance().flush();
-        BaseWidgetProvider.refreshAll(this);
-    }
-}
-JAVA
-  echo "MainActivity: Widgets laden beim Verlassen der App neu."
-elif [ ! -f "$ACTIVITY" ]; then
-  echo "WARN: MainActivity.java nicht gefunden ($ACTIVITY) — Widgets laden nur im 30-min-Takt neu." >&2
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+m = re.search(r"^dependencies\s*\{", text, re.M)
+if not m:
+    print("Kein dependencies-Block in build.gradle — unerwartet.", file=sys.stderr)
+    sys.exit(1)
+dep = '\n    implementation "com.google.android.gms:play-services-location:21.0.1"'
+text = text[: m.end()] + dep + text[m.end():]
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(text)
+print("build.gradle: play-services-location eingetragen.")
+PY
 fi
 
 # versionCode / versionName setzen (§ Stufe 3, In-App-Updater).

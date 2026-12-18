@@ -20,8 +20,10 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:maxLines="1"
+            android:shadowColor="#CCB16BFF"
+            android:shadowRadius="10"
             android:text="Quests"
-            android:textColor="#FFFFFF"
+            android:textColor="#B16BFF"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -56,7 +58,7 @@
             android:layout_width="28dp"
             android:layout_height="wrap_content"
             android:text="○"
-            android:textColor="#FFD57B"
+            android:textColor="#B16BFF"
             android:textSize="18sp" />
 
         <LinearLayout
@@ -99,7 +101,7 @@
             android:layout_width="28dp"
             android:layout_height="wrap_content"
             android:text="○"
-            android:textColor="#FFD57B"
+            android:textColor="#B16BFF"
             android:textSize="18sp" />
 
         <LinearLayout
@@ -142,7 +144,7 @@
             android:layout_width="28dp"
             android:layout_height="wrap_content"
             android:text="○"
-            android:textColor="#FFD57B"
+            android:textColor="#B16BFF"
             android:textSize="18sp" />
 
         <LinearLayout
@@ -185,7 +187,7 @@
             android:layout_width="28dp"
             android:layout_height="wrap_content"
             android:text="○"
-            android:textColor="#FFD57B"
+            android:textColor="#B16BFF"
             android:textSize="18sp" />
 
         <LinearLayout

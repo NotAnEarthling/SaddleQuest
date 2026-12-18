@@ -174,6 +174,23 @@ export default function Datenschutz() {
         iPhone-Einstellungen bei SaddleQuest den Standort auf „Beim Verwenden“ oder „Nie“
         stellst. Rechtsgrundlage: Art. 6 Abs. 1 lit. a DSGVO (Einwilligung).
       </p>
+      <p>
+        <b>Automatische Fahrterkennung (Android-App, nur wenn du sie einschaltest):</b> Die
+        Android-App kann Radfahrten ebenfalls von selbst erkennen. Dafür nutzt sie die
+        Aktivitätserkennung deines Geräts (Berechtigung „Körperliche Aktivitäten“, bereitgestellt
+        von den Google-Play-Diensten auf deinem Gerät) und, mit der Freigabe „Standort: Immer
+        zulassen“, die Standortbestimmung auch im Hintergrund. Meldet dein Gerät, dass du Rad
+        fährst, zeichnet die App die Strecke per GPS auf; solange das läuft, siehst du die
+        Benachrichtigung „Fahrt wird aufgezeichnet“. Die Aufzeichnung bleibt zunächst auf deinem
+        Gerät. Erst wenn du die Frage „Fahrt speichern?“ bestätigst, wird die Fahrt wie ein
+        normaler Upload an uns übertragen (siehe oben). Verwirfst du sie oder antwortest sieben
+        Tage nicht, löscht die App sie. Daten der Aktivitätserkennung übertragen wir nie. Für die
+        Aktivitätserkennung und die Ortung selbst gelten die Einstellungen und Bedingungen deines
+        Geräts bzw. von Google, auf die wir keinen Einfluss haben. Ausschalten kannst du die
+        Erkennung in den Android-Einstellungen bei SaddleQuest, indem du „Körperliche
+        Aktivitäten“ entziehst oder den Standort nicht mehr „Immer“ erlaubst. Rechtsgrundlage:
+        Art. 6 Abs. 1 lit. a DSGVO (Einwilligung).
+      </p>
 
       <h2>7. Fotos</h2>
       <p>

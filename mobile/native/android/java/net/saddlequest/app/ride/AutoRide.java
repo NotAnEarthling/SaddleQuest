@@ -1,0 +1,151 @@
+package net.saddlequest.app.ride;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/**
+ * Grenzen und Rechenregeln der automatischen Fahrterkennung, gleich wie in der
+ * iOS-App (ios/Sources/SaddleQuest/RideLog.swift, enum AutoRide). Fundierte
+ * Startwerte, keine Endwahrheiten: Was sich im Alltag als zu streng oder zu locker
+ * zeigt, hier UND dort drehen.
+ *
+ * Reines Java ohne Android-Abhängigkeit, damit es sich ohne Gerät prüfen lässt.
+ */
+public final class AutoRide {
+    /** Kürzer zählt nicht als Fahrt (iOS: am 18.12.2026 von 10 auf 5 min gesenkt). */
+    public static final long MIN_DURATION_MS = 5 * 60_000L;
+    /** Mindeststrecke, damit langes Herumstehen mit Rad keine Fahrt wird. */
+    public static final double MIN_DISTANCE_M = 1_000;
+    /** Ab so viel Aufzeichnung gibt es den Hinweis „Fahrt zu kurz“, darunter war es ein Fehlalarm. */
+    public static final long SHORT_NOTICE_AFTER_MS = 60_000L;
+    /** Ø-Tempo: darunter eher Schieben/Gehen, darüber eher Auto/Bahn. */
+    public static final double MIN_AVG_KMH = 8;
+    public static final double MAX_AVG_KMH = 40;
+    /** Ab diesem GPS-Tempo gilt man als „in Bewegung“ (7,2 km/h). */
+    public static final double MOVING_SPEED_MPS = 2.0;
+    /** So lange ohne Bewegung (Ampel, Bäcker) läuft die Aufzeichnung weiter. */
+    public static final long STOP_AFTER_MS = 5 * 60_000L;
+    /** Sitzt man so lange im Auto/Zug, ist die Fahrt vorbei. */
+    public static final long AUTOMOTIVE_STOP_MS = 3 * 60_000L;
+    /** Ungenauere Fixes verwerfen (wie MAX_ACCURACY_M der Web-Aufzeichnung). */
+    public static final double MAX_ACCURACY_M = 50;
+    /** Notbremse: länger zeichnet die App am Stück nicht auf. */
+    public static final long MAX_DURATION_MS = 8 * 3600_000L;
+    /** Unbeantwortete Fahrten nach so vielen Tagen wegwerfen. */
+    public static final long KEEP_PENDING_MS = 7 * 86_400_000L;
+
+    private AutoRide() {
+    }
+
+    /** Ein GPS-Punkt. ele = NaN, wenn unbekannt. */
+    public static final class Point {
+        public final double lat;
+        public final double lon;
+        public final double ele;
+        public final long t;
+
+        public Point(double lat, double lon, double ele, long t) {
+            this.lat = lat;
+            this.lon = lon;
+            this.ele = ele;
+            this.t = t;
+        }
+    }
+
+    /** Ergebnis der Prüfung einer Aufzeichnung. */
+    public enum Kind { RIDE, TOO_SHORT, NONE }
+
+    public static final class Verdict {
+        public final Kind kind;
+        public final long durationMs;
+        public final double distanceM;
+
+        Verdict(Kind kind, long durationMs, double distanceM) {
+            this.kind = kind;
+            this.durationMs = durationMs;
+            this.distanceM = distanceM;
+        }
+    }
+
+    /** Prüft eine Aufzeichnung gegen die Grenzen oben (wie PendingRide.evaluate auf iOS). */
+    public static Verdict evaluate(List<Point> points) {
+        if (points == null || points.size() < 2) return new Verdict(Kind.NONE, 0, 0);
+        long duration = points.get(points.size() - 1).t - points.get(0).t;
+        if (duration <= 0 || duration > MAX_DURATION_MS + 600_000L) return new Verdict(Kind.NONE, duration, 0);
+        double distance = distanceM(points);
+        double avg = distance / (duration / 1000.0) * 3.6;
+        if (avg < MIN_AVG_KMH || avg > MAX_AVG_KMH) return new Verdict(Kind.NONE, duration, distance);
+        if (duration < MIN_DURATION_MS || distance < MIN_DISTANCE_M) {
+            return new Verdict(duration >= SHORT_NOTICE_AFTER_MS ? Kind.TOO_SHORT : Kind.NONE, duration, distance);
+        }
+        return new Verdict(Kind.RIDE, duration, distance);
+    }
+
+    /** Nur die Punkte bis zur letzten Bewegung: Warten am Ende (Stehen, Auto) fällt weg. */
+    public static List<Point> trimAfter(List<Point> points, long end) {
+        List<Point> out = new ArrayList<>(points.size());
+        for (Point p : points) if (p.t <= end) out.add(p);
+        return out;
+    }
+
+    public static double distanceM(List<Point> points) {
+        double d = 0;
+        for (int i = 1; i < points.size(); i++) d += haversineM(points.get(i - 1), points.get(i));
+        return d;
+    }
+
+    static double haversineM(Point a, Point b) {
+        double r = 6_371_008.8;
+        double p1 = Math.toRadians(a.lat);
+        double p2 = Math.toRadians(b.lat);
+        double dp = p2 - p1;
+        double dl = Math.toRadians(b.lon - a.lon);
+        double h = Math.sin(dp / 2) * Math.sin(dp / 2)
+                + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+        return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+
+    /**
+     * GPX 1.1 mit &lt;type&gt;cycling&lt;/type&gt;: Der Server (core/activity.py) nimmt die
+     * Datei damit ohne Tempo-Rätselraten als Radfahrt an.
+     */
+    public static String gpx(List<Point> points) {
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+        iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+        StringBuilder s = new StringBuilder(points.size() * 110 + 300);
+        s.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+                .append("<gpx version=\"1.1\" creator=\"SaddleQuest Android (automatisch erkannt)\" ")
+                .append("xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+                .append("<trk><name>Alltagsfahrt</name><type>cycling</type><trkseg>\n");
+        for (Point p : points) {
+            s.append("<trkpt lat=\"").append(p.lat).append("\" lon=\"").append(p.lon).append("\">");
+            if (!Double.isNaN(p.ele)) s.append("<ele>").append(String.format(Locale.US, "%.1f", p.ele)).append("</ele>");
+            s.append("<time>").append(iso.format(new Date(p.t))).append("</time></trkpt>\n");
+        }
+        s.append("</trkseg></trk></gpx>\n");
+        return s.toString();
+    }
+
+    /** „8,4 km in 24 min (Ø 21 km/h)“ */
+    public static String summary(long durationMs, double distanceM) {
+        double avg = durationMs > 0 ? distanceM / (durationMs / 1000.0) * 3.6 : 0;
+        return km(distanceM) + " km in " + Math.round(durationMs / 60_000.0) + " min (Ø " + Math.round(avg) + " km/h)";
+    }
+
+    /** „Donnerstag, 07:42“ */
+    public static String startText(long t) {
+        return new SimpleDateFormat("EEEE, HH:mm", Locale.GERMANY).format(new Date(t));
+    }
+
+    public static String filename(long start) {
+        return "alltag_" + new SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(new Date(start)) + ".gpx";
+    }
+
+    public static String km(double m) {
+        return String.format(Locale.GERMANY, "%.1f", m / 1000);
+    }
+}
