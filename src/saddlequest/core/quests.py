@@ -34,6 +34,7 @@ from .constants import (
     HARD_SHARE_TARGET,
     MIN_FRESHNESS_GATE_HISTORY_DAYS,
     ONBOARDING_RIDES,
+    ZONE2_REQUIRED_SHARE,
     SkillTree,
 )
 from .pmc import current_fitness, mana_share
@@ -102,41 +103,83 @@ class WeeklyProgress:
 class DailyRideFacts:
     """Was der Erfüllungs-Check einer Tages-Quest über EINE heutige Fahrt braucht.
 
-    Bewusst nur zwei Felder statt der ganzen Fahrt: Der Kern bleibt so von
+    Bewusst nur wenige Felder statt der ganzen Fahrt: Der Kern bleibt so von
     SQLAlchemy/RideRow entkoppelt (Architektur-Grundsatz). `is_hard` rechnet der
     Aufrufer (er kennt die RPE-Kalibrierung), damit dieselbe „harter Tag"-Schwelle
-    wie überall gilt (HARD_DAY_SCORE)."""
+    wie überall gilt (HARD_DAY_SCORE).
+
+    `zone2_s` ist die GEMESSENE Zeit in Zone 2 (Powermeter oder Puls, core/zones);
+    None heißt: keine Messdaten (reine GPS-Fahrt oder Bestandsfahrt) — dann gilt
+    für Zonen-Quests nur die gekennzeichnete Näherung."""
 
     moving_time_s: float | None
     is_hard: bool
+    zone2_s: float | None = None
 
 
-def daily_quest_done(quest: Quest, rides_today: Sequence[DailyRideFacts]) -> bool:
-    """Ist die heutige Tages-Quest durch die heutigen Fahrten erfüllt? (§10 „verifizierbar")
+class QuestBasis(Enum):
+    """Worauf das „erledigt" einer Tages-Quest beruht (Transparenz, §15)."""
+
+    MEASURED = "measured"  # echte Zonenprüfung mit Watt oder Puls
+    ESTIMATED = "estimated"  # Näherung ohne Messdaten (Dauer + nicht hart)
+
+
+@dataclass(frozen=True, slots=True)
+class DailyQuestCheck:
+    done: bool
+    #: None, solange nicht erledigt oder bei Quests ohne Zonenbezug (Boss/Sprint).
+    basis: QuestBasis | None = None
+
+
+def _zone2_check(need_s: float, rides_today: Sequence[DailyRideFacts]) -> DailyQuestCheck:
+    """Grundlagen-Slot: gemessene Fahrten zählen echt, GPS-Fahrten als Näherung.
+
+    Mit Messdaten (Entscheidung 18.12.2026) muss mindestens ZONE2_REQUIRED_SHARE der
+    geforderten Dauer wirklich in Zone 2 liegen — eine lange, aber zu lockere oder
+    zu harte Fahrt erfüllt die Quest dann NICHT, auch wenn die Dauer stimmt. Ohne
+    Messdaten bleibt die bisherige Näherung (Dauer am Stück + nicht hart), aber als
+    „geschätzt" gekennzeichnet. Eine echte Messung geht der Schätzung vor."""
+    estimated = False
+    for r in rides_today:
+        if r.is_hard or (r.moving_time_s or 0.0) < need_s:
+            continue
+        if r.zone2_s is not None:
+            if r.zone2_s >= ZONE2_REQUIRED_SHARE * need_s:
+                return DailyQuestCheck(True, QuestBasis.MEASURED)
+        else:
+            estimated = True
+    if estimated:
+        return DailyQuestCheck(True, QuestBasis.ESTIMATED)
+    return DailyQuestCheck(False)
+
+
+def daily_quest_check(quest: Quest, rides_today: Sequence[DailyRideFacts]) -> DailyQuestCheck:
+    """Ist die heutige Tages-Quest durch die heutigen Fahrten erfüllt — und wie sicher?
 
     Ehrlich gegen die echten Daten, konservativ dosiert:
 
-    - **Grundlagen-Slot** (``duration_min``): erfüllt, sobald EINE lockere Fahrt
-      heute die geforderte Bewegungszeit erreicht. Zwei kurze Spins ersetzen keine
-      durchgehende Grundlagen-Einheit (die aerobe Wirkung hängt an der Dauer am
-      Stück) — und genau so zählt eine zweite Einheit auch nicht doppelt (§14
-      Übertrainings-Bremse). Eine HARTE Fahrt legt keine Grundlage, sie belastet;
-      sie erfüllt den lockeren Slot darum nicht.
-    - **Boss-/Sprint-Slot** (``intervals``): GPS kann Intervalle nicht nachmessen
-      (§5 „Schätzung, kein Labor"). Erfüllt gilt darum, wenn heute überhaupt eine
-      harte Fahrt gefahren wurde — der Boss wurde gestellt.
+    - **Grundlagen-Slot** (Zone 2, ``duration_min``): erfüllt, sobald EINE lockere
+      Fahrt heute die geforderte Bewegungszeit erreicht UND — wenn Watt oder Puls
+      gemessen wurden — genug davon wirklich in Zone 2 lag (_zone2_check). Zwei
+      kurze Spins ersetzen keine durchgehende Grundlagen-Einheit, und eine zweite
+      Einheit zählt nicht doppelt (§14 Übertrainings-Bremse). Eine HARTE Fahrt legt
+      keine Grundlage, sie belastet; sie erfüllt den lockeren Slot darum nicht.
+    - **Boss-/Sprint-Slot** (``intervals``): Intervalle werden nicht nachgemessen.
+      Erfüllt gilt darum, wenn heute überhaupt eine harte Fahrt gefahren wurde.
     - **Onboarding/Erkundung/Rast**: kein Tages-Erledigt-Status. Die Aufnahme­prüfung
       hat ihren eigenen 3-Fahrten-Fortschritt, die Erkundung ihren Fund, und eine
       Rast-Quest lässt sich nicht am Ausbleiben einer Fahrt „abhaken".
     """
     if quest.intervals is not None:
-        return any(r.is_hard for r in rides_today)
+        return DailyQuestCheck(any(r.is_hard for r in rides_today))
     if quest.quest_type is QuestType.ZONE2_PATROL and quest.duration_min is not None:
-        need_s = quest.duration_min * 60
-        return any(
-            not r.is_hard and (r.moving_time_s or 0.0) >= need_s for r in rides_today
-        )
-    return False
+        return _zone2_check(quest.duration_min * 60, rides_today)
+    return DailyQuestCheck(False)
+
+
+def daily_quest_done(quest: Quest, rides_today: Sequence[DailyRideFacts]) -> bool:
+    """Kurzform von daily_quest_check: nur „erledigt ja/nein"."""
+    return daily_quest_check(quest, rides_today).done
 
 
 #: Gold je erledigter Tages-Quest bzw. Wochen-Konsistenz-Bonus (Ausdrucks-

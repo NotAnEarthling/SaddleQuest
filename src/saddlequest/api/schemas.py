@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
@@ -657,6 +658,10 @@ class QuestsOut(BaseModel):
     #: Das Frontend zeigt dann „erledigt ✓" und den Ruhe-Hinweis (§3.4), statt weiter
     #: zur selben Einheit zu drängen.
     daily_done: bool = False
+    #: Worauf „erledigt" beruht: "measured" (Zone mit Watt/Puls echt geprüft),
+    #: "estimated" (Näherung ohne Messdaten, reine GPS-Fahrt) oder null (nicht
+    #: erledigt / Quest ohne Zonenbezug). Das Frontend kennzeichnet "estimated".
+    daily_done_basis: Literal["measured", "estimated"] | None = None
     weekly: WeeklyQuestOut | None
     exploration: ExplorationOut | None
     context: QuestContextOut

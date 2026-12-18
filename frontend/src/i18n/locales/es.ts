@@ -179,6 +179,8 @@ export const es = {
     doneKicker: "HECHO HOY",
     doneBadge: "hecho",
     doneRestHint: "Gran salida — la sesión de hoy está hecha. El descanso ahora es parte del plan.",
+    doneMeasured: "Verificado: suficiente tiempo en zona 2 según potencia o pulso.",
+    doneEstimated: "Estimado: sin potencia ni pulso no se puede medir la zona. Contaron la duración y el ritmo suave.",
     minutes: "~{{min}} min",
     intervals: "{{count}}×{{min}} min",
     whatBehind: "¿Qué hay detrás?",

@@ -37,6 +37,7 @@ from ...core.speed import best_window_speed_mps, moving_time_s
 from ...core.track import TrackExtents, TrackSample, compress_track, track_extents
 from ...core.surfaces import match_surfaces, surface_shares
 from ...core.weather import HourWeather, RideWeather, classify_weather, segment_headwind_mps
+from ...core.zones import zone2_seconds_hr, zone2_seconds_power
 from ...db.models import Bike as BikeRow
 from ...db.models import Ride as RideRow
 from ...db.models import RideTrack as RideTrackRow
@@ -459,6 +460,7 @@ def process_upload(
         # auf die GPS-Schätzung — kein Raten (§15).
         lthr = user_lthr([*existing_rides, row])
         if score_source == "hr" and lthr is not None:
+            row.zone2_s = zone2_seconds_hr(hr_vals or [], times, lthr)
             row.effort_score = hr_tss(points, times, lthr)
             row.intensity_factor = hr_intensity(points, times, lthr)
             row.normalized_power_w = None
@@ -467,6 +469,10 @@ def process_upload(
                 score_source = "gps"
                 row.score_source = "gps"
             score = effort_score(watts, times, ftp)  # Watt-Score (Power oder Physik)
+            # Zonen nur mit Messdaten (Entscheidung 18.12.2026): Powermeter-Watt
+            # gegen die FTP. Die GPS-Physik bleibt für Zonen zu unscharf → None.
+            if score_source == "power":
+                row.zone2_s = zone2_seconds_power(watts, times, ftp)
             row.normalized_power_w = score.normalized_power_w
             row.intensity_factor = score.intensity_factor
             row.effort_score = score.score

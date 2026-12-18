@@ -525,11 +525,16 @@ export interface VersionInfo {
   build_time: string;
 }
 
+export type DoneBasis = "measured" | "estimated";
+
 export interface Quests {
   daily: DailyQuest;
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI
   // „erledigt ✓" + Ruhe-Hinweis, statt weiter zur selben Einheit zu drängen.
   daily_done: boolean;
+  // Worauf „erledigt" beruht: echte Zonenprüfung mit Watt/Puls ("measured")
+  // oder Näherung ohne Messdaten ("estimated", reine GPS-Fahrt); null sonst.
+  daily_done_basis?: DoneBasis | null;
   weekly: WeeklyQuest | null;
   exploration: Exploration | null;
   context: QuestContext;

@@ -27,6 +27,7 @@ from ...core.quests import (
     Quest,
     QuestType,
     daily_quest,
+    daily_quest_check,
     daily_quest_done,
     weekly_progress,
     weekly_quest,
@@ -329,7 +330,11 @@ def user_quests(
     # Steht VOR dem Einfrieren, weil das Sicherheits-Downgrade (unten) wissen muss,
     # ob ein festgeschriebener Boss schon erledigt ist.
     rides_today = [
-        DailyRideFacts(moving_time_s=r.moving_time_s, is_hard=_ride_is_hard(r, calibration))
+        DailyRideFacts(
+            moving_time_s=r.moving_time_s,
+            is_hard=_ride_is_hard(r, calibration),
+            zone2_s=r.zone2_s,
+        )
         for r in rides
         if r.start_time.date() == today
     ]
@@ -355,10 +360,14 @@ def user_quests(
     # Terra incognita erst nach bestandener Aufnahmeprüfung: Wer neu ist,
     # bekommt genau EINEN Auftrag (§7). Zwei Quests am ersten Tag verwässern
     # den Einstieg — entschieden am 16.07.2026 am echten Neu-Account.
+    daily_check = daily_quest_check(quest, rides_today)
     campaign = campaign_view if (campaign_view and not campaign_view.get("just_completed")) else None
     result: dict = {
         "daily": quest,
-        "daily_done": daily_quest_done(quest, rides_today),
+        "daily_done": daily_check.done,
+        # „measured" = echt mit Watt/Puls geprüft, „estimated" = Näherung ohne
+        # Messdaten (reine GPS-Fahrt) — das Frontend kennzeichnet sie (§15).
+        "daily_done_basis": daily_check.basis.value if daily_check.basis else None,
         "weekly": None,
         "exploration": _exploration_status(user, rides) if quest_stufe is not None else None,
         "context": {
