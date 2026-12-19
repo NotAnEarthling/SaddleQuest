@@ -48,6 +48,8 @@ final class RideDetector: NSObject, ObservableObject {
     private var watchdog: Timer?
     private var lastWakeCheck: Date?
     private var lastPersist: Date?
+    /// Bezugspunkt, um Bewegung aus der Ortsveränderung zu erkennen.
+    private var moveRef: CLLocation?
     /// Pause (vom Nutzer gewählt): GPS sparsam, keine Punkte, weiter bei Bewegung.
     private var pausedAt: Date?
     private var pauseAnchor: CLLocation?
@@ -219,9 +221,21 @@ final class RideDetector: NSObject, ObservableObject {
             points.append(TrackPoint(loc))
             // Nur saubere Fixes zählen als Bewegung: In Gebäuden springt GPS und
             // meldet sonst Tempo, obwohl man steht – dann endet die Fahrt nie.
-            let trustedSpeed = loc.speedAccuracy >= 0 && loc.speedAccuracy <= 1.5
-                && loc.horizontalAccuracy <= 25
-            if trustedSpeed && loc.speed >= AutoRide.movingSpeedMps && !inVehicle {
+            let trustedSpeed = loc.speedAccuracy >= 0 && loc.speedAccuracy <= 2.5
+                && loc.horizontalAccuracy <= 25 && loc.speed >= AutoRide.movingSpeedMps
+            // Zweiter Weg: echte Ortsveränderung gegenüber dem letzten genauen
+            // Punkt (≥ 30 s alt), falls das Gerät kein verlässliches Tempo meldet.
+            var displaced = false
+            if loc.horizontalAccuracy <= 25 {
+                if let ref = moveRef, loc.timestamp.timeIntervalSince(ref.timestamp) >= 30 {
+                    let v = loc.distance(from: ref) / loc.timestamp.timeIntervalSince(ref.timestamp)
+                    displaced = v >= AutoRide.movingSpeedMps
+                    moveRef = loc
+                } else if moveRef == nil {
+                    moveRef = loc
+                }
+            }
+            if (trustedSpeed || displaced) && !inVehicle {
                 lastActive = max(lastActive ?? loc.timestamp, loc.timestamp)
             }
         }
@@ -306,6 +320,7 @@ final class RideDetector: NSObject, ObservableObject {
     private func finish(manual: Bool = false) {
         recording = false
         lastPersist = nil
+        moveRef = nil
         pausedAt = nil
         pauseAnchor = nil
         askedPauseAt = nil
@@ -322,7 +337,9 @@ final class RideDetector: NSObject, ObservableObject {
         }
         // Wartezeit am Ende (Stehen, Auto) abschneiden: Die Fahrt endet mit der letzten Bewegung.
         let end = lastActive ?? Date()
-        let track = points.filter { $0.t <= end }
+        // Von Hand beendet: alles nehmen (Herumstehen am Ende zählt in der
+        // Bewertung ohnehin nicht als Fahrzeit).
+        let track = manual ? points : points.filter { $0.t <= end }
         points = []
         lastActive = nil
         automotiveSince = nil
