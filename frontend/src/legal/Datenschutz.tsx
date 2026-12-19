@@ -169,7 +169,10 @@ export default function Datenschutz() {
         die App die Strecke auf (erkennbar an der Standort-Anzeige oben am Bildschirm). Damit
         der Beginn einer Fahrt nicht verloren geht, fragt die App im Hintergrund außerdem
         laufend einen groben Standort ab (Funkzelle/WLAN); dieser wird nicht gespeichert und
-        verlässt dein Gerät nicht. Diese
+        verlässt dein Gerät nicht. Hast du der App den Lesezugriff auf Apple Health erlaubt,
+        übernimmt sie für den Zeitraum der Fahrt Herzfrequenz und Leistung (z. B. von einer
+        Apple Watch) und lädt sie mit der Fahrt hoch; für diese Gesundheitsdaten gilt
+        Abschnitt 5. Diese
         Daten bleiben zunächst auf deinem Gerät. Erst wenn du die Frage „Fahrt speichern?“
         bestätigst, wird die Fahrt wie ein normaler Upload an uns übertragen (siehe oben).
         Verwirfst du sie oder antwortest sieben Tage nicht, löscht die App sie. Daten des

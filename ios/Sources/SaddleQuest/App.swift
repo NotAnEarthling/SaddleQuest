@@ -56,6 +56,8 @@ struct SaddleQuestApp: App {
             guard phase == .active else { return }
             // App geöffnet: das Widget gleich mit frischen Zahlen versorgen.
             WidgetCenter.shared.reloadAllTimelines()
+            RideDetector.shared.checkEndNow()
+            if RideDetector.shared.enabled { Task { await WatchData.requestAccess() } }
             rides.refresh()
             Task { await rides.retryApproved() }
             if !RideDetector.shared.asked && RideDetector.available {

@@ -242,13 +242,23 @@ So läuft es (`Sources/SaddleQuest/RideDetector.swift`):
    iOS sie beendet hat.
 2. Meldet der Bewegungssensor „Radfahren“, startet die GPS-Aufzeichnung im
    Hintergrund (blaue Standort-Anzeige oben).
-3. Fünf Minuten ohne Bewegung oder drei Minuten im Auto/Zug: Ende.
+3. Fünf Minuten ohne Bewegung: Mitteilung „Pausieren“ / „Fahrt beenden“. Pause geht
+   von selbst weiter ab 150 m Abstand (oder wenn der Sensor wieder Radfahren meldet),
+   endet nach 2 h. Ohne Antwort Ende nach 30 min Stillstand. Drei Minuten im Auto/Zug:
+   Ende. Die laufende Fahrt liegt alle 15 s in `open-ride.json` und übersteht so
+   Wegwischen oder Absturz.
 4. Mindestens 5 Minuten, 1 km und Ø 8–40 km/h? (Kürzer, aber über 1 min: Hinweis
    „Fahrt zu kurz“.) Dann kommt „Fahrt speichern?“
    mit den Knöpfen Speichern, „Radcomputer lief mit“ (verwirft die Handy-Fahrt,
    damit es keine Doppelfahrt gibt; dann die .fit hochladen) und Verwerfen. Erst dann geht die Fahrt als GPX an
    `POST /api/me/rides`, wie ein normaler Import. Ohne Netz wird es beim nächsten
    Öffnen der App nachgeholt.
+
+**Puls von der Apple Watch** (`WatchData.swift`): Beim Hochladen holt die App Puls
+und Leistung für den Fahrtzeitraum aus Apple Health und hängt sie als
+`gpxtpx:hr` / `power` an das GPX. Puls nur, wenn mindestens die Hälfte der Punkte
+einen Wert in ±15 s hat, also wenn die Uhr ein Training aufgezeichnet hat (ihre
+Frage „Training starten?“ bestätigen). HealthKit ist mit kostenloser Apple-ID erlaubt.
 
 Die Grenzen stehen in `RideLog.swift` (`AutoRide`). Die ersten ein, zwei Minuten
 einer Fahrt fehlen meist: So lange braucht iOS zum Wecken und Erkennen.
