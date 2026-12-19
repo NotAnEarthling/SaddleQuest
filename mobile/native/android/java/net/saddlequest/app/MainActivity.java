@@ -23,6 +23,7 @@ import net.saddlequest.app.ride.HealthData;
 import net.saddlequest.app.ride.PendingRides;
 import net.saddlequest.app.ride.RideDetection;
 import net.saddlequest.app.ride.RideInbox;
+import net.saddlequest.app.ride.RideNotifications;
 import net.saddlequest.app.ride.RideRecorderService;
 import net.saddlequest.app.ride.RideUploader;
 import net.saddlequest.app.widget.BaseWidgetProvider;
@@ -78,8 +79,43 @@ public class MainActivity extends BridgeActivity {
         if (cookie != null) {
             new Thread(() -> RideInbox.retryApproved(getApplicationContext(), cookie), "sq-ride-retry").start();
         }
+        // Auf die Aufzeichnungs-Mitteilung getippt: „Fahrt läuft“ zeigen (wie iOS PR 187).
+        Intent start = getIntent();
+        if (start != null && start.getBooleanExtra(RideNotifications.EXTRA_RIDE_DIALOG, false)) {
+            start.removeExtra(RideNotifications.EXTRA_RIDE_DIALOG);
+            handler.postDelayed(this::showRideRunning, 400);
+            return;
+        }
         // Kurz warten, bis die Seite steht, dann erst fragen.
         handler.postDelayed(this::maybeAsk, 1200);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    /** Dialog „Fahrt läuft“: Beenden / Pausieren (bzw. Weiterfahren) / Weiter. */
+    private void showRideRunning() {
+        if (isFinishing() || !RideRecorderService.isRunning()) {
+            maybeAsk();
+            return;
+        }
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+        boolean paused = RideRecorderService.isPaused();
+        dialog = new AlertDialog.Builder(this)
+                .setTitle(paused ? "Fahrt pausiert ⏸" : "Fahrt läuft 🚲")
+                .setMessage(paused
+                        ? "Die Fahrt geht von selbst weiter, sobald du losfährst."
+                        : "SaddleQuest zeichnet gerade deine Fahrt auf. Am Ende fragt die App, ob sie gespeichert werden soll.")
+                .setPositiveButton("Weiter", null)
+                .setNegativeButton("Beenden", (d, w) -> startService(new Intent(this, RideRecorderService.class)
+                        .setAction(RideRecorderService.ACTION_STOP)))
+                .setNeutralButton(paused ? "Weiterfahren" : "Pausieren", (d, w) -> startService(
+                        new Intent(this, RideRecorderService.class).setAction(
+                                paused ? RideRecorderService.ACTION_RESUME : RideRecorderService.ACTION_PAUSE)))
+                .show();
     }
 
     @Override

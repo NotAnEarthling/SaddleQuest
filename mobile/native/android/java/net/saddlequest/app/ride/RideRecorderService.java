@@ -48,11 +48,14 @@ public class RideRecorderService extends Service {
     public static final String ACTION_NOT_VEHICLE = "net.saddlequest.app.ride.NOT_VEHICLE";
     public static final String ACTION_STOP = "net.saddlequest.app.ride.STOP";
     public static final String ACTION_PAUSE = "net.saddlequest.app.ride.PAUSE";
+    /** Pause von Hand beenden (Dialog „Fahrt läuft“). */
+    public static final String ACTION_RESUME = "net.saddlequest.app.ride.RESUME";
     /** Nur aufs Ende prüfen (beim Öffnen der App). */
     public static final String ACTION_CHECK = "net.saddlequest.app.ride.CHECK";
 
     private static final long WATCHDOG_MS = 30_000L;
     private static volatile boolean running;
+    private static volatile boolean paused;
 
     private final List<AutoRide.Point> points = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -92,6 +95,10 @@ public class RideRecorderService extends Service {
 
     public static boolean isRunning() {
         return running;
+    }
+
+    public static boolean isPaused() {
+        return running && paused;
     }
 
     @Override
@@ -161,6 +168,8 @@ public class RideRecorderService extends Service {
                 enterPause(now);
                 persistNow();
             }
+        } else if (ACTION_RESUME.equals(action)) {
+            if (pausedAt != 0) resumeFromPause();
         } else if (ACTION_CYCLING.equals(action)) {
             lastActive = now;
             if (pausedAt != 0) resumeFromPause();
@@ -246,6 +255,7 @@ public class RideRecorderService extends Service {
 
     private void enterPause(long since) {
         pausedAt = since;
+        paused = true;
         askedPauseAt = 0;
         pauseAnchor = points.isEmpty() ? null : points.get(points.size() - 1);
         RideNotifications.clearPauseQuestion(this);
@@ -256,6 +266,7 @@ public class RideRecorderService extends Service {
 
     private void resumeFromPause() {
         pausedAt = 0;
+        paused = false;
         pauseAnchor = null;
         lastActive = System.currentTimeMillis();
         startLocation(false);
@@ -329,6 +340,7 @@ public class RideRecorderService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        paused = false;
         handler.removeCallbacks(watchdog);
         if (fused != null) fused.removeLocationUpdates(callback);
         super.onDestroy();
