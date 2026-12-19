@@ -60,6 +60,12 @@ public final class AutoRide {
     public static final double MAX_ACCURACY_M = 50;
     /** Notbremse: länger zeichnet die App am Stück nicht auf. */
     public static final long MAX_DURATION_MS = 8 * 3600_000L;
+    /** Anteil der Trackpunkte, die einen Pulswert in der Nähe haben müssen (wie iOS WatchData). */
+    public static final double MIN_HR_COVERAGE = 0.5;
+    /** So weit darf ein Pulswert zeitlich vom Trackpunkt weg sein. */
+    public static final long HR_WINDOW_MS = 15_000L;
+    /** … und ein Leistungswert. */
+    public static final long POWER_WINDOW_MS = 5_000L;
     /** So oft wird die laufende Aufzeichnung zwischengespeichert (wie iOS). */
     public static final long PERSIST_EVERY_MS = 15_000L;
     /** Unbeantwortete Fahrten nach so vielen Tagen wegwerfen. */
@@ -81,6 +87,50 @@ public final class AutoRide {
             this.ele = ele;
             this.t = t;
         }
+    }
+
+    /** Ein Messwert (Puls in bpm oder Leistung in Watt) zur Zeit t (ms). */
+    public static final class Sample {
+        public final long t;
+        public final double v;
+
+        public Sample(long t, double v) {
+            this.t = t;
+            this.v = v;
+        }
+    }
+
+    /** Nächster Wert innerhalb des Fensters, sonst NaN. samples sind nach Zeit sortiert. */
+    public static double nearest(List<Sample> samples, long t, long window) {
+        if (samples == null || samples.isEmpty()) return Double.NaN;
+        int lo = 0;
+        int hi = samples.size() - 1;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (samples.get(mid).t < t) lo = mid + 1;
+            else hi = mid;
+        }
+        double best = Double.NaN;
+        long bestD = Long.MAX_VALUE;
+        for (int i = lo - 1; i <= lo; i++) {
+            if (i < 0 || i >= samples.size()) continue;
+            long d = Math.abs(samples.get(i).t - t);
+            if (d <= window && d < bestD) {
+                bestD = d;
+                best = samples.get(i).v;
+            }
+        }
+        return best;
+    }
+
+    /** Puls zur Fahrt: keiner, zu selten gemessen (Uhr ohne Training) oder dicht genug. */
+    public enum HrStatus { NONE, SPARSE, OK }
+
+    public static HrStatus hrStatus(List<Point> points, List<Sample> hrSamples) {
+        if (hrSamples == null || hrSamples.isEmpty() || points.isEmpty()) return HrStatus.NONE;
+        int covered = 0;
+        for (Point p : points) if (!Double.isNaN(nearest(hrSamples, p.t, HR_WINDOW_MS))) covered++;
+        return covered / (double) points.size() >= MIN_HR_COVERAGE ? HrStatus.OK : HrStatus.SPARSE;
     }
 
     /** Ergebnis der Prüfung einer Aufzeichnung. */
@@ -156,17 +206,47 @@ public final class AutoRide {
      * Datei damit ohne Tempo-Rätselraten als Radfahrt an.
      */
     public static String gpx(List<Point> points) {
+        return gpx(points, null, null);
+    }
+
+    /**
+     * Wie oben, mit Puls/Leistung aus Health Connect als &lt;extensions&gt; (der Server,
+     * core/parsers.py, liest die lokalen Tag-Namen hr und power). Puls nur, wenn er dicht
+     * genug ist (MIN_HR_COVERAGE), sonst lieber gar keiner. Gleich wie iOS (RideLog.swift).
+     */
+    public static String gpx(List<Point> points, List<Sample> hrSamples, List<Sample> powerSamples) {
+        int n = points.size();
+        double[] hr = new double[n];
+        double[] power = new double[n];
+        for (int i = 0; i < n; i++) {
+            hr[i] = nearest(hrSamples, points.get(i).t, HR_WINDOW_MS);
+            power[i] = nearest(powerSamples, points.get(i).t, POWER_WINDOW_MS);
+        }
+        boolean useHr = hrStatus(points, hrSamples) == HrStatus.OK;
+
         SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
         iso.setTimeZone(TimeZone.getTimeZone("UTC"));
-        StringBuilder s = new StringBuilder(points.size() * 110 + 300);
+        StringBuilder s = new StringBuilder(n * 130 + 300);
         s.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
                 .append("<gpx version=\"1.1\" creator=\"SaddleQuest Android (automatisch erkannt)\" ")
-                .append("xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+                .append("xmlns=\"http://www.topografix.com/GPX/1/1\" ")
+                .append("xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">\n")
                 .append("<trk><name>Alltagsfahrt</name><type>cycling</type><trkseg>\n");
-        for (Point p : points) {
+        for (int i = 0; i < n; i++) {
+            Point p = points.get(i);
             s.append("<trkpt lat=\"").append(p.lat).append("\" lon=\"").append(p.lon).append("\">");
             if (!Double.isNaN(p.ele)) s.append("<ele>").append(String.format(Locale.US, "%.1f", p.ele)).append("</ele>");
-            s.append("<time>").append(iso.format(new Date(p.t))).append("</time></trkpt>\n");
+            s.append("<time>").append(iso.format(new Date(p.t))).append("</time>");
+            boolean h = useHr && !Double.isNaN(hr[i]);
+            boolean w = !Double.isNaN(power[i]);
+            if (h || w) {
+                s.append("<extensions>");
+                if (h) s.append("<gpxtpx:TrackPointExtension><gpxtpx:hr>").append(Math.round(hr[i]))
+                        .append("</gpxtpx:hr></gpxtpx:TrackPointExtension>");
+                if (w) s.append("<power>").append(Math.round(power[i])).append("</power>");
+                s.append("</extensions>");
+            }
+            s.append("</trkpt>\n");
         }
         s.append("</trkseg></trk></gpx>\n");
         return s.toString();
