@@ -38,6 +38,11 @@ final class RideDetector: NSObject, ObservableObject {
 
     private let location = CLLocationManager()
     private let motion = CMMotionActivityManager()
+    private let altimeter = CMAltimeter()
+    /// Letzter Barometerwert (relativ zum Start der Messung) und Versatz, damit
+    /// nach einem App-Neustart (Messung beginnt wieder bei 0) die Kurve anschließt.
+    private var relAlt: Double?
+    private var relOffset: Double = 0
 
     private var points: [TrackPoint] = []
     private var startedAt: Date?
@@ -199,6 +204,7 @@ final class RideDetector: NSObject, ObservableObject {
             location.showsBackgroundLocationIndicator = true
         }
         location.startUpdatingLocation()
+        startAltimeter(continuing: resume)
         RideNotifications.recordingStarted()
         // Falls im Stand keine Fixes mehr kommen: trotzdem regelmäßig aufs Ende prüfen.
         watchdog = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -218,7 +224,9 @@ final class RideDetector: NSObject, ObservableObject {
             return
         }
         for loc in locations where loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= AutoRide.maxAccuracyM {
-            points.append(TrackPoint(loc))
+            var p = TrackPoint(loc)
+            p.rel = relAlt.map { $0 + relOffset }
+            points.append(p)
             // Nur saubere Fixes zählen als Bewegung: In Gebäuden springt GPS und
             // meldet sonst Tempo, obwohl man steht – dann endet die Fahrt nie.
             let trustedSpeed = loc.speedAccuracy >= 0 && loc.speedAccuracy <= 2.5
@@ -300,6 +308,17 @@ final class RideDetector: NSObject, ObservableObject {
         persistIfDue()
     }
 
+    private func startAltimeter(continuing: Bool) {
+        guard CMAltimeter.isRelativeAltitudeAvailable() else { return }
+        relAlt = nil
+        // Fortgesetzte Fahrt: dort weitermachen, wo der letzte Punkt war.
+        relOffset = continuing ? (points.last(where: { $0.rel != nil })?.rel ?? 0) : 0
+        altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
+            guard let self, let data else { return }
+            MainActor.assumeIsolated { self.relAlt = data.relativeAltitude.doubleValue }
+        }
+    }
+
     /// Höchstens alle 15 s schreiben: genug, dass beim Beenden der App fast nichts fehlt.
     private func persistIfDue() {
         let now = Date()
@@ -328,6 +347,9 @@ final class RideDetector: NSObject, ObservableObject {
         RideNotifications.recordingEnded()
         watchdog?.invalidate()
         watchdog = nil
+        altimeter.stopRelativeAltitudeUpdates()
+        relAlt = nil
+        relOffset = 0
         location.showsBackgroundLocationIndicator = false
         if enabled && location.authorizationStatus == .authorizedAlways {
             startIdleUpdates()
