@@ -5,6 +5,10 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.Location;
 import android.os.Build;
 import android.os.Handler;
@@ -48,6 +52,8 @@ public class RideRecorderService extends Service {
     public static final String ACTION_NOT_VEHICLE = "net.saddlequest.app.ride.NOT_VEHICLE";
     public static final String ACTION_STOP = "net.saddlequest.app.ride.STOP";
     public static final String ACTION_PAUSE = "net.saddlequest.app.ride.PAUSE";
+    /** Am ACTION_STOP: vom Nutzer beendet (Standard) → Spur nicht kappen, nie schweigen. */
+    public static final String EXTRA_MANUAL = "manual";
     /** Pause von Hand beenden (Dialog „Fahrt läuft“). */
     public static final String ACTION_RESUME = "net.saddlequest.app.ride.RESUME";
     /** Nur aufs Ende prüfen (beim Öffnen der App). */
@@ -71,6 +77,23 @@ public class RideRecorderService extends Service {
     private long pausedAt;
     private AutoRide.Point pauseAnchor;
     private long askedPauseAt;
+    /** Bezugspunkt, um Bewegung aus der Ortsveränderung zu erkennen. */
+    private AutoRide.Point moveRef;
+    /** Höhe laut Barometer (Standardatmosphäre, geglättet), NaN ohne Sensor. */
+    private double baroAlt = Double.NaN;
+    private SensorManager sensors;
+    private final SensorEventListener baroListener = new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent e) {
+            double alt = SensorManager.getAltitude(SensorManager.PRESSURE_STANDARD_ATMOSPHERE, e.values[0]);
+            // Leicht glätten: Der Sensor rauscht um ±0,5 m.
+            baroAlt = Double.isNaN(baroAlt) ? alt : baroAlt + 0.2 * (alt - baroAlt);
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        }
+    };
 
     private final LocationCallback callback = new LocationCallback() {
         @Override
@@ -122,6 +145,7 @@ public class RideRecorderService extends Service {
         }
         goForeground();
         startLocation(false);
+        startBarometer();
         if (resumePause != 0) enterPause(resumePause);
         handler.postDelayed(watchdog, WATCHDOG_MS);
     }
@@ -134,6 +158,21 @@ public class RideRecorderService extends Service {
         } else {
             startForeground(RideNotifications.RECORDING_ID, RideNotifications.recording(this, false));
         }
+    }
+
+    /**
+     * Barometer (wie CMAltimeter auf iOS). Die Druckhöhe ist absolut genug, dass sie nach
+     * einem Neustart der App ohne Versatz anschließt; aufs GPS-Niveau hebt sie
+     * AutoRide.smoothedElevations. Ohne Sensor bleibt die GPS-Höhe.
+     */
+    private void startBarometer() {
+        sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
+        Sensor baro = sensors != null ? sensors.getDefaultSensor(Sensor.TYPE_PRESSURE) : null;
+        if (baro != null) sensors.registerListener(baroListener, baro, SensorManager.SENSOR_DELAY_NORMAL, 5_000_000);
+    }
+
+    private void stopBarometer() {
+        if (sensors != null) sensors.unregisterListener(baroListener);
     }
 
     /** Genau (1 s) beim Fahren, sparsam (~100 m) in der Pause. */
@@ -162,7 +201,7 @@ public class RideRecorderService extends Service {
         String action = intent != null ? intent.getAction() : null;
         long now = System.currentTimeMillis();
         if (ACTION_STOP.equals(action)) {
-            finish(true);
+            finish(true, intent.getBooleanExtra(EXTRA_MANUAL, true));
         } else if (ACTION_PAUSE.equals(action)) {
             if (!finished && pausedAt == 0) {
                 enterPause(now);
@@ -205,10 +244,24 @@ public class RideRecorderService extends Service {
             double ele = Double.NaN;
             if (Build.VERSION.SDK_INT >= 34 && loc.hasMslAltitude()) ele = loc.getMslAltitudeMeters();
             else if (loc.hasAltitude()) ele = loc.getAltitude();
-            points.add(new AutoRide.Point(loc.getLatitude(), loc.getLongitude(), ele, loc.getTime()));
+            AutoRide.Point p = new AutoRide.Point(loc.getLatitude(), loc.getLongitude(), ele, loc.getTime(), baroAlt);
+            points.add(p);
             // Nur saubere Fixes zählen als Bewegung: In Gebäuden springt GPS und meldet
             // sonst Tempo, obwohl man steht, dann endet die Fahrt nie.
-            if (trustedSpeed(loc) && loc.getSpeed() >= AutoRide.MOVING_SPEED_MPS && !inVehicle) {
+            boolean speedOk = trustedSpeed(loc) && loc.getSpeed() >= AutoRide.MOVING_SPEED_MPS;
+            // Zweiter Weg (wie iOS): echte Ortsveränderung gegenüber dem letzten genauen
+            // Punkt (≥ 30 s alt), falls das Gerät kein verlässliches Tempo meldet.
+            boolean displaced = false;
+            if (loc.getAccuracy() <= AutoRide.TRUSTED_ACCURACY_M) {
+                if (moveRef != null && p.t - moveRef.t >= AutoRide.DISPLACEMENT_MS) {
+                    double v = AutoRide.haversineM(moveRef, p) / ((p.t - moveRef.t) / 1000.0);
+                    displaced = v >= AutoRide.MOVING_SPEED_MPS;
+                    moveRef = p;
+                } else if (moveRef == null) {
+                    moveRef = p;
+                }
+            }
+            if ((speedOk || displaced) && !inVehicle) {
                 lastActive = Math.max(lastActive, loc.getTime());
             }
         }
@@ -289,13 +342,18 @@ public class RideRecorderService extends Service {
 
     /** Aufzeichnung beenden; evaluate=false verwirft sie still (z. B. Handaufnahme läuft). */
     private void finish(boolean evaluate) {
+        finish(evaluate, false);
+    }
+
+    private void finish(boolean evaluate, boolean manual) {
         if (finished) return;
         finished = true;
         handler.removeCallbacks(watchdog);
         if (fused != null) fused.removeLocationUpdates(callback);
         RideNotifications.clearPauseQuestion(this);
         OpenRide.clear(this);
-        if (evaluate) conclude(this, points, lastActive);
+        stopBarometer();
+        if (evaluate) conclude(this, points, lastActive, manual);
         points.clear();
         stopForeground(true);
         stopSelf();
@@ -303,8 +361,13 @@ public class RideRecorderService extends Service {
 
     /** Spur prüfen und je nach Ergebnis „Fahrt speichern?“ oder „Fahrt zu kurz“ melden. */
     static void conclude(Context context, List<AutoRide.Point> points, long lastActive) {
+        conclude(context, points, lastActive, false);
+    }
+
+    static void conclude(Context context, List<AutoRide.Point> points, long lastActive, boolean manual) {
         // Wartezeit am Ende (Stehen, Auto) abschneiden: Die Fahrt endet mit der letzten Bewegung.
-        List<AutoRide.Point> track = AutoRide.trimAfter(points, lastActive);
+        // Von Hand beendet: alles nehmen (Herumstehen zählt ohnehin nicht als Fahrzeit).
+        List<AutoRide.Point> track = manual ? new ArrayList<>(points) : AutoRide.trimAfter(points, lastActive);
         AutoRide.Verdict v = AutoRide.evaluate(track);
         if (v.kind == AutoRide.Kind.RIDE) {
             PendingRides.Ride ride = PendingRides.create(track, v.distanceM);
@@ -312,6 +375,14 @@ public class RideRecorderService extends Service {
             RideNotifications.announce(context, ride);
         } else if (v.kind == AutoRide.Kind.TOO_SHORT) {
             RideNotifications.tooShort(context, v.durationMs, v.distanceM);
+        } else if (v.kind == AutoRide.Kind.NOT_CYCLING) {
+            RideNotifications.info(context, "Keine Radfahrt erkannt", Math.round(v.durationMs / 60_000.0)
+                    + " min mit Ø " + Math.round(v.avgKmh) + " km/h. Gespeichert werden Fahrten mit Ø "
+                    + Math.round(AutoRide.MIN_AVG_KMH) + "–" + Math.round(AutoRide.MAX_AVG_KMH) + " km/h.");
+        } else if (manual) {
+            // Von Hand beendet: nie schweigen, sonst wirkt es wie ein Fehler.
+            RideNotifications.info(context, "Keine Fahrt gespeichert",
+                    "Es kamen zu wenige GPS-Punkte zusammen (" + track.size() + ").");
         }
     }
 
@@ -339,6 +410,7 @@ public class RideRecorderService extends Service {
 
     @Override
     public void onDestroy() {
+        stopBarometer();
         running = false;
         paused = false;
         handler.removeCallbacks(watchdog);
