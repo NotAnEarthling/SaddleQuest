@@ -6,7 +6,8 @@
 // Anlegen/Bearbeiten/Entfernen sitzt hier gleich mit, damit der Stall an einem
 // Ort lebt statt verteilt über Spiegel und Einstellungen.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import * as api from "../api";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { useDash } from "../hooks/useDash";
@@ -29,6 +30,28 @@ export default function StallPanel() {
 
   // Archivierte Räder bleiben in user.bikes (für alte Fahrten) — hier ausblenden.
   const bikes = (user.bikes ?? []).filter((b) => !b.archived);
+
+  // Werkstatt-Ampel je Rad (Konzept 06.12.2026): „2 fällig" bzw. still, wenn
+  // alles im Rahmen ist. Fehler sind hier kein Drama — dann fehlt nur die Zahl.
+  const [dueByBike, setDueByBike] = useState<Record<number, number>>({});
+  const bikeKey = bikes.map((b) => b.id).join(",");
+  useEffect(() => {
+    let active = true;
+    api
+      .getWorkshopDue()
+      .then((d) => {
+        if (!active) return;
+        const map: Record<number, number> = {};
+        for (const row of d.per_bike) map[row.bike_id] = row.due;
+        setDueByBike(map);
+      })
+      .catch(() => {
+        /* Ampel ist Beiwerk */
+      });
+    return () => {
+      active = false;
+    };
+  }, [bikeKey]);
 
   async function afterChange() {
     // reload() frischt den User (inkl. Räder) → die MirrorFigure nimmt das neue
@@ -127,6 +150,16 @@ export default function StallPanel() {
                 </span>
               </div>
               <div className="sq-bike-chip-actions">
+                <Link
+                  to={`/werkstatt/${bike.id}`}
+                  className={`btn btn-secondary sq-ws-ampel${dueByBike[bike.id] ? " due" : ""}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  🔧{" "}
+                  {dueByBike[bike.id]
+                    ? t("workshop.dueBadge", { count: dueByBike[bike.id] })
+                    : t("workshop.open")}
+                </Link>
                 <button
                   type="button"
                   className="btn btn-secondary"

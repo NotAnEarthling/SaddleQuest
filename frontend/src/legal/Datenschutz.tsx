@@ -98,7 +98,10 @@ export default function Datenschutz() {
         Radgewicht, Radtyp, Geschlecht und Geburtsjahr</b>. Geschlecht und Geburtsjahr dienen
         ausschließlich der fairen Einstufung (Altersausgleich), nie der Wattberechnung.
         Freiwillig kannst du ein Trainingsziel, deine verfügbaren Wochentage, das Aussehen
-        deiner Spielfigur und weitere Räder angeben.
+        deiner Spielfigur und weitere Räder angeben. In der <b>Werkstatt</b> kannst du
+        außerdem Wartungen deiner Räder eintragen (Bauteil, Datum, Ergebnis, optional eine
+        Notiz). Den Verschleiß berechnen wir aus deinen ohnehin gespeicherten Fahrten. Diese
+        Angaben sind nur für dich sichtbar und werden mit dem Konto gelöscht.
       </p>
       <p>
         Dein <b>Nutzername</b> ist zugleich dein Anzeigename und für Freunde sowie für andere

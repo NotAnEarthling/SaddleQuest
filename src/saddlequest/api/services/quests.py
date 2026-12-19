@@ -51,6 +51,9 @@ from .campaigns import (
 from .forecast import (
     _last_ride_location,
 )
+from .maintenance import (
+    due_overview,
+)
 from .history import (
     _daily_load,
     _exploration_status,
@@ -377,6 +380,13 @@ def user_quests(
             "windy": windy,
         },
         "campaign": campaign,
+        # Wartungs-Quests (Werkstatt, Konzept 06.12.2026): additiv neben dem
+        # Trainings-Slot wie die Erkundung, erst nach der Aufnahmeprüfung, nie Teil
+        # der 80/20-Gates. Nur im App-Abruf (mit Session) — der Widget-Feed bleibt
+        # schmal.
+        "maintenance": (
+            due_overview(session, user) if quest_stufe is not None and session is not None else None
+        ),
     }
     if quest_stufe is not None:
         progress = weekly_progress(daily_load, today, _hard_rides_by_day(rides, calibration))

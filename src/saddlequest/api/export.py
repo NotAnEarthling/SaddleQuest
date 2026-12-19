@@ -94,6 +94,11 @@ def collect_user_data(session: Session, user: User) -> dict[str, Any]:
         "terms_version_current": TERMS_VERSION,
         "account": user_data,
         "bikes": [_row(b) for b in user.bikes],
+        # Werkstatt: eingebaute Teile und Serviceheft (Konzept 06.12.2026).
+        "bike_components": [_row(c) for b in user.bikes for c in b.components],
+        "maintenance_events": [
+            _row(e) for b in user.bikes for c in b.components for e in c.events
+        ],
         "rides": rides,
         "daily_quests": [_row(q) for q in user.daily_quests],
         "campaign_records": [_row(c) for c in user.campaign_records],

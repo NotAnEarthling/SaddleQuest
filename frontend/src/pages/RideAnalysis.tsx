@@ -21,7 +21,8 @@ import SkillTree from "../components/SkillTree";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, type TFunc } from "../i18n";
 import { useUnits } from "../units";
-import type { Ride } from "../types";
+import type { Ride, RideWear } from "../types";
+import { taskTitle } from "../lib/workshop";
 
 export default function RideAnalysis() {
   const { t, lang } = useI18n();
@@ -54,6 +55,25 @@ export default function RideAnalysis() {
       cancelled = true;
     };
   }, [justRecorded, id]);
+
+  // Werkstatt (Konzept 06.12.2026): eine Zeile „Verschleiß dieser Fahrt" und was
+  // dadurch fällig wurde. null = Rad ohne Werkstatt → Zeile bleibt weg.
+  const [wear, setWear] = useState<RideWear | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    api
+      .getRideWear(Number(id))
+      .then((w) => {
+        if (!cancelled) setWear(w);
+      })
+      .catch(() => {
+        /* Beiwerk */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   async function setRpe(wert: number) {
     if (!ride) return;
@@ -117,6 +137,21 @@ export default function RideAnalysis() {
             )}
           </div>
         </div>
+      )}
+
+      {wear && wear.km > 0 && (
+        <Link to={`/werkstatt/${wear.bike_id}`} className="sq-ws-ridewear">
+          🔧 {t("workshop.rideWear", { km: Math.round(wear.chain_km_effective) })}
+          {wear.rain_share > 0.05 ? ` (${t("workshop.rideWearRain", { pct: Math.round(wear.rain_share * 100) })})` : ""}
+          {wear.newly_due.length > 0 && (
+            <strong>
+              {" · "}
+              {t("workshop.nowDue", {
+                list: wear.newly_due.map((d) => taskTitle(t, d.kind, d.task)).join(", "),
+              })}
+            </strong>
+          )}
+        </Link>
       )}
 
       <div

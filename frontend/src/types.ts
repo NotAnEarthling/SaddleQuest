@@ -540,6 +540,9 @@ export interface Quests {
   context: QuestContext;
   // Aktive Kampagne (§10 Typ 3) oder null — fürs Kurzband über den Quests.
   campaign: ActiveCampaign | null;
+  // Wartungs-Quests aus der Werkstatt (max. 3, Sicherheit zuerst) oder null vor
+  // der Aufnahmeprüfung.
+  maintenance?: WorkshopDue | null;
 }
 
 // --- POI-Erkundung / Entdecker-Karte (§10.1) ---
@@ -624,4 +627,103 @@ export interface CampaignTitle {
   title_reward: string;
   count: number;
   last_completed_at: string;
+}
+
+// --- Werkstatt: Verschleißzähler & Wartungs-Quests (Konzept 06.12.2026) ---
+
+export type WearState = "ok" | "soon" | "due" | "overdue";
+export type MaintenanceTask = "lube" | "check" | "service" | "inspect";
+export type MaintenanceResult = "ok" | "worn_soon" | "replaced";
+export type IntervalMetrics = { km?: number; hours?: number; months?: number };
+
+export interface WorkshopTask {
+  task: MaintenanceTask;
+  state: WearState;
+  share: number;
+  km_driven: number;
+  km_effective: number;
+  km_gravel: number;
+  km_rain: number;
+  hours: number;
+  days: number;
+  interval: IntervalMetrics;
+  catalog_interval: IntervalMetrics;
+  effective: boolean;
+  rain_triggered: boolean;
+  quest: boolean;
+  snoozed: boolean;
+}
+
+export interface MaintenanceEvent {
+  id: number;
+  task: MaintenanceTask;
+  result: MaintenanceResult;
+  done_at: string;
+  note: string | null;
+  was_due: boolean;
+  gold_granted: number;
+  undoable: boolean;
+}
+
+export interface WorkshopComponent {
+  id: number;
+  kind: string;
+  label: string | null;
+  safety: boolean;
+  installed_at: string;
+  start_offset_km: number;
+  interval_overrides: Record<string, IntervalMetrics> | null;
+  hidden: boolean;
+  inventory_pending: boolean;
+  worst_share: number;
+  tasks: WorkshopTask[];
+  events: MaintenanceEvent[];
+  previous_lifetimes_km: number[];
+}
+
+export interface Workshop {
+  bike: { id: number; name: string; bike_type: string; is_ebike: boolean; archived: boolean };
+  total_km: number;
+  due_count: number;
+  top_shape: boolean;
+  setup_pending: boolean;
+  components: WorkshopComponent[];
+  weekly_gold: number;
+  weekly_gold_cap: number;
+}
+
+export interface WorkshopQuest extends WorkshopTask {
+  bike_id: number;
+  bike_name: string;
+  component_id: number;
+  kind: string;
+  label: string | null;
+  safety: boolean;
+}
+
+export interface WorkshopDue {
+  quests: WorkshopQuest[];
+  more: number;
+  per_bike: { bike_id: number; due: number }[];
+  inventory: { bike_id: number; bike_name: string; parts: number }[];
+  weekly_gold: number;
+  weekly_gold_cap: number;
+}
+
+export interface MaintenanceLogResult {
+  event_id: number;
+  gold: number;
+  gold_before_cap: number;
+  was_due: boolean;
+  replaced_km: number | null;
+  new_component_id: number | null;
+  user_gold: number;
+}
+
+export interface RideWear {
+  bike_id: number;
+  km: number;
+  chain_km_effective: number;
+  rain_share: number;
+  newly_due: { component_id: number; kind: string; label: string | null; task: MaintenanceTask }[];
 }

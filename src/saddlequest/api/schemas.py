@@ -668,6 +668,9 @@ class QuestsOut(BaseModel):
     #: Aktive Kampagne (§10 Typ 3) oder null. Das Frontend zeigt daraus das
     #: Kurzband über den Tages-Quests.
     campaign: ActiveCampaignOut | None
+    #: Wartungs-Quests aus der Werkstatt (max. 3 fällige, Sicherheit zuerst) oder
+    #: null vor der Aufnahmeprüfung. Form: services.maintenance.due_overview.
+    maintenance: dict | None = None
 
 
 class CampaignCatalogItemOut(BaseModel):
@@ -1481,3 +1484,45 @@ class WidgetFeedOut(BaseModel):
     #: Zeitstempel des Porträts (für den Cache-Busting-Parameter) oder null.
     portrait_version: int | None
     quests: list[WidgetQuestOut]
+
+
+# --- Werkstatt (Konzept 06.12.2026) ----------------------------------------------
+
+
+class MaintenanceEventIn(BaseModel):
+    """Wartung eintragen: Aufgabe + Ergebnis, Datum optional (Default jetzt)."""
+
+    task: Literal["lube", "check", "service", "inspect"]
+    result: Literal["ok", "worn_soon", "replaced"] = "ok"
+    done_at: datetime | None = None
+    note: str | None = Field(default=None, max_length=500)
+    #: Nur bei „getauscht": Name/Modell des neuen Teils („KMC X11").
+    new_label: str | None = Field(default=None, max_length=80)
+
+
+class ComponentUpdateIn(BaseModel):
+    label: str | None = Field(default=None, max_length=80)
+    #: {Aufgabe: {km|hours|months: Wert}}; überschreibt nur die genannten Aufgaben.
+    interval_overrides: dict[str, dict[str, float]] | None = None
+    reset_intervals: bool = False
+    hidden: bool | None = None
+    start_offset_km: float | None = Field(default=None, ge=0, le=200_000)
+    #: „Später erinnern" für diese Aufgabe (7 Tage keine Quest).
+    snooze_task: str | None = None
+
+
+class ComponentIn(BaseModel):
+    kind: str = Field(default="custom", max_length=32)
+    label: str | None = Field(default=None, max_length=80)
+    interval_km: float | None = Field(default=None, gt=0, le=200_000)
+    interval_months: float | None = Field(default=None, gt=0, le=120)
+
+
+class WorkshopSetupEntryIn(BaseModel):
+    component_id: int
+    state: Literal["new", "km", "unknown", "absent"]
+    km: float | None = Field(default=None, ge=0, le=200_000)
+
+
+class WorkshopSetupIn(BaseModel):
+    entries: list[WorkshopSetupEntryIn]
