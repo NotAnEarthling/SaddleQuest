@@ -123,6 +123,16 @@ public final class AutoRide {
         return best;
     }
 
+    /** Puls zur Fahrt: keiner, zu selten gemessen (Uhr ohne Training) oder dicht genug. */
+    public enum HrStatus { NONE, SPARSE, OK }
+
+    public static HrStatus hrStatus(List<Point> points, List<Sample> hrSamples) {
+        if (hrSamples == null || hrSamples.isEmpty() || points.isEmpty()) return HrStatus.NONE;
+        int covered = 0;
+        for (Point p : points) if (!Double.isNaN(nearest(hrSamples, p.t, HR_WINDOW_MS))) covered++;
+        return covered / (double) points.size() >= MIN_HR_COVERAGE ? HrStatus.OK : HrStatus.SPARSE;
+    }
+
     /** Ergebnis der Prüfung einer Aufzeichnung. */
     public enum Kind { RIDE, TOO_SHORT, NONE }
 
@@ -208,13 +218,11 @@ public final class AutoRide {
         int n = points.size();
         double[] hr = new double[n];
         double[] power = new double[n];
-        int covered = 0;
         for (int i = 0; i < n; i++) {
             hr[i] = nearest(hrSamples, points.get(i).t, HR_WINDOW_MS);
-            if (!Double.isNaN(hr[i])) covered++;
             power[i] = nearest(powerSamples, points.get(i).t, POWER_WINDOW_MS);
         }
-        boolean useHr = n > 0 && covered / (double) n >= MIN_HR_COVERAGE;
+        boolean useHr = hrStatus(points, hrSamples) == HrStatus.OK;
 
         SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
         iso.setTimeZone(TimeZone.getTimeZone("UTC"));

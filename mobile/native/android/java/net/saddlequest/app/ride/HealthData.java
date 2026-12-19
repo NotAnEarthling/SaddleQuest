@@ -23,8 +23,9 @@ import kotlinx.coroutines.BuildersKt;
 
 /**
  * Puls und Leistung aus Health Connect für eine automatisch erkannte Fahrt (Gegenstück zu
- * WatchData.swift, das Apple Health liest). Uhren und Sensoren (z. B. Garmin, Samsung,
- * Fitbit, Wahoo) schreiben dort mit; hängt man die Werte ans GPX, wertet der Server die
+ * WatchData.swift, das Apple Health liest). Bewusst NUR über diese Sammelstelle, egal von
+ * welcher Quelle, ohne Hersteller-APIs: So funktionieren alle Uhren und Ringe, deren App
+ * nach Health Connect schreibt (Wunsch des Nutzers 19.12.2026); hängt man die Werte ans GPX, wertet der Server die
  * Fahrt als Pulsfahrt und prüft Zonen-Quests echt.
  *
  * Dicht genug ist der Puls nur, wenn die Uhr ein Training aufzeichnet. Ohne Training misst
