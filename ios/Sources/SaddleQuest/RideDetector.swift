@@ -300,10 +300,10 @@ final class RideDetector: NSObject, ObservableObject {
     /// Knopf „Fahrt beenden" in der Mitteilung.
     func stopNow() {
         guard recording else { RideNotifications.recordingEnded(); return }
-        finish()
+        finish(manual: true)
     }
 
-    private func finish() {
+    private func finish(manual: Bool = false) {
         recording = false
         lastPersist = nil
         pausedAt = nil
@@ -334,8 +334,15 @@ final class RideDetector: NSObject, ObservableObject {
             RideInbox.shared.refresh()
         case .tooShort(let duration, let distance):
             RideNotifications.tooShort(duration: duration, distanceM: distance)
+        case .notCycling(let avg, let duration):
+            RideNotifications.info("Keine Radfahrt erkannt",
+                "\(Int((duration / 60).rounded())) min mit Ø \(Int(avg.rounded())) km/h. Gespeichert werden Fahrten mit Ø \(Int(AutoRide.minAvgKmh))–\(Int(AutoRide.maxAvgKmh)) km/h.")
         case .none:
-            break
+            // Von Hand beendet: nie schweigen, sonst wirkt es wie ein Fehler.
+            if manual {
+                RideNotifications.info("Keine Fahrt gespeichert",
+                    "Es kamen zu wenige GPS-Punkte zusammen (\(track.count)).")
+            }
         }
     }
 }

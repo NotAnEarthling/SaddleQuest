@@ -90,6 +90,8 @@ struct PendingRide: Codable, Identifiable, Sendable {
         /// Sah nach Radfahren aus, reicht aber nicht für eine Fahrt.
         case tooShort(duration: TimeInterval, distanceM: Double)
         /// Kein Radfahren (zu langsam/schnell) oder fast nichts aufgezeichnet.
+        /// Bewegung aufgezeichnet, aber Tempo passt nicht zu Radfahren.
+        case notCycling(avgKmh: Double, duration: TimeInterval)
         case none
     }
 
@@ -109,7 +111,9 @@ struct PendingRide: Codable, Identifiable, Sendable {
         }
         guard moving > 0 else { return .none }
         let avg = distance / moving * 3.6
-        guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else { return .none }
+        guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else {
+            return moving >= AutoRide.shortNoticeAfter ? .notCycling(avgKmh: avg, duration: moving) : .none
+        }
         guard moving >= AutoRide.minDuration, distance >= AutoRide.minDistanceM else {
             return moving >= AutoRide.shortNoticeAfter
                 ? .tooShort(duration: moving, distanceM: distance) : .none
