@@ -254,6 +254,12 @@ So läuft es (`Sources/SaddleQuest/RideDetector.swift`):
    `POST /api/me/rides`, wie ein normaler Import. Ohne Netz wird es beim nächsten
    Öffnen der App nachgeholt.
 
+**Puls von der Apple Watch** (`WatchData.swift`): Beim Hochladen holt die App Puls
+und Leistung für den Fahrtzeitraum aus Apple Health und hängt sie als
+`gpxtpx:hr` / `power` an das GPX. Puls nur, wenn mindestens die Hälfte der Punkte
+einen Wert in ±15 s hat, also wenn die Uhr ein Training aufgezeichnet hat (ihre
+Frage „Training starten?“ bestätigen). HealthKit ist mit kostenloser Apple-ID erlaubt.
+
 Die Grenzen stehen in `RideLog.swift` (`AutoRide`). Die ersten ein, zwei Minuten
 einer Fahrt fehlen meist: So lange braucht iOS zum Wecken und Erkennen.
 **Ausschalten:** Standort auf „Beim Verwenden“ oder „Nie“ stellen. Eine aus dem

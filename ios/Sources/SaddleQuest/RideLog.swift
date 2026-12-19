@@ -119,18 +119,33 @@ struct PendingRide: Codable, Identifiable, Sendable {
 
     /// GPX 1.1 mit <type>cycling</type>: Der Server (core/activity.py) nimmt
     /// die Datei damit ohne Tempo-Rätselraten als Radfahrt an.
-    func gpx() -> Data {
+    func gpx(watch: WatchData.Series = .init()) -> Data {
         let iso = ISO8601DateFormatter()
+        // Puls nur, wenn er dicht genug ist (Uhr hat ein Training aufgezeichnet).
+        var hr = points.map { WatchData.nearest(watch.hr, to: $0.t, within: WatchData.hrWindow) }
+        let covered = Double(hr.compactMap { $0 }.count) / Double(max(points.count, 1))
+        if covered < WatchData.minHrCoverage { hr = Array(repeating: nil, count: points.count) }
+        let power = points.map { WatchData.nearest(watch.power, to: $0.t, within: WatchData.powerWindow) }
         var s = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="SaddleQuest iOS (automatisch erkannt)" xmlns="http://www.topografix.com/GPX/1/1">
+        <gpx version="1.1" creator="SaddleQuest iOS (automatisch erkannt)" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
         <trk><name>Alltagsfahrt</name><type>cycling</type><trkseg>
 
         """
-        for p in points {
+        for (i, p) in points.enumerated() {
             s += "<trkpt lat=\"\(p.lat)\" lon=\"\(p.lon)\">"
             if let ele = p.ele { s += "<ele>\(String(format: "%.1f", ele))</ele>" }
-            s += "<time>\(iso.string(from: p.t))</time></trkpt>\n"
+            s += "<time>\(iso.string(from: p.t))</time>"
+            if hr[i] != nil || power[i] != nil {
+                // Server (core/parsers.py) liest die lokalen Tag-Namen hr und power.
+                s += "<extensions>"
+                if let h = hr[i] {
+                    s += "<gpxtpx:TrackPointExtension><gpxtpx:hr>\(Int(h.rounded()))</gpxtpx:hr></gpxtpx:TrackPointExtension>"
+                }
+                if let w = power[i] { s += "<power>\(Int(w.rounded()))</power>" }
+                s += "</extensions>"
+            }
+            s += "</trkpt>\n"
         }
         s += "</trkseg></trk></gpx>\n"
         return Data(s.utf8)

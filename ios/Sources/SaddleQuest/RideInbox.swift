@@ -170,7 +170,10 @@ final class RideInbox: ObservableObject {
             report("Fahrt wartet", SQError.notLoggedIn.message, quiet: quiet)
             return
         }
-        switch await client.uploadRide(gpx: ride.gpx(), filename: ride.filename) {
+        // Erst beim Hochladen holen: Die Uhr gleicht ihre Werte oft erst Minuten
+        // nach der Fahrt mit dem iPhone ab.
+        let watch = await WatchData.series(from: ride.start, to: ride.points.last?.t ?? ride.start)
+        switch await client.uploadRide(gpx: ride.gpx(watch: watch), filename: ride.filename) {
         case .saved:
             PendingRides.remove(ride.id)
             WidgetCenter.shared.reloadAllTimelines()
