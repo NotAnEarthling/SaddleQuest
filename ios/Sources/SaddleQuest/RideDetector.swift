@@ -32,9 +32,17 @@ final class RideDetector: NSObject, ObservableObject {
     private static let askedKey = "autoRide.asked"
 
     @Published private(set) var recording = false
+    /// Nutzer hat auf die Aufzeichnungs-Mitteilung getippt: App fragt nach.
+    @Published var askStop = false
+    var isPaused: Bool { pausedAt != nil }
 
     private let location = CLLocationManager()
     private let motion = CMMotionActivityManager()
+    private let altimeter = CMAltimeter()
+    /// Letzter Barometerwert (relativ zum Start der Messung) und Versatz, damit
+    /// nach einem App-Neustart (Messung beginnt wieder bei 0) die Kurve anschließt.
+    private var relAlt: Double?
+    private var relOffset: Double = 0
 
     private var points: [TrackPoint] = []
     private var startedAt: Date?
@@ -45,6 +53,8 @@ final class RideDetector: NSObject, ObservableObject {
     private var watchdog: Timer?
     private var lastWakeCheck: Date?
     private var lastPersist: Date?
+    /// Bezugspunkt, um Bewegung aus der Ortsveränderung zu erkennen.
+    private var moveRef: CLLocation?
     /// Pause (vom Nutzer gewählt): GPS sparsam, keine Punkte, weiter bei Bewegung.
     private var pausedAt: Date?
     private var pauseAnchor: CLLocation?
@@ -194,6 +204,7 @@ final class RideDetector: NSObject, ObservableObject {
             location.showsBackgroundLocationIndicator = true
         }
         location.startUpdatingLocation()
+        startAltimeter(continuing: resume)
         RideNotifications.recordingStarted()
         // Falls im Stand keine Fixes mehr kommen: trotzdem regelmäßig aufs Ende prüfen.
         watchdog = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -213,12 +224,26 @@ final class RideDetector: NSObject, ObservableObject {
             return
         }
         for loc in locations where loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= AutoRide.maxAccuracyM {
-            points.append(TrackPoint(loc))
+            var p = TrackPoint(loc)
+            p.rel = relAlt.map { $0 + relOffset }
+            points.append(p)
             // Nur saubere Fixes zählen als Bewegung: In Gebäuden springt GPS und
             // meldet sonst Tempo, obwohl man steht – dann endet die Fahrt nie.
-            let trustedSpeed = loc.speedAccuracy >= 0 && loc.speedAccuracy <= 1.5
-                && loc.horizontalAccuracy <= 25
-            if trustedSpeed && loc.speed >= AutoRide.movingSpeedMps && !inVehicle {
+            let trustedSpeed = loc.speedAccuracy >= 0 && loc.speedAccuracy <= 2.5
+                && loc.horizontalAccuracy <= 25 && loc.speed >= AutoRide.movingSpeedMps
+            // Zweiter Weg: echte Ortsveränderung gegenüber dem letzten genauen
+            // Punkt (≥ 30 s alt), falls das Gerät kein verlässliches Tempo meldet.
+            var displaced = false
+            if loc.horizontalAccuracy <= 25 {
+                if let ref = moveRef, loc.timestamp.timeIntervalSince(ref.timestamp) >= 30 {
+                    let v = loc.distance(from: ref) / loc.timestamp.timeIntervalSince(ref.timestamp)
+                    displaced = v >= AutoRide.movingSpeedMps
+                    moveRef = loc
+                } else if moveRef == nil {
+                    moveRef = loc
+                }
+            }
+            if (trustedSpeed || displaced) && !inVehicle {
                 lastActive = max(lastActive ?? loc.timestamp, loc.timestamp)
             }
         }
@@ -283,6 +308,17 @@ final class RideDetector: NSObject, ObservableObject {
         persistIfDue()
     }
 
+    private func startAltimeter(continuing: Bool) {
+        guard CMAltimeter.isRelativeAltitudeAvailable() else { return }
+        relAlt = nil
+        // Fortgesetzte Fahrt: dort weitermachen, wo der letzte Punkt war.
+        relOffset = continuing ? (points.last(where: { $0.rel != nil })?.rel ?? 0) : 0
+        altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
+            guard let self, let data else { return }
+            MainActor.assumeIsolated { self.relAlt = data.relativeAltitude.doubleValue }
+        }
+    }
+
     /// Höchstens alle 15 s schreiben: genug, dass beim Beenden der App fast nichts fehlt.
     private func persistIfDue() {
         let now = Date()
@@ -297,12 +333,13 @@ final class RideDetector: NSObject, ObservableObject {
     /// Knopf „Fahrt beenden" in der Mitteilung.
     func stopNow() {
         guard recording else { RideNotifications.recordingEnded(); return }
-        finish()
+        finish(manual: true)
     }
 
-    private func finish() {
+    private func finish(manual: Bool = false) {
         recording = false
         lastPersist = nil
+        moveRef = nil
         pausedAt = nil
         pauseAnchor = nil
         askedPauseAt = nil
@@ -310,6 +347,9 @@ final class RideDetector: NSObject, ObservableObject {
         RideNotifications.recordingEnded()
         watchdog?.invalidate()
         watchdog = nil
+        altimeter.stopRelativeAltitudeUpdates()
+        relAlt = nil
+        relOffset = 0
         location.showsBackgroundLocationIndicator = false
         if enabled && location.authorizationStatus == .authorizedAlways {
             startIdleUpdates()
@@ -319,7 +359,9 @@ final class RideDetector: NSObject, ObservableObject {
         }
         // Wartezeit am Ende (Stehen, Auto) abschneiden: Die Fahrt endet mit der letzten Bewegung.
         let end = lastActive ?? Date()
-        let track = points.filter { $0.t <= end }
+        // Von Hand beendet: alles nehmen (Herumstehen am Ende zählt in der
+        // Bewertung ohnehin nicht als Fahrzeit).
+        let track = manual ? points : points.filter { $0.t <= end }
         points = []
         lastActive = nil
         automotiveSince = nil
@@ -331,8 +373,15 @@ final class RideDetector: NSObject, ObservableObject {
             RideInbox.shared.refresh()
         case .tooShort(let duration, let distance):
             RideNotifications.tooShort(duration: duration, distanceM: distance)
+        case .notCycling(let avg, let duration):
+            RideNotifications.info("Keine Radfahrt erkannt",
+                "\(Int((duration / 60).rounded())) min mit Ø \(Int(avg.rounded())) km/h. Gespeichert werden Fahrten mit Ø \(Int(AutoRide.minAvgKmh))–\(Int(AutoRide.maxAvgKmh)) km/h.")
         case .none:
-            break
+            // Von Hand beendet: nie schweigen, sonst wirkt es wie ein Fehler.
+            if manual {
+                RideNotifications.info("Keine Fahrt gespeichert",
+                    "Es kamen zu wenige GPS-Punkte zusammen (\(track.count)).")
+            }
         }
     }
 }

@@ -45,6 +45,10 @@ struct TrackPoint: Codable, Sendable {
     var lon: Double
     var ele: Double?
     var t: Date
+    /// Höhenänderung laut Barometer seit Aufzeichnungsbeginn [m]. Viel ruhiger
+    /// als die GPS-Höhe, die auf dem iPhone um 10–20 m springt (19.12.: 318 Hm
+    /// auf 5,3 km Flachland, Effort dadurch viel zu hoch).
+    var rel: Double?
 
     init(_ loc: CLLocation) {
         lat = loc.coordinate.latitude
@@ -90,6 +94,8 @@ struct PendingRide: Codable, Identifiable, Sendable {
         /// Sah nach Radfahren aus, reicht aber nicht für eine Fahrt.
         case tooShort(duration: TimeInterval, distanceM: Double)
         /// Kein Radfahren (zu langsam/schnell) oder fast nichts aufgezeichnet.
+        /// Bewegung aufgezeichnet, aber Tempo passt nicht zu Radfahren.
+        case notCycling(avgKmh: Double, duration: TimeInterval)
         case none
     }
 
@@ -109,7 +115,9 @@ struct PendingRide: Codable, Identifiable, Sendable {
         }
         guard moving > 0 else { return .none }
         let avg = distance / moving * 3.6
-        guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else { return .none }
+        guard avg >= AutoRide.minAvgKmh, avg <= AutoRide.maxAvgKmh else {
+            return moving >= AutoRide.shortNoticeAfter ? .notCycling(avgKmh: avg, duration: moving) : .none
+        }
         guard moving >= AutoRide.minDuration, distance >= AutoRide.minDistanceM else {
             return moving >= AutoRide.shortNoticeAfter
                 ? .tooShort(duration: moving, distanceM: distance) : .none
@@ -128,6 +136,7 @@ struct PendingRide: Codable, Identifiable, Sendable {
     func gpx(watch: WatchData.Series = .init()) -> Data {
         let iso = ISO8601DateFormatter()
         // Puls nur, wenn er dicht genug ist (Uhr hat ein Training aufgezeichnet).
+        let elevations = smoothedElevations()
         var hr = points.map { WatchData.nearest(watch.hr, to: $0.t, within: WatchData.hrWindow) }
         if hrCoverage(watch) < WatchData.minHrCoverage { hr = Array(repeating: nil, count: points.count) }
         let power = points.map { WatchData.nearest(watch.power, to: $0.t, within: WatchData.powerWindow) }
@@ -139,7 +148,7 @@ struct PendingRide: Codable, Identifiable, Sendable {
         """
         for (i, p) in points.enumerated() {
             s += "<trkpt lat=\"\(p.lat)\" lon=\"\(p.lon)\">"
-            if let ele = p.ele { s += "<ele>\(String(format: "%.1f", ele))</ele>" }
+            if let ele = elevations[i] { s += "<ele>\(String(format: "%.1f", ele))</ele>" }
             s += "<time>\(iso.string(from: p.t))</time>"
             if hr[i] != nil || power[i] != nil {
                 // Server (core/parsers.py) liest die lokalen Tag-Namen hr und power.
@@ -154,6 +163,19 @@ struct PendingRide: Codable, Identifiable, Sendable {
         }
         s += "</trkseg></trk></gpx>\n"
         return Data(s.utf8)
+    }
+
+    /// Höhe je Punkt: Barometer-Verlauf, auf GPS-Niveau gehoben (Median des
+    /// Abstands, damit einzelne GPS-Sprünge nichts verschieben). Ohne genug
+    /// Barometerwerte die rohe GPS-Höhe.
+    func smoothedElevations() -> [Double?] {
+        let withRel = points.filter { $0.rel != nil }
+        guard Double(withRel.count) >= Double(points.count) * 0.5, !withRel.isEmpty else {
+            return points.map(\.ele)
+        }
+        let offsets = withRel.compactMap { p in p.ele.map { $0 - p.rel! } }.sorted()
+        let base = offsets.isEmpty ? 0 : offsets[offsets.count / 2]
+        return points.map { $0.rel.map { base + $0 } }
     }
 
     var filename: String {
