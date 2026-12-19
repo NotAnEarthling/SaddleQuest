@@ -1196,7 +1196,7 @@ export const de = {
     log: {
       title: "Wartung eintragen",
       ok: "In Ordnung",
-      wornSoon: "Bald tauschen",
+      wornSoon: "Noch gut genug",
       replaced: "Getauscht",
       note: "Notiz (optional)",
       newLabel: "Neues Teil (optional, z. B. KMC X11)",
@@ -1219,7 +1219,7 @@ export const de = {
     serviceBook: "Serviceheft",
     noEvents: "Noch keine Einträge.",
     lifetimes: "Frühere Teile hielten: {{list}} km",
-    results: { ok: "in Ordnung", worn_soon: "bald tauschen", replaced: "getauscht" },
+    results: { ok: "in Ordnung", worn_soon: "noch gut genug", replaced: "getauscht" },
     setup: {
       title: "Einrichtung",
       intro:

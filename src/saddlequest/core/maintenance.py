@@ -94,7 +94,7 @@ class TaskStatus:
     km_rain: float
     hours: float
     days: float
-    interval: dict[str, float]  # gültiges Intervall (Overrides, „bald tauschen")
+    interval: dict[str, float]  # gültiges Intervall (Overrides, „noch gut genug")
     catalog_interval: dict[str, float]
     share: float  # Anteil am gültigen Intervall (Maximum über die Metriken)
     catalog_share: float  # Anteil am Katalog-Intervall (Grundlage fürs Gold)

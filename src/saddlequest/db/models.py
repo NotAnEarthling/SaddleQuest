@@ -947,7 +947,7 @@ class MaintenanceEvent(Base):
     )
     #: Aufgabe aus dem Katalog: lube, check, service, inspect.
     task: Mapped[str] = mapped_column(String(16))
-    #: ok, worn_soon (bald tauschen), replaced.
+    #: ok, worn_soon (noch gut genug), replaced.
     result: Mapped[str] = mapped_column(String(16))
     #: Vom Nutzer wählbar (nicht in der Zukunft), naives UTC.
     done_at: Mapped[datetime]

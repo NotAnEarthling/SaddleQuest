@@ -1191,7 +1191,7 @@ export const en = {
     log: {
       title: "Log maintenance",
       ok: "All good",
-      wornSoon: "Replace soon",
+      wornSoon: "Still good enough",
       replaced: "Replaced",
       note: "Note (optional)",
       newLabel: "New part (optional, e.g. KMC X11)",
@@ -1214,7 +1214,7 @@ export const en = {
     serviceBook: "Service log",
     noEvents: "No entries yet.",
     lifetimes: "Previous parts lasted: {{list}} km",
-    results: { ok: "all good", worn_soon: "replace soon", replaced: "replaced" },
+    results: { ok: "all good", worn_soon: "still good enough", replaced: "replaced" },
     setup: {
       title: "Setup",
       intro:

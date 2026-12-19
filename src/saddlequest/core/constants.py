@@ -664,7 +664,7 @@ MAINTENANCE_DUE_SHARE = 1.0
 MAINTENANCE_OVERDUE_SHARE = 1.3
 
 #: Anti-Grind: Ein Eintrag zahlt nur, wenn auch gegen das KATALOG-Intervall genug
-#: gefahren wurde (40 % = 80 % eines halbierten Intervalls nach „bald tauschen").
+#: gefahren wurde (40 % = 80 % eines halbierten Intervalls nach „noch gut genug").
 #: Wer sein Intervall auf 10 km stellt, wird gern öfter erinnert, verdient aber
 #: nicht öfter.
 MAINTENANCE_GOLD_MIN_CATALOG_SHARE = 0.4
@@ -673,7 +673,7 @@ MAINTENANCE_GOLD_MIN_CATALOG_SHARE = 0.4
 #: fällig — der Moment, in dem der Hinweis wirklich hilft.
 MAINTENANCE_RAIN_LUBE_M = 10_000.0
 
-#: „Bald tauschen" halbiert das NÄCHSTE Intervall dieser Aufgabe einmalig.
+#: „Noch gut genug" halbiert das NÄCHSTE Intervall dieser Aufgabe einmalig.
 MAINTENANCE_WORN_SOON_FACTOR = 0.5
 
 #: „Später erinnern": blendet die Quest so viele Tage aus (keine Strafe).
