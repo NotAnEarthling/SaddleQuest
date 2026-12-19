@@ -18,6 +18,7 @@ alle Namen seiner Module. Die eigentliche Logik liegt in:
 - ``friends``       — Freundes-Code, Freundschaften, Sichtbarkeit
 - ``planned_rides`` — geplante Ausfahrten
 - ``widget``        — öffentlicher Opt-in-Feed fürs Home-Bildschirm-Widget
+- ``maintenance``   — Werkstatt: Bauteile, Serviceheft, Wartungs-Quests
 
 Wichtig für ``monkeypatch``: einen Namen dort ersetzen, wo er BENUTZT wird —
 also im Untermodul (z. B. ``services.extern.fetch_route``), nicht hier im Paket.
@@ -198,4 +199,20 @@ from .widget import (  # noqa: F401
     find_public_user,
     save_portrait,
     widget_feed,
+)
+
+from .maintenance import (  # noqa: F401
+    ComponentNotFoundError,
+    EventNotFoundError,
+    UndoExpiredError,
+    InvalidTaskError,
+    ensure_components,
+    bike_workshop,
+    due_overview,
+    log_event,
+    undo_event,
+    update_component,
+    add_custom_component,
+    setup_bike,
+    ride_wear,
 )

@@ -53,6 +53,9 @@ class AchievementStats:
     discovered_pois: int = 0
     new_gravel_km: float = 0.0
     night_rides: int = 0
+    #: Wartungs-Einträge, die Gold gezahlt haben (Werkstatt) — also durch echtes
+    #: Fahren fällige Wartung, nicht beliebig wiederholbare Klicks.
+    maintenance_entries: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +124,9 @@ ACHIEVEMENTS: tuple[Achievement, ...] = (
                 "Erkundung & Zeit", "km", (10, 50, 150, 400, 1000), lambda s: s.new_gravel_km),
     Achievement("night", "Nachtschwärmer", "Fahrten in der Nacht (22–5 Uhr).",
                 "Erkundung & Zeit", "Fahrten", (1, 5, 20, 50, 150), lambda s: s.night_rides),
+    # Werkstatt
+    Achievement("mechanic", "Schrauber", "Fällige Wartungen in der Werkstatt eingetragen.",
+                "Werkstatt", "Einträge", (5, 25, 75, 200, 500), lambda s: s.maintenance_entries),
 )
 
 

@@ -72,6 +72,13 @@ def _achievement_stats(session, user: UserRow) -> AchievementStats:
         discovered_pois=int(poi_count),
         new_gravel_km=sum(r.new_gravel_m for r in rides if r.new_gravel_m is not None) / 1000.0,
         night_rides=sum(1 for r in rides if _is_night_ride(r)),
+        maintenance_entries=sum(
+            1
+            for b in user.bikes
+            for c in b.components
+            for e in c.events
+            if (e.gold_granted or 0) > 0
+        ),
     )
 
 

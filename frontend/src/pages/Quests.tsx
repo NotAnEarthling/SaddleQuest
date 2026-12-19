@@ -25,6 +25,9 @@ import { useUnits } from "../units";
 import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
 import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData } from "../types";
 import DoneBasisHint from "../components/DoneBasisHint";
+import { useAuth } from "../hooks/useAuth";
+import { barColor, progressText, taskTitle } from "../lib/workshop";
+import type { WorkshopDue } from "../types";
 
 export default function Quests() {
   const { quests: dashQuests, status, rides } = useDash();
@@ -241,7 +244,139 @@ export default function Quests() {
         </div>
       )}
 
+      {quests.maintenance && (quests.maintenance.quests.length > 0 || quests.maintenance.inventory.length > 0) && (
+        <WartungsQuests initial={quests.maintenance} />
+      )}
     </>
+  );
+}
+
+// Wartungs-Quests aus der Werkstatt (Konzept 06.12.2026): additiv neben dem
+// Trainingsplan wie die Erkundung, höchstens drei, Sicherheit zuerst. Eintragen
+// geht direkt hier in zwei Taps; Gold gibt es nur, wenn die Aufgabe durch Fahren
+// fällig wurde (Server entscheidet, core/maintenance.py).
+function WartungsQuests({ initial }: { initial: WorkshopDue }) {
+  const t = useT();
+  const { reload } = useAuth();
+  const [due, setDue] = useState<WorkshopDue>(initial);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; eventId?: number } | null>(null);
+
+  useEffect(() => setDue(initial), [initial]);
+
+  async function act(fn: () => Promise<string | { text: string; eventId?: number } | void>) {
+    setBusy(true);
+    try {
+      const out = await fn();
+      if (out) setMsg(typeof out === "string" ? { text: out } : out);
+      setDue(await api.getWorkshopDue());
+      void reload();
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+      setOpenKey(null);
+    }
+  }
+
+  return (
+    <div>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>🔧 {t("workshop.quests.title")}</div>
+      <div className="sq-ws-questlist">
+        {due.quests.map((q) => {
+          const key = `${q.component_id}-${q.task}`;
+          return (
+            <div key={key} className="sq-questcard">
+              <div className="sq-questcard-head">
+                <span className="sq-questcard-title">
+                  {q.safety ? "🛡️ " : ""}
+                  {taskTitle(t, q.kind, q.task)}
+                  {q.label ? ` (${q.label})` : ""}
+                </span>
+                <span className="sq-questcard-status" style={{ color: barColor(q.state) }}>
+                  {t(`workshop.states.${q.state}`)}
+                </span>
+              </div>
+              <div style={{ color: "var(--color-neutral-700)", fontSize: 14, marginTop: 6 }}>
+                {q.bike_name} · {progressText(t, q)}
+                {q.rain_triggered ? ` · 🌧️ ${t("workshop.rainTriggered")}` : ""}
+              </div>
+              {q.safety && q.state === "overdue" && (
+                <div className="sq-ws-hint">⚠️ {t("workshop.safetyHint")}</div>
+              )}
+              {openKey === key ? (
+                <div className="sq-ws-sheet-buttons" style={{ marginTop: 10 }}>
+                  {(["ok", "worn_soon", "replaced"] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className={r === "ok" ? "btn btn-primary" : "btn btn-secondary"}
+                      disabled={busy}
+                      onClick={() =>
+                        void act(async () => {
+                          const res = await api.logMaintenance(q.component_id, { task: q.task, result: r });
+                          return {
+                            text: res.gold > 0 ? t("workshop.log.gold", { gold: res.gold }) : t("workshop.log.noGold"),
+                            eventId: res.event_id,
+                          };
+                        })
+                      }
+                    >
+                      {t(`workshop.log.${r === "ok" ? "ok" : r === "worn_soon" ? "wornSoon" : "replaced"}`)}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="sq-ws-actions" style={{ marginTop: 10 }}>
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setOpenKey(key)}>
+                    {t("workshop.log.title")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={busy}
+                    onClick={() => void act(() => api.updateComponent(q.component_id, { snooze_task: q.task }))}
+                  >
+                    {t("workshop.later")}
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {due.inventory.map((inv) => (
+          <Link key={inv.bike_id} to={`/werkstatt/${inv.bike_id}`} className="sq-questcard sq-ws-inventory">
+            🔍 {t("workshop.quests.inventory", { bike: inv.bike_name, count: inv.parts })}
+          </Link>
+        ))}
+      </div>
+      {msg && (
+        <div className="sq-ws-toast" role="status">
+          <span>{msg.text}</span>
+          {msg.eventId != null && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  await api.undoMaintenance(msg.eventId as number);
+                  setMsg(null);
+                })
+              }
+            >
+              {t("workshop.log.undo")}
+            </button>
+          )}
+        </div>
+      )}
+      {due.more > 0 && (
+        <p className="reason" style={{ marginTop: 8 }}>
+          {t("workshop.quests.more", { count: due.more })}
+        </p>
+      )}
+    </div>
   );
 }
 
