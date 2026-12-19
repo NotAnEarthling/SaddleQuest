@@ -104,7 +104,7 @@ public final class HealthData {
         if (granted.contains(READ_POWER)) {
             for (PowerRecord r : read(client, PowerRecord.class, range)) {
                 for (PowerRecord.Sample x : r.getSamples()) {
-                    s.power.add(new AutoRide.Sample(x.getTime().toEpochMilli(), x.getPower().getInWatts()));
+                    s.power.add(new AutoRide.Sample(x.getTime().toEpochMilli(), x.getPower().getWatts()));
                 }
             }
         }
