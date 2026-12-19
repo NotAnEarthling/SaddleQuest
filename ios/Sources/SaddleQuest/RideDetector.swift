@@ -32,6 +32,9 @@ final class RideDetector: NSObject, ObservableObject {
     private static let askedKey = "autoRide.asked"
 
     @Published private(set) var recording = false
+    /// Nutzer hat auf die Aufzeichnungs-Mitteilung getippt: App fragt nach.
+    @Published var askStop = false
+    var isPaused: Bool { pausedAt != nil }
 
     private let location = CLLocationManager()
     private let motion = CMMotionActivityManager()

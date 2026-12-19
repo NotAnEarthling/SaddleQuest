@@ -53,7 +53,7 @@ enum RideNotifications {
     static func recordingStarted() {
         let content = UNMutableNotificationContent()
         content.title = "Fahrt wird aufgezeichnet 🚲"
-        content.body = "Endet von selbst 5 Minuten nach dem Anhalten. Sonst hier beenden."
+        content.body = "Gedrückt halten zum Beenden oder Pausieren. Nach 5 Minuten Stillstand fragt die App."
         content.categoryIdentifier = recordingCategory
         content.interruptionLevel = .passive
         post(id: recordingID, content)
@@ -67,7 +67,7 @@ enum RideNotifications {
     static func askPause() {
         let content = UNMutableNotificationContent()
         content.title = "Du stehst seit \(Int(AutoRide.stopAfter / 60)) Minuten"
-        content.body = "Fahrt pausieren oder beenden? Ohne Antwort endet sie nach \(Int(AutoRide.autoEndAfter / 60)) Minuten Stillstand."
+        content.body = "Gedrückt halten: pausieren oder beenden. Ohne Antwort endet sie nach \(Int(AutoRide.autoEndAfter / 60)) Minuten Stillstand."
         content.sound = .default
         content.categoryIdentifier = pauseCategory
         post(id: pauseID, content)

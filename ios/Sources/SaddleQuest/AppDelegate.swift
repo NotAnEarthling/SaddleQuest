@@ -34,7 +34,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             switch response.actionIdentifier {
             case RideNotifications.stopAction: RideDetector.shared.stopNow()
             case RideNotifications.pauseAction: RideDetector.shared.pauseNow()
-            default: break
+            default:
+                // Nur angetippt (Knöpfe gibt es erst beim Gedrückthalten):
+                // In der App direkt fragen.
+                RideDetector.shared.askStop = RideDetector.shared.recording
             }
             return
         }
