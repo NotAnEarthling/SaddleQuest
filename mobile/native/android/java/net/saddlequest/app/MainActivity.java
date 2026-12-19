@@ -18,6 +18,7 @@ import com.getcapacitor.BridgeActivity;
 import net.saddlequest.app.ride.PendingRides;
 import net.saddlequest.app.ride.RideDetection;
 import net.saddlequest.app.ride.RideInbox;
+import net.saddlequest.app.ride.RideRecorderService;
 import net.saddlequest.app.ride.RideUploader;
 import net.saddlequest.app.widget.BaseWidgetProvider;
 
@@ -48,6 +49,12 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         RideDetection.sync(this);
+        // App wurde beendet, während eine Fahrt lief? Fortsetzen oder abschließen.
+        RideRecorderService.restoreOpenRide(this, true);
+        // Ist eine laufende Aufzeichnung längst vorbei? (wie iOS checkEndNow)
+        if (RideRecorderService.isRunning()) {
+            startService(new Intent(this, RideRecorderService.class).setAction(RideRecorderService.ACTION_CHECK));
+        }
         final String cookie = RideUploader.sessionCookie();
         if (cookie != null) {
             new Thread(() -> RideInbox.retryApproved(getApplicationContext(), cookie), "sq-ride-retry").start();

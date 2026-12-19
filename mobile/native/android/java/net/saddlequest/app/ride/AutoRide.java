@@ -27,14 +27,41 @@ public final class AutoRide {
     public static final double MAX_AVG_KMH = 40;
     /** Ab diesem GPS-Tempo gilt man als „in Bewegung“ (7,2 km/h). */
     public static final double MOVING_SPEED_MPS = 2.0;
-    /** So lange ohne Bewegung (Ampel, Bäcker) läuft die Aufzeichnung weiter. */
+    /** Tempo zählt nur als Bewegung, wenn der Fix so genau ist (sonst täuscht springendes GPS in Gebäuden Bewegung vor). */
+    public static final double TRUSTED_ACCURACY_M = 25;
+    /** … und das Tempo selbst höchstens so ungenau (m/s). */
+    public static final double TRUSTED_SPEED_ACCURACY_MPS = 1.5;
+    /** Geräte, die keine Tempo-Genauigkeit melden: nur Fixes bis zu dieser Genauigkeit. */
+    public static final double TRUSTED_ACCURACY_NO_SPEED_ACC_M = 15;
+    /**
+     * So lange ohne Bewegung (Ampel, Bäcker) läuft die Aufzeichnung still weiter.
+     * Danach fragt eine Mitteilung: „Pausieren“ oder „Fahrt beenden“?
+     */
     public static final long STOP_AFTER_MS = 5 * 60_000L;
+    /** Keine Antwort auf die Frage und weiter keine Bewegung: Fahrt endet von selbst. */
+    public static final long AUTO_END_AFTER_MS = 30 * 60_000L;
+    /**
+     * Pausierte Fahrt geht weiter, sobald man sich so weit vom Pausenort entfernt (oder die
+     * Erkennung wieder Radfahren meldet). Größer als die Ungenauigkeit der sparsamen Ortung
+     * in der Pause (~100 m).
+     */
+    public static final double RESUME_DISTANCE_M = 150;
+    /** Fixes in der Pause, die ungenauer sind, zählen fürs Weiterfahren nicht. */
+    public static final double PAUSE_ACCURACY_M = 100;
+    /** Länger pausiert: Fahrt endet von selbst. */
+    public static final long MAX_PAUSE_MS = 2 * 3600_000L;
+    /** Lücken zwischen zwei Punkten über so viel zählen nicht als Fahrzeit (Pause). */
+    public static final long GAP_MS = 60_000L;
+    /** Ab diesem Segment-Tempo zählt ein Abschnitt als Fahrzeit (m/s). */
+    public static final double SEGMENT_MOVING_MPS = 1.0;
     /** Sitzt man so lange im Auto/Zug, ist die Fahrt vorbei. */
     public static final long AUTOMOTIVE_STOP_MS = 3 * 60_000L;
     /** Ungenauere Fixes verwerfen (wie MAX_ACCURACY_M der Web-Aufzeichnung). */
     public static final double MAX_ACCURACY_M = 50;
     /** Notbremse: länger zeichnet die App am Stück nicht auf. */
     public static final long MAX_DURATION_MS = 8 * 3600_000L;
+    /** So oft wird die laufende Aufzeichnung zwischengespeichert (wie iOS). */
+    public static final long PERSIST_EVERY_MS = 15_000L;
     /** Unbeantwortete Fahrten nach so vielen Tagen wegwerfen. */
     public static final long KEEP_PENDING_MS = 7 * 86_400_000L;
 
@@ -71,18 +98,33 @@ public final class AutoRide {
         }
     }
 
-    /** Prüft eine Aufzeichnung gegen die Grenzen oben (wie PendingRide.evaluate auf iOS). */
+    /**
+     * Prüft eine Aufzeichnung gegen die Grenzen oben (wie PendingRide.evaluate auf iOS).
+     * Fahrzeit = Zeit in Bewegung: Pausen (Lücken über GAP_MS) und Herumstehen zählen nicht,
+     * sonst drückt eine Kaffeepause den Schnitt unter 8 km/h.
+     */
     public static Verdict evaluate(List<Point> points) {
         if (points == null || points.size() < 2) return new Verdict(Kind.NONE, 0, 0);
-        long duration = points.get(points.size() - 1).t - points.get(0).t;
-        if (duration <= 0 || duration > MAX_DURATION_MS + 600_000L) return new Verdict(Kind.NONE, duration, 0);
-        double distance = distanceM(points);
-        double avg = distance / (duration / 1000.0) * 3.6;
-        if (avg < MIN_AVG_KMH || avg > MAX_AVG_KMH) return new Verdict(Kind.NONE, duration, distance);
-        if (duration < MIN_DURATION_MS || distance < MIN_DISTANCE_M) {
-            return new Verdict(duration >= SHORT_NOTICE_AFTER_MS ? Kind.TOO_SHORT : Kind.NONE, duration, distance);
+        long span = points.get(points.size() - 1).t - points.get(0).t;
+        if (span > MAX_DURATION_MS + MAX_PAUSE_MS + 600_000L) return new Verdict(Kind.NONE, span, 0);
+        double distance = 0;
+        long moving = 0;
+        for (int i = 1; i < points.size(); i++) {
+            Point a = points.get(i - 1);
+            Point b = points.get(i);
+            long dt = b.t - a.t;
+            if (dt <= 0 || dt > GAP_MS) continue;
+            double d = haversineM(a, b);
+            distance += d;
+            if (d / (dt / 1000.0) >= SEGMENT_MOVING_MPS) moving += dt;
         }
-        return new Verdict(Kind.RIDE, duration, distance);
+        if (moving <= 0) return new Verdict(Kind.NONE, 0, distance);
+        double avg = distance / (moving / 1000.0) * 3.6;
+        if (avg < MIN_AVG_KMH || avg > MAX_AVG_KMH) return new Verdict(Kind.NONE, moving, distance);
+        if (moving < MIN_DURATION_MS || distance < MIN_DISTANCE_M) {
+            return new Verdict(moving >= SHORT_NOTICE_AFTER_MS ? Kind.TOO_SHORT : Kind.NONE, moving, distance);
+        }
+        return new Verdict(Kind.RIDE, moving, distance);
     }
 
     /** Nur die Punkte bis zur letzten Bewegung: Warten am Ende (Stehen, Auto) fällt weg. */
@@ -98,7 +140,7 @@ public final class AutoRide {
         return d;
     }
 
-    static double haversineM(Point a, Point b) {
+    public static double haversineM(Point a, Point b) {
         double r = 6_371_008.8;
         double p1 = Math.toRadians(a.lat);
         double p2 = Math.toRadians(b.lat);
