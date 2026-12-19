@@ -119,12 +119,17 @@ struct PendingRide: Codable, Identifiable, Sendable {
 
     /// GPX 1.1 mit <type>cycling</type>: Der Server (core/activity.py) nimmt
     /// die Datei damit ohne Tempo-Rätselraten als Radfahrt an.
+    /// Anteil der Punkte mit Pulswert in der Nähe (0…1).
+    func hrCoverage(_ watch: WatchData.Series) -> Double {
+        let n = points.filter { WatchData.nearest(watch.hr, to: $0.t, within: WatchData.hrWindow) != nil }.count
+        return Double(n) / Double(max(points.count, 1))
+    }
+
     func gpx(watch: WatchData.Series = .init()) -> Data {
         let iso = ISO8601DateFormatter()
         // Puls nur, wenn er dicht genug ist (Uhr hat ein Training aufgezeichnet).
         var hr = points.map { WatchData.nearest(watch.hr, to: $0.t, within: WatchData.hrWindow) }
-        let covered = Double(hr.compactMap { $0 }.count) / Double(max(points.count, 1))
-        if covered < WatchData.minHrCoverage { hr = Array(repeating: nil, count: points.count) }
+        if hrCoverage(watch) < WatchData.minHrCoverage { hr = Array(repeating: nil, count: points.count) }
         let power = points.map { WatchData.nearest(watch.power, to: $0.t, within: WatchData.powerWindow) }
         var s = """
         <?xml version="1.0" encoding="UTF-8"?>

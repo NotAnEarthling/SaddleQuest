@@ -177,7 +177,15 @@ final class RideInbox: ObservableObject {
         case .saved:
             PendingRides.remove(ride.id)
             WidgetCenter.shared.reloadAllTimelines()
-            report("Fahrt gespeichert ✓", ride.summary, quiet: false)
+            // Ehrlich sagen, ob der Puls mitkam. Werte da, aber zu selten (Ring,
+            // Uhr ohne Training): Fahrt zählt als GPS-Fahrt.
+            var note = ride.summary
+            if !watch.hr.isEmpty {
+                note += ride.hrCoverage(watch) >= WatchData.minHrCoverage
+                    ? " · mit Puls ❤️"
+                    : ". Puls zu selten gemessen, zählt als GPS-Fahrt. Tipp: Training auf der Uhr starten."
+            }
+            report("Fahrt gespeichert ✓", note, quiet: false)
         case .duplicate:
             PendingRides.remove(ride.id)
         case .rejected(let reason):
