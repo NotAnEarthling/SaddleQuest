@@ -150,6 +150,9 @@ ins frisch erzeugte Projekt kopiert (samt `MainActivity.java`, Manifest-Einträg
 - **Einschalten:** Beim ersten Öffnen fragt die App; danach „Körperliche
   Aktivitäten“, Mitteilungen, Standort und „Immer zulassen“. Ausschalten: eine der
   Berechtigungen in den Android-Einstellungen entziehen.
+- **Puls/Leistung:** beim Upload aus Health Connect (`ride/HealthData.java`, wie
+  Apple Health auf iOS) als `gpxtpx:hr` / `power` ins GPX; Puls nur bei ≥ 50 %
+  Abdeckung (±15 s), Leistung ±5 s. Die App fragt einmal nach dem Lesezugriff.
 - Ohne Google-Play-Dienste (z. B. Huawei) gibt es keine Erkennung.
 - **Widgets:** dunkles Grau/Schwarz mit Neon-Lila `#b16bff` wie im Spiel, rundes
   Porträt der eigenen Figur mit Lila-Ring.

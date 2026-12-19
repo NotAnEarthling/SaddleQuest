@@ -187,7 +187,11 @@ export default function Datenschutz() {
         von den Google-Play-Diensten auf deinem Gerät) und, mit der Freigabe „Standort: Immer
         zulassen“, die Standortbestimmung auch im Hintergrund. Meldet dein Gerät, dass du Rad
         fährst, zeichnet die App die Strecke per GPS auf; solange das läuft, siehst du die
-        Benachrichtigung „Fahrt wird aufgezeichnet“. Die Aufzeichnung bleibt zunächst auf deinem
+        Benachrichtigung „Fahrt wird aufgezeichnet“. Hast du der App in Health Connect den
+        Lesezugriff auf Herzfrequenz und Leistung erlaubt, übernimmt sie für den Zeitraum der
+        Fahrt diese Werte (z. B. von einer Sportuhr) und lädt sie mit der Fahrt hoch; für diese
+        Gesundheitsdaten gilt Abschnitt 5. Den Zugriff kannst du in Health Connect jederzeit
+        entziehen. Die Aufzeichnung bleibt zunächst auf deinem
         Gerät. Erst wenn du die Frage „Fahrt speichern?“ bestätigst, wird die Fahrt wie ein
         normaler Upload an uns übertragen (siehe oben). Verwirfst du sie oder antwortest sieben
         Tage nicht, löscht die App sie. Daten der Aktivitätserkennung übertragen wir nie. Für die
