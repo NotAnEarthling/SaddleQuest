@@ -52,7 +52,10 @@ public final class RideUploader {
             return;
         }
         String boundary = "sq-" + UUID.randomUUID();
-        byte[] gpx = AutoRide.gpx(ride.points).getBytes(StandardCharsets.UTF_8);
+        // Erst beim Hochladen holen: Uhren gleichen ihre Werte oft erst Minuten nach der Fahrt ab.
+        HealthData.Series health = HealthData.series(context, ride.start(),
+                ride.points.isEmpty() ? ride.start() : ride.points.get(ride.points.size() - 1).t);
+        byte[] gpx = AutoRide.gpx(ride.points, health.hr, health.power).getBytes(StandardCharsets.UTF_8);
         HttpURLConnection c = null;
         int code;
         String body = "";
