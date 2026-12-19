@@ -92,11 +92,11 @@ public final class RideUploader {
             BaseWidgetProvider.refreshAll(context);
             // Wie iOS: sagen, ob der Puls mitkam, und wenn er zu selten war, warum nicht.
             AutoRide.HrStatus hr = AutoRide.hrStatus(ride.points, health.hr);
-            String body = ride.summary()
+            String msg = ride.summary()
                     + (hr == AutoRide.HrStatus.OK ? " · mit Puls ❤"
                     : hr == AutoRide.HrStatus.SPARSE
                     ? "\nPuls zu selten gemessen, zählt als GPS-Fahrt. Tipp: Training auf der Uhr starten." : "");
-            RideNotifications.info(context, "Fahrt gespeichert ✓", body);
+            RideNotifications.info(context, "Fahrt gespeichert ✓", msg);
         } else if (code == 409) {
             PendingRides.remove(context, ride.id);
         } else if (code == 422) {
