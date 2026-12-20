@@ -153,7 +153,8 @@ public final class PendingRides {
         JSONArray pts = new JSONArray();
         for (AutoRide.Point p : points) {
             JSONArray a = new JSONArray();
-            a.put(p.lat).put(p.lon).put(Double.isNaN(p.ele) ? JSONObject.NULL : p.ele).put(p.t);
+            a.put(p.lat).put(p.lon).put(Double.isNaN(p.ele) ? JSONObject.NULL : p.ele).put(p.t)
+                    .put(Double.isNaN(p.rel) ? JSONObject.NULL : p.rel);
             pts.put(a);
         }
         return pts;
@@ -164,7 +165,8 @@ public final class PendingRides {
         for (int i = 0; i < pts.length(); i++) {
             JSONArray a = pts.getJSONArray(i);
             double ele = a.isNull(2) ? Double.NaN : a.getDouble(2);
-            points.add(new AutoRide.Point(a.getDouble(0), a.getDouble(1), ele, a.getLong(3)));
+            double rel = a.length() > 4 && !a.isNull(4) ? a.getDouble(4) : Double.NaN;
+            points.add(new AutoRide.Point(a.getDouble(0), a.getDouble(1), ele, a.getLong(3), rel));
         }
         return points;
     }

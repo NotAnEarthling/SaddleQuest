@@ -56,7 +56,8 @@ public final class RideNotifications {
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setOngoing(true)
                 .setSilent(true)
-                .setContentIntent(openApp(context, 70))
+                // Antippen öffnet die App mit dem Dialog „Fahrt läuft“ (wie iOS PR 187).
+                .setContentIntent(openRideDialog(context))
                 // Falls die App das Ende einmal nicht von selbst erkennt (wie iOS, 18.12.2026).
                 .addAction(0, "Fahrt beenden", serviceAction(context, RideRecorderService.ACTION_STOP, 72))
                 .build();
@@ -158,6 +159,18 @@ public final class RideNotifications {
                 .setAction(action)
                 .putExtra(RideActionReceiver.EXTRA_RIDE, rideId);
         return PendingIntent.getBroadcast(context, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Extra am Start-Intent: MainActivity zeigt dann „Fahrt läuft“. */
+    public static final String EXTRA_RIDE_DIALOG = "net.saddlequest.app.ride.DIALOG";
+
+    private static PendingIntent openRideDialog(Context context) {
+        Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (intent == null) intent = new Intent();
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_RIDE_DIALOG, true);
+        return PendingIntent.getActivity(context, 76, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

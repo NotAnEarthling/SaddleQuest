@@ -27,10 +27,12 @@ public final class AutoRide {
     public static final double MAX_AVG_KMH = 40;
     /** Ab diesem GPS-Tempo gilt man als „in Bewegung“ (7,2 km/h). */
     public static final double MOVING_SPEED_MPS = 2.0;
+    /** Zweiter Weg zur Bewegung: Ortsveränderung gegenüber einem genauen Punkt, der so alt ist. */
+    public static final long DISPLACEMENT_MS = 30_000L;
     /** Tempo zählt nur als Bewegung, wenn der Fix so genau ist (sonst täuscht springendes GPS in Gebäuden Bewegung vor). */
     public static final double TRUSTED_ACCURACY_M = 25;
     /** … und das Tempo selbst höchstens so ungenau (m/s). */
-    public static final double TRUSTED_SPEED_ACCURACY_MPS = 1.5;
+    public static final double TRUSTED_SPEED_ACCURACY_MPS = 2.5;
     /** Geräte, die keine Tempo-Genauigkeit melden: nur Fixes bis zu dieser Genauigkeit. */
     public static final double TRUSTED_ACCURACY_NO_SPEED_ACC_M = 15;
     /**
@@ -74,19 +76,57 @@ public final class AutoRide {
     private AutoRide() {
     }
 
-    /** Ein GPS-Punkt. ele = NaN, wenn unbekannt. */
+    /**
+     * Ein GPS-Punkt. ele = GPS-Höhe, rel = Barometer-Höhe (beide NaN, wenn unbekannt). Die
+     * Barometer-Höhe ist viel ruhiger als die GPS-Höhe, die um 10–20 m springt (iOS 19.12.:
+     * 318 Hm auf 5,3 km Flachland, Effort dadurch viel zu hoch).
+     */
     public static final class Point {
         public final double lat;
         public final double lon;
         public final double ele;
         public final long t;
+        public final double rel;
 
         public Point(double lat, double lon, double ele, long t) {
+            this(lat, lon, ele, t, Double.NaN);
+        }
+
+        public Point(double lat, double lon, double ele, long t, double rel) {
             this.lat = lat;
             this.lon = lon;
             this.ele = ele;
             this.t = t;
+            this.rel = rel;
         }
+    }
+
+    /**
+     * Höhe je Punkt (wie iOS smoothedElevations): Barometer-Verlauf, auf GPS-Niveau gehoben
+     * (Median des Abstands, damit einzelne GPS-Sprünge nichts verschieben). Ohne genug
+     * Barometerwerte (unter 50 % der Punkte) die rohe GPS-Höhe.
+     */
+    public static double[] smoothedElevations(List<Point> points) {
+        int n = points.size();
+        double[] out = new double[n];
+        int withRel = 0;
+        List<Double> offsets = new ArrayList<>();
+        for (Point p : points) {
+            if (Double.isNaN(p.rel)) continue;
+            withRel++;
+            if (!Double.isNaN(p.ele)) offsets.add(p.ele - p.rel);
+        }
+        if (withRel == 0 || withRel < n * 0.5) {
+            for (int i = 0; i < n; i++) out[i] = points.get(i).ele;
+            return out;
+        }
+        java.util.Collections.sort(offsets);
+        double base = offsets.isEmpty() ? 0 : offsets.get(offsets.size() / 2);
+        for (int i = 0; i < n; i++) {
+            double r = points.get(i).rel;
+            out[i] = Double.isNaN(r) ? Double.NaN : base + r;
+        }
+        return out;
     }
 
     /** Ein Messwert (Puls in bpm oder Leistung in Watt) zur Zeit t (ms). */
@@ -134,17 +174,24 @@ public final class AutoRide {
     }
 
     /** Ergebnis der Prüfung einer Aufzeichnung. */
-    public enum Kind { RIDE, TOO_SHORT, NONE }
+    /** NOT_CYCLING: Bewegung aufgezeichnet, aber das Tempo passt nicht zu Radfahren. */
+    public enum Kind { RIDE, TOO_SHORT, NOT_CYCLING, NONE }
 
     public static final class Verdict {
         public final Kind kind;
         public final long durationMs;
         public final double distanceM;
+        public final double avgKmh;
 
         Verdict(Kind kind, long durationMs, double distanceM) {
+            this(kind, durationMs, distanceM, 0);
+        }
+
+        Verdict(Kind kind, long durationMs, double distanceM, double avgKmh) {
             this.kind = kind;
             this.durationMs = durationMs;
             this.distanceM = distanceM;
+            this.avgKmh = avgKmh;
         }
     }
 
@@ -170,7 +217,9 @@ public final class AutoRide {
         }
         if (moving <= 0) return new Verdict(Kind.NONE, 0, distance);
         double avg = distance / (moving / 1000.0) * 3.6;
-        if (avg < MIN_AVG_KMH || avg > MAX_AVG_KMH) return new Verdict(Kind.NONE, moving, distance);
+        if (avg < MIN_AVG_KMH || avg > MAX_AVG_KMH) {
+            return new Verdict(moving >= SHORT_NOTICE_AFTER_MS ? Kind.NOT_CYCLING : Kind.NONE, moving, distance, avg);
+        }
         if (moving < MIN_DURATION_MS || distance < MIN_DISTANCE_M) {
             return new Verdict(moving >= SHORT_NOTICE_AFTER_MS ? Kind.TOO_SHORT : Kind.NONE, moving, distance);
         }
@@ -223,6 +272,7 @@ public final class AutoRide {
             power[i] = nearest(powerSamples, points.get(i).t, POWER_WINDOW_MS);
         }
         boolean useHr = hrStatus(points, hrSamples) == HrStatus.OK;
+        double[] ele = smoothedElevations(points);
 
         SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
         iso.setTimeZone(TimeZone.getTimeZone("UTC"));
@@ -235,7 +285,7 @@ public final class AutoRide {
         for (int i = 0; i < n; i++) {
             Point p = points.get(i);
             s.append("<trkpt lat=\"").append(p.lat).append("\" lon=\"").append(p.lon).append("\">");
-            if (!Double.isNaN(p.ele)) s.append("<ele>").append(String.format(Locale.US, "%.1f", p.ele)).append("</ele>");
+            if (!Double.isNaN(ele[i])) s.append("<ele>").append(String.format(Locale.US, "%.1f", ele[i])).append("</ele>");
             s.append("<time>").append(iso.format(new Date(p.t))).append("</time>");
             boolean h = useHr && !Double.isNaN(hr[i]);
             boolean w = !Double.isNaN(power[i]);
