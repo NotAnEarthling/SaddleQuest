@@ -135,7 +135,8 @@ public final class RideDetection {
             // ohne Berechtigung ist ohnehin nichts angemeldet
         }
         if (RideRecorderService.isRunning()) {
-            app.startService(new Intent(app, RideRecorderService.class).setAction(RideRecorderService.ACTION_STOP));
+            app.startService(new Intent(app, RideRecorderService.class).setAction(RideRecorderService.ACTION_STOP)
+                    .putExtra(RideRecorderService.EXTRA_MANUAL, false));
         }
     }
 

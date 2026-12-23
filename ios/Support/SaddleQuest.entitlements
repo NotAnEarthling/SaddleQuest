@@ -9,5 +9,10 @@
 	<array>
 		<string>$(AppIdentifierPrefix)net.saddlequest.shared</string>
 	</array>
+	<!-- Puls/Leistung der Apple Watch für automatisch erkannte Fahrten lesen
+	     (WatchData.swift). Mit kostenloser Apple-ID erlaubt (Apple: Supported
+	     capabilities, Spalte „Apple Developer“). -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
 </dict>
 </plist>

@@ -98,7 +98,10 @@ export default function Datenschutz() {
         Radgewicht, Radtyp, Geschlecht und Geburtsjahr</b>. Geschlecht und Geburtsjahr dienen
         ausschließlich der fairen Einstufung (Altersausgleich), nie der Wattberechnung.
         Freiwillig kannst du ein Trainingsziel, deine verfügbaren Wochentage, das Aussehen
-        deiner Spielfigur und weitere Räder angeben.
+        deiner Spielfigur und weitere Räder angeben. In der <b>Werkstatt</b> kannst du
+        außerdem Wartungen deiner Räder eintragen (Bauteil, Datum, Ergebnis, optional eine
+        Notiz). Den Verschleiß berechnen wir aus deinen ohnehin gespeicherten Fahrten. Diese
+        Angaben sind nur für dich sichtbar und werden mit dem Konto gelöscht.
       </p>
       <p>
         Dein <b>Nutzername</b> ist zugleich dein Anzeigename und für Freunde sowie für andere
@@ -166,7 +169,10 @@ export default function Datenschutz() {
         die App die Strecke auf (erkennbar an der Standort-Anzeige oben am Bildschirm). Damit
         der Beginn einer Fahrt nicht verloren geht, fragt die App im Hintergrund außerdem
         laufend einen groben Standort ab (Funkzelle/WLAN); dieser wird nicht gespeichert und
-        verlässt dein Gerät nicht. Diese
+        verlässt dein Gerät nicht. Hast du der App den Lesezugriff auf Apple Health erlaubt,
+        übernimmt sie für den Zeitraum der Fahrt Herzfrequenz und Leistung (z. B. von einer
+        Apple Watch) und lädt sie mit der Fahrt hoch; für diese Gesundheitsdaten gilt
+        Abschnitt 5. Diese
         Daten bleiben zunächst auf deinem Gerät. Erst wenn du die Frage „Fahrt speichern?“
         bestätigst, wird die Fahrt wie ein normaler Upload an uns übertragen (siehe oben).
         Verwirfst du sie oder antwortest sieben Tage nicht, löscht die App sie. Daten des
@@ -181,7 +187,11 @@ export default function Datenschutz() {
         von den Google-Play-Diensten auf deinem Gerät) und, mit der Freigabe „Standort: Immer
         zulassen“, die Standortbestimmung auch im Hintergrund. Meldet dein Gerät, dass du Rad
         fährst, zeichnet die App die Strecke per GPS auf; solange das läuft, siehst du die
-        Benachrichtigung „Fahrt wird aufgezeichnet“. Die Aufzeichnung bleibt zunächst auf deinem
+        Benachrichtigung „Fahrt wird aufgezeichnet“. Hast du der App in Health Connect den
+        Lesezugriff auf Herzfrequenz und Leistung erlaubt, übernimmt sie für den Zeitraum der
+        Fahrt diese Werte (z. B. von einer Sportuhr) und lädt sie mit der Fahrt hoch; für diese
+        Gesundheitsdaten gilt Abschnitt 5. Den Zugriff kannst du in Health Connect jederzeit
+        entziehen. Die Aufzeichnung bleibt zunächst auf deinem
         Gerät. Erst wenn du die Frage „Fahrt speichern?“ bestätigst, wird die Fahrt wie ein
         normaler Upload an uns übertragen (siehe oben). Verwirfst du sie oder antwortest sieben
         Tage nicht, löscht die App sie. Daten der Aktivitätserkennung übertragen wir nie. Für die

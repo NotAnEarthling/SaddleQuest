@@ -7,6 +7,7 @@ struct SaddleQuestApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var bridge = SessionBridge()
     @StateObject private var rides = RideInbox.shared
+    @StateObject private var detector = RideDetector.shared
     @State private var askAutoRide = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -51,11 +52,27 @@ struct SaddleQuestApp: App {
                         Text("\(ride.startText): \(ride.summary)\n\nLief ein Radcomputer oder eine Uhr mit? Dann nimm lieber deren Datei, sie hat Puls, Trittfrequenz und Watt.")
                     }
                 )
+                .background(
+                    Color.clear.alert(
+                        detector.isPaused ? "Fahrt pausiert ⏸" : "Fahrt läuft 🚲",
+                        isPresented: $detector.askStop
+                    ) {
+                        Button("Fahrt beenden") { detector.stopNow() }
+                        if !detector.isPaused {
+                            Button("Pausieren") { detector.pauseNow() }
+                        }
+                        Button("Weiter", role: .cancel) {}
+                    } message: {
+                        Text("Beim Beenden wird die Fahrt ausgewertet, danach kommt „Fahrt speichern?“.")
+                    }
+                )
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             // App geöffnet: das Widget gleich mit frischen Zahlen versorgen.
             WidgetCenter.shared.reloadAllTimelines()
+            RideDetector.shared.checkEndNow()
+            if RideDetector.shared.enabled { Task { await WatchData.requestAccess() } }
             rides.refresh()
             Task { await rides.retryApproved() }
             if !RideDetector.shared.asked && RideDetector.available {

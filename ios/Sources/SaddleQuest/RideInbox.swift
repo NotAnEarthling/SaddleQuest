@@ -11,6 +11,12 @@ enum RideNotifications {
     static let discardAction = "SQ_RIDE_DISCARD"
     static let computerAction = "SQ_RIDE_COMPUTER"
     static let rideKey = "rideID"
+    static let recordingCategory = "SQ_RECORDING"
+    static let stopAction = "SQ_RECORDING_STOP"
+    static let recordingID = "sq.recording"
+    static let pauseCategory = "SQ_PAUSE"
+    static let pauseAction = "SQ_PAUSE_PAUSE"
+    static let pauseID = "sq.pause"
 
     static func register() {
         let save = UNNotificationAction(identifier: saveAction, title: "Speichern", options: [])
@@ -21,7 +27,11 @@ enum RideNotifications {
         let computer = UNNotificationAction(identifier: computerAction, title: "Radcomputer lief mit", options: [])
         let discard = UNNotificationAction(identifier: discardAction, title: "Verwerfen", options: [.destructive])
         let cat = UNNotificationCategory(identifier: category, actions: [save, computer, discard], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([cat])
+        let stop = UNNotificationAction(identifier: stopAction, title: "Fahrt beenden", options: [])
+        let rec = UNNotificationCategory(identifier: recordingCategory, actions: [stop], intentIdentifiers: [])
+        let pause = UNNotificationAction(identifier: pauseAction, title: "Pausieren", options: [])
+        let ask = UNNotificationCategory(identifier: pauseCategory, actions: [pause, stop], intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([cat, rec, ask])
     }
 
     static func requestPermission() {
@@ -36,6 +46,44 @@ enum RideNotifications {
         content.categoryIdentifier = category
         content.userInfo = [rideKey: ride.id.uuidString]
         post(id: ride.id.uuidString, content)
+    }
+
+    /// Still (ohne Ton): Aufzeichnung läuft. Mit Knopf zum Beenden, falls die
+    /// App das Ende einmal nicht von selbst erkennt (18.12.: blaue Anzeige blieb).
+    static func recordingStarted() {
+        let content = UNMutableNotificationContent()
+        content.title = "Fahrt wird aufgezeichnet 🚲"
+        content.body = "Gedrückt halten zum Beenden oder Pausieren. Nach 5 Minuten Stillstand fragt die App."
+        content.categoryIdentifier = recordingCategory
+        content.interruptionLevel = .passive
+        post(id: recordingID, content)
+    }
+
+    static func recordingEnded() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [recordingID, pauseID])
+    }
+
+    /// Nach `AutoRide.stopAfter` ohne Bewegung: Pause oder Ende?
+    static func askPause() {
+        let content = UNMutableNotificationContent()
+        content.title = "Du stehst seit \(Int(AutoRide.stopAfter / 60)) Minuten"
+        content.body = "Gedrückt halten: pausieren oder beenden. Ohne Antwort endet sie nach \(Int(AutoRide.autoEndAfter / 60)) Minuten Stillstand."
+        content.sound = .default
+        content.categoryIdentifier = pauseCategory
+        post(id: pauseID, content)
+    }
+
+    static func clearPauseQuestion() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [pauseID])
+    }
+
+    static func paused() {
+        let content = UNMutableNotificationContent()
+        content.title = "Fahrt pausiert ⏸"
+        content.body = "Geht von selbst weiter, sobald du losfährst. Nach \(Int(AutoRide.maxPause / 3600)) Stunden Pause endet sie."
+        content.categoryIdentifier = recordingCategory
+        content.interruptionLevel = .passive
+        post(id: recordingID, content)
     }
 
     /// Aufzeichnung lief, war aber zu kurz für eine Fahrt: lieber sagen als schweigen.
@@ -122,11 +170,22 @@ final class RideInbox: ObservableObject {
             report("Fahrt wartet", SQError.notLoggedIn.message, quiet: quiet)
             return
         }
-        switch await client.uploadRide(gpx: ride.gpx(), filename: ride.filename) {
+        // Erst beim Hochladen holen: Die Uhr gleicht ihre Werte oft erst Minuten
+        // nach der Fahrt mit dem iPhone ab.
+        let watch = await WatchData.series(from: ride.start, to: ride.points.last?.t ?? ride.start)
+        switch await client.uploadRide(gpx: ride.gpx(watch: watch), filename: ride.filename) {
         case .saved:
             PendingRides.remove(ride.id)
             WidgetCenter.shared.reloadAllTimelines()
-            report("Fahrt gespeichert ✓", ride.summary, quiet: false)
+            // Ehrlich sagen, ob der Puls mitkam. Werte da, aber zu selten (Ring,
+            // Uhr ohne Training): Fahrt zählt als GPS-Fahrt.
+            var note = ride.summary
+            if !watch.hr.isEmpty {
+                note += ride.hrCoverage(watch) >= WatchData.minHrCoverage
+                    ? " · mit Puls ❤️"
+                    : ". Puls zu selten gemessen, zählt als GPS-Fahrt. Tipp: Training auf der Uhr starten."
+            }
+            report("Fahrt gespeichert ✓", note, quiet: false)
         case .duplicate:
             PendingRides.remove(ride.id)
         case .rejected(let reason):

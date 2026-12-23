@@ -132,9 +132,16 @@ ins frisch erzeugte Projekt kopiert (samt `MainActivity.java`, Manifest-Einträg
 - **Erkennen:** Aktivitätserkennung der Play-Dienste (`ON_BICYCLE`) meldet sich auch
   bei geschlossener App → `RideTransitionReceiver` startet den Vordergrund-Dienst
   `RideRecorderService` (GPS, Mitteilung „Fahrt wird aufgezeichnet“).
-- **Ende:** 5 min ohne Bewegung, 3 min im Auto/Zug oder 8 h. Grenzen in
-  `ride/AutoRide.java` (gleich wie `ios/…/RideLog.swift`): mind. 5 min, 1 km,
-  Ø 8–40 km/h. Zu kurz → Hinweis „Fahrt zu kurz“.
+- **Stillstand:** nach 5 min Mitteilung „Du stehst seit 5 Minuten“ (Pausieren /
+  Fahrt beenden), ohne Antwort Ende nach 30 min. Pause: sparsame Ortung, weiter ab
+  150 m vom Pausenort oder bei Radfahr-Signal, Ende nach 2 h Pause. 3 min Auto/Zug
+  = Ende. Bewegung zählt nur bei sauberem Tempo (Genauigkeit ≤ 25 m, Tempo-
+  Genauigkeit ≤ 1,5 m/s). Stille Dauer-Mitteilung mit „Fahrt beenden“.
+- **Grenzen** in `ride/AutoRide.java` (gleich wie `ios/…/RideLog.swift`, immer
+  beide drehen): mind. 5 min Fahrzeit in Bewegung, 1 km, Ø 8–40 km/h. Zu kurz →
+  Hinweis „Fahrt zu kurz“.
+- **Zwischenspeicher:** alle 15 s `open-ride.json`; nach Beenden der App geht die
+  Fahrt beim nächsten Öffnen weiter oder wird abgeschlossen.
 - **Fragen:** Mitteilung „Fahrt erkannt“ mit Speichern / Radcomputer lief mit /
   Verwerfen, beim Öffnen der App derselbe Dialog. Upload als GPX an
   `POST /api/me/rides` mit dem Login-Cookie des WebViews.
@@ -143,6 +150,9 @@ ins frisch erzeugte Projekt kopiert (samt `MainActivity.java`, Manifest-Einträg
 - **Einschalten:** Beim ersten Öffnen fragt die App; danach „Körperliche
   Aktivitäten“, Mitteilungen, Standort und „Immer zulassen“. Ausschalten: eine der
   Berechtigungen in den Android-Einstellungen entziehen.
+- **Puls/Leistung:** beim Upload aus Health Connect (`ride/HealthData.java`, wie
+  Apple Health auf iOS) als `gpxtpx:hr` / `power` ins GPX; Puls nur bei ≥ 50 %
+  Abdeckung (±15 s), Leistung ±5 s. Die App fragt einmal nach dem Lesezugriff.
 - Ohne Google-Play-Dienste (z. B. Huawei) gibt es keine Erkennung.
 - **Widgets:** dunkles Grau/Schwarz mit Neon-Lila `#b16bff` wie im Spiel, rundes
   Porträt der eigenen Figur mit Lila-Ring.

@@ -29,6 +29,8 @@ public class RideTransitionReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             RideDetection.sync(context);
+            // Fahrt lief beim Ausschalten/Update? Abschließen und fragen.
+            RideRecorderService.restoreOpenRide(context, false);
             return;
         }
         if (!ACTION_TRANSITION.equals(action) || !ActivityTransitionResult.hasResult(intent)) return;

@@ -238,6 +238,81 @@ print("build.gradle: play-services-location eingetragen.")
 PY
 fi
 
+# Puls/Leistung aus Health Connect für erkannte Fahrten (19.12.2026, Gegenstück zu
+# Apple Health in der iOS-App): Lese-Berechtigungen, Sichtbarkeit der Health-Connect-
+# App (<queries>), die Erklärseite, die Health Connect verlangt (Android ≤ 13: Aktion
+# SHOW_PERMISSIONS_RATIONALE, Android 14+: VIEW_PERMISSION_USAGE), und die Bibliothek.
+# Health Connect braucht minSdk 26; die App bleibt bei Capacitors minSdk und ruft
+# die Bibliothek erst ab Android 9 auf (HealthData.available) → overrideLibrary.
+python3 - "$MANIFEST" <<'PY'
+import re, sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+if "HealthRationaleActivity" in text:
+    print("Health Connect bereits im Manifest — nichts zu tun.")
+    sys.exit(0)
+if "xmlns:tools=" not in text:
+    text = text.replace("<manifest ", '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+head = """    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_POWER" />
+    <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
+"""
+idx = text.find("    <application")
+if idx == -1:
+    print("Kein <application>-Tag gefunden — Manifest unerwartet.", file=sys.stderr)
+    sys.exit(1)
+text = text[:idx] + head + text[idx:]
+block = """        <activity
+            android:name=".HealthRationaleActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".HealthRationaleActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+"""
+idx = text.rfind("    </application>")
+text = text[:idx] + block + text[idx:]
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(text)
+print("Health Connect: Berechtigungen, queries und Erklärseite eingesetzt.")
+PY
+if [ -f "$GRADLE" ] && ! grep -q "connect-client" "$GRADLE"; then
+  python3 - "$GRADLE" <<'PY'
+import re, sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+m = re.search(r"^dependencies\s*\{", text, re.M)
+if not m:
+    print("Kein dependencies-Block in build.gradle — unerwartet.", file=sys.stderr)
+    sys.exit(1)
+dep = ('\n    implementation "androidx.health.connect:connect-client:1.1.0-alpha07"'
+       '\n    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3"')
+text = text[: m.end()] + dep + text[m.end():]
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(text)
+print("build.gradle: Health Connect eingetragen.")
+PY
+fi
+
 # versionCode / versionName setzen (§ Stufe 3, In-App-Updater).
 # `cap add` erzeugt immer versionCode 1 / versionName "1.0" — damit ließe sich
 # keine neue Version drüber-installieren (Android verlangt einen HÖHEREN

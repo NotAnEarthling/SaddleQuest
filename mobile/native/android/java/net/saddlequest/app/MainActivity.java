@@ -3,26 +3,34 @@ package net.saddlequest.app;
 import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.webkit.CookieManager;
 
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
+import androidx.health.connect.client.PermissionController;
 
 import com.getcapacitor.BridgeActivity;
 
+import net.saddlequest.app.ride.HealthData;
 import net.saddlequest.app.ride.PendingRides;
 import net.saddlequest.app.ride.RideDetection;
 import net.saddlequest.app.ride.RideInbox;
+import net.saddlequest.app.ride.RideNotifications;
+import net.saddlequest.app.ride.RideRecorderService;
 import net.saddlequest.app.ride.RideUploader;
 import net.saddlequest.app.widget.BaseWidgetProvider;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Wird von mobile/scripts/patch-android.sh über die von Capacitor erzeugte MainActivity
@@ -43,17 +51,71 @@ public class MainActivity extends BridgeActivity {
     /** Während Android nach Berechtigungen fragt, keine eigenen Dialoge. */
     private boolean askingPermissions;
     private boolean baseRetried;
+    /** Health Connect: Lesezugriff auf Puls/Leistung (wie Apple Health auf iOS). */
+    private ActivityResultLauncher<Set<String>> healthPermissions;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        try {
+            healthPermissions = registerForActivityResult(
+                    PermissionController.createRequestPermissionResultContract(HealthData.PROVIDER), granted -> { });
+        } catch (Throwable t) {
+            healthPermissions = null; // Health Connect fehlt: ohne Puls weiter
+        }
+    }
 
     @Override
     public void onResume() {
         super.onResume();
         RideDetection.sync(this);
+        // App wurde beendet, während eine Fahrt lief? Fortsetzen oder abschließen.
+        RideRecorderService.restoreOpenRide(this, true);
+        // Ist eine laufende Aufzeichnung längst vorbei? (wie iOS checkEndNow)
+        if (RideRecorderService.isRunning()) {
+            startService(new Intent(this, RideRecorderService.class).setAction(RideRecorderService.ACTION_CHECK));
+        }
         final String cookie = RideUploader.sessionCookie();
         if (cookie != null) {
             new Thread(() -> RideInbox.retryApproved(getApplicationContext(), cookie), "sq-ride-retry").start();
         }
+        // Auf die Aufzeichnungs-Mitteilung getippt: „Fahrt läuft“ zeigen (wie iOS PR 187).
+        Intent start = getIntent();
+        if (start != null && start.getBooleanExtra(RideNotifications.EXTRA_RIDE_DIALOG, false)) {
+            start.removeExtra(RideNotifications.EXTRA_RIDE_DIALOG);
+            handler.postDelayed(this::showRideRunning, 400);
+            return;
+        }
         // Kurz warten, bis die Seite steht, dann erst fragen.
         handler.postDelayed(this::maybeAsk, 1200);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    /** Dialog „Fahrt läuft“: Beenden / Pausieren (bzw. Weiterfahren) / Weiter. */
+    private void showRideRunning() {
+        if (isFinishing() || !RideRecorderService.isRunning()) {
+            maybeAsk();
+            return;
+        }
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+        boolean paused = RideRecorderService.isPaused();
+        dialog = new AlertDialog.Builder(this)
+                .setTitle(paused ? "Fahrt pausiert ⏸" : "Fahrt läuft 🚲")
+                .setMessage(paused
+                        ? "Die Fahrt geht von selbst weiter, sobald du losfährst."
+                        : "SaddleQuest zeichnet gerade deine Fahrt auf. Am Ende fragt die App, ob sie gespeichert werden soll.")
+                .setPositiveButton("Weiter", null)
+                .setNegativeButton("Beenden", (d, w) -> startService(new Intent(this, RideRecorderService.class)
+                        .setAction(RideRecorderService.ACTION_STOP)))
+                .setNeutralButton(paused ? "Weiterfahren" : "Pausieren", (d, w) -> startService(
+                        new Intent(this, RideRecorderService.class).setAction(
+                                paused ? RideRecorderService.ACTION_RESUME : RideRecorderService.ACTION_PAUSE)))
+                .show();
     }
 
     @Override
@@ -71,7 +133,28 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         PendingRides.Ride ride = PendingRides.nextUndecided(this);
-        if (ride != null) askSaveRide(ride);
+        if (ride != null) {
+            askSaveRide(ride);
+            return;
+        }
+        maybeAskHealth();
+    }
+
+    /**
+     * Erkennung an: einmal nach Puls/Leistung aus Health Connect fragen, damit erkannte
+     * Fahrten die Werte der Uhr mitbekommen. Android zeigt den Dialog bei jedem Aufruf,
+     * darum nur einmal (danach in Health Connect selbst änderbar).
+     */
+    private void maybeAskHealth() {
+        if (healthPermissions == null || !RideDetection.enabled(this)) return;
+        SharedPreferences prefs = getSharedPreferences("sq_auto_ride", MODE_PRIVATE);
+        if (prefs.getBoolean("health_asked", false) || !HealthData.available(this)) return;
+        prefs.edit().putBoolean("health_asked", true).apply();
+        try {
+            healthPermissions.launch(HealthData.permissions());
+        } catch (Throwable ignored) {
+            // Health Connect lehnt ab (z. B. veraltet): ohne Puls weiter
+        }
     }
 
     // ---- Einschalten ---------------------------------------------------------------

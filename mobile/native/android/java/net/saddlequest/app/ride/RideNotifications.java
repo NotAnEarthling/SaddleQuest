@@ -22,6 +22,7 @@ public final class RideNotifications {
     static final String CHANNEL_RIDES = "sq_rides";
     static final String CHANNEL_RECORDING = "sq_ride_recording";
     static final int RECORDING_ID = 7001;
+    static final int PAUSE_ID = 7002;
     private static final int ACCENT = 0xFFB16BFF; // Neon-Lila wie im Spiel
 
     private RideNotifications() {
@@ -41,17 +42,58 @@ public final class RideNotifications {
         nm.createNotificationChannel(rec);
     }
 
-    /** Die Dauer-Mitteilung des Vordergrund-Dienstes. */
-    static Notification recording(Context context) {
+    /** Die stille Dauer-Mitteilung des Vordergrund-Dienstes, mit Knopf „Fahrt beenden“. */
+    static Notification recording(Context context, boolean paused) {
+        String title = paused ? "Fahrt pausiert ⏸" : "Fahrt wird aufgezeichnet 🚲";
+        String text = paused
+                ? "Geht von selbst weiter, sobald du losfährst. Nach " + AutoRide.MAX_PAUSE_MS / 3_600_000 + " Stunden Pause endet sie."
+                : "Fragt nach " + AutoRide.STOP_AFTER_MS / 60_000 + " Minuten Stillstand, ob pausiert oder beendet werden soll. Hier jederzeit beenden.";
         return new NotificationCompat.Builder(context, CHANNEL_RECORDING)
                 .setSmallIcon(R.drawable.sq_ride_notify)
                 .setColor(ACCENT)
-                .setContentTitle("Fahrt wird aufgezeichnet 🚲")
-                .setContentText("SaddleQuest hat erkannt, dass du Rad fährst. Danach fragt die App, ob sie die Fahrt speichern soll.")
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setOngoing(true)
                 .setSilent(true)
-                .setContentIntent(openApp(context, 70))
+                // Antippen öffnet die App mit dem Dialog „Fahrt läuft“ (wie iOS PR 187).
+                .setContentIntent(openRideDialog(context))
+                // Falls die App das Ende einmal nicht von selbst erkennt (wie iOS, 18.12.2026).
+                .addAction(0, "Fahrt beenden", serviceAction(context, RideRecorderService.ACTION_STOP, 72))
                 .build();
+    }
+
+    static void updateRecording(Context context, boolean paused) {
+        notify(context, RECORDING_ID, recording(context, paused));
+    }
+
+    /** Nach 5 min Stillstand: pausieren oder beenden? Ohne Antwort Ende nach 30 min. */
+    static void askPause(Context context) {
+        ensureChannels(context);
+        String text = "Fahrt pausieren oder beenden? Ohne Antwort endet sie nach "
+                + AutoRide.AUTO_END_AFTER_MS / 60_000 + " Minuten Stillstand.";
+        Notification n = new NotificationCompat.Builder(context, CHANNEL_RIDES)
+                .setSmallIcon(R.drawable.sq_ride_notify)
+                .setColor(ACCENT)
+                .setContentTitle("Du stehst seit " + AutoRide.STOP_AFTER_MS / 60_000 + " Minuten")
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setContentIntent(openApp(context, 73))
+                .addAction(0, "Pausieren", serviceAction(context, RideRecorderService.ACTION_PAUSE, 74))
+                .addAction(0, "Fahrt beenden", serviceAction(context, RideRecorderService.ACTION_STOP, 75))
+                .build();
+        notify(context, PAUSE_ID, n);
+    }
+
+    static void clearPauseQuestion(Context context) {
+        NotificationManagerCompat.from(context).cancel(PAUSE_ID);
+    }
+
+    private static PendingIntent serviceAction(Context context, String action, int requestCode) {
+        return PendingIntent.getService(context, requestCode,
+                new Intent(context, RideRecorderService.class).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     static void announce(Context context, PendingRides.Ride ride) {
@@ -117,6 +159,18 @@ public final class RideNotifications {
                 .setAction(action)
                 .putExtra(RideActionReceiver.EXTRA_RIDE, rideId);
         return PendingIntent.getBroadcast(context, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Extra am Start-Intent: MainActivity zeigt dann „Fahrt läuft“. */
+    public static final String EXTRA_RIDE_DIALOG = "net.saddlequest.app.ride.DIALOG";
+
+    private static PendingIntent openRideDialog(Context context) {
+        Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (intent == null) intent = new Intent();
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_RIDE_DIALOG, true);
+        return PendingIntent.getActivity(context, 76, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

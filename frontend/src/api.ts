@@ -33,6 +33,13 @@ import type {
   Track,
   User,
   VersionInfo,
+  IntervalMetrics,
+  MaintenanceLogResult,
+  MaintenanceResult,
+  MaintenanceTask,
+  RideWear,
+  Workshop,
+  WorkshopDue,
 } from "./types";
 
 // Web: same-origin über nginx/Vite-Proxy (relativ "/api"). Native App (Capacitor):
@@ -907,4 +914,84 @@ export function setCharacter(config: CharacterConfig): Promise<CharacterState> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ config }),
   });
+}
+
+// --- Werkstatt (Konzept 06.12.2026) --------------------------------------------
+
+async function sendNoContent(path: string, method: string, payload?: unknown): Promise<void> {
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers: payload !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: payload !== undefined ? JSON.stringify(payload) : undefined,
+  });
+  if (!response.ok) {
+    const fallback = `${response.status} ${response.statusText}`;
+    let message = fallback;
+    try {
+      const body = await response.json();
+      if (body.detail) message = detailToMessage(body.detail, fallback);
+    } catch {
+      // kein JSON
+    }
+    throw new Error(message);
+  }
+}
+
+export function getWorkshop(bikeId: number): Promise<Workshop> {
+  return request<Workshop>(`/me/bikes/${bikeId}/workshop`);
+}
+
+export function getWorkshopDue(): Promise<WorkshopDue> {
+  return request<WorkshopDue>("/me/workshop/due");
+}
+
+export function logMaintenance(
+  componentId: number,
+  payload: { task: MaintenanceTask; result: MaintenanceResult; note?: string; new_label?: string; done_at?: string },
+): Promise<MaintenanceLogResult> {
+  return request<MaintenanceLogResult>(`/me/components/${componentId}/events`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function undoMaintenance(eventId: number): Promise<void> {
+  return sendNoContent(`/me/maintenance-events/${eventId}`, "DELETE");
+}
+
+export function updateComponent(
+  componentId: number,
+  payload: {
+    label?: string;
+    interval_overrides?: Record<string, IntervalMetrics>;
+    reset_intervals?: boolean;
+    hidden?: boolean;
+    start_offset_km?: number;
+    snooze_task?: MaintenanceTask;
+  },
+): Promise<void> {
+  return sendNoContent(`/me/components/${componentId}`, "PATCH", payload);
+}
+
+export function addComponent(
+  bikeId: number,
+  payload: { kind?: string; label?: string; interval_km?: number; interval_months?: number },
+): Promise<{ id: number }> {
+  return request<{ id: number }>(`/me/bikes/${bikeId}/components`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function setupWorkshop(
+  bikeId: number,
+  entries: { component_id: number; state: "new" | "km" | "unknown" | "absent"; km?: number }[],
+): Promise<void> {
+  return sendNoContent(`/me/bikes/${bikeId}/workshop/setup`, "POST", { entries });
+}
+
+export function getRideWear(rideId: number): Promise<RideWear | null> {
+  return request<RideWear | null>(`/me/rides/${rideId}/wear`);
 }

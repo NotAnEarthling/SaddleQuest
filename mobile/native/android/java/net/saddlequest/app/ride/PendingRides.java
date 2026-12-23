@@ -81,12 +81,7 @@ public final class PendingRides {
 
     public static synchronized void save(Context context, Ride ride) {
         try {
-            JSONArray pts = new JSONArray();
-            for (AutoRide.Point p : ride.points) {
-                JSONArray a = new JSONArray();
-                a.put(p.lat).put(p.lon).put(Double.isNaN(p.ele) ? JSONObject.NULL : p.ele).put(p.t);
-                pts.put(a);
-            }
+            JSONArray pts = toJson(ride.points);
             JSONObject o = new JSONObject()
                     .put("id", ride.id)
                     .put("distanceM", ride.distanceM)
@@ -154,7 +149,29 @@ public final class PendingRides {
         return null;
     }
 
-    private static Ride read(File f) throws Exception {
+    static JSONArray toJson(List<AutoRide.Point> points) throws org.json.JSONException {
+        JSONArray pts = new JSONArray();
+        for (AutoRide.Point p : points) {
+            JSONArray a = new JSONArray();
+            a.put(p.lat).put(p.lon).put(Double.isNaN(p.ele) ? JSONObject.NULL : p.ele).put(p.t)
+                    .put(Double.isNaN(p.rel) ? JSONObject.NULL : p.rel);
+            pts.put(a);
+        }
+        return pts;
+    }
+
+    static List<AutoRide.Point> fromJson(JSONArray pts) throws org.json.JSONException {
+        List<AutoRide.Point> points = new ArrayList<>(pts.length());
+        for (int i = 0; i < pts.length(); i++) {
+            JSONArray a = pts.getJSONArray(i);
+            double ele = a.isNull(2) ? Double.NaN : a.getDouble(2);
+            double rel = a.length() > 4 && !a.isNull(4) ? a.getDouble(4) : Double.NaN;
+            points.add(new AutoRide.Point(a.getDouble(0), a.getDouble(1), ele, a.getLong(3), rel));
+        }
+        return points;
+    }
+
+    static byte[] readAll(File f) throws java.io.IOException {
         byte[] buf;
         try (FileInputStream in = new FileInputStream(f)) {
             buf = new byte[(int) f.length()];
@@ -165,14 +182,12 @@ public final class PendingRides {
                 off += n;
             }
         }
-        JSONObject o = new JSONObject(new String(buf, StandardCharsets.UTF_8));
-        JSONArray pts = o.getJSONArray("points");
-        List<AutoRide.Point> points = new ArrayList<>(pts.length());
-        for (int i = 0; i < pts.length(); i++) {
-            JSONArray a = pts.getJSONArray(i);
-            double ele = a.isNull(2) ? Double.NaN : a.getDouble(2);
-            points.add(new AutoRide.Point(a.getDouble(0), a.getDouble(1), ele, a.getLong(3)));
-        }
+        return buf;
+    }
+
+    private static Ride read(File f) throws Exception {
+        JSONObject o = new JSONObject(new String(readAll(f), StandardCharsets.UTF_8));
+        List<AutoRide.Point> points = fromJson(o.getJSONArray("points"));
         return new Ride(o.getString("id"), points, o.getDouble("distanceM"), o.getLong("detectedAt"),
                 o.optBoolean("approved"));
     }
