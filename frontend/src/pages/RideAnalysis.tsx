@@ -215,7 +215,8 @@ export default function RideAnalysis() {
       <Kalibrierung ride={ride} t={t} />
 
       {/* Karte, Höhenprofil und Kurven aus der gespeicherten Zeitreihe. */}
-      <RideTrackView ride={ride} />
+      {/* key: nach „Höhe neu berechnen" das geglättete Profil neu laden. */}
+      <RideTrackView key={`${ride.id}-${ride.ascent_m ?? "x"}`} ride={ride} />
 
       {Object.keys(ride.skill_points).length > 0 && (
         <div className="sq-panel">
@@ -261,10 +262,143 @@ export default function RideAnalysis() {
         )}
       </div>
 
+      <Korrektur
+        ride={ride}
+        t={t}
+        onChanged={refresh}
+        onDeleted={async () => {
+          navigate("/rides");
+          await refresh();
+        }}
+      />
+
       <button className="btn btn-ghost" onClick={() => navigate("/rides")}>
         {t("rideAnalysis.backToRides")}
       </button>
     </>
+  );
+}
+
+// Fahrt nachträglich korrigieren (Anlass: GPS-Höhensprünge, 19.12.2026 — 318 Hm
+// auf 5,3 km flacher Runde). Löschen mit Rückfrage IN der Seite statt
+// window.confirm: Dialoge des WebViews (iOS/Android-App) sind nicht überall
+// gleich verlässlich.
+function Korrektur({
+  ride,
+  t,
+  onChanged,
+  onDeleted,
+}: {
+  ride: Ride;
+  t: TFunc;
+  onChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
+}) {
+  const u = useUnits();
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function recompute() {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    try {
+      const neu = await api.recomputeRideElevation(ride.id);
+      const hm = (v: number | null) => (v !== null ? u.elevation(v) : "—");
+      const eff = (v: number | null) => (v !== null ? String(Math.round(v)) : "—");
+      setDone(
+        t("rideAnalysis.correct.recomputeDone", {
+          ascentBefore: hm(ride.ascent_m),
+          ascentAfter: hm(neu.ascent_m),
+          effortBefore: eff(ride.effort_score),
+          effortAfter: eff(neu.effort_score),
+        }),
+      );
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteRide(ride.id);
+      await onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="sq-panel">
+      <div className="sq-panel-title">{t("rideAnalysis.correct.title")}</div>
+      <div style={{ fontSize: 14, color: "var(--color-neutral-700)" }}>
+        {t("rideAnalysis.correct.sub")}
+      </div>
+      {error && <p className="error">{error}</p>}
+      {done && <div style={{ fontSize: 14, color: "var(--color-accent-700)" }}>{done}</div>}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+        {ride.ascent_m !== null && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => void recompute()}
+          >
+            {busy && !confirmDelete ? t("rideAnalysis.correct.recomputing") : t("rideAnalysis.correct.recompute")}
+          </button>
+        )}
+        {!confirmDelete && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={() => setConfirmDelete(true)}
+          >
+            🗑 {t("rideAnalysis.correct.delete")}
+          </button>
+        )}
+      </div>
+      {ride.ascent_m !== null && (
+        <div style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>
+          {t("rideAnalysis.correct.recomputeHint")}
+        </div>
+      )}
+      {confirmDelete && (
+        <div
+          role="alert"
+          style={{
+            marginTop: 8,
+            padding: 12,
+            borderRadius: 12,
+            border: "1.5px solid var(--color-accent-200)",
+            background: "var(--color-accent-100)",
+          }}
+        >
+          <div style={{ fontSize: 14 }}>{t("rideAnalysis.correct.deleteConfirm")}</div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void remove()}>
+              {t("rideAnalysis.correct.deleteYes")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => setConfirmDelete(false)}
+            >
+              {t("rideAnalysis.correct.deleteNo")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

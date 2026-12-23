@@ -551,6 +551,19 @@ export function setRideRpe(rideId: number, rpe: number): Promise<Ride> {
   });
 }
 
+// Nachträgliche Korrektur: GPS-Höhensprünge glätten; Höhenmeter und (bei reiner
+// GPS-Physik) Watt/Effort werden neu gerechnet. Wiederholbar — der Server geht
+// immer von der gesicherten Rohhöhe aus.
+export function recomputeRideElevation(rideId: number): Promise<Ride> {
+  return request<Ride>(`/me/rides/${rideId}/elevation/recompute`, { method: "POST" });
+}
+
+// Fahrt löschen (204 ohne Body, darum nicht über request()).
+export async function deleteRide(rideId: number): Promise<void> {
+  const r = await fetch(`${BASE}/me/rides/${rideId}`, { method: "DELETE" });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+}
+
 export function uploadRide(
   file: File,
   useOsm: boolean,

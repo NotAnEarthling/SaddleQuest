@@ -80,7 +80,10 @@ from .rides import (  # noqa: F401
     DuplicateRideError,
     NonCyclingActivityError,
     ImplausibleRideError,
+    NoElevationError,
+    delete_ride,
     process_upload,
+    recompute_ride_elevation,
 )
 
 from .forecast import (  # noqa: F401

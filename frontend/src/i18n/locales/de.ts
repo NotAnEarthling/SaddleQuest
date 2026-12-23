@@ -561,6 +561,18 @@ export const de = {
       footNote:
         "Saddlequest liest, was in der Datei steht — koppeln musst du nichts. Zeichnet dein Gerät Herzfrequenz oder Watt auf, kommen sie beim nächsten Upload automatisch mit.",
     },
+    correct: {
+      title: "Fahrt korrigieren",
+      sub: "Stimmt etwas nicht? GPS-Höhensprünge treiben Höhenmeter und Effort hoch, obwohl du nicht geklettert bist.",
+      recompute: "Höhe neu berechnen",
+      recomputing: "Rechne…",
+      recomputeHint: "Glättet die Höhenwerte und rechnet Höhenmeter und — bei reiner GPS-Schätzung — Watt und Effort neu. Das Original bleibt gespeichert, du kannst es jederzeit wiederholen.",
+      recomputeDone: "Neu berechnet: Höhenmeter {{ascentBefore}} → {{ascentAfter}}, Effort {{effortBefore}} → {{effortAfter}}.",
+      delete: "Fahrt löschen",
+      deleteConfirm: "Wirklich löschen? Die Fahrt zählt dann nicht mehr für XP, Form und Quests. Das lässt sich nicht rückgängig machen.",
+      deleteYes: "Ja, löschen",
+      deleteNo: "Abbrechen",
+    },
     durHours: "{{h}}:{{mm}} h",
     durMin: "{{min}} min",
   },
@@ -1143,6 +1155,7 @@ export const de = {
     reopenBtn: "Tutorial ansehen",
   },
   errors: {
+    no_elevation: "Diese Fahrt hat keine gespeicherten Höhendaten.",
     planned_ride_not_found: "Ausfahrt nicht gefunden.",
     friend_code_invalid: "Das ist kein gültiger Freundes-Code.",
     friend_code_unknown: "Zu diesem Code gibt es niemanden.",
