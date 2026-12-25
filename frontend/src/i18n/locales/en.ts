@@ -626,6 +626,18 @@ export const en = {
       footNote:
         "Saddlequest reads what's in the file — you don't need to pair anything. If your device records heart rate or watts, they come along automatically on the next upload.",
     },
+    correct: {
+      title: "Correct this ride",
+      sub: "Something off? GPS elevation jumps inflate climbing and effort even though you didn't climb.",
+      recompute: "Recalculate elevation",
+      recomputing: "Calculating…",
+      recomputeHint: "Smooths the elevation and recalculates climbing and — for pure GPS estimates — watts and effort. The original is kept, you can repeat it at any time.",
+      recomputeDone: "Recalculated: climbing {{ascentBefore}} → {{ascentAfter}}, effort {{effortBefore}} → {{effortAfter}}.",
+      delete: "Delete ride",
+      deleteConfirm: "Really delete? The ride will no longer count for XP, form and quests. This cannot be undone.",
+      deleteYes: "Yes, delete",
+      deleteNo: "Cancel",
+    },
     durHours: "{{h}}:{{mm}} h",
     durMin: "{{min}} min",
   },
@@ -1346,6 +1358,7 @@ export const en = {
     nowDue: "Now due: {{list}}",
   },
   errors: {
+    no_elevation: "This ride has no stored elevation data.",
     planned_ride_not_found: "Ride not found.",
     friend_code_invalid: "That's not a valid friend code.",
     friend_code_unknown: "No one has this code.",

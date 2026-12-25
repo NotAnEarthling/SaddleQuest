@@ -1,4 +1,4 @@
-"""Fahrten: Upload, Liste, Belohnung, GPS-Spur, RPE."""
+"""Fahrten: Upload, Liste, Belohnung, GPS-Spur, RPE, nachträgliche Korrektur."""
 
 from __future__ import annotations
 
@@ -12,9 +12,11 @@ from fastapi import (
     UploadFile,
 )
 from starlette.concurrency import run_in_threadpool
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from ...db.models import (
+    PoiDiscovery,
     Ride,
     User,
 )
@@ -184,6 +186,53 @@ def set_ride_rpe(
     session.commit()
     session.refresh(ride)
     return ride
+
+
+def _own_ride(session: Session, user: User, ride_id: int) -> Ride:
+    """Eigene Fahrt oder 404 — verrät nicht, welche fremden ids existieren (§15)."""
+    ride = session.get(Ride, ride_id)
+    if ride is None or ride.user_id != user.id:
+        raise _api_error(404, "ride_not_found", f"Fahrt {ride_id} nicht gefunden", id=ride_id)
+    return ride
+
+
+@router.post("/me/rides/{ride_id}/elevation/recompute", response_model=RideOut)
+def recompute_ride_elevation(
+    ride_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Ride:
+    """„Höhe neu berechnen": GPS-Höhensprünge glätten, Höhenmeter und — bei
+    reiner GPS-Physik — Watt/Effort neu rechnen (services.recompute_ride_elevation).
+    Wiederholbar: Es wird immer von der gesicherten Rohhöhe aus geglättet."""
+    ride = _own_ride(session, user, ride_id)
+    try:
+        services.recompute_ride_elevation(user, ride)
+    except services.NoElevationError as err:
+        raise _api_error(422, "no_elevation", str(err)) from err
+    session.commit()
+    session.refresh(ride)
+    return ride
+
+
+@router.delete("/me/rides/{ride_id}", status_code=204)
+def delete_ride(
+    ride_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Fahrt löschen (z. B. eine kaputte Aufzeichnung). XP, Form, Mana und Quests
+    rechnen sich aus den übrigen Fahrten; aufgedeckte Karte und ausgezahltes
+    Gold bleiben (services.delete_ride). Der Track geht per ORM-Cascade mit."""
+    ride = _own_ride(session, user, ride_id)
+    services.delete_ride(user, ride)
+    # POI-Funde bleiben (man WAR dort), nur der Verweis auf die Fahrt fällt —
+    # explizit, SQLite kaskadiert ohne PRAGMA nicht (wie db/purge.py).
+    session.execute(
+        update(PoiDiscovery).where(PoiDiscovery.ride_id == ride.id).values(ride_id=None)
+    )
+    session.delete(ride)
+    session.commit()
 
 
 @router.get("/me/rides", response_model=list[RideOut])
