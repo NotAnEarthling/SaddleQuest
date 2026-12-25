@@ -169,3 +169,41 @@ def test_spread_days_verteilt_gleichmaessig():
     assert spread_days(days, 9) == set(days)
     picked = sorted(spread_days(days, 2))
     assert len(picked) == 2 and (picked[1] - picked[0]).days >= 2
+
+
+def test_nur_verfuegbare_tage_werden_trainingstage():
+    """Zeitbudget: Die Vorschau plant nie in einen Tag, an dem du nicht kannst."""
+    saturday = MONDAY + timedelta(days=5)
+    quest = daily_quest(_steady_history(WEDNESDAY), WEDNESDAY, FormStufe.WANDERER)
+    plan = project_week(
+        _steady_history(WEDNESDAY),
+        WEDNESDAY,
+        FormStufe.WANDERER,
+        quest,
+        ridden={},
+        past_quests={},
+        rides_target=7,
+        hard_target=1,
+        hard_done=0,
+        candidate_days=lambda d: d == saturday,
+    )
+    planned = [d.day for d in plan.days[3:] if d.quest is not None]
+    assert planned == [saturday]
+
+
+def test_feste_tage_sind_immer_trainingstage():
+    sunday = MONDAY + timedelta(days=6)
+    quest = daily_quest(_steady_history(WEDNESDAY), WEDNESDAY, FormStufe.WANDERER)
+    plan = project_week(
+        _steady_history(WEDNESDAY),
+        WEDNESDAY,
+        FormStufe.WANDERER,
+        quest,
+        ridden={},
+        past_quests={},
+        rides_target=2,
+        hard_target=1,
+        hard_done=0,
+        fixed_days=frozenset({sunday}),
+    )
+    assert [d.day for d in plan.days[3:] if d.quest is not None] == [sunday]

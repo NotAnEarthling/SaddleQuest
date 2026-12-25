@@ -980,6 +980,52 @@ def test_quest_tausch_kuerzer_und_zurueck(client):
     assert client.post("/me/quests/today/swap", json={"kind": "harder"}).status_code == 422
 
 
+def test_saisonziel_setzen_tag_x_und_loeschen(client):
+    """Saisonziel mit Datum: heute = Tag X → eigene Quest; löschen → normal."""
+    from datetime import date as _date
+
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    assert client.get("/me/quests/today").json()["goal"] is None
+
+    today = _date.today().isoformat()
+    r = client.put("/me/goal", json={"name": "Gravel-Rennen", "date": today, "kind": "race"})
+    assert r.status_code == 204, r.text
+    # Die Tages-Quest ist schon eingefroren und wechselt erst morgen; geprüft
+    # werden hier Zielangabe und Phase (Tag X vor dem Einfrieren: Test darunter).
+    quests = client.get("/me/quests/today").json()
+    assert quests["goal"]["phase"] == "event"
+    assert quests["goal"]["days_left"] == 0
+
+    past = (_date.today() - timedelta(days=1)).isoformat()
+    assert client.put("/me/goal", json={"name": "x", "date": past, "kind": "race"}).status_code == 422
+    assert client.put("/me/goal", json={"name": "x", "date": today, "kind": "boss"}).status_code == 422
+
+    assert client.delete("/me/goal").status_code == 204
+    assert client.get("/me/quests/today").json()["goal"] is None
+
+
+def test_saisonziel_tag_x_ist_die_tagesquest_vor_dem_einfrieren(client):
+    from datetime import date as _date
+
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    client.put("/me/goal", json={"name": "Alpenpass", "date": _date.today().isoformat(), "kind": "climb"})
+    daily = client.get("/me/quests/today").json()["daily"]
+    assert daily["quest_type"] == "goal_event"
+    assert daily["params"]["name"] == "Alpenpass"
+
+
+def test_zeitbudget_setzen_und_loeschen(client):
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    assert client.put("/me/weekly-hours", json={"hours": 4}).status_code == 204
+    assert client.get("/me/quests/today").json()["weekly_hours"] == 4
+    assert client.put("/me/weekly-hours", json={"hours": 0.2}).status_code == 422
+    assert client.put("/me/weekly-hours", json={"hours": None}).status_code == 204
+    assert client.get("/me/quests/today").json()["weekly_hours"] is None
+
+
 def test_tagesquest_traegt_i18n_schluessel(client):
     """Block B: Der Tages-Quest liefert seine i18n-Schlüssel mit — sonst bliebe
     er in anderen Sprachen deutsch (die *_key-Felder fehlten in _flatten)."""

@@ -254,6 +254,39 @@ export const en = {
       reset: "Back to suggestion",
       hint: "Longer means more of the same. Whether today is a hard day is up to your mana.",
     },
+    goal: {
+      title: "Season goal & time budget",
+      set: "Set goal",
+      edit: "Edit",
+      empty: "No goal set. With a date, quests plan backwards to it: recovery weeks, tapering, day X.",
+      today: "today is day X",
+      daysLeft: "{{days}} days to go",
+      phase: {
+        base: "Base",
+        build: "Build",
+        recovery: "Recovery week",
+        taper: "Taper",
+        event: "Day X",
+      },
+      phaseHint: {
+        base: "Plenty of time: now you lay the foundation.",
+        build: "Build: the hard sessions aim at your goal.",
+        recovery: "Recovery week: fitness is being stored, rest is progress.",
+        taper: "Taper: less volume, same intensity, so you start fresh.",
+        event: "Today is your day. Enjoy it!",
+      },
+      hoursSet: "Time budget: {{hours}} h per week",
+      hoursNone: "No time budget set",
+      name: "What's your goal?",
+      namePlaceholder: "e.g. gravel race, mountain pass, bike tour",
+      date: "Date",
+      kind: { race: "Race", climb: "Climb", tour: "Bike tour" },
+      hours: "Time budget (hours per week, empty = none)",
+      hoursPlaceholder: "e.g. 5",
+      save: "Save",
+      remove: "Remove goal",
+      cancel: "Cancel",
+    },
     week: {
       title: "This week",
       rides: "Rides",
@@ -1007,6 +1040,12 @@ export const en = {
       workout:
         "{{minutes}} min endurance (zone 2) in one go. Long session for fat metabolism and endurance; eat on the way (about 40–60 g carbs per hour).",
     },
+    goalEvent: {
+      title: "Day X",
+      narrative:
+        "Today's the day: {{name}}. Everything you've built over the past weeks is in your legs. Start easy, eat and drink on the way, and enjoy it.",
+      workout: "Your season goal. Start easy, pace evenly, eat and drink on the way.",
+    },
     sprint: {
       title: "Sprint Ambush",
       narrative:
@@ -1052,6 +1091,9 @@ export const en = {
       swappedLonger: "Swapped by you: longer, same intensity. Harder only comes when your mana allows it.",
       manaFullSweetSpot: "Fresh enough — today it's sustained pressure just below threshold.",
       manaFullVo2: "Fresh enough — today it's short and fierce above threshold.",
+      goalEvent: "Your season goal is today.",
+      goalRecovery: "Recovery week before your goal: fitness is being stored now.",
+      goalTaper: "Taper: less volume, same intensity — start fresh.",
       manaNotFull:
         "Mana not full yet — base today; the boss comes on a fresh day.",
       manaFullSprinter: "Fresh enough — your sprinter focus calls.",

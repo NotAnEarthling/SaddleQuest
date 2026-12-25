@@ -2,7 +2,7 @@
 
 import { translateStandalone } from "./i18n";
 import { externalDownloadUrl } from "./lib/externalUrl";
-import type {
+import type { GoalKind,
   Achievement,
   AdminUser,
   Appearance,
@@ -995,4 +995,18 @@ export function setupWorkshop(
 
 export function getRideWear(rideId: number): Promise<RideWear | null> {
   return request<RideWear | null>(`/me/rides/${rideId}/wear`);
+}
+
+// --- Saisonziel + Zeitbudget (core/season_goal) --------------------------------
+
+export function setGoal(goal: { name: string; date: string; kind: GoalKind }): Promise<void> {
+  return sendNoContent("/me/goal", "PUT", goal);
+}
+
+export function deleteGoal(): Promise<void> {
+  return sendNoContent("/me/goal", "DELETE");
+}
+
+export function setWeeklyHours(hours: number | null): Promise<void> {
+  return sendNoContent("/me/weekly-hours", "PUT", { hours });
 }

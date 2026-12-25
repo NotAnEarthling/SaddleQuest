@@ -26,6 +26,7 @@ import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
 import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData, SwapKind } from "../types";
 import DoneBasisHint from "../components/DoneBasisHint";
 import WochenPlan from "../components/WochenPlan";
+import ZielKarte from "../components/ZielKarte";
 import { useAuth } from "../hooks/useAuth";
 import { barColor, progressText, taskTitle } from "../lib/workshop";
 import type { WorkshopDue } from "../types";
@@ -205,6 +206,17 @@ export default function Quests() {
             )}
           </div>
         </div>
+      )}
+
+      {quests.week && (
+        <ZielKarte
+          goal={quests.goal ?? null}
+          weeklyHours={quests.weekly_hours ?? null}
+          onChanged={async () => {
+            setOrtQuests(await api.getQuests(coords ?? undefined));
+            void refreshDash();
+          }}
+        />
       )}
 
       {quests.exploration && (

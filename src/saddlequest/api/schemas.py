@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import datetime as _dt
 from datetime import date, datetime, timezone
 from typing import Literal
 
@@ -717,6 +718,10 @@ class QuestsOut(BaseModel):
     #: Aktive Kampagne (§10 Typ 3) oder null. Das Frontend zeigt daraus das
     #: Kurzband über den Tages-Quests.
     campaign: ActiveCampaignOut | None
+    #: Saisonziel mit heutiger Phase oder null (keins gesetzt / vorbei).
+    goal: SeasonGoalOut | None = None
+    #: Zeitbudget [h pro Woche] oder null.
+    weekly_hours: float | None = None
     #: Wartungs-Quests aus der Werkstatt (max. 3 fällige, Sicherheit zuerst) oder
     #: null vor der Aufnahmeprüfung. Form: services.maintenance.due_overview.
     maintenance: dict | None = None
@@ -818,6 +823,29 @@ class StatusOut(BaseModel):
     #: Aufnahmeprüfung bestanden? Muskelrad über die Schwelle, E-Bike über die
     #: Dauer (3× ≥20 Min). Der Onboarding-Guard im Frontend hängt daran.
     onboarding_done: bool = False
+
+
+class SeasonGoalIn(BaseModel):
+    """Saisonziel setzen (core/season_goal): Name, Datum, Art."""
+
+    name: str = Field(min_length=1, max_length=80)
+    date: _dt.date
+    kind: Literal["race", "climb", "tour"]
+
+
+class SeasonGoalOut(BaseModel):
+    name: str
+    date: _dt.date
+    kind: Literal["race", "climb", "tour"]
+    #: Phase am heutigen Tag: base | build | recovery | taper | event
+    phase: Literal["base", "build", "recovery", "taper", "event"] | None = None
+    days_left: int
+
+
+class WeeklyHoursIn(BaseModel):
+    """Zeitbudget pro Woche [h]; null löscht es."""
+
+    hours: float | None = Field(default=None, ge=1, le=40)
 
 
 class AvailabilityIn(BaseModel):

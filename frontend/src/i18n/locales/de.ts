@@ -258,6 +258,39 @@ export const de = {
       reset: "Zurück zum Vorschlag",
       hint: "Länger heißt mehr vom Gleichen. Ob heute hart gefahren wird, entscheidet dein Mana.",
     },
+    goal: {
+      title: "Saisonziel & Zeitbudget",
+      set: "Ziel setzen",
+      edit: "Ändern",
+      empty: "Kein Ziel gesetzt. Mit einem Datum planen die Quests rückwärts darauf hin: Erholungswochen, Tapering, Tag X.",
+      today: "heute ist Tag X",
+      daysLeft: "noch {{days}} Tage",
+      phase: {
+        base: "Grundlage",
+        build: "Aufbau",
+        recovery: "Erholungswoche",
+        taper: "Tapering",
+        event: "Tag X",
+      },
+      phaseHint: {
+        base: "Noch viel Zeit: Jetzt wird das Fundament gelegt.",
+        build: "Aufbau: Die harten Einheiten zielen auf dein Ziel.",
+        recovery: "Erholungswoche: Die Form wird eingelagert, Rast ist Fortschritt.",
+        taper: "Tapering: weniger Umfang, gleiche Intensität, damit du frisch an den Start gehst.",
+        event: "Heute ist dein Tag. Viel Spaß!",
+      },
+      hoursSet: "Zeitbudget: {{hours}} h pro Woche",
+      hoursNone: "Kein Zeitbudget gesetzt",
+      name: "Was ist dein Ziel?",
+      namePlaceholder: "z. B. Gravel-Rennen, Alpenpass, Radreise",
+      date: "Datum",
+      kind: { race: "Rennen", climb: "Bergtour", tour: "Radreise" },
+      hours: "Zeitbudget (Stunden pro Woche, leer = keins)",
+      hoursPlaceholder: "z. B. 5",
+      save: "Speichern",
+      remove: "Ziel entfernen",
+      cancel: "Abbrechen",
+    },
     week: {
       title: "Diese Woche",
       rides: "Ausfahrten",
@@ -1012,6 +1045,12 @@ export const de = {
       workout:
         "{{minutes}} min Grundlage (Zone 2) am Stück. Lange Einheit für Fettstoffwechsel und Ausdauer; unterwegs essen (ca. 40–60 g Kohlenhydrate pro Stunde).",
     },
+    goalEvent: {
+      title: "Tag X",
+      narrative:
+        "Heute ist es so weit: {{name}}. Alles, was du in den letzten Wochen gesammelt hast, steckt in deinen Beinen. Fang ruhig an, iss und trink unterwegs, und genieß es.",
+      workout: "Dein Saisonziel. Locker beginnen, gleichmäßig einteilen, unterwegs essen und trinken.",
+    },
     sprint: {
       title: "Sprint-Hinterhalt",
       narrative:
@@ -1057,6 +1096,9 @@ export const de = {
       swappedLonger: "Von dir getauscht: länger, bei gleicher Intensität. Härter wird es nur, wenn dein Mana es hergibt.",
       manaFullSweetSpot: "Frisch genug — heute Kraftausdauer knapp unter der Schwelle.",
       manaFullVo2: "Frisch genug — heute kurz und heftig über der Schwelle.",
+      goalEvent: "Dein Saisonziel ist heute.",
+      goalRecovery: "Erholungswoche vor deinem Ziel: Jetzt wird die Form eingelagert.",
+      goalTaper: "Tapering: weniger Umfang, gleiche Intensität — frisch an den Start.",
       manaNotFull:
         "Mana noch nicht voll — heute Grundlage; der Boss kommt an einem frischen Tag.",
       manaFullSprinter: "Frisch genug — dein Sprinter-Fokus ruft.",

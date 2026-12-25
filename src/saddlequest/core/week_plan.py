@@ -21,7 +21,7 @@ Rein funktional, ohne DB/HTTP (Architektur-Grundsatz).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import Enum
@@ -120,6 +120,9 @@ def expected_load(quest: Quest | None) -> float:
     Konstruktion darunter. Rast = 0 (Ruhetag angenommen)."""
     if quest is None or quest.quest_type is QuestType.RECOVERY:
         return 0.0
+    if quest.quest_type is QuestType.GOAL_EVENT:
+        # Tag X ist der größte Tag der Saison; danach plant die Vorschau Ruhe.
+        return 2 * HARD_DAY_SCORE
     if quest.quest_type in _HARD_TYPES:
         return HARD_DAY_SCORE
     easy = planned_minutes(quest) / 60.0 * PLAN_EASY_LOAD_PER_HOUR
@@ -176,6 +179,9 @@ def project_week(
     terrain: Terrain | None = None,
     base_phase: bool = False,
     ebike: bool = False,
+    quest_fn: Callable[[Mapping[date, float], date], Quest] | None = None,
+    fixed_days: frozenset[date] = frozenset(),
+    candidate_days: Callable[[date], bool] | None = None,
 ) -> WeekPlan:
     """Die laufende Woche (Montag bis Sonntag) als Soll/Ist-Plan.
 
@@ -184,7 +190,31 @@ def project_week(
     Tage dieser Woche. Die übrigen Parameter sind die, mit denen der Aufrufer die
     heutige Quest berechnet hat; sie gelten für die ganze Woche (Kampagnen-Etappe,
     Fokus, Revier). Wind kennt die Vorschau nicht, er betrifft nur die Narrative.
+
+    `quest_fn(last, tag)` ersetzt die Engine-Abfrage für künftige Tage (z. B. mit
+    Saisonziel, core/season_goal.season_quest); ohne sie gilt daily_quest mit den
+    obigen Parametern.
+
+    `fixed_days`: Tage, die sicher Trainingstage sind (Tag X des Saisonziels).
+    `candidate_days(tag)`: ob an einem Tag überhaupt gefahren werden kann
+    (Verfügbarkeit, Kalender). Trainingstage kommen zuerst aus diesen Tagen;
+    reichen sie nicht fürs Wochenziel, bleibt es bei weniger Trainingstagen —
+    die Vorschau plant nie in einen Tag, an dem du nicht kannst.
     """
+    if quest_fn is None:
+
+        def quest_fn(load: Mapping[date, float], day: date) -> Quest:
+            return daily_quest(
+                load,
+                day,
+                stufe,
+                rest_week=rest_week,
+                focus=focus,
+                terrain=terrain,
+                base_phase=base_phase,
+                ebike=ebike,
+            )
+
     monday = today - timedelta(days=today.weekday())
     week = [monday + timedelta(days=i) for i in range(7)]
     rides_done = sum(1 for d in week if d <= today and d in ridden)
@@ -194,7 +224,11 @@ def project_week(
     today_counts = today not in ridden and planned_minutes(today_quest) > 0
     remaining = rides_target - rides_done - (1 if today_counts else 0)
     future = [d for d in week if d > today]
-    training_days = spread_days(future, remaining)
+    fixed = {d for d in future if d in fixed_days}
+    free = [
+        d for d in future if d not in fixed and (candidate_days is None or candidate_days(d))
+    ]
+    training_days = fixed | spread_days(free, remaining - len(fixed))
 
     sim: dict[date, float] = dict(daily_load)
     if today not in ridden:
@@ -214,16 +248,7 @@ def project_week(
         else:
             status = DayStatus.PLANNED
             if d in training_days:
-                quest = daily_quest(
-                    sim,
-                    d,
-                    stufe,
-                    rest_week=rest_week,
-                    focus=focus,
-                    terrain=terrain,
-                    base_phase=base_phase,
-                    ebike=ebike,
-                )
+                quest = quest_fn(sim, d)
                 sim[d] = expected_load(quest)
             else:
                 quest = None

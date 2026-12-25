@@ -34,6 +34,7 @@ export const QUEST_ICONS: Record<string, string> = {
   sweet_spot: "🏰",
   vo2max: "🐉",
   long_ride: "🏞️",
+  goal_event: "🏁",
   exploration: "🧭",
 };
 

@@ -53,6 +53,7 @@ class QuestType(Enum):
     SWEET_SPOT = "sweet_spot"
     VO2MAX = "vo2max"
     LONG_RIDE = "long_ride"
+    GOAL_EVENT = "goal_event"  # Tag X des Saisonziels (core/season_goal)
     EXPLORATION = "exploration"
 
 
@@ -188,6 +189,9 @@ def daily_quest_check(quest: Quest, rides_today: Sequence[DailyRideFacts]) -> Da
         return _zone2_check(quest.duration_min * 60, rides_today)
     if quest.quest_type is QuestType.LONG_RIDE and quest.duration_min is not None:
         return _long_ride_check(quest.duration_min * 60, rides_today)
+    if quest.quest_type is QuestType.GOAL_EVENT:
+        # Tag X: gefahren ist gefahren — das Ziel bewertet sich nicht in Zonen.
+        return DailyQuestCheck(any((r.moving_time_s or 0.0) > 0 for r in rides_today))
     return DailyQuestCheck(False)
 
 
@@ -1000,3 +1004,28 @@ def quest_variant(quest: Quest, kind: SwapKind, stufe: FormStufe) -> Quest | Non
 def swap_options(quest: Quest, stufe: FormStufe) -> list[SwapKind]:
     """Welche Tausch-Varianten es für diese Quest gibt (in Anzeige-Reihenfolge)."""
     return [k for k in SwapKind if quest_variant(quest, k, stufe) is not None]
+
+
+# --- Zeitbudget (Stamina-Vergleich 25.12.2026) -----------------------------------
+
+#: Ein Fernritt darf so viel länger sein als eine normale Einheit im Budget.
+LONG_RIDE_BUDGET_FACTOR = 1.5
+
+
+def capped_to_budget(quest: Quest, session_cap_min: int | None, stufe: FormStufe) -> Quest:
+    """Kürzt lockere Einheiten auf das Zeitbudget je Trainingstag.
+
+    Nur Grundlage und Fernritt werden gekürzt; harte Einheiten sind ohnehin kurz
+    und bleiben, wie die Gates sie wollen. Nie unter SWAP_ZONE2_MIN_MIN: eine
+    Grundlage unter 30 Minuten bewirkt kaum etwas, dann lieber ehrlich 30."""
+    if session_cap_min is None:
+        return quest
+    if quest.quest_type is QuestType.ZONE2_PATROL and quest.duration_min:
+        cap = max(SWAP_ZONE2_MIN_MIN, _round5(session_cap_min))
+        if quest.duration_min > cap:
+            return _zone2(stufe, quest.reason, quest.reason_key, minutes=cap)
+    if quest.quest_type is QuestType.LONG_RIDE and quest.duration_min:
+        cap = max(SWAP_ZONE2_MIN_MIN, _round5(session_cap_min * LONG_RIDE_BUDGET_FACTOR))
+        if quest.duration_min > cap:
+            return _long_ride(stufe, quest.reason, quest.reason_key, minutes=cap)
+    return quest

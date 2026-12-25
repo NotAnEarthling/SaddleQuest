@@ -4,7 +4,7 @@ Kalender, Datenexport."""
 from __future__ import annotations
 
 import tempfile
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import (
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ...adapters.calendar import CalendarError
 from ...core.checkin import weight_checkin_due
 from ...core.constants import WEIGHT_CHECKIN_BONUS_GOLD
+from ...core.season_goal import MAX_GOAL_HORIZON_DAYS
 from ...db.models import (
     Bike,
     User,
@@ -30,6 +31,8 @@ from ...legal import TERMS_VERSION
 from .. import services
 from ..export import write_export_zip
 from ..schemas import (
+    SeasonGoalIn,
+    WeeklyHoursIn,
     AvailabilityIn,
     AvailabilityOut,
     BikeIn,
@@ -162,6 +165,48 @@ def set_availability(
     user.availability = [bool(x) for x in payload.days]
     session.commit()
     return {"days": user.availability}
+
+
+@router.put("/me/goal", status_code=204)
+def set_goal(
+    payload: SeasonGoalIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Saisonziel setzen (core/season_goal). Die Quests planen ab jetzt rückwärts
+    auf dieses Datum hin: Erholungswochen, Tapering, Tag X."""
+    days = (payload.date - date.today()).days
+    if days < 0:
+        raise _api_error(422, "goal_in_past", "Das Ziel liegt in der Vergangenheit.")
+    if days > MAX_GOAL_HORIZON_DAYS:
+        raise _api_error(422, "goal_too_far", "Das Ziel liegt mehr als ein Jahr entfernt.")
+    user.goal_name = payload.name.strip()
+    user.goal_date = payload.date
+    user.goal_kind = payload.kind
+    session.commit()
+
+
+@router.delete("/me/goal", status_code=204)
+def delete_goal(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    user.goal_name = None
+    user.goal_date = None
+    user.goal_kind = None
+    session.commit()
+
+
+@router.put("/me/weekly-hours", status_code=204)
+def set_weekly_hours(
+    payload: WeeklyHoursIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Zeitbudget pro Woche setzen (null löscht es). Kürzt lockere Einheiten auf
+    Wochenstunden / Ausfahrten; harte Einheiten und Gates bleiben unberührt."""
+    user.weekly_hours = payload.hours
+    session.commit()
 
 
 @router.put("/me/calendar", response_model=CalendarOut)

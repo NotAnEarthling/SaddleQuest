@@ -3845,3 +3845,24 @@ th {
   font-size: 12px;
   color: var(--color-neutral-600);
 }
+
+/* --- Saisonziel & Zeitbudget (components/ZielKarte.tsx) --- */
+.sq-goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.sq-goal-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-neutral-700);
+}
+.sq-goal-kinds,
+.sq-goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

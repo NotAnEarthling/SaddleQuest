@@ -28,7 +28,6 @@ from ...core.quests import (
     Quest,
     QuestType,
     SwapKind,
-    daily_quest,
     daily_quest_check,
     daily_quest_done,
     quest_variant,
@@ -40,6 +39,7 @@ from ...core.quests import (
 from ...core.terrain import (
     Terrain,
 )
+from ...core.season_goal import GoalKind, SeasonGoal, goal_focus, goal_phase, season_quest
 from ...core.week_plan import RiddenDay, WeekPlan, project_week
 from ...db.models import DailyQuest as DailyQuestRow
 from ...db.models import User as UserRow
@@ -55,6 +55,7 @@ from .campaigns import (
 )
 from .forecast import (
     _last_ride_location,
+    calendar_busy_days,
 )
 from .maintenance import (
     due_overview,
@@ -66,6 +67,7 @@ from .history import (
 )
 from .progress import (
     _location_terrain,
+    availability_of,
     _terrain_profile,
     _windy_today,
     ftp_for_classification,
@@ -373,6 +375,44 @@ def swap_daily_quest(session, user: UserRow, kind: str, today: date | None = Non
     session.commit()
 
 
+def season_goal_of(user: UserRow, today: date) -> SeasonGoal | None:
+    """Das gesetzte Saisonziel, solange es nicht vorbei ist."""
+    if not (user.goal_name and user.goal_date and user.goal_kind):
+        return None
+    if user.goal_date < today:
+        return None
+    try:
+        kind = GoalKind(user.goal_kind)
+    except ValueError:
+        return None
+    return SeasonGoal(name=user.goal_name, day=user.goal_date, kind=kind)
+
+
+def _goal_payload(goal: SeasonGoal | None, today: date) -> dict | None:
+    if goal is None:
+        return None
+    phase = goal_phase(goal, today)
+    return {
+        "name": goal.name,
+        "date": goal.day.isoformat(),
+        "kind": goal.kind.value,
+        "phase": phase.value if phase else None,
+        "days_left": (goal.day - today).days,
+    }
+
+
+def _candidate_days(user: UserRow, monday: date, cache_dir: Path | None):
+    """An welchen Tagen der Woche kann gefahren werden? Wochentags-Verfügbarkeit
+    (Einstellungen) und, mit Cache, belegte Kalendertage (§9)."""
+    available = availability_of(user)
+    busy = (
+        calendar_busy_days(user, cache_dir, monday, monday + timedelta(days=7))
+        if cache_dir is not None
+        else set()
+    )
+    return lambda day: available[day.weekday()] and day not in busy
+
+
 def user_quests(
     user: UserRow,
     today: date | None = None,
@@ -421,6 +461,20 @@ def user_quests(
         kind = campaign_view.get("chapter_kind")
         campaign_base_phase = kind == "build"
         campaign_rest = kind == "recovery"
+    # Saisonziel (core/season_goal): setzt Erholungswochen, Tapering und Tag X.
+    # Den Schwerpunkt schlägt es nur vor, wenn keine Kampagne einen setzt.
+    goal = season_goal_of(user, today)
+    if not (campaign_view and not campaign_view.get("just_completed")):
+        focus = goal_focus(goal, today) or focus
+    # Zeitbudget: Minuten je Trainingstag = Wochenstunden / Wochenziel-Ausfahrten.
+    session_cap = None
+    if user.weekly_hours and quest_stufe is not None:
+        target = (
+            campaign_view["rides_target"]
+            if campaign_view and not campaign_view.get("just_completed")
+            else weekly_quest(quest_stufe).rides_target
+        )
+        session_cap = round(user.weekly_hours * 60 / max(1, target))
 
     # Ort bestimmen: expliziter Standort (GPS) schlägt den letzten Fahrort.
     if location is not None:
@@ -451,10 +505,11 @@ def user_quests(
 
     # Nur die 20-Min-Fahrten zaehlen fuer die Pruefung — genau das verspricht
     # der Quest-Text (§7).
-    quest = daily_quest(
+    quest = season_quest(
         daily_load,
         today,
         quest_stufe,
+        goal=goal,
         rest_week=campaign_rest,
         focus=focus,
         rides_done=len(qualifying_ebike_rides(rides) if ebike else qualifying_rides(rides)),
@@ -462,6 +517,7 @@ def user_quests(
         windy_today=windy,
         base_phase=campaign_base_phase,
         ebike=ebike,
+        session_cap_min=session_cap,
     )
     # Erledigt-Status der Tages-Quest gegen die HEUTIGEN Fahrten (§10 „verifizierbar",
     # §3.4 gesundes Coaching): Ist sie erfüllt, zeigt der Spiegel „erledigt ✓, jetzt
@@ -520,6 +576,8 @@ def user_quests(
             "windy": windy,
         },
         "campaign": campaign,
+        "goal": _goal_payload(goal, today),
+        "weekly_hours": user.weekly_hours,
         # Wartungs-Quests (Werkstatt, Konzept 06.12.2026): additiv neben dem
         # Trainings-Slot wie die Erkundung, erst nach der Aufnahmeprüfung, nie Teil
         # der 80/20-Gates. Nur im App-Abruf (mit Session) — der Widget-Feed bleibt
@@ -581,11 +639,20 @@ def user_quests(
             rides_target=result["weekly"]["rides_target"],
             hard_target=result["weekly"]["hard_rides_target"],
             hard_done=progress.hard_rides_done,
-            rest_week=campaign_rest,
-            focus=focus,
-            terrain=terrain,
-            base_phase=campaign_base_phase,
-            ebike=ebike,
+            quest_fn=lambda load, day: season_quest(
+                load,
+                day,
+                quest_stufe,
+                goal=goal,
+                rest_week=campaign_rest,
+                focus=focus,
+                terrain=terrain,
+                base_phase=campaign_base_phase,
+                ebike=ebike,
+                session_cap_min=session_cap,
+            ),
+            fixed_days=frozenset({goal.day}) if goal is not None else frozenset(),
+            candidate_days=_candidate_days(user, monday, cache_dir),
         )
         result["week"] = _week_plan_payload(plan)
     return result

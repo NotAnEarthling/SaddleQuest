@@ -560,6 +560,17 @@ export interface WeekPlan {
 
 export type SwapKind = "shorter" | "easier" | "longer";
 
+export type GoalKind = "race" | "climb" | "tour";
+
+// Saisonziel mit heutiger Phase (core/season_goal).
+export interface SeasonGoal {
+  name: string;
+  date: string;
+  kind: GoalKind;
+  phase: "base" | "build" | "recovery" | "taper" | "event" | null;
+  days_left: number;
+}
+
 export interface Quests {
   daily: DailyQuest;
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI
@@ -573,6 +584,9 @@ export interface Quests {
   weekly: WeeklyQuest | null;
   // Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
   week?: WeekPlan | null;
+  // Saisonziel oder null; Zeitbudget [h/Woche] oder null.
+  goal?: SeasonGoal | null;
+  weekly_hours?: number | null;
   exploration: Exploration | null;
   context: QuestContext;
   // Aktive Kampagne (§10 Typ 3) oder null — fürs Kurzband über den Quests.
