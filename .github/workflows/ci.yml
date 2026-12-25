@@ -5,8 +5,8 @@
 # Zwei unabhängige Jobs, damit ein Frontend-Fehler die Backend-Tests nicht
 # verdeckt (und umgekehrt):
 #   * backend  — ruff (Linter) + pytest (inkl. Migrations-Diff gegen Base.metadata) auf SQLite,
-#     Python 3.12 wie im Produktions-Image (Dockerfile python:3.12-slim).
-#   * frontend — ESLint + vitest + tsc --noEmit + vite build, Node 22 für Vite 7.
+#     Python 3.14 wie im Produktions-Image (Dockerfile python:3.14-slim) und lokal.
+#   * frontend — ESLint + vitest + tsc --noEmit + vite build, Node 26 (LTS) wie im Frontend-Dockerfile.
 #
 # Deploy-Freigabe: Nur wenn BEIDE Jobs auf main grün sind, schiebt der Job
 # `freigabe` den Branch `deploy-ready` auf genau diesen Commit. Der Pi
@@ -34,7 +34,7 @@ jobs:
         with:
           # Dieselbe uv-Version wie im Dockerfile.
           version: "0.11.32"
-          python-version: "3.12"
+          python-version: "3.14"
           enable-cache: true
       - name: Install exakt aus uv.lock (mit dev-Extras)
         # --locked: bricht ab, wenn uv.lock nicht zu pyproject.toml passt
@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "26"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install (reproduzierbar aus dem Lockfile)
