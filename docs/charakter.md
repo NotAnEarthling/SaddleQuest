@@ -140,6 +140,9 @@ eine ein. Griff-Ankerpunkte hängen an der Lenker-Variante (die Hände folgen de
   alles andere baut derselbe Code. Rennrad/MTB sind noch nicht in der App: dafür fehlen
   die je Familie gebackenen Fahr-/Steh-Posen (andere Sattel-/Griffpunkte) und die
   Raddrehung (Radius je Familie statt fest 0,35 m in `avatar3dLoader.ts`).
+- **Oberflächen** (25.12.2026): Normal-Maps aus Code (Carbon, Lenkerband, Reifenprofil,
+  Sattel) über UVs in Metern, dazu gebackene AO als Vertex-Farbe (COLOR_0, three.js
+  multipliziert sie auf die Grundfarbe). Kein Laufzeit-Aufwand; GLB je Rad ≈ 2,4 MB.
   **City/Trekking und Fixie gibt es als `BikeType` noch nicht** — sie brauchen einen
   neuen Typ samt Physik-Werten (CdA/Position), bevor der Stall sie anbieten kann.
 - **Teile = Kosmetik-Slots** (frei wählbar, nie ein Vorteil):

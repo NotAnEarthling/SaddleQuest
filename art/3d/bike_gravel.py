@@ -48,12 +48,17 @@
 # Stall-Radtyp (core/constants.py BikeType), nicht am Aussehen.
 #
 # Budget (Handy/Karte): Standard-Ausstattung ≈ 30k Dreiecke; Ausgabe von build().
+# Oberflächen (25.12.2026): prozedurale Normal-Maps (Carbon-Köper, Lenkerband, Reifenprofil,
+# Sattelbezug; surfaces()) und gebackene Umgebungsverdeckung als Vertex-Farbe SQ_AO (bake_ao(),
+# Cycles, ~10 s). build(ao=False) überspringt das Backen fürs schnelle Arbeiten in Blender;
+# show_ao() zeigt die AO in der Blender-Vorschau (vor dem Export wieder aus).
 
 import json
 import math
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 TAU = 2 * math.pi
@@ -262,6 +267,7 @@ def materials(style="real"):
         "carbon": material("SQ_Carbon", "#16171a", 0.15, 0.32, coat=0.6, coat_roughness=0.12),
         "black": material("SQ_Black", "#16171b", 0.45, 0.42),          # eloxiert/lackierte Anbauteile
         "rubber": material("SQ_Rubber", "#151515", 0.0, 0.88),
+        "tire": material("SQ_Tire", "#1e1e1f", 0.0, 0.70),             # Lauffläche (eigene Normal-Map)
         "tan": material("SQ_Tanwall", "#a8845a", 0.0, 0.80),            # Gumwall-Reifenflanke
         "tape": material("SQ_Tape", "#1b1c1f", 0.0, 0.78),
         "hood": material("SQ_Hood", "#1e1f22", 0.0, 0.70),
@@ -277,9 +283,157 @@ def materials(style="real"):
     }
     if style == "neon":
         M["paint"] = material("SQ_Paint", "#1b1d22", 0.35, 0.38, coat=0.5, coat_roughness=0.25)
-        M["tan"] = M["rubber"]          # schwarze Reifenflanke
+        M["tan"] = M["tire"]            # schwarze Reifenflanke
         M["decal"] = M["neon"]          # Felgen-Bögen leuchten
     return M
+
+
+# ---------------------------------------------------------------- Oberflächen (Normal-Maps)
+# Feine Struktur, die als Geometrie zu teuer wäre: Carbon-Köperbindung, Lenkerband-Wicklung,
+# Reifenprofil/-flanke und Sattelbezug. Alles prozedural aus Code (numpy) erzeugt, kachelbar,
+# als Normal-Map ins GLB gepackt (glTF normalTexture + KHR_texture_transform für die Kachelung).
+# Die UVs dafür schreiben loft()/lathe() in Metern (UV_QUANT), der Sattel eigene (build_saddle).
+
+TEX = 256  # px je Kachel
+
+
+def _noise(n, scale, seed):
+    """Kachelbare Rausch-Fläche (FFT-gefiltert), Werte ≈ −1…1; scale = Strukturgröße in px."""
+    rng = np.random.default_rng(seed)
+    f = np.fft.fft2(rng.standard_normal((n, n)))
+    k = np.fft.fftfreq(n)[:, None] ** 2 + np.fft.fftfreq(n)[None, :] ** 2
+    out = np.real(np.fft.ifft2(f * np.exp(-k * (scale * math.pi) ** 2)))
+    return out / (np.abs(out).max() or 1.0)
+
+
+def _grid(n):
+    y, x = np.mgrid[0:n, 0:n] / n   # Zeile = V (unten → oben, wie Blender-Bildpixel), Spalte = U
+    return x, y
+
+
+def _smooth(e0, e1, v):
+    t = np.clip((v - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def height_carbon(n):
+    """2/2-Köper: 4 Faserbündel je Kachel und Richtung, jedes über zwei, unter zwei Bündel."""
+    x, y = _grid(n)
+    k = 4
+    i, j = np.floor(x * k), np.floor(y * k)
+    fx, fy = x * k % 1, y * k % 1
+    warp_up = ((i + j) % 4) < 2                      # Kette oben, sonst Schuss
+    bulge_w = np.sin(np.pi * fx) ** 0.6              # Bündel quer gewölbt
+    bulge_f = np.sin(np.pi * fy) ** 0.6
+    h = np.where(warp_up, 0.6 + 0.4 * bulge_w * np.sin(np.pi * fy) ** 0.3,
+                 0.6 + 0.4 * bulge_f * np.sin(np.pi * fx) ** 0.3)
+    fiber = np.where(warp_up, np.sin(fx * k * 2 * np.pi * 6), np.sin(fy * k * 2 * np.pi * 6))  # Einzelfasern
+    return h + 0.04 * fiber
+
+
+def height_tape(n):
+    """Lenkerband: Kachel = halbe Windung längs (U) × ganzer Umfang (V); Wicklung schräg mit
+    Überlappungskante, darin Perforation und feine Prägung."""
+    x, y = _grid(n)
+    phase = (2 * x + y) % 1.0                        # 2 Windungen je Kachel-Länge, 1 je Umfang
+    h = 0.75 * phase ** 0.7                          # Band läuft unter dem nächsten Wickel aus …
+    h = h * (1 - _smooth(0.94, 1.0, phase))          # … und endet an einer weichen Kante
+    # Perforation: Punktraster in Bandmitte (in Bandkoordinaten)
+    along = (x * 2 - y) * 6 % 1.0
+    holes = _smooth(0.12, 0.05, np.hypot(along - 0.5, (phase * 3 % 1.0) - 0.5))
+    h -= 0.25 * holes * _smooth(0.15, 0.25, phase) * _smooth(0.85, 0.75, phase)
+    return h + 0.05 * _noise(n, 2.0, 7)
+
+
+def height_tire(n, knobby):
+    """Reifen: V = einmal ums Profil (0 = Lauffläche Mitte, 0,25/0,75 Flanken, 0,5 Felge),
+    U = 1 cm längs der Lauffläche. Lauffläche: Stollenblöcke mit Lamellen; Flanke: Karkassen-Rippen."""
+    x, y = _grid(n)
+    d = np.minimum(y, 1 - y)                          # 0 Mitte der Lauffläche … 0,5 Felge
+    tread = _smooth(0.20, 0.15, d)
+    if knobby:
+        cell_u, cell_v = x * 1 % 1.0, (d / 0.05) % 1.0
+        block = _smooth(0.42, 0.34, np.maximum(abs(cell_u - 0.5), abs(cell_v - 0.5)))
+    else:  # Gravel: feine Rauten, quer versetzt
+        row = np.floor(d / 0.035)
+        cell_u, cell_v = (x * 2 + 0.5 * row) % 1.0, (d / 0.035) % 1.0
+        block = _smooth(0.45, 0.30, abs(cell_u - 0.5) + abs(cell_v - 0.5))
+    sipe = _smooth(0.04, 0.0, abs((x * 4) % 1.0 - 0.5)) * block   # Lamelle quer durch den Block
+    casing = 0.18 * np.sin(x * 2 * np.pi * 8) * _smooth(0.22, 0.28, d) * _smooth(0.46, 0.40, d)
+    bead = 0.3 * _smooth(0.43, 0.45, d) * _smooth(0.49, 0.47, d)
+    grain = 0.06 * _noise(n, 1.2, 11)
+    return tread * (0.9 * block - 0.35 * sipe) + casing + bead + grain
+
+
+def height_saddle(n):
+    """Sattelbezug: V = 0…1 quer über das Polster, U = 4 cm längs. Narbung, Ziernaht an
+    beiden Rändern, leichte Steppung der Mitte."""
+    x, y = _grid(n)
+    grain = 0.10 * _noise(n, 0.9, 3) + 0.06 * _noise(n, 2.5, 5)
+    stitch = np.zeros_like(x)
+    for v0 in (0.04, 0.96):
+        line = _smooth(0.012, 0.0, abs(y - v0))
+        dash = _smooth(0.30, 0.20, abs((x * 8) % 1.0 - 0.5))      # 8 Stiche je 4 cm
+        stitch += line * (0.6 * dash - 0.4)                        # Naht leicht eingezogen
+    return grain + stitch
+
+
+def normal_image(name, height, strength):
+    """Höhenfeld → Tangentenraum-Normal-Map (OpenGL/glTF: +Y = V aufwärts) als gepacktes Bild."""
+    n = height.shape[0]
+    dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
+    dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
+    nrm = np.dstack((-dx, -dy, np.ones_like(dx)))
+    nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
+    rgba = np.dstack((nrm * 0.5 + 0.5, np.ones((n, n))))
+    img = bpy.data.images.get(name)
+    if img is not None:
+        bpy.data.images.remove(img)
+    img = bpy.data.images.new(name, n, n, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(rgba.astype(np.float32).ravel())
+    img.pack()
+    return img
+
+
+def attach_normal(mat, img, tile_u, tile_v, strength=1.0):
+    """Normal-Map über die UVs (Kachel tile_u × tile_v Meter bzw. UV-Einheiten) einhängen."""
+    nt = mat.node_tree
+    for nd in [nd for nd in nt.nodes if nd.name.startswith("SQ_N_")]:
+        nt.nodes.remove(nd)
+    bsdf = next(nd for nd in nt.nodes if nd.type == "BSDF_PRINCIPLED")
+    uv = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.0 / tile_u, 1.0 / tile_v, 1.0)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "REPEAT"
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = strength
+    for nd, nm_ in ((uv, "UV"), (mp, "Map"), (tex, "Tex"), (nm, "Normal")):
+        nd.name = "SQ_N_" + nm_
+    nt.links.new(uv.outputs["UV"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], _socket(bsdf, "Normal"))
+
+
+def tire_profile_len():
+    """Umfang des Reifenquerschnitts (circle() in build_wheel_variants) — V-Kachel der Reifen-Map."""
+    prof = circle(0.0, TIRE_W / 2, 14)
+    return sum(math.hypot(prof[(j + 1) % 14][0] - prof[j][0], prof[(j + 1) % 14][1] - prof[j][1]) for j in range(14))
+
+
+def surfaces(M):
+    """Erzeugt die Oberflächen-Maps und hängt sie an die Materialien (Familie bestimmt Reifen)."""
+    knobby = DEFAULT.get("tire") == "knobby"
+    carbon = normal_image("SQ_N_Carbon", height_carbon(128), 3.0)
+    attach_normal(M["carbon"], carbon, 0.01, 0.01, 0.6)
+    attach_normal(M["tape"], normal_image("SQ_N_Tape", height_tape(TEX), 6.0), 0.04, 0.08, 1.0)
+    tire = normal_image("SQ_N_Tire", height_tire(TEX, knobby), 10.0)
+    for key in ("tire", "tan"):
+        attach_normal(M[key], tire, 0.01, tire_profile_len(), 1.6)
+    attach_normal(M["leather"], normal_image("SQ_N_Saddle", height_saddle(TEX), 5.0), 0.04, 1.0, 0.8)
 
 
 def neon_stripe(part, pts, ab, u0, u1, where, mat, width=0.005, t=0.0012):
@@ -324,6 +478,13 @@ class Part:
         idx = self.index(mat)
         for f in faces:
             f.material_index = idx
+
+    def uv(self, face, coords):
+        """UV je Ecke (gleiche Reihenfolge wie die Eckpunkte der Fläche). Einheiten: siehe
+        loft()/lathe() — die Kachelung der Oberflächen-Texturen (SURFACES) rechnet damit."""
+        layer = self.bm.loops.layers.uv.verify()
+        for loop, c in zip(face.loops, coords):
+            loop[layer].uv = c
 
 
 def Y(p, y):
@@ -433,6 +594,8 @@ def loft(part, pts, sec, mat, side=(0.0, 1.0, 0.0), caps=True, cyclic=False):
 
     sec(u, s) → Querschnittspunkte (x längs `side`, y längs Normale = Tangente × side);
     u = 0…1 und s = Bogenlänge. mat: Material oder Funktion (Segment-Index i, u) → Material.
+    UV: U = Bogenlänge in Metern, V = einmal um den Querschnitt, Umfang auf UV_QUANT gerundet
+    (in Metern, damit jede Textur-Kachel, die UV_QUANT teilt, nahtlos herumläuft).
     """
     pts = [Vector(p) for p in pts]
     n = len(pts)
@@ -455,10 +618,18 @@ def loft(part, pts, sec, mat, side=(0.0, 1.0, 0.0), caps=True, cyclic=False):
         nrm = t.cross(s)
         rings.append([part.bm.verts.new(part.local(p + s * x + nrm * y)) for x, y in sec(L[i] / total, L[i])])
     m = len(rings[0])
+    circ = uv_round(sum((rings[0][j].co - rings[0][(j + 1) % m].co).length for j in range(m)))
     for i in range(n if cyclic else n - 1):
         ra, rb = rings[i], rings[(i + 1) % n]
         mt = mat(i, L[i] / total) if callable(mat) else mat
-        part.tag([part.bm.faces.new((ra[j], rb[j], rb[(j + 1) % m], ra[(j + 1) % m])) for j in range(m)], mt)
+        u0, u1 = L[i], (L[i + 1] if i + 1 < n else total)
+        faces = []
+        for j in range(m):
+            f = part.bm.faces.new((ra[j], rb[j], rb[(j + 1) % m], ra[(j + 1) % m]))
+            v0, v1 = circ * j / m, circ * (j + 1) / m
+            part.uv(f, ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+            faces.append(f)
+        part.tag(faces, mt)
     if caps and not cyclic:
         part.tag([part.bm.faces.new(list(reversed(rings[0]))), part.bm.faces.new(rings[-1])],
                  mat(0, 0.0) if callable(mat) else mat)
@@ -476,9 +647,17 @@ def wheel_point(center, r, angle, z=0.0):
     return Vector(center) + Vector((r * math.cos(angle), z, -r * math.sin(angle)))
 
 
+UV_QUANT = 0.04  # m — alle Kachelgrößen in SURFACES teilen diesen Wert
+
+
+def uv_round(length):
+    return max(UV_QUANT, round(length / UV_QUANT) * UV_QUANT)
+
+
 def lathe(part, center, profile, mat, segs=40, a0=0.0, a1=TAU, bump=None):
     """bump(i, j) → radialer Zusatz für Segment i / Profilpunkt j (Zähne, Reifenstollen).
-    mat: Material oder Funktion j → Material (Fläche zwischen Profilpunkt j und j+1)."""
+    mat: Material oder Funktion j → Material (Fläche zwischen Profilpunkt j und j+1).
+    UV: U = Umfang in Metern (auf UV_QUANT gerundet, nahtlos), V = Bogenlänge entlang des Profils."""
     m = Matrix.Translation(part.local(center)) @ AXIS_Y
     full = abs((a1 - a0) - TAU) < 1e-9
     rings = []
@@ -491,13 +670,22 @@ def lathe(part, center, profile, mat, segs=40, a0=0.0, a1=TAU, bump=None):
             ring.append(part.bm.verts.new(m @ Vector((rr * ca, rr * sa, z))))
         rings.append(ring)
     n = len(profile)
+    V = [0.0]
+    for j in range(n):
+        (r0, z0), (r1, z1) = profile[j], profile[(j + 1) % n]
+        V.append(V[-1] + math.hypot(r1 - r0, z1 - z0))
     groups = {}
+    r_mean = sum(r for r, _ in profile) / n
+    circ = uv_round(r_mean * TAU) if full else r_mean * (a1 - a0)
     for i in range(segs):
         ra, rb = rings[i], rings[(i + 1) % len(rings)]
+        u0, u1 = circ * i / segs, circ * (i + 1) / segs
         for j in range(n):
             k = (j + 1) % n
             mt = mat(j) if callable(mat) else mat
-            groups.setdefault(mt, []).append(part.bm.faces.new((ra[j], rb[j], rb[k], ra[k])))
+            f = part.bm.faces.new((ra[j], rb[j], rb[k], ra[k]))
+            part.uv(f, ((u0, V[j]), (u1, V[j]), (u1, V[j + 1]), (u0, V[j + 1])))
+            groups.setdefault(mt, []).append(f)
     if not full:
         mt = mat(0) if callable(mat) else mat
         groups.setdefault(mt, []).extend([part.bm.faces.new(rings[0]), part.bm.faces.new(list(reversed(rings[-1])))])
@@ -588,6 +776,9 @@ def place(ob, world, parent):
 
 def finish(part, coll, parent):
     bm = part.bm
+    # UVs nur behalten, wo eine Oberflächen-Map sie braucht (spart ~8 Byte je Eckpunkt im GLB)
+    if not any(m.node_tree.nodes.get("SQ_N_Tex") for m in part.mats) and bm.loops.layers.uv.active:
+        bm.loops.layers.uv.remove(bm.loops.layers.uv.active)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(part.name)
     bm.to_mesh(me)
@@ -682,10 +873,13 @@ def build_saddle(part, top, M):
              for x, w, dip in stations]
     pad, shell = [], []
     m = len(rings[0])
-    for a, b in zip(rings, rings[1:]):
+    for (xa, _w, _d), (xb, _w2, _d2), a, b in zip(stations, stations[1:], rings, rings[1:]):
         for j in range(m):
             k = (j + 1) % m
-            (pad if j < TOP else shell).append(part.bm.faces.new((a[j], b[j], b[k], a[k])))
+            f = part.bm.faces.new((a[j], b[j], b[k], a[k]))
+            if j < TOP:  # Polster: U längs in Metern, V = 0…1 quer (Nähte an den Rändern, SQ_N_Saddle)
+                part.uv(f, ((xa, j / TOP), (xb, j / TOP), (xb, (j + 1) / TOP), (xa, (j + 1) / TOP)))
+            (pad if j < TOP else shell).append(f)
     shell.append(part.bm.faces.new(rings[0]))
     shell.append(part.bm.faces.new(list(reversed(rings[-1]))))
     part.tag(pad, M["leather"])
@@ -982,8 +1176,7 @@ def bar_drop(part, coll, bar, M):
         if not taped(p):  # 31,8-mm-Klemmbereich, dann Verjüngung
             r = 0.0159 if ay < 0.035 else _lerp(0.0159, 0.0122, min(1.0, (ay - 0.035) / 0.04))
             return superellipse(12, r, r * (1.0 if ay < 0.035 else 0.92), 2.0)
-        r = 0.0134 * (1.0 + 0.035 * math.cos(TAU * s / 0.028))   # Wickel-Rillen des Bands
-        return superellipse(12, r, r, 2.0)
+        return superellipse(12, 0.0134, 0.0134, 2.0)            # Wicklung: Normal-Map (SQ_N_Tape)
 
     loft(part, path, sec, lambda i, u: M["tape"] if taped(path[i]) and taped(path[min(i + 1, len(path) - 1)]) else M["carbon"])
     for p0 in (path[0], path[-1]):  # Endkappen
@@ -1237,7 +1430,7 @@ def build_wheel_variants(M, coll, wheels):
 
             def mat_of(j, prof=prof, tan=tan):
                 r = (prof[j][0] + prof[(j + 1) % len(prof)][0]) / 2
-                return M["rubber"] if (not tan or r > tc + rt * 0.42) else M["tan"]
+                return M["tire"] if (not tan or r > tc + rt * 0.42) else M["tan"]
             lathe(part, c, prof, mat_of, segs=segs, bump=bump)
             finish(part, coll, wheel)
 
@@ -1409,6 +1602,102 @@ def build_chain(P, M, coll, root):
     return finish(c, coll, root)
 
 
+# ---------------------------------------------------------------- Vorberechnete Schattierung (AO)
+# Umgebungsverdeckung in Ecken und Spalten (Rohrknoten, Kurbel ↔ Kettenblatt, Speichen an der
+# Nabe, Reifen an der Felge), mit Cycles in eine Vertex-Farbe SQ_AO gebacken. Der glTF-Export
+# schreibt sie als COLOR_0, three.js multipliziert sie auf die Grundfarbe — kostet zur Laufzeit
+# nichts. Teile, die sich drehen (Laufräder samt Varianten, Kurbel, Pedale), backen nur gegen
+# sich selbst: ein Gabel-Schatten auf der Felge würde sonst mitrotieren.
+
+AO_DIST = 0.025     # m — Reichweite: nur enge Ecken, keine großflächige Abdunklung
+AO_STRENGTH = 0.70  # 0 = keine AO, 1 = volle Verdeckung
+AO_FLOOR = 0.50     # dunkelster Wert (dunkle Kleinteile wie das Schaltwerk saufen sonst ab)
+AO_LOCAL = ("SQ_Wheel_", "SQ_V_wheel_", "SQ_V_tire_", "SQ_V_brake_disc_rotor", "SQ_Crank", "SQ_Pedal_")
+
+
+def _ao_material(local):
+    name = "SQ_AO_Bake_local" if local else "SQ_AO_Bake"
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = AO_DIST
+    ao.only_local = local
+    ao.samples = 16
+    em = nt.nodes.new("ShaderNodeEmission")
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(ao.outputs["AO"], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    return mat
+
+
+def bake_ao(coll, samples=64):
+    """SQ_AO je Mesh der Collection backen. Jede Variante sieht dabei die Standard-Ausstattung
+    der anderen Slots (deren Verdeckung ist die wahrscheinlichste)."""
+    sc = bpy.context.scene
+    engine = sc.render.engine
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = samples
+    sc.cycles.device = "CPU"
+    mats = {True: _ao_material(True), False: _ao_material(False)}
+    vl = bpy.context.view_layer
+    meshes = [ob for ob in coll.objects if ob.type == "MESH"]
+    for ob in meshes:
+        parts = ob.name.split("_")
+        show_variants(**({parts[2]: parts[3]} if ob.name.startswith("SQ_V_") else {}))
+        me = ob.data
+        if "SQ_AO" in me.color_attributes:
+            me.color_attributes.remove(me.color_attributes["SQ_AO"])
+        attr = me.color_attributes.new("SQ_AO", "FLOAT_COLOR", "POINT")
+        me.color_attributes.active_color = attr
+        me.color_attributes.render_color_index = me.color_attributes.active_color_index
+        old = [slot.material for slot in ob.material_slots]
+        local = ob.name.startswith(AO_LOCAL)
+        for slot in ob.material_slots:
+            slot.material = mats[local]
+        for o in vl.objects:
+            o.select_set(False)
+        ob.select_set(True)
+        vl.objects.active = ob
+        bpy.ops.object.bake(type="EMIT", target="VERTEX_COLORS")
+        for slot, m in zip(ob.material_slots, old):
+            slot.material = m
+        vals = np.empty(len(attr.data) * 4, dtype=np.float32)
+        attr.data.foreach_get("color", vals)
+        ao = vals.reshape(-1, 4)[:, 0]
+        v = np.clip(1.0 - AO_STRENGTH * (1.0 - ao), AO_FLOOR, 1.0)
+        attr.data.foreach_set("color", np.column_stack((v, v, v, np.ones_like(v))).astype(np.float32).ravel())
+    for m in mats.values():
+        bpy.data.materials.remove(m)
+    sc.render.engine = engine
+    show_variants()
+
+
+def show_ao(on=True):
+    """Blender-Vorschau: SQ_AO auf die Grundfarbe multiplizieren (wie three.js). Vor dem glTF-
+    Export wieder ausschalten — der Exporter erkennt die Mix-Knoten nicht als Grundfarbe."""
+    for mat in {s.material for ob in bpy.data.objects if ob.name.startswith("SQ_") and ob.type == "MESH"
+                for s in ob.material_slots if s.material}:
+        nt = mat.node_tree
+        bsdf = next(nd for nd in nt.nodes if nd.type == "BSDF_PRINCIPLED")
+        base = _socket(bsdf, "Base Color")
+        mix = nt.nodes.get("SQ_AO_Mix")
+        if mix is not None:
+            base.default_value = mix.inputs["A"].default_value
+            nt.nodes.remove(nt.nodes["SQ_AO_Attr"])
+            nt.nodes.remove(mix)
+        if on:
+            attr = nt.nodes.new("ShaderNodeVertexColor")
+            attr.name, attr.layer_name = "SQ_AO_Attr", "SQ_AO"
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.name, mix.data_type, mix.blend_type = "SQ_AO_Mix", "RGBA", "MULTIPLY"
+            mix.inputs["Factor"].default_value = 1.0
+            mix.inputs["A"].default_value = base.default_value
+            nt.links.new(attr.outputs["Color"], mix.inputs["B"])
+            nt.links.new(mix.outputs["Result"], base)
+
+
 def tri_count(ob):
     if ob.type != "MESH":
         return 0
@@ -1431,7 +1720,7 @@ def collection_name(family):
     return "SQ_Bike_" + {"mtb": "MTB"}.get(family, family.capitalize())
 
 
-def build(style=None, family=None):
+def build(style=None, family=None, ao=True):
     style = style or STYLE
     family = family or FAMILY
     assert style in STYLES, style
@@ -1448,6 +1737,7 @@ def build(style=None, family=None):
     coll = reset_collection(collection_name(family))
     M = materials(style)
     M["style"] = style
+    surfaces(M)
     P = geometry_points()
     root = bpy.data.objects.new("SQ_Bike", None)
     root.empty_display_type = "ARROWS"
@@ -1468,6 +1758,8 @@ def build(style=None, family=None):
     build_crank(P, M, coll, root)
     build_chain(P, M, coll, root)
     anchor("SQ_Anchor_BB", coll, P["bb"], root)
+    if ao:
+        bake_ao(coll)
     tris = {ob.name: tri_count(ob) for ob in coll.objects if ob.type == "MESH"}
     show_variants()
     # Dreiecke eines Rads mit Standard-Ausstattung (was die App tatsächlich zeichnet)
