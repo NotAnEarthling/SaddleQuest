@@ -17,6 +17,7 @@ import { useTutorial } from "../components/Tutorial";
 import { useAvatarLook } from "../hooks/useAvatarLook";
 import { uploadPortrait } from "../widgetPortrait";
 import type { VersionInfo } from "../types";
+import { useGfxLevel } from "../hooks/useGfxLevel";
 
 type Ton = "ok" | "fehler";
 interface Meldung {
@@ -42,6 +43,7 @@ export default function Einstellungen() {
 
       <SpracheKarte />
       <EinheitenKarte />
+      <GrafikKarte />
       <TutorialKarte />
       <VerfuegbarkeitKarte />
       <KalenderKarte />
@@ -93,6 +95,32 @@ function EinheitenKarte() {
       <h2>📏 {t("units.title")}</h2>
       <p className="reason">{t("units.hint")}</p>
       <UnitsSwitcher />
+    </section>
+  );
+}
+
+// --- Grafik: detailreich / klassisch (lib/gfx3d.ts) ----------------------------
+
+function GrafikKarte() {
+  const t = useT();
+  const [level, setLevel] = useGfxLevel();
+  return (
+    <section className="card sq-settings">
+      <h2>✨ {t("graphics.title")}</h2>
+      <p className="reason">{t("graphics.hint")}</p>
+      <div className="sq-langs">
+        {(["rich", "classic"] as const).map((l) => (
+          <button
+            key={l}
+            type="button"
+            className={`sq-lang${l === level ? " on" : ""}`}
+            aria-pressed={l === level}
+            onClick={() => setLevel(l)}
+          >
+            {t(`graphics.${l}`)}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

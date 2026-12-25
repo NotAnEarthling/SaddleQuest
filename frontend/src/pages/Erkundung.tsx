@@ -19,6 +19,7 @@ import "../lib/maplibreWorker";
 import * as api from "../api";
 import { ensurePmtilesProtocol, protomapsVectorStyle } from "../lib/mapStyleVector";
 import { drawFogCanvas } from "../lib/fogCanvas";
+import { useGfxLevel } from "../hooks/useGfxLevel";
 
 // Fallback-Mitte (Potsdam), bis man sich verortet.
 const FALLBACK_CENTER: [number, number] = [52.4009, 13.0591]; // [lat, lon]
@@ -39,12 +40,39 @@ export default function Erkundung() {
   // Gesamtzahl aufgedeckter Felder (für den Titel) — null, solange nicht geladen.
   const [total, setTotal] = useState<number | null>(null);
 
+  // Grafikstufe: „detailreich“ = treibende Nebelschwaden + weiche Feldränder (lib/fogCanvas).
+  const [gfx] = useGfxLevel();
+  const mistRef = useRef(gfx === "rich");
+  mistRef.current = gfx === "rich";
+
   // Nebel neu zeichnen (gemeinsame Mechanik, siehe lib/fogCanvas).
   const drawFog = useCallback(() => {
     const map = mapRef.current;
     const canvas = fogCanvasRef.current;
-    if (map && canvas) drawFogCanvas(map, canvas, exploredRef.current, FOG_OPACITY);
+    if (map && canvas) {
+      drawFogCanvas(map, canvas, exploredRef.current, FOG_OPACITY, {
+        mistTime: mistRef.current ? performance.now() / 1000 : null,
+      });
+    }
   }, []);
+
+  // Schwaden treiben lassen: ~20 Bilder/s genügen für langsamen Nebel und schonen den Akku;
+  // im Hintergrund-Tab pausiert requestAnimationFrame ohnehin.
+  useEffect(() => {
+    drawFog();
+    if (gfx !== "rich") return;
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      if (now - last > 50) {
+        last = now;
+        drawFog();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [gfx, drawFog]);
 
   const loadAreas = useCallback(async () => {
     const map = mapRef.current;

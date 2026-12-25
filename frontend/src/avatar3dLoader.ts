@@ -25,6 +25,7 @@ import {
   type DesignColors,
   type Motion,
 } from "./avatar3d";
+import { addRim, makeGfxUniforms, makeGround, setEnvironment, setRimLevel, type GfxLevel, type GfxUniforms } from "./lib/gfx3d";
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
 const loader = new GLTFLoader();
@@ -219,6 +220,11 @@ export interface Built {
   update: (dt: number) => void;
   /** Tretlager in root-Koordinaten — Drehpunkt fürs Ausrichten auf der Karte. */
   pivot: THREE.Vector3;
+  /** Geteilte Shader-Uniforms (Kantenlicht, Augpunkt) aller Materialien dieser Figur. */
+  gfx: GfxUniforms;
+  /** Vorher/Nachher: Kantenlicht, Boden/Kontaktschatten und Umgebung (lib/gfx3d.ts
+   *  environmentFor; null = ohne Spiegelungen). */
+  setGfx: (level: GfxLevel, env: THREE.Texture | null) => void;
 }
 
 const FADE_S = 0.5; // Überblendung zwischen Clips (Stand → Fahren: Figur schwingt aufs Rad)
@@ -400,8 +406,31 @@ export function buildAvatar(
   });
   bikeScene.position.set(...blenderToThree(fig.stand_bike.bike_offset));
   bikeScene.scale.setScalar(fig.stand_bike.bike_scale);
-  if (bike) root.add(bikeScene);
+  if (bike) {
+    // Rad-Materialien gehören dem GLTF-Cache → eigene Kopien, damit Kantenlicht-Uniforms
+    // je Figur bleiben (Karte und Dashboard-Spiegel können gleichzeitig laufen).
+    bikeScene.traverse((o) => {
+      if (!isMesh(o) || Array.isArray(o.material)) return;
+      const mat = o.material.clone();
+      owned.push(mat);
+      o.material = mat;
+      o.frustumCulled = false;
+    });
+    root.add(bikeScene);
+  }
   root.updateMatrixWorld(true);
+
+  // Bildqualität (lib/gfx3d.ts): Kantenlicht in jedes Material, Schatten werfen, Boden
+  // mit Schattenfänger + Kontaktfleck unter Rad/Füße.
+  const gfx = makeGfxUniforms();
+  root.traverse((o) => {
+    if (!isMesh(o) || Array.isArray(o.material)) return;
+    addRim(o.material, gfx);
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+  const ground = makeGround(root);
+  root.add(ground.group);
 
   // Drehteile: Blender dreht sie um ihre lokale Y-Achse (vorwärts = +), glTF/three ist
   // Y-oben → dieselbe Achse ist dort lokal −Z. Pedale drehen gegen, damit sie waagrecht bleiben.
@@ -447,8 +476,15 @@ export function buildAvatar(
     setMotion,
     update,
     pivot,
+    gfx,
+    setGfx: (level: GfxLevel, env: THREE.Texture | null) => {
+      setRimLevel(gfx, level);
+      ground.setLevel(level);
+      setEnvironment(owned, env);
+    },
     dispose: () => {
       mixer.stopAllAction();
+      ground.dispose();
       owned.forEach((m) => m.dispose());
       ownedGeometry.forEach((g) => g.dispose());
     },

@@ -56,6 +56,14 @@ export const fr = {
     metric: "Métrique · km, °C",
     imperial: "Impérial · mi, °F",
   },
+  graphics: {
+    title: "Graphismes",
+    hint: "Plus de profondeur pour la figurine 3D : reflets sur le métal, ombre douce au sol, lumière de contour, brume mouvante sur la carte d’exploration. « Classique » est l’ancien rendu, plus léger pour les vieux téléphones.",
+    rich: "Détaillé",
+    classic: "Classique",
+    toggleRich: "Graphismes : détaillé",
+    toggleClassic: "Graphismes : classique",
+  },
   settings: {
     title: "Paramètres",
     subtitle:

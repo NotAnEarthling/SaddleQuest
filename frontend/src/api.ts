@@ -2,7 +2,7 @@
 
 import { translateStandalone } from "./i18n";
 import { externalDownloadUrl } from "./lib/externalUrl";
-import type {
+import type { GoalKind,
   Achievement,
   AdminUser,
   Appearance,
@@ -210,6 +210,20 @@ export function getRecap(month?: MonthRef): Promise<Recap> {
 export function getQuests(coords?: { lat: number; lon: number }): Promise<Quests> {
   const q = coords ? `?lat=${coords.lat}&lon=${coords.lon}` : "";
   return request<Quests>(`/me/quests/today${q}`);
+}
+
+// Tagesquest tauschen (kürzer/leichter/länger) oder mit "reset" zurück zum
+// Vorschlag. Antwort = der komplette neue Quest-Stand.
+export function swapQuest(
+  kind: "shorter" | "easier" | "longer" | "reset",
+  coords?: { lat: number; lon: number },
+): Promise<Quests> {
+  const q = coords ? `?lat=${coords.lat}&lon=${coords.lon}` : "";
+  return request<Quests>(`/me/quests/today/swap${q}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind }),
+  });
 }
 
 export function listRides(): Promise<Ride[]> {
@@ -556,6 +570,19 @@ export function setRideRpe(rideId: number, rpe: number): Promise<Ride> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ rpe }),
   });
+}
+
+// Nachträgliche Korrektur: GPS-Höhensprünge glätten; Höhenmeter und (bei reiner
+// GPS-Physik) Watt/Effort werden neu gerechnet. Wiederholbar — der Server geht
+// immer von der gesicherten Rohhöhe aus.
+export function recomputeRideElevation(rideId: number): Promise<Ride> {
+  return request<Ride>(`/me/rides/${rideId}/elevation/recompute`, { method: "POST" });
+}
+
+// Fahrt löschen (204 ohne Body, darum nicht über request()).
+export async function deleteRide(rideId: number): Promise<void> {
+  const r = await fetch(`${BASE}/me/rides/${rideId}`, { method: "DELETE" });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
 }
 
 export function uploadRide(
@@ -981,4 +1008,18 @@ export function setupWorkshop(
 
 export function getRideWear(rideId: number): Promise<RideWear | null> {
   return request<RideWear | null>(`/me/rides/${rideId}/wear`);
+}
+
+// --- Saisonziel + Zeitbudget (core/season_goal) --------------------------------
+
+export function setGoal(goal: { name: string; date: string; kind: GoalKind }): Promise<void> {
+  return sendNoContent("/me/goal", "PUT", goal);
+}
+
+export function deleteGoal(): Promise<void> {
+  return sendNoContent("/me/goal", "DELETE");
+}
+
+export function setWeeklyHours(hours: number | null): Promise<void> {
+  return sendNoContent("/me/weekly-hours", "PUT", { hours });
 }
