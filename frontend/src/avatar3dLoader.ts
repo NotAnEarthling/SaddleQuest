@@ -25,6 +25,7 @@ import {
   type DesignColors,
   type Motion,
 } from "./avatar3d";
+import { TriangleGrid } from "./triangleGrid";
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
 const loader = new GLTFLoader();
@@ -61,6 +62,52 @@ function isSkinned(o: THREE.Object3D): o is THREE.SkinnedMesh {
   return (o as THREE.SkinnedMesh).isSkinnedMesh === true;
 }
 
+// ---------------------------------------------------------------- Stoff
+// Kleidung als Stoff statt als glatte Farbfläche (Wunsch „fast fotorealistisch“, 02.12.2026):
+// - Sheen: der samtige Rand-Glanz echter Textilien (MeshPhysicalMaterial)
+// - feines Strickbild als zweite, gekachelte Normal-Map über der des Kleidungsstücks (Nähte,
+//   Falten). Nur bei Teilen mit eigener Normal-Map (art/3d/clothes_hires.py) — die groben
+//   haben keine Tangenten-UVs dafür.
+const FABRIC_DETAIL_REPEAT = 60; // UV 0..1 ≈ 0,9 m Stoff → Kachel ≈ 1,5 cm, Masche ≈ 2 mm
+const FABRIC_DETAIL_SCALE = 0.35;
+let fabricDetail: THREE.Texture | null = null;
+let fabricDetailPromise: Promise<THREE.Texture | null> | null = null;
+
+/** Vor dem Zusammenbau laden: der Editor zeichnet nur auf Anforderung neu — eine erst danach
+ *  fertige Textur bliebe schwarz (= schräg gekippte Normalen, „Facetten“ im Stoff). */
+export function loadFabricDetail(): Promise<THREE.Texture | null> {
+  if (!fabricDetailPromise) {
+    fabricDetailPromise = new THREE.TextureLoader()
+      .loadAsync(MODELS + "fabric/knit_n.png")
+      .then((t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.colorSpace = THREE.NoColorSpace;
+        t.anisotropy = 4;
+        fabricDetail = t;
+        return t;
+      })
+      .catch(() => null); // ohne Strickbild geht es auch
+  }
+  return fabricDetailPromise;
+}
+
+function fabricMaterial(src: THREE.MeshStandardMaterial, colors: DesignColors): THREE.MeshPhysicalMaterial {
+  const m = new THREE.MeshPhysicalMaterial({
+    name: src.name,
+    map: src.map,
+    normalMap: src.normalMap,
+    normalScale: src.normalScale.clone(),
+    side: src.side,
+    roughness: 0.82,
+    metalness: 0,
+    sheen: 1,
+    sheenRoughness: 0.6,
+    sheenColor: new THREE.Color(colors.main).lerp(new THREE.Color("#ffffff"), 0.2),
+  });
+  m.userData = { ...src.userData };
+  return m;
+}
+
 // Design-Maske (R = Zweitfarbe, B = Besatz, G = Akzent/Leuchten) → Farben, genau wie das
 // Knoten-Material in Blender (avatar_clothes.design_material).
 function applyDesign(mat: THREE.MeshStandardMaterial, colors: DesignColors) {
@@ -74,7 +121,22 @@ function applyDesign(mat: THREE.MeshStandardMaterial, colors: DesignColors) {
   const main = new THREE.Color(colors.main);
   const second = new THREE.Color(colors.second);
   const trim = new THREE.Color(colors.trim);
+  const detail = mat.normalMap ? fabricDetail : null;
   mat.onBeforeCompile = (shader) => {
+    if (detail) {
+      shader.uniforms.sqDetail = { value: detail };
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform sampler2D sqDetail;")
+        .replace(
+          "#include <normal_fragment_maps>",
+          THREE.ShaderChunk.normal_fragment_maps.replace(
+            "mapN.xy *= normalScale;",
+            `mapN.xy *= normalScale;
+  vec3 sqD = texture2D( sqDetail, vNormalMapUv * ${FABRIC_DETAIL_REPEAT.toFixed(1)} ).xyz * 2.0 - 1.0;
+  mapN = normalize( vec3( mapN.xy + sqD.xy * ${FABRIC_DETAIL_SCALE.toFixed(2)}, mapN.z ) );`,
+          ),
+        );
+    }
     shader.uniforms.sqMain = { value: main };
     shader.uniforms.sqSecond = { value: second };
     shader.uniforms.sqTrim = { value: trim };
@@ -91,7 +153,7 @@ function applyDesign(mat: THREE.MeshStandardMaterial, colors: DesignColors) {
       )
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= sqGlow;");
   };
-  mat.customProgramCacheKey = () => "sq-design";
+  mat.customProgramCacheKey = () => (detail ? "sq-design-fabric" : "sq-design");
 }
 
 // ---------------------------------------------------------------- verdeckte Haut ausdünnen
@@ -144,18 +206,11 @@ function bindPositions(mesh: THREE.SkinnedMesh): Float32Array {
  *  Geometrien zurück (die Originale gehören dem GLTF-Cache und bleiben unberührt). */
 function hideCoveredSkin(skins: THREE.SkinnedMesh[], garments: THREE.SkinnedMesh[]): THREE.BufferGeometry[] {
   if (!skins.length || !garments.length) return [];
-  const targets = garments.map((g) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(bindPositions(g), 3));
-    if (g.geometry.index) geo.setIndex(g.geometry.index);
-    geo.computeBoundingBox();
-    geo.computeBoundingSphere();
-    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  });
+  const targets = garments.map((g) => ({ pos: bindPositions(g), index: g.geometry.index?.array ?? null }));
   const box = new THREE.Box3();
-  for (const t of targets) box.union(t.geometry.boundingBox!);
+  for (const t of targets) box.union(new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(t.pos, 3)));
   box.expandByScalar(COVER_IN);
-  const ray = new THREE.Raycaster();
+  const grid = new TriangleGrid(targets);
   const p = new THREE.Vector3();
   const n = new THREE.Vector3();
   const made: THREE.BufferGeometry[] = [];
@@ -173,17 +228,13 @@ function hideCoveredSkin(skins: THREE.SkinnedMesh[], garments: THREE.SkinnedMesh
       if (!box.containsPoint(p)) continue;
       n.fromBufferAttribute(normal, i).applyMatrix3(nm).normalize();
       // nach außen: Stoff liegt darüber …
-      ray.set(p, n);
-      ray.far = COVER_OUT;
-      let hit = ray.intersectObjects(targets, false).length > 0;
+      let hit = grid.nearest(p, n, COVER_OUT) !== null;
       sink[i] = COVER_SINK;
       if (!hit) {
         // … oder die Haut steckt schon (knapp) außerhalb des Stoffs → unter ihn zurückziehen
-        ray.set(p, n.negate());
-        ray.far = COVER_IN;
-        const below = ray.intersectObjects(targets, false)[0];
-        hit = below !== undefined;
-        if (below) sink[i] = below.distance + COVER_SINK;
+        const below = grid.nearest(p, n.negate(), COVER_IN);
+        hit = below !== null;
+        if (below !== null) sink[i] = below + COVER_SINK;
       }
       covered[i] = hit;
       any ||= hit;
@@ -202,10 +253,6 @@ function hideCoveredSkin(skins: THREE.SkinnedMesh[], garments: THREE.SkinnedMesh
     made.push(thinned);
     if (!keep.length) skin.visible = false;
   }
-  targets.forEach((t) => {
-    t.geometry.dispose();
-    (t.material as THREE.Material).dispose();
-  });
   return made;
 }
 
@@ -236,9 +283,10 @@ export async function loadAvatar(look: AvatarLook, opts: LoadOptions = {}): Prom
   const fig = manifest.figures[look.figure];
   const keys = wornItems(look, fig.items);
   const withBike = opts.bike !== false;
-  const [base, bike, ...parts] = await Promise.all([
+  const [base, bike, , ...parts] = await Promise.all([
     loadGltf(fig.base),
     withBike ? loadGltf(manifest.bike.file) : Promise.resolve(null),
+    loadFabricDetail(),
     ...keys.map((k) => loadGltf(`avatar/${look.figure}/${k}.glb`)),
   ]);
   return buildAvatar(manifest, look, base, Object.fromEntries(keys.map((k, i) => [k, parts[i]])), bike, opts.pose);
@@ -346,7 +394,13 @@ export function buildAvatar(
       mat.side = THREE.DoubleSide;
     } else if (kind === "design") {
       const colors = designColorsFor(look, String(o.userData.sqItem));
-      if (colors) applyDesign(mat, colors);
+      if (colors) {
+        const fabric = fabricMaterial(mat, colors);
+        owned[owned.indexOf(mat)] = fabric;
+        mat.dispose();
+        o.material = fabric;
+        applyDesign(fabric, colors);
+      }
     } else if (mat.userData.sq_role === "main") {
       // Zubehör (Helm-Schale, Schuh-Obermaterial, Brillenrahmen): gewählte Palettenfarbe
       const tint = gearTint(look, String(o.userData.sqItem));
