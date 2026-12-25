@@ -427,6 +427,7 @@ export function buildAvatar(
     if (!isMesh(o) || Array.isArray(o.material)) return;
     addRim(o.material, gfx);
     o.castShadow = true;
+    o.receiveShadow = true;
   });
   const ground = makeGround(root);
   root.add(ground.group);
