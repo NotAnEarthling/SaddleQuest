@@ -867,3 +867,41 @@ INDOOR_KM_IN_TOTALS = False
 INDOOR_WEAR_FACTORS: dict[str, float] = {
     WEAR_DRIVETRAIN: 1.0, WEAR_BRAKES: 0.0, WEAR_TIRES: 0.0, WEAR_OTHER: 1.0,
 }
+# --- Workout-Export aufs Radgerät (core/workout.py) ------------------------------
+# Die Tagesquest als strukturiertes Workout (FIT/ZWO) für Radcomputer und
+# Trainings-Apps. Bänder als Anteil der Schwelle: Leistung relativ zur FTP
+# (Coggan-Zonen), Puls relativ zur Schwellen-HF LTHR (Friel-Radzonen). Puls
+# reagiert träge; bei kurzen Intervallen (VO2max) ist das Pulsband darum nur
+# ein Orientierungswert fürs Ende des Intervalls. STARTWERTE (§21), tunebar.
+
+#: Aufwärmen [min] vor Intervallen bzw. vor einer Grundlagenfahrt.
+WORKOUT_WARMUP_INTERVALS_MIN = 15
+WORKOUT_WARMUP_ENDURANCE_MIN = 10
+#: Ausrollen [min] nach Intervallen bzw. nach einer Grundlagenfahrt.
+WORKOUT_COOLDOWN_INTERVALS_MIN = 10
+WORKOUT_COOLDOWN_ENDURANCE_MIN = 5
+#: Kürzeste Grundlagenfahrt [min], die Auf- und Abwärmen als eigene Schritte bekommt.
+WORKOUT_ENDURANCE_SPLIT_MIN = 45
+
+#: Erholung / Ausrollen: Coggan Z1 (< 55 % FTP), Friel Z1 (< 81 % LTHR).
+WORKOUT_RECOVERY_POWER_BAND = (0.40, 0.55)
+WORKOUT_RECOVERY_HR_BAND = (0.65, 0.80)
+#: Aufwärmen: oberes Z1 bis unteres Z2.
+WORKOUT_WARMUP_POWER_BAND = (0.50, 0.70)
+WORKOUT_WARMUP_HR_BAND = (0.70, 0.85)
+#: Schwelle (Hügel-Boss): Coggan Z4 95–105 % FTP, Friel Z4/Z5a 94–102 % LTHR.
+WORKOUT_THRESHOLD_POWER_BAND = (0.95, 1.05)
+WORKOUT_THRESHOLD_HR_BAND = (0.94, 1.02)
+#: Sweet Spot: 88–94 % FTP (wie im Quest-Text), Friel oberes Z3 89–94 % LTHR.
+WORKOUT_SWEET_SPOT_POWER_BAND = (0.88, 0.94)
+WORKOUT_SWEET_SPOT_HR_BAND = (0.89, 0.94)
+#: VO2max: Coggan Z5 106–120 % FTP, Friel Z5b 103–106 % LTHR.
+WORKOUT_VO2MAX_POWER_BAND = (1.06, 1.20)
+WORKOUT_VO2MAX_HR_BAND = (1.03, 1.06)
+#: Sprint [s] und Mindestpause dazwischen [min] (wie im Quest-Text).
+WORKOUT_SPRINT_S = 15
+WORKOUT_SPRINT_REST_MIN = 4
+#: Richtwert der Sprint-Leistung im Modell; ausgegeben wird er nicht (FIT: offenes
+#: Ziel, ZWO: MaxEffort — beim Vollsprint zählt „alles", keine Zahl).
+#: Coggan Z7 „neuromuskulär" > 150 % FTP.
+WORKOUT_SPRINT_POWER = 1.50

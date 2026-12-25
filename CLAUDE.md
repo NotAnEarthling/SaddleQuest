@@ -36,7 +36,7 @@ wissen und muss der bestgetestete Teil des Codes sein (das ist der Moat).
   Frontend analog: `cd frontend && npm run lint` (ESLint, `frontend/eslint.config.js`).
 - API-Server (Dev): `.venv/bin/uvicorn --factory saddlequest.api:create_app --reload`
 - Frontend (Dev, unter **Windows**, nicht WSL — Node läuft dort nativ, **mind. 22.12**
-  wegen vitest 5; Dockerfile und CI nutzen ebenfalls Node 22):
+  wegen vitest 5 und Vite 8; Dockerfile und CI nutzen Node 26 LTS):
   `cd frontend && npm install && npm run dev` → http://localhost:5173
   (Vite-Proxy leitet /api an die FastAPI in WSL weiter; beide Server parallel starten)
 - Datenbank: `SADDLEQUEST_DATABASE_URL` (Default: SQLite `./saddlequest.db`).

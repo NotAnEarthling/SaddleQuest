@@ -3071,3 +3071,99 @@ def test_login_lehnt_ueberlange_felder_ab(client):
     assert r.status_code == 422
     r = client.post("/auth/login", json={"identifier": "x" * 255, "password": "a"})
     assert r.status_code == 422
+
+
+# --- Workout-Export aufs Radgerät (core/workout) --------------------------------
+
+
+def test_workout_export_fit_und_zwo(client):
+    """Vor der Einstufung kein Export; danach FIT (ohne Puls/Watt: nur Zeiten)
+    und ZWO über kurzlebigen Download-Token. Pulsziele ohne Schwellen-HF → 409."""
+    import io
+
+    import fitdecode
+
+    user = _create_user(client)
+    assert client.get("/me/quests/today").json()["workout_export"] is None
+    assert client.post("/me/quests/today/workout", json={"format": "fit"}).status_code == 409
+
+    _pass_onboarding(client, user["id"])
+    quests = client.get("/me/quests/today").json()
+    export = quests["workout_export"]
+    # GPS-Fahrten ohne Puls und Powermeter: nur Zeiten.
+    assert export == {"targets": ["none"], "default_target": "none", "total_min": export["total_min"]}
+    assert export["total_min"] > 0
+
+    r = client.post(
+        "/me/quests/today/workout",
+        json={"format": "fit", "target": "none", "title": "Der Gegenwind-Boss", "lang": "de"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["filename"].endswith(".fit")
+    dl = client.get("/workout/download", params={"t": body["token"]})
+    assert dl.status_code == 200
+    assert "attachment" in dl.headers["content-disposition"]
+    names = []
+    with fitdecode.FitReader(io.BytesIO(dl.content), check_crc=fitdecode.CrcCheck.RAISE) as reader:
+        for frame in reader:
+            if isinstance(frame, fitdecode.FitDataMessage) and frame.name == "workout":
+                names.append(frame.get_value("wkt_name"))
+    assert names == ["Der Gegenwind-Boss"]
+
+    zwo = client.post("/me/quests/today/workout", json={"format": "zwo"})
+    assert zwo.status_code == 200
+    text = client.get("/workout/download", params={"t": zwo.json()["token"]}).text
+    assert "<workout_file>" in text
+
+    hr = client.post("/me/quests/today/workout", json={"format": "fit", "target": "hr"})
+    assert hr.status_code == 409
+    assert client.get("/workout/download", params={"t": "falsch"}).status_code == 404
+
+
+def test_workout_ziele_nach_messdaten():
+    """Brustgurt ohne Powermeter → Puls empfohlen; mit Powermeter → Watt zuerst."""
+    from types import SimpleNamespace
+
+    from saddlequest.api.services.workouts import workout_targets
+
+    def ride(source: str, hr: float | None):
+        return SimpleNamespace(
+            score_source=source, best_20min_hr=hr, best_5min_w=260.0, best_20min_w=230.0
+        )
+
+    brustgurt = SimpleNamespace(rides=[ride("gps", 165.0)])
+    assert workout_targets(brustgurt).targets == ["hr", "none"]
+    beides = SimpleNamespace(rides=[ride("power", 165.0)])
+    assert workout_targets(beides).targets == ["power", "hr", "none"]
+    nichts = SimpleNamespace(rides=[ride("gps", None)])
+    assert workout_targets(nichts).default == "none"
+
+
+def test_workout_export_mit_brustgurt_pulsziele(client):
+    """Fahrten mit Puls, ohne Powermeter → Puls ist die Empfehlung, FIT mit bpm."""
+    import io
+
+    import fitdecode
+
+    user = _create_user(client)
+    for i in range(ONBOARDING_RIDES):
+        r = _upload(client, user["id"], f"hr{i}.gpx",
+                    _hr_gpx_bytes(start=PRUEFUNG_START + timedelta(days=i)))
+        assert r.status_code == 201
+    export = client.get("/me/quests/today").json()["workout_export"]
+    assert export["targets"] == ["hr", "none"]
+    assert export["default_target"] == "hr"
+    assert client.post(
+        "/me/quests/today/workout", json={"format": "fit", "target": "power"}
+    ).status_code == 409
+    token = client.post(
+        "/me/quests/today/workout", json={"format": "fit", "target": "hr", "lang": "en"}
+    ).json()["token"]
+    data = client.get("/workout/download", params={"t": token}).content
+    types = set()
+    with fitdecode.FitReader(io.BytesIO(data)) as reader:
+        for frame in reader:
+            if isinstance(frame, fitdecode.FitDataMessage) and frame.name == "workout_step":
+                types.add(frame.get_value("target_type"))
+    assert "heart_rate" in types
