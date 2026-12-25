@@ -11,6 +11,7 @@
 
 import { useEffect } from "react";
 import * as THREE from "three";
+import { disposeStudioEnvironment, environmentFor, figureBox, gfxLevel, studioLights } from "./lib/gfx3d";
 import * as api from "./api";
 import { loadAvatar } from "./avatar3dLoader";
 import type { AvatarLook } from "./avatar3d";
@@ -38,22 +39,21 @@ export async function renderPortrait(look: AvatarLook, size = PORTRAIT_SIZE): Pr
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.NeutralToneMapping;
 
-    // Dasselbe Licht wie die 3D-Ansicht (components/Avatar3D.tsx), damit das Widget
-    // die Figur so zeigt, wie man sie in der App kennt.
+    // Dasselbe Licht, dieselbe Umgebung und derselbe Schatten wie die 3D-Ansicht
+    // (lib/gfx3d.ts), damit das Widget die Figur so zeigt, wie man sie in der App kennt.
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    const level = gfxLevel();
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight("#dfe3f5", "#1a1a24", 1.1));
-    const key = new THREE.DirectionalLight("#fff2e6", 2.2);
-    key.position.set(1.2, 2.2, 1.6);
-    const rim = new THREE.DirectionalLight("#34d9ff", 0.7);
-    rim.position.set(-1.8, 1.4, -1.2);
-    const fill = new THREE.DirectionalLight("#b16bff", 0.6);
-    fill.position.set(-0.5, 0.4, 2.5);
-    scene.add(key, rim, fill, built.root);
+    const lights = studioLights();
+    lights.setLevel(level);
+    built.setGfx(level, environmentFor(renderer, level));
+    scene.add(lights.group, built.root);
+    lights.fit(built.root);
 
     // Kamera leicht schräg von vorn, so weit zurück, dass Figur UND Rad ganz ins Bild passen.
     const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
-    built.root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(built.root);
+    const box = figureBox(built.root); // ohne Boden/Schattenfänger
     const center = box.getCenter(new THREE.Vector3());
     const extent = box.getSize(new THREE.Vector3());
     // Halbe Bildhöhe, die gebraucht wird: Höhe der Figur oder (schräg gesehen) die Radlänge.
@@ -69,6 +69,7 @@ export async function renderPortrait(look: AvatarLook, size = PORTRAIT_SIZE): Pr
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Porträt leer"))), "image/png"),
     );
   } finally {
+    disposeStudioEnvironment(renderer);
     renderer.dispose();
     built.dispose();
   }

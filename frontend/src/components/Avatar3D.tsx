@@ -9,6 +9,7 @@
 //
 // Performance (Pi-Build + schwächere Handys): frameloop="demand" — die Pose ist statisch,
 // gezeichnet wird nur nach einer Änderung oder beim Drehen; kein Postprocessing.
+// Bildqualität (Umgebungslicht, weicher Schatten, Kantenlicht): lib/gfx3d.ts.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
@@ -19,6 +20,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadAvatar, type Built } from "../avatar3dLoader";
 import type { AvatarLook, EditorFocus } from "../avatar3d";
+import { environmentFor, figureBox, studioLights, type GfxLevel } from "../lib/gfx3d";
+import { useGfxLevel } from "../hooks/useGfxLevel";
+import { useT } from "../i18n";
 
 interface Goal {
   target: THREE.Vector3;
@@ -85,8 +89,7 @@ function FitCamera({ object, from, to }: { object: THREE.Object3D | null; from: 
   const invalidate = useThree((s) => s.invalidate);
   useLayoutEffect(() => {
     if (!object || size.width === 0 || size.height === 0) return;
-    object.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(object);
+    const box = figureBox(object); // ohne Boden/Schattenfänger
     if (box.isEmpty()) return;
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const vHalf = THREE.MathUtils.degToRad(camera.fov / 2);
@@ -159,6 +162,20 @@ function Orbit({ root, focus }: { root: THREE.Object3D | null; focus: EditorFocu
   return null;
 }
 
+// Licht + Umgebung + Schatten (lib/gfx3d.ts) — dieselben Lichter wie Karte und Widget.
+function Studio({ built, level }: { built: Built | null; level: GfxLevel }) {
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const lights = useMemo(() => studioLights(), []);
+  useEffect(() => {
+    lights.setLevel(level);
+    built?.setGfx(level, environmentFor(gl, level));
+    if (built) lights.fit(built.root);
+    invalidate();
+  }, [built, level, lights, gl, invalidate]);
+  return <primitive object={lights.group} />;
+}
+
 function Redraw({ token }: { token: unknown }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -189,6 +206,8 @@ export default function Avatar3D({
 }) {
   const [built, setBuilt] = useState<Built | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [level, setLevel] = useGfxLevel();
+  const t = useT();
   const current = useRef<Built | null>(null);
   const lookKey = look ? JSON.stringify(look) : "";
 
@@ -231,6 +250,7 @@ export default function Avatar3D({
         frameloop="demand"
         dpr={[1, 1.75]}
         camera={{ position: view.position, fov: view.fov, near: 0.05, far: 50 }}
+        shadows={{ type: THREE.PCFShadowMap }}
         gl={{ antialias: true, alpha: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.NeutralToneMapping;
@@ -238,11 +258,9 @@ export default function Avatar3D({
         style={{ background: "transparent" }}
       >
         {/* Cyan-Gegenlicht gedämpft (1,4 → 0,7) und Himmelslicht neutraler: auf blondem Haar
-            und heller Haut mischte sich das zu Grün (Feedback 06.10.2026). */}
-        <hemisphereLight args={["#dfe3f5", "#1a1a24", 1.1]} />
-        <directionalLight position={[1.2, 2.2, 1.6]} intensity={2.2} color="#fff2e6" />
-        <directionalLight position={[-1.8, 1.4, -1.2]} intensity={0.7} color="#34d9ff" />
-        <directionalLight position={[-0.5, 0.4, 2.5]} intensity={0.6} color="#b16bff" />
+            und heller Haut mischte sich das zu Grün (Feedback 06.10.2026). Lichter, Umgebung
+            und Schatten gemeinsam mit Karte/Widget in lib/gfx3d.ts. */}
+        <Studio built={built} level={level} />
         {variant === "editor" ? (
           <Orbit root={built?.root ?? null} focus={focus} />
         ) : (
@@ -251,6 +269,17 @@ export default function Avatar3D({
         {built && <primitive object={built.root} />}
         <Redraw token={built} />
       </Canvas>
+      {variant === "editor" && built && (
+        // Vorher/Nachher im selben Bild, aus derselben Kamera (gilt überall, auch auf der Karte)
+        <button
+          type="button"
+          className="sq-avatar3d-gfx"
+          aria-pressed={level === "rich"}
+          onClick={() => setLevel(level === "rich" ? "classic" : "rich")}
+        >
+          {level === "rich" ? t("graphics.toggleRich") : t("graphics.toggleClassic")}
+        </button>
+      )}
       {!built && !error && <div className="sq-avatar3d-status">3D-Figur lädt…</div>}
       {error && variant === "editor" && <div className="sq-avatar3d-status">3D-Figur nicht verfügbar ({error})</div>}
     </div>

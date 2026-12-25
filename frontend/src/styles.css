@@ -2740,6 +2740,13 @@ th {
   position: absolute; left: 0; right: 0; bottom: 14px; text-align: center;
   font: 700 11px/1.3 monospace; letter-spacing: .06em; color: rgba(255,255,255,.6); pointer-events: none;
 }
+.sq-avatar3d-gfx {
+  position: absolute; left: 10px; bottom: 10px; z-index: 1;
+  padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(32,220,235,.35);
+  background: rgba(10,14,22,.6); color: rgba(255,255,255,.75);
+  font: 700 10px/1.3 monospace; letter-spacing: .05em; cursor: pointer;
+}
+.sq-avatar3d-gfx[aria-pressed="true"] { color: #7fe8ff; border-color: rgba(127,232,255,.6); }
 .sq-character-preview-card.sq-character-3d-card { display: block; aspect-ratio: auto; padding: 0; margin-top: 14px; }
 .sq-character-3d-card .sq-avatar3d-editor { touch-action: none; }
 .sq-character-3d-hint { display: block; padding: 0 16px 14px; color: rgba(255,255,255,.55); font-size: 11px; line-height: 1.4; }
