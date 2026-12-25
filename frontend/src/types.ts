@@ -562,6 +562,15 @@ export type SwapKind = "shorter" | "easier" | "longer";
 
 export type GoalKind = "race" | "climb" | "tour";
 
+// Workout-Export der Tagesquest (core/workout): FIT-Zielbereiche, das erste ist
+// die Empfehlung ("power" nur mit Powermeter, "hr" nur mit bekannter Schwellen-HF).
+export type WorkoutTarget = "power" | "hr" | "none";
+export interface WorkoutExportInfo {
+  targets: WorkoutTarget[];
+  default_target: WorkoutTarget;
+  total_min: number;
+}
+
 // Saisonziel mit heutiger Phase (core/season_goal).
 export interface SeasonGoal {
   name: string;
@@ -594,6 +603,8 @@ export interface Quests {
   // Wartungs-Quests aus der Werkstatt (max. 3, Sicherheit zuerst) oder null vor
   // der Aufnahmeprüfung.
   maintenance?: WorkshopDue | null;
+  // Tagesquest als Workout aufs Radgerät, oder null (keine feste Einheit / erledigt).
+  workout_export?: WorkoutExportInfo | null;
 }
 
 // --- POI-Erkundung / Entdecker-Karte (§10.1) ---

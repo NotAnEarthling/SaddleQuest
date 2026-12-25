@@ -82,6 +82,11 @@ def get_quests_today(
     def _flatten(quest) -> dict:
         return {**{f: getattr(quest, f) for f in quest_fields}, "quest_type": quest.quest_type.value}
 
+    # Workout-Export aufs Radgerät: nur solange die Quest noch offen ist (erledigt
+    # heißt Ruhe, §3.4) und nur für Quests mit fester Einheit.
+    quests["workout_export"] = (
+        None if quests.get("daily_done") else services.workout_export_info(user, quests["daily"])
+    )
     quests["daily"] = _flatten(quests["daily"])
     if quests.get("exploration") is not None:
         quests["exploration"]["quest"] = _flatten(quests["exploration"]["quest"])

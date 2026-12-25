@@ -686,6 +686,33 @@ class WeekPlanOut(BaseModel):
     days: list[WeekDayOut]
 
 
+class WorkoutExportOut(BaseModel):
+    """Kann die Tagesquest als Workout aufs Radgerät? (core/workout)
+
+    `targets`: angebotene FIT-Zielbereiche, das erste ist die Empfehlung
+    ("power" nur mit Powermeter-Fahrten, "hr" nur mit bekannter Schwellen-HF,
+    "none" = nur Zeiten). `total_min`: Gesamtdauer des Workouts."""
+
+    targets: list[Literal["power", "hr", "none"]]
+    default_target: Literal["power", "hr", "none"]
+    total_min: int
+
+
+class WorkoutExportIn(BaseModel):
+    """Workout-Datei der heutigen Quest anfordern. `title` = der in der App
+    angezeigte (übersetzte) Quest-Titel, `lang` = App-Sprache für die Schrittnamen."""
+
+    format: Literal["fit", "zwo"]
+    target: Literal["power", "hr", "none"] = "none"
+    title: str = Field(default="", max_length=80)
+    lang: str = Field(default="de", max_length=12)
+
+
+class WorkoutTokenOut(BaseModel):
+    token: str
+    filename: str
+
+
 class QuestSwapOut(BaseModel):
     """Quest-Tausch: gewählte Variante (null = Vorschlag der Engine) + Optionen."""
 
@@ -725,6 +752,8 @@ class QuestsOut(BaseModel):
     #: Wartungs-Quests aus der Werkstatt (max. 3 fällige, Sicherheit zuerst) oder
     #: null vor der Aufnahmeprüfung. Form: services.maintenance.due_overview.
     maintenance: dict | None = None
+    #: Workout-Export der Tagesquest oder null (Quest ohne feste Einheit).
+    workout_export: WorkoutExportOut | None = None
 
 
 class CampaignCatalogItemOut(BaseModel):

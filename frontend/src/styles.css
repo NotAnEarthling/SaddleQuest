@@ -3879,3 +3879,9 @@ th {
   font-size: 13px;
   color: var(--color-neutral-700);
 }
+
+/* --- Workout-Export aufs Radgerät (components/WorkoutExport.tsx) --- */
+.sq-workout-targets {
+  display: inline-flex;
+  gap: 4px;
+}

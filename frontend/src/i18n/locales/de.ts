@@ -258,6 +258,19 @@ export const de = {
       restDay: "Ruhetag",
       freeRide: "Freie Fahrt",
     },
+    workout: {
+      label: "Aufs Radgerät ({{minutes}} min):",
+      targetLabel: "Zielbereich",
+      target: { power: "Watt", hr: "Puls", none: "Nur Zeiten" },
+      fit: "FIT (Garmin, Wahoo, Karoo …)",
+      zwo: "ZWO (Zwift & Co.)",
+      hint: {
+        power: "Zielbereiche in Watt aus deiner Schwelle (FTP).",
+        hr: "Zielbereiche als Puls aus deiner Schwellen-HF; bei kurzen Intervallen hinkt der Puls hinterher, dann zählt das Gefühl.",
+        none: "Ohne Puls- oder Wattdaten gibt das Workout nur die Zeiten vor; Puls kommt, sobald du mit Brustgurt gefahren bist.",
+      },
+      howto: "Garmin Edge: Datei per USB in den Ordner Garmin/NewFiles kopieren. Wahoo, Karoo & Co.: Datei in der App des Geräts öffnen oder importieren. ZWO rechnet mit der FTP der Indoor-App.",
+    },
     swap: {
       label: "Passt heute nicht?",
       shorter: "Kürzer",
