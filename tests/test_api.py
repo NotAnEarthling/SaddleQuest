@@ -932,6 +932,23 @@ def test_tagesquest_bleibt_am_selben_tag_eingefroren(client):
     assert wieder["title"] == erst["title"]
 
 
+def test_wochenvorschau_vor_einstufung_leer_danach_sieben_tage(client):
+    """Die Wochenvorschau (Soll/Ist) kommt erst nach der Aufnahmeprüfung (§7: ein
+    Auftrag für Neue), danach mit sieben Tagen und heute = die Tages-Quest."""
+    user = _create_user(client)
+    assert client.get("/me/quests/today").json()["week"] is None
+
+    _pass_onboarding(client, user["id"])
+    quests = client.get("/me/quests/today").json()
+    week = quests["week"]
+    assert len(week["days"]) == 7
+    today = [d for d in week["days"] if d["status"] == "today"]
+    assert len(today) == 1
+    assert today[0]["quest"]["quest_type"] == quests["daily"]["quest_type"]
+    assert week["rides_target"] == quests["weekly"]["rides_target"]
+    assert week["planned_min"] >= week["ridden_min"]
+
+
 def test_tagesquest_traegt_i18n_schluessel(client):
     """Block B: Der Tages-Quest liefert seine i18n-Schlüssel mit — sonst bliebe
     er in anderen Sprachen deutsch (die *_key-Felder fehlten in _flatten)."""

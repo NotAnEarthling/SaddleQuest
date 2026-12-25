@@ -527,6 +527,37 @@ export interface VersionInfo {
 
 export type DoneBasis = "measured" | "estimated";
 
+// Wochenvorschau mit Soll/Ist (core/week_plan.py). Die Vorschau rechnet der Server
+// bei jedem Abruf aus den echten Fahrten neu; nichts davon ist festgeschrieben.
+export interface WeekQuestBrief {
+  quest_type: string;
+  title: string;
+  title_key?: string;
+  workout: string;
+  workout_key?: string;
+  params?: QuestParams;
+}
+
+export interface WeekDay {
+  day: string; // ISO-Datum
+  status: "past" | "today" | "planned";
+  quest: WeekQuestBrief | null; // null = Ruhetag / nichts geplant
+  planned_min: number;
+  ridden_min: number;
+  ridden_hard: boolean;
+}
+
+export interface WeekPlan {
+  monday: string;
+  planned_min: number;
+  ridden_min: number;
+  rides_target: number;
+  rides_done: number;
+  hard_target: number;
+  hard_done: number;
+  days: WeekDay[];
+}
+
 export interface Quests {
   daily: DailyQuest;
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI
@@ -536,6 +567,8 @@ export interface Quests {
   // oder Näherung ohne Messdaten ("estimated", reine GPS-Fahrt); null sonst.
   daily_done_basis?: DoneBasis | null;
   weekly: WeeklyQuest | null;
+  // Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
+  week?: WeekPlan | null;
   exploration: Exploration | null;
   context: QuestContext;
   // Aktive Kampagne (§10 Typ 3) oder null — fürs Kurzband über den Quests.

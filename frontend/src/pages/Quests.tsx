@@ -25,6 +25,7 @@ import { useUnits } from "../units";
 import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
 import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData } from "../types";
 import DoneBasisHint from "../components/DoneBasisHint";
+import WochenPlan from "../components/WochenPlan";
 import { useAuth } from "../hooks/useAuth";
 import { barColor, progressText, taskTitle } from "../lib/workshop";
 import type { WorkshopDue } from "../types";
@@ -164,7 +165,9 @@ export default function Quests() {
         <TagesQuest quest={quests.daily} done={quests.daily_done} basis={quests.daily_done_basis} />
       )}
 
-      {quests.weekly && (
+      {quests.week ? (
+        <WochenPlan week={quests.week} />
+      ) : quests.weekly && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
             {t("quests.week.title")}

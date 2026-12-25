@@ -36,6 +36,7 @@ from ...core.quests import (
 from ...core.terrain import (
     Terrain,
 )
+from ...core.week_plan import RiddenDay, WeekPlan, project_week
 from ...db.models import DailyQuest as DailyQuestRow
 from ...db.models import User as UserRow
 
@@ -221,6 +222,70 @@ def _grant_weekly_quest_gold(session, user: UserRow, today: date) -> None:
     session.commit()
 
 
+def _quest_brief(quest: Quest | None) -> dict | None:
+    """Schmale Quest-Form für die Wochenvorschau: Typ, Titel-Schlüssel, Zahlen."""
+    if quest is None:
+        return None
+    return {
+        "quest_type": quest.quest_type.value,
+        "title": quest.title,
+        "title_key": quest.title_key,
+        "workout": quest.workout,
+        "workout_key": quest.workout_key,
+        "params": dict(quest.params),
+    }
+
+
+def _week_plan_payload(plan: WeekPlan) -> dict:
+    return {
+        "monday": plan.monday.isoformat(),
+        "planned_min": plan.planned_min,
+        "ridden_min": plan.ridden_min,
+        "rides_target": plan.rides_target,
+        "rides_done": plan.rides_done,
+        "hard_target": plan.hard_target,
+        "hard_done": plan.hard_done,
+        "days": [
+            {
+                "day": d.day.isoformat(),
+                "status": d.status.value,
+                "quest": _quest_brief(d.quest),
+                "planned_min": d.planned_min,
+                "ridden_min": d.ridden_min,
+                "ridden_hard": d.ridden_hard,
+            }
+            for d in plan.days
+        ],
+    }
+
+
+def _ridden_this_week(rides, monday: date, today: date, calibration: float) -> dict[date, RiddenDay]:
+    """Gefahrene Minuten und Härte je Tag der laufenden Woche (bis heute)."""
+    minutes: dict[date, float] = {}
+    hard: dict[date, bool] = {}
+    for r in rides:
+        d = r.start_time.date()
+        if not (monday <= d <= today):
+            continue
+        minutes[d] = minutes.get(d, 0.0) + (r.moving_time_s or 0.0) / 60.0
+        hard[d] = hard.get(d, False) or _ride_is_hard(r, calibration)
+    return {d: RiddenDay(minutes=round(m), hard=hard[d]) for d, m in minutes.items()}
+
+
+def _frozen_quests_between(db, user_id: int, start: date, end: date) -> dict[date, Quest]:
+    """Eingefrorene Tages-Quests im Zeitraum [start, end) — fürs Soll vergangener Tage."""
+    if db is None:
+        return {}
+    rows = db.scalars(
+        select(DailyQuestRow).where(
+            DailyQuestRow.user_id == user_id,
+            DailyQuestRow.quest_date >= start,
+            DailyQuestRow.quest_date < end,
+        )
+    )
+    return {row.quest_date: _quest_from_payload(row.payload) for row in rows}
+
+
 def user_quests(
     user: UserRow,
     today: date | None = None,
@@ -372,6 +437,7 @@ def user_quests(
         # Messdaten (reine GPS-Fahrt) — das Frontend kennzeichnet sie (§15).
         "daily_done_basis": daily_check.basis.value if daily_check.basis else None,
         "weekly": None,
+        "week": None,
         "exploration": _exploration_status(user, rides) if quest_stufe is not None else None,
         "context": {
             "terrain": terrain.value if terrain is not None else None,
@@ -427,4 +493,25 @@ def user_quests(
             }
             if session is not None and weekly_quest_done(progress, weekly):
                 _grant_weekly_quest_gold(session, user, today)
+        # Wochenvorschau (Soll/Ist): dieselbe Engine über die restliche Woche gelegt.
+        # Wird bei jedem Abruf aus den echten Fahrten neu gerechnet, nichts wird
+        # festgeschrieben (§9 „um die echte Fahrt herum planen").
+        monday = today - timedelta(days=today.weekday())
+        plan = project_week(
+            daily_load,
+            today,
+            quest_stufe,
+            quest,
+            ridden=_ridden_this_week(rides, monday, today, calibration),
+            past_quests=_frozen_quests_between(session or read_session, user.id, monday, today),
+            rides_target=result["weekly"]["rides_target"],
+            hard_target=result["weekly"]["hard_rides_target"],
+            hard_done=progress.hard_rides_done,
+            rest_week=campaign_rest,
+            focus=focus,
+            terrain=terrain,
+            base_phase=campaign_base_phase,
+            ebike=ebike,
+        )
+        result["week"] = _week_plan_payload(plan)
     return result

@@ -236,6 +236,16 @@ export const en = {
       flat: "flat terrain",
       unknown: "terrain still unknown",
     },
+    plan: {
+      previewHint: "Preview: recalculated after every ride. Ride differently and the week plans around you.",
+      ringTime: "Ride time",
+      today: "today",
+      planned: "planned",
+      ridden: "ridden",
+      hard: "hard",
+      restDay: "Rest day",
+      freeRide: "Free ride",
+    },
     week: {
       title: "This week",
       rides: "Rides",

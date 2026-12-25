@@ -652,6 +652,39 @@ class RecapOut(BaseModel):
     available_months: list[RecapMonthRef]
 
 
+class WeekQuestBriefOut(BaseModel):
+    quest_type: str
+    title: str
+    title_key: str = ""
+    workout: str
+    workout_key: str = ""
+    params: dict[str, int | str | bool] = {}
+
+
+class WeekDayOut(BaseModel):
+    day: date
+    #: "past" | "today" | "planned" (Vorschau, rechnet sich nach jeder Fahrt neu)
+    status: Literal["past", "today", "planned"]
+    #: Geplante Quest oder null = Ruhetag / nichts geplant.
+    quest: WeekQuestBriefOut | None
+    planned_min: int
+    ridden_min: int
+    ridden_hard: bool
+
+
+class WeekPlanOut(BaseModel):
+    """Wochenvorschau mit Soll/Ist (core/week_plan)."""
+
+    monday: date
+    planned_min: int
+    ridden_min: int
+    rides_target: int
+    rides_done: int
+    hard_target: int
+    hard_done: int
+    days: list[WeekDayOut]
+
+
 class QuestsOut(BaseModel):
     daily: QuestOut
     #: Ist die Tages-Quest durch die heutigen Fahrten erfüllt (§10 „verifizierbar")?
@@ -663,6 +696,8 @@ class QuestsOut(BaseModel):
     #: erledigt / Quest ohne Zonenbezug). Das Frontend kennzeichnet "estimated".
     daily_done_basis: Literal["measured", "estimated"] | None = None
     weekly: WeeklyQuestOut | None
+    #: Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
+    week: WeekPlanOut | None = None
     exploration: ExplorationOut | None
     context: QuestContextOut
     #: Aktive Kampagne (§10 Typ 3) oder null. Das Frontend zeigt daraus das

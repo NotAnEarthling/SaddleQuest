@@ -240,6 +240,16 @@ export const de = {
       flat: "flaches Gelände",
       unknown: "Gelände noch unbekannt",
     },
+    plan: {
+      previewHint: "Vorschau: rechnet sich nach jeder Fahrt neu. Fährst du anders, plant die Woche um dich herum.",
+      ringTime: "Fahrzeit",
+      today: "heute",
+      planned: "geplant",
+      ridden: "gefahren",
+      hard: "hart",
+      restDay: "Ruhetag",
+      freeRide: "Freie Fahrt",
+    },
     week: {
       title: "Diese Woche",
       rides: "Ausfahrten",
