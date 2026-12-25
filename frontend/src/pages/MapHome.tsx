@@ -22,6 +22,7 @@ import { AvatarMapLayer } from "../components/AvatarMapLayer";
 import CharacterFigure, { MirrorStatusBackdrop } from "../components/CharacterFigure";
 import { showMapAvatar3D } from "../features";
 import { useAvatarLook } from "../hooks/useAvatarLook";
+import { useWidgetPortraitSync } from "../widgetPortrait";
 import MirrorRing from "../components/MirrorRing";
 import { useAuth, useCurrentUser } from "../hooks/useAuth";
 import { isOnboardingDone, useDash } from "../hooks/useDash";
@@ -164,6 +165,8 @@ export default function MapHome() {
   const avatarLayerRef = useRef<AvatarMapLayer | null>(null);
   const [avatarLayerReady, setAvatarLayerReady] = useState(false);
   const look3d = useAvatarLook(showMapAvatar3D ? {} : { config: null, registry: null, slots: null });
+  // Widget-Porträt still nachziehen, wenn sich die Figur geändert hat (nur bei Opt-in).
+  useWidgetPortraitSync(look3d);
   const headingRef = useRef<number | null>(null); // zuletzt bekannte Fahrtrichtung [°]
 
   // Erstes Gestalten (Entscheidung Nils, 06.10.2026): wer seine Figur noch nie gespeichert
@@ -202,7 +205,7 @@ export default function MapHome() {
   const onOrientRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
   const compassResumeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadPoisRef = useRef<(() => void) | null>(null);
-  const locateRef = useRef<(() => void) | null>(null);
+  const locateRef = useRef<((auto?: boolean) => void) | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<Poi | null>(null);
   // Karten-Menü (das ☰ öffnet ein echtes Dropdown, kein Direktsprung mehr).
@@ -352,10 +355,11 @@ export default function MapHome() {
 
     // Ortung — NUR per Button (iOS zeigt den Dialog sonst nicht). Zentriert die
     // Karte, setzt den Charakter-Punkt und lädt POIs/Nebel um dich herum.
-    function locate() {
+    function locate(auto = false) {
       // Der 📍-Tap ist eine Nutzer-Geste — die Gelegenheit, in DERSELBEN Geste die
       // Kompass-Freigabe anzufragen, damit er auch außerhalb der Aufnahme greift.
-      void enableCompass();
+      // Beim automatischen Orten (ohne Tap) ginge das nicht, also weglassen.
+      if (!auto) void enableCompass();
       if (!("geolocation" in navigator)) {
         setGeoHint("Dieses Gerät unterstützt keine Standortbestimmung.");
         return;
@@ -384,6 +388,8 @@ export default function MapHome() {
         },
         (err) => {
           setLocating(false);
+          // Automatisch gescheitert: still bleiben, der Knopf ist ja noch da.
+          if (auto) return;
           const code = (err as GeolocationPositionError).code;
           setGeoHint(
             code === 1
@@ -634,6 +640,28 @@ export default function MapHome() {
   // Echter Gerätekompass für „Blickrichtung oben" beim Aufzeichnen. iOS 13+
   // verlangt die Sensor-Freigabe in einer Nutzer-Geste (Aufnahme-Start-Button).
   // Fällt der Sensor aus/abgelehnt, bleibt die GPS-Fahrtrichtung als Fallback.
+  // Standort von selbst holen, wenn er schon freigegeben ist: in der iOS- und
+  // Android-App (Standort hat man dort beim Einrichten erlaubt) oder wenn der Browser die
+  // Freigabe als „granted" meldet. Sonst bleibt es beim Tipp-Knopf, weil
+  // Safari den Dialog nur nach einem Tipp zeigt.
+  useEffect(() => {
+    if (!onboardingDone || located) return;
+    let cancelled = false;
+    void (async () => {
+      if (!(await geoAlreadyAllowed())) return;
+      const start = Date.now();
+      while (!readyRef.current && Date.now() - start < 15000) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      if (!cancelled && readyRef.current) locateRef.current?.(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Nur beim ersten Mal nach dem Laden bzw. sobald die Aufnahmeprüfung durch ist.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onboardingDone]);
+
   async function enableCompass() {
     try {
       const DOE = window.DeviceOrientationEvent as unknown as {
@@ -910,7 +938,7 @@ export default function MapHome() {
           <button
             type="button"
             className="sq-map-chip"
-            onClick={() => locateRef.current?.()}
+            onClick={() => locateRef.current?.(false)}
             aria-label="Mein Standort"
           >
             {locating ? "…" : "📍"}
@@ -1119,7 +1147,7 @@ export default function MapHome() {
         <button
           type="button"
           className="sq-map-locatecta"
-          onClick={() => locateRef.current?.()}
+          onClick={() => locateRef.current?.(false)}
           disabled={locating}
         >
           {locating ? "📍 Suche deinen Standort …" : "📍 Tippe für deinen Standort"}
@@ -1350,4 +1378,20 @@ export default function MapHome() {
       />
     </div>
   );
+}
+
+
+/** Darf die Seite den Standort ohne Tipp abfragen? */
+async function geoAlreadyAllowed(): Promise<boolean> {
+  // Die iOS-App hängt das an ihren User-Agent (ios/Sources/SaddleQuest/WebView.swift).
+  if (navigator.userAgent.includes("SaddleQuestiOS")) return true;
+  // Android-App (Capacitor): keine Tipp-Pflicht für den Dialog; ist der Standort noch
+  // nicht erlaubt, fragt Android selbst einmal nach.
+  if (isNative()) return true;
+  try {
+    const p = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
+    return p?.state === "granted";
+  } catch {
+    return false;
+  }
 }

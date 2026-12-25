@@ -17,6 +17,8 @@ alle Namen seiner Module. Die eigentliche Logik liegt in:
 - ``routing``       — automatische Quest-Routen und Routen zu einem Ziel
 - ``friends``       — Freundes-Code, Freundschaften, Sichtbarkeit
 - ``planned_rides`` — geplante Ausfahrten
+- ``widget``        — öffentlicher Opt-in-Feed fürs Home-Bildschirm-Widget
+- ``maintenance``   — Werkstatt: Bauteile, Serviceheft, Wartungs-Quests
 
 Wichtig für ``monkeypatch``: einen Namen dort ersetzen, wo er BENUTZT wird —
 also im Untermodul (z. B. ``services.extern.fetch_route``), nicht hier im Paket.
@@ -79,7 +81,10 @@ from .rides import (  # noqa: F401
     DuplicateRideError,
     NonCyclingActivityError,
     ImplausibleRideError,
+    NoElevationError,
+    delete_ride,
     process_upload,
+    recompute_ride_elevation,
 )
 
 from .forecast import (  # noqa: F401
@@ -119,6 +124,8 @@ from .quests import (  # noqa: F401
     _frozen_daily_quest,
     _grant_daily_quest_gold,
     _grant_weekly_quest_gold,
+    SwapError,
+    swap_daily_quest,
     user_quests,
 )
 
@@ -188,4 +195,29 @@ from .planned_rides import (  # noqa: F401
     ride_view,
     my_planned_rides,
     discover_planned_rides,
+)
+
+from .widget import (  # noqa: F401
+    PORTRAIT_MAX_BYTES,
+    check_portrait_png,
+    clear_widget_cache,
+    find_public_user,
+    save_portrait,
+    widget_feed,
+)
+
+from .maintenance import (  # noqa: F401
+    ComponentNotFoundError,
+    EventNotFoundError,
+    UndoExpiredError,
+    InvalidTaskError,
+    ensure_components,
+    bike_workshop,
+    due_overview,
+    log_event,
+    undo_event,
+    update_component,
+    add_custom_component,
+    setup_bike,
+    ride_wear,
 )

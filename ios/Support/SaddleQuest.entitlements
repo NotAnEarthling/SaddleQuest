@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App und Widget teilen den Login über diese Schlüsselbund-Gruppe. Eine
+	     App-Gruppe geht nicht: Apple lässt kostenlose Apple-IDs keine neuen mehr
+	     anlegen. xtool setzt beim Signieren das Team-Präfix ein (ab xtool PR 482). -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)net.saddlequest.shared</string>
+	</array>
+	<!-- Puls/Leistung der Apple Watch für automatisch erkannte Fahrten lesen
+	     (WatchData.swift). Mit kostenloser Apple-ID erlaubt (Apple: Supported
+	     capabilities, Spalte „Apple Developer“). -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+</dict>
+</plist>

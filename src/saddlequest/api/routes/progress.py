@@ -25,6 +25,7 @@ from ..schemas import (
     ForecastDayOut,
     HistoryOut,
     QuestsOut,
+    QuestSwapIn,
     RecapOut,
     StatusOut,
     WeatherBackfillOut,
@@ -85,6 +86,34 @@ def get_quests_today(
     if quests.get("exploration") is not None:
         quests["exploration"]["quest"] = _flatten(quests["exploration"]["quest"])
     return quests
+
+
+_SWAP_ERRORS = {
+    "onboarding": (409, "Vor der Aufnahmeprüfung gibt es nichts zu tauschen."),
+    "done": (409, "Die Quest ist schon erledigt, getauscht wird nicht mehr."),
+    "unavailable": (422, "Diese Variante gibt es für die heutige Quest nicht."),
+    "unknown": (422, "Unbekannte Variante."),
+    "missing": (409, "Keine heutige Quest gefunden."),
+}
+
+
+@router.post("/me/quests/today/swap", response_model=QuestsOut)
+def swap_quest_today(
+    payload: QuestSwapIn,
+    request: Request,
+    lat: float | None = None,
+    lon: float | None = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Tagesquest tauschen: kürzer, leichter oder länger (gleiche Intensität), oder
+    mit `reset` zurück zum Vorschlag. Die Intensität steigt dabei nie (§3.4)."""
+    try:
+        services.swap_daily_quest(session, user, payload.kind)
+    except services.SwapError as exc:
+        status, message = _SWAP_ERRORS.get(exc.code, (422, "Tausch nicht möglich."))
+        raise _api_error(status, f"quest_swap_{exc.code}", message) from exc
+    return get_quests_today(request, lat, lon, user, session)
 
 
 # --- Kampagnen / Story-Bögen (§10 Typ 3) ------------------------------------

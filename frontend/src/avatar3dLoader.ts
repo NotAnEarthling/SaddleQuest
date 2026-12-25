@@ -11,10 +11,12 @@ import {
   BODY_PRESETS,
   bodyInfluences,
   clipTimeScale,
+  COVERING_SLOTS,
   designColorsFor,
   gearTint,
   hiddenZones,
   LENS_LOOK,
+  uncoveredTriangles,
   variantVisible,
   wornItems,
   type AvatarLook,
@@ -23,7 +25,7 @@ import {
   type DesignColors,
   type Motion,
 } from "./avatar3d";
-import { ENV_H, ENV_W, studioEnvPixels } from "./bikeEnv";
+import { addRim, makeGfxUniforms, makeGround, setEnvironment, setRimLevel, type GfxLevel, type GfxUniforms } from "./lib/gfx3d";
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
 const loader = new GLTFLoader();
@@ -93,6 +95,121 @@ function applyDesign(mat: THREE.MeshStandardMaterial, colors: DesignColors) {
   mat.customProgramCacheKey = () => "sq-design";
 }
 
+// ---------------------------------------------------------------- verdeckte Haut ausdünnen
+// Die Haut-Zonen (hiddenZones) sind grob: Trapez und Schulterdach hängen am Hals-Knochen und
+// bleiben als Zone „neck“ sichtbar, obwohl Trikot/Shirt sie bedecken — schon in der Editor-
+// Pose stachen sie durch den Stoff („löchrig an den Schultern“, 02.12.2026), ebenso einzelne
+// Oberarm-Flächen am Ärmelende. Darum hier je Dreieck: liegt jede Ecke unter einem eng
+// anliegenden Teil, wird es nicht gezeichnet. Gemessen in der Bind-Pose (Haut und Kleidung
+// teilen Skelett und Morph-Ziele, die Verdeckung bleibt beim Posen erhalten).
+
+const COVER_OUT = 0.05; // Stoff höchstens so weit über der Haut (T-Shirt 12 mm + weiter Ärmel)
+// Kopf und Hände nie ausdünnen: Kinn-/Kiefer-Normalen zeigen auf den Kragen — von unten sähe
+// man sonst in den Kopf.
+const NEVER_THIN = new Set(["SQ_Skin_head", "SQ_Skin_hand"]);
+const COVER_IN = 0.02; // Haut sticht schon in der Ruhepose so weit durch den Stoff (gemessen ≤ 10 mm am Ärmel)
+// Verdeckte Ecken der übrigen Dreiecke (am Saum/Ärmelende, halb drunter) so weit nach innen:
+// sonst ragte die Spitze eines groben Dreiecks seitlich durch den Ärmel.
+const COVER_SINK = 0.008;
+
+/** Vertex-Positionen in Bind-Raum (Skelett-Ruhelage) inkl. aktiver Morph-Ziele. */
+function bindPositions(mesh: THREE.SkinnedMesh): Float32Array {
+  const g = mesh.geometry;
+  const pos = g.attributes.position;
+  const out = new Float32Array(pos.count * 3);
+  const morphs = g.morphAttributes.position ?? [];
+  const infl = mesh.morphTargetInfluences ?? [];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    for (let k = 0; k < morphs.length; k++) {
+      const w = infl[k] ?? 0;
+      if (!w) continue;
+      const m = morphs[k];
+      if (g.morphTargetsRelative) {
+        v.x += m.getX(i) * w;
+        v.y += m.getY(i) * w;
+        v.z += m.getZ(i) * w;
+      } else {
+        v.x += (m.getX(i) - pos.getX(i)) * w;
+        v.y += (m.getY(i) - pos.getY(i)) * w;
+        v.z += (m.getZ(i) - pos.getZ(i)) * w;
+      }
+    }
+    v.applyMatrix4(mesh.bindMatrix).toArray(out, i * 3);
+  }
+  return out;
+}
+
+/** Blendet Haut-Dreiecke aus, die vollständig unter Kleidung liegen. Gibt die neu angelegten
+ *  Geometrien zurück (die Originale gehören dem GLTF-Cache und bleiben unberührt). */
+function hideCoveredSkin(skins: THREE.SkinnedMesh[], garments: THREE.SkinnedMesh[]): THREE.BufferGeometry[] {
+  if (!skins.length || !garments.length) return [];
+  const targets = garments.map((g) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(bindPositions(g), 3));
+    if (g.geometry.index) geo.setIndex(g.geometry.index);
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  });
+  const box = new THREE.Box3();
+  for (const t of targets) box.union(t.geometry.boundingBox!);
+  box.expandByScalar(COVER_IN);
+  const ray = new THREE.Raycaster();
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const made: THREE.BufferGeometry[] = [];
+  for (const skin of skins) {
+    const g = skin.geometry;
+    const normal = g.attributes.normal;
+    if (!g.index || !normal) continue;
+    const pos = bindPositions(skin);
+    const nm = new THREE.Matrix3().getNormalMatrix(skin.bindMatrix);
+    const covered = new Array<boolean>(normal.count).fill(false);
+    const sink = new Float32Array(normal.count); // wie weit die Ecke nach innen muss
+    let any = false;
+    for (let i = 0; i < normal.count; i++) {
+      p.fromArray(pos, i * 3);
+      if (!box.containsPoint(p)) continue;
+      n.fromBufferAttribute(normal, i).applyMatrix3(nm).normalize();
+      // nach außen: Stoff liegt darüber …
+      ray.set(p, n);
+      ray.far = COVER_OUT;
+      let hit = ray.intersectObjects(targets, false).length > 0;
+      sink[i] = COVER_SINK;
+      if (!hit) {
+        // … oder die Haut steckt schon (knapp) außerhalb des Stoffs → unter ihn zurückziehen
+        ray.set(p, n.negate());
+        ray.far = COVER_IN;
+        const below = ray.intersectObjects(targets, false)[0];
+        hit = below !== undefined;
+        if (below) sink[i] = below.distance + COVER_SINK;
+      }
+      covered[i] = hit;
+      any ||= hit;
+    }
+    if (!any) continue;
+    const keep = uncoveredTriangles(g.index.array, covered);
+    const thinned = g.clone();
+    thinned.setIndex(keep);
+    const lp = thinned.attributes.position;
+    for (let i = 0; i < lp.count; i++) {
+      if (!covered[i]) continue;
+      n.fromBufferAttribute(normal, i).normalize().multiplyScalar(sink[i]);
+      lp.setXYZ(i, lp.getX(i) - n.x, lp.getY(i) - n.y, lp.getZ(i) - n.z);
+    }
+    skin.geometry = thinned;
+    made.push(thinned);
+    if (!keep.length) skin.visible = false;
+  }
+  targets.forEach((t) => {
+    t.geometry.dispose();
+    (t.material as THREE.Material).dispose();
+  });
+  return made;
+}
+
 export interface Built {
   root: THREE.Group;
   dispose: () => void;
@@ -103,30 +220,11 @@ export interface Built {
   update: (dt: number) => void;
   /** Tretlager in root-Koordinaten — Drehpunkt fürs Ausrichten auf der Karte. */
   pivot: THREE.Vector3;
-}
-
-let bikeEnv: THREE.DataTexture | null = null;
-
-/** Studio-Spiegelungen fürs Rad (bikeEnv.ts) — einmal erzeugt, von allen Rädern geteilt. */
-export function applyBikeEnvironment(bikeRoot: THREE.Object3D) {
-  if (!bikeEnv) {
-    bikeEnv = new THREE.DataTexture(studioEnvPixels(), ENV_W, ENV_H, THREE.RGBAFormat, THREE.FloatType);
-    bikeEnv.mapping = THREE.EquirectangularReflectionMapping;
-    bikeEnv.colorSpace = THREE.LinearSRGBColorSpace;
-    bikeEnv.magFilter = THREE.LinearFilter;
-    bikeEnv.needsUpdate = true;
-  }
-  const env = bikeEnv;
-  bikeRoot.traverse((o) => {
-    if (!isMesh(o)) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      // Materialien kommen aus dem GLTF-Cache und sind zwischen Klonen geteilt — einmal reicht
-      if (m instanceof THREE.MeshStandardMaterial && m.envMap !== env) {
-        m.envMap = env;
-        m.needsUpdate = true;
-      }
-    }
-  });
+  /** Geteilte Shader-Uniforms (Kantenlicht, Augpunkt) aller Materialien dieser Figur. */
+  gfx: GfxUniforms;
+  /** Vorher/Nachher: Kantenlicht, Boden/Kontaktschatten und Umgebung (lib/gfx3d.ts
+   *  environmentFor; null = ohne Spiegelungen). */
+  setGfx: (level: GfxLevel, env: THREE.Texture | null) => void;
 }
 
 const FADE_S = 0.5; // Überblendung zwischen Clips (Stand → Fahren: Figur schwingt aufs Rad)
@@ -275,6 +373,16 @@ export function buildAvatar(
     }
   });
 
+  const skins: THREE.SkinnedMesh[] = [];
+  const garments: THREE.SkinnedMesh[] = [];
+  root.traverse((o) => {
+    if (!isSkinned(o) || !o.visible || Array.isArray(o.material)) return;
+    if (o.material.name.startsWith("SQ_Skin_")) {
+      if (!NEVER_THIN.has(o.material.name)) skins.push(o);
+    } else if (COVERING_SLOTS.has(String(o.userData.sqSlot))) garments.push(o);
+  });
+  const ownedGeometry = hideCoveredSkin(skins, garments);
+
   // Standpose (Clip mit einem Schlüsselbild) + Bewegungs-Clips — die Teile hängen am selben
   // Skelett. base.glb enthält je Figur Standpose, Idle, Ride, Push (art/3d/export_glb.py).
   const byName = new Map(base.animations.map((c) => [c.name, c]));
@@ -296,11 +404,33 @@ export function buildAvatar(
   bikeScene.traverse((o) => {
     if (o.name.startsWith("SQ_V_")) o.visible = variantVisible(o.name, choice);
   });
-  if (bike) applyBikeEnvironment(bikeScene);
   bikeScene.position.set(...blenderToThree(fig.stand_bike.bike_offset));
   bikeScene.scale.setScalar(fig.stand_bike.bike_scale);
-  if (bike) root.add(bikeScene);
+  if (bike) {
+    // Rad-Materialien gehören dem GLTF-Cache → eigene Kopien, damit Kantenlicht-Uniforms
+    // je Figur bleiben (Karte und Dashboard-Spiegel können gleichzeitig laufen).
+    bikeScene.traverse((o) => {
+      if (!isMesh(o) || Array.isArray(o.material)) return;
+      const mat = o.material.clone();
+      owned.push(mat);
+      o.material = mat;
+      o.frustumCulled = false;
+    });
+    root.add(bikeScene);
+  }
   root.updateMatrixWorld(true);
+
+  // Bildqualität (lib/gfx3d.ts): Kantenlicht in jedes Material, Schatten werfen, Boden
+  // mit Schattenfänger + Kontaktfleck unter Rad/Füße.
+  const gfx = makeGfxUniforms();
+  root.traverse((o) => {
+    if (!isMesh(o) || Array.isArray(o.material)) return;
+    addRim(o.material, gfx);
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+  const ground = makeGround(root);
+  root.add(ground.group);
 
   // Drehteile: Blender dreht sie um ihre lokale Y-Achse (vorwärts = +), glTF/three ist
   // Y-oben → dieselbe Achse ist dort lokal −Z. Pedale drehen gegen, damit sie waagrecht bleiben.
@@ -346,9 +476,17 @@ export function buildAvatar(
     setMotion,
     update,
     pivot,
+    gfx,
+    setGfx: (level: GfxLevel, env: THREE.Texture | null) => {
+      setRimLevel(gfx, level);
+      ground.setLevel(level);
+      setEnvironment(owned, env);
+    },
     dispose: () => {
       mixer.stopAllAction();
+      ground.dispose();
       owned.forEach((m) => m.dispose());
+      ownedGeometry.forEach((g) => g.dispose());
     },
   };
 }

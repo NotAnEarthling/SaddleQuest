@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+import datetime as _dt
 from datetime import date, datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
@@ -651,18 +653,78 @@ class RecapOut(BaseModel):
     available_months: list[RecapMonthRef]
 
 
+class WeekQuestBriefOut(BaseModel):
+    quest_type: str
+    title: str
+    title_key: str = ""
+    workout: str
+    workout_key: str = ""
+    params: dict[str, int | str | bool] = {}
+
+
+class WeekDayOut(BaseModel):
+    day: date
+    #: "past" | "today" | "planned" (Vorschau, rechnet sich nach jeder Fahrt neu)
+    status: Literal["past", "today", "planned"]
+    #: Geplante Quest oder null = Ruhetag / nichts geplant.
+    quest: WeekQuestBriefOut | None
+    planned_min: int
+    ridden_min: int
+    ridden_hard: bool
+
+
+class WeekPlanOut(BaseModel):
+    """Wochenvorschau mit Soll/Ist (core/week_plan)."""
+
+    monday: date
+    planned_min: int
+    ridden_min: int
+    rides_target: int
+    rides_done: int
+    hard_target: int
+    hard_done: int
+    days: list[WeekDayOut]
+
+
+class QuestSwapOut(BaseModel):
+    """Quest-Tausch: gewählte Variante (null = Vorschlag der Engine) + Optionen."""
+
+    kind: Literal["shorter", "easier", "longer"] | None = None
+    options: list[Literal["shorter", "easier", "longer"]] = []
+
+
+class QuestSwapIn(BaseModel):
+    kind: Literal["shorter", "easier", "longer", "reset"]
+
+
 class QuestsOut(BaseModel):
     daily: QuestOut
     #: Ist die Tages-Quest durch die heutigen Fahrten erfüllt (§10 „verifizierbar")?
     #: Das Frontend zeigt dann „erledigt ✓" und den Ruhe-Hinweis (§3.4), statt weiter
     #: zur selben Einheit zu drängen.
     daily_done: bool = False
+    #: Worauf „erledigt" beruht: "measured" (Zone mit Watt/Puls echt geprüft),
+    #: "estimated" (Näherung ohne Messdaten, reine GPS-Fahrt) oder null (nicht
+    #: erledigt / Quest ohne Zonenbezug). Das Frontend kennzeichnet "estimated".
+    daily_done_basis: Literal["measured", "estimated"] | None = None
+    #: Quest-Tausch (kürzer/leichter/länger) oder null (vor der Einstufung,
+    #: Widget-Feed). Optionen sind leer, sobald die Quest erledigt ist.
+    swap: QuestSwapOut | None = None
     weekly: WeeklyQuestOut | None
+    #: Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
+    week: WeekPlanOut | None = None
     exploration: ExplorationOut | None
     context: QuestContextOut
     #: Aktive Kampagne (§10 Typ 3) oder null. Das Frontend zeigt daraus das
     #: Kurzband über den Tages-Quests.
     campaign: ActiveCampaignOut | None
+    #: Saisonziel mit heutiger Phase oder null (keins gesetzt / vorbei).
+    goal: SeasonGoalOut | None = None
+    #: Zeitbudget [h pro Woche] oder null.
+    weekly_hours: float | None = None
+    #: Wartungs-Quests aus der Werkstatt (max. 3 fällige, Sicherheit zuerst) oder
+    #: null vor der Aufnahmeprüfung. Form: services.maintenance.due_overview.
+    maintenance: dict | None = None
 
 
 class CampaignCatalogItemOut(BaseModel):
@@ -761,6 +823,29 @@ class StatusOut(BaseModel):
     #: Aufnahmeprüfung bestanden? Muskelrad über die Schwelle, E-Bike über die
     #: Dauer (3× ≥20 Min). Der Onboarding-Guard im Frontend hängt daran.
     onboarding_done: bool = False
+
+
+class SeasonGoalIn(BaseModel):
+    """Saisonziel setzen (core/season_goal): Name, Datum, Art."""
+
+    name: str = Field(min_length=1, max_length=80)
+    date: _dt.date
+    kind: Literal["race", "climb", "tour"]
+
+
+class SeasonGoalOut(BaseModel):
+    name: str
+    date: _dt.date
+    kind: Literal["race", "climb", "tour"]
+    #: Phase am heutigen Tag: base | build | recovery | taper | event
+    phase: Literal["base", "build", "recovery", "taper", "event"] | None = None
+    days_left: int
+
+
+class WeeklyHoursIn(BaseModel):
+    """Zeitbudget pro Woche [h]; null löscht es."""
+
+    hours: float | None = Field(default=None, ge=1, le=40)
 
 
 class AvailabilityIn(BaseModel):
@@ -1436,3 +1521,85 @@ class GpxTokenOut(BaseModel):
     """Token für den GPX-Download-Link (kurzlebig)."""
 
     token: str
+
+
+# --- Home-Bildschirm-Widget (Opt-in-Feed, 17.12.2026) -------------------------
+
+
+class WidgetSettingsOut(BaseModel):
+    """Eigene Widget-Einstellung: Feed an/aus und ob schon ein Porträt da ist."""
+
+    enabled: bool
+    username: str | None
+    has_portrait: bool
+
+
+class WidgetSettingsIn(BaseModel):
+    enabled: bool
+
+
+class WidgetQuestOut(BaseModel):
+    """Eine Quest, so knapp wie das Widget sie zeigt."""
+
+    #: "daily" | "weekly" | "exploration" | "campaign"
+    kind: str
+    title: str
+    detail: str
+    done: bool
+    #: Zähler/Ziel (Wochenfahrten, Kampagnen-Kapitel) oder null.
+    count: int | None
+    target: int | None
+
+
+class WidgetFeedOut(BaseModel):
+    """Der öffentliche Feed — nur bei eingeschaltetem Widget, ohne Orte/Watt/Gesundheit."""
+
+    username: str | None
+    level: int
+    xp_into_level: float
+    xp_for_next_level: float
+    #: Zeitstempel des Porträts (für den Cache-Busting-Parameter) oder null.
+    portrait_version: int | None
+    quests: list[WidgetQuestOut]
+
+
+# --- Werkstatt (Konzept 06.12.2026) ----------------------------------------------
+
+
+class MaintenanceEventIn(BaseModel):
+    """Wartung eintragen: Aufgabe + Ergebnis, Datum optional (Default jetzt)."""
+
+    task: Literal["lube", "check", "service", "inspect"]
+    result: Literal["ok", "worn_soon", "replaced"] = "ok"
+    done_at: datetime | None = None
+    note: str | None = Field(default=None, max_length=500)
+    #: Nur bei „getauscht": Name/Modell des neuen Teils („KMC X11").
+    new_label: str | None = Field(default=None, max_length=80)
+
+
+class ComponentUpdateIn(BaseModel):
+    label: str | None = Field(default=None, max_length=80)
+    #: {Aufgabe: {km|hours|months: Wert}}; überschreibt nur die genannten Aufgaben.
+    interval_overrides: dict[str, dict[str, float]] | None = None
+    reset_intervals: bool = False
+    hidden: bool | None = None
+    start_offset_km: float | None = Field(default=None, ge=0, le=200_000)
+    #: „Später erinnern" für diese Aufgabe (7 Tage keine Quest).
+    snooze_task: str | None = None
+
+
+class ComponentIn(BaseModel):
+    kind: str = Field(default="custom", max_length=32)
+    label: str | None = Field(default=None, max_length=80)
+    interval_km: float | None = Field(default=None, gt=0, le=200_000)
+    interval_months: float | None = Field(default=None, gt=0, le=120)
+
+
+class WorkshopSetupEntryIn(BaseModel):
+    component_id: int
+    state: Literal["new", "km", "unknown", "absent"]
+    km: float | None = Field(default=None, ge=0, le=200_000)
+
+
+class WorkshopSetupIn(BaseModel):
+    entries: list[WorkshopSetupEntryIn]

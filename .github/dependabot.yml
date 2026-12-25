@@ -19,6 +19,12 @@ updates:
       time: "06:00"
       timezone: "Europe/Berlin"
     open-pull-requests-limit: 5
+    # SQLAlchemy bleibt auf 2.0: Mit 2.1 werden Float-Spalten zu Double, und
+    # test_migrations.py schlägt fehl (siehe Kommentar in pyproject.toml).
+    # Hochziehen erst zusammen mit einer Migration, die das bewusst umstellt.
+    ignore:
+      - dependency-name: "sqlalchemy"
+        versions: [">=2.1"]
     groups:
       python-klein:
         update-types: ["minor", "patch"]

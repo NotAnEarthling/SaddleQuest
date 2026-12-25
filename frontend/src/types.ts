@@ -525,16 +525,75 @@ export interface VersionInfo {
   build_time: string;
 }
 
+export type DoneBasis = "measured" | "estimated";
+
+// Wochenvorschau mit Soll/Ist (core/week_plan.py). Die Vorschau rechnet der Server
+// bei jedem Abruf aus den echten Fahrten neu; nichts davon ist festgeschrieben.
+export interface WeekQuestBrief {
+  quest_type: string;
+  title: string;
+  title_key?: string;
+  workout: string;
+  workout_key?: string;
+  params?: QuestParams;
+}
+
+export interface WeekDay {
+  day: string; // ISO-Datum
+  status: "past" | "today" | "planned";
+  quest: WeekQuestBrief | null; // null = Ruhetag / nichts geplant
+  planned_min: number;
+  ridden_min: number;
+  ridden_hard: boolean;
+}
+
+export interface WeekPlan {
+  monday: string;
+  planned_min: number;
+  ridden_min: number;
+  rides_target: number;
+  rides_done: number;
+  hard_target: number;
+  hard_done: number;
+  days: WeekDay[];
+}
+
+export type SwapKind = "shorter" | "easier" | "longer";
+
+export type GoalKind = "race" | "climb" | "tour";
+
+// Saisonziel mit heutiger Phase (core/season_goal).
+export interface SeasonGoal {
+  name: string;
+  date: string;
+  kind: GoalKind;
+  phase: "base" | "build" | "recovery" | "taper" | "event" | null;
+  days_left: number;
+}
+
 export interface Quests {
   daily: DailyQuest;
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI
   // „erledigt ✓" + Ruhe-Hinweis, statt weiter zur selben Einheit zu drängen.
   daily_done: boolean;
+  // Worauf „erledigt" beruht: echte Zonenprüfung mit Watt/Puls ("measured")
+  // oder Näherung ohne Messdaten ("estimated", reine GPS-Fahrt); null sonst.
+  daily_done_basis?: DoneBasis | null;
+  // Quest-Tausch: gewählte Variante (null = Vorschlag) + verfügbare Optionen.
+  swap?: { kind: SwapKind | null; options: SwapKind[] } | null;
   weekly: WeeklyQuest | null;
+  // Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
+  week?: WeekPlan | null;
+  // Saisonziel oder null; Zeitbudget [h/Woche] oder null.
+  goal?: SeasonGoal | null;
+  weekly_hours?: number | null;
   exploration: Exploration | null;
   context: QuestContext;
   // Aktive Kampagne (§10 Typ 3) oder null — fürs Kurzband über den Quests.
   campaign: ActiveCampaign | null;
+  // Wartungs-Quests aus der Werkstatt (max. 3, Sicherheit zuerst) oder null vor
+  // der Aufnahmeprüfung.
+  maintenance?: WorkshopDue | null;
 }
 
 // --- POI-Erkundung / Entdecker-Karte (§10.1) ---
@@ -619,4 +678,103 @@ export interface CampaignTitle {
   title_reward: string;
   count: number;
   last_completed_at: string;
+}
+
+// --- Werkstatt: Verschleißzähler & Wartungs-Quests (Konzept 06.12.2026) ---
+
+export type WearState = "ok" | "soon" | "due" | "overdue";
+export type MaintenanceTask = "lube" | "check" | "service" | "inspect";
+export type MaintenanceResult = "ok" | "worn_soon" | "replaced";
+export type IntervalMetrics = { km?: number; hours?: number; months?: number };
+
+export interface WorkshopTask {
+  task: MaintenanceTask;
+  state: WearState;
+  share: number;
+  km_driven: number;
+  km_effective: number;
+  km_gravel: number;
+  km_rain: number;
+  hours: number;
+  days: number;
+  interval: IntervalMetrics;
+  catalog_interval: IntervalMetrics;
+  effective: boolean;
+  rain_triggered: boolean;
+  quest: boolean;
+  snoozed: boolean;
+}
+
+export interface MaintenanceEvent {
+  id: number;
+  task: MaintenanceTask;
+  result: MaintenanceResult;
+  done_at: string;
+  note: string | null;
+  was_due: boolean;
+  gold_granted: number;
+  undoable: boolean;
+}
+
+export interface WorkshopComponent {
+  id: number;
+  kind: string;
+  label: string | null;
+  safety: boolean;
+  installed_at: string;
+  start_offset_km: number;
+  interval_overrides: Record<string, IntervalMetrics> | null;
+  hidden: boolean;
+  inventory_pending: boolean;
+  worst_share: number;
+  tasks: WorkshopTask[];
+  events: MaintenanceEvent[];
+  previous_lifetimes_km: number[];
+}
+
+export interface Workshop {
+  bike: { id: number; name: string; bike_type: string; is_ebike: boolean; archived: boolean };
+  total_km: number;
+  due_count: number;
+  top_shape: boolean;
+  setup_pending: boolean;
+  components: WorkshopComponent[];
+  weekly_gold: number;
+  weekly_gold_cap: number;
+}
+
+export interface WorkshopQuest extends WorkshopTask {
+  bike_id: number;
+  bike_name: string;
+  component_id: number;
+  kind: string;
+  label: string | null;
+  safety: boolean;
+}
+
+export interface WorkshopDue {
+  quests: WorkshopQuest[];
+  more: number;
+  per_bike: { bike_id: number; due: number }[];
+  inventory: { bike_id: number; bike_name: string; parts: number }[];
+  weekly_gold: number;
+  weekly_gold_cap: number;
+}
+
+export interface MaintenanceLogResult {
+  event_id: number;
+  gold: number;
+  gold_before_cap: number;
+  was_due: boolean;
+  replaced_km: number | null;
+  new_component_id: number | null;
+  user_gold: number;
+}
+
+export interface RideWear {
+  bike_id: number;
+  km: number;
+  chain_km_effective: number;
+  rain_share: number;
+  newly_due: { component_id: number; kind: string; label: string | null; task: MaintenanceTask }[];
 }

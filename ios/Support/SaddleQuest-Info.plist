@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>SaddleQuest</string>
+	<!-- Die Web-App fragt nach Standort (Quests „ich fahre HIER", Aufzeichnung)
+	     und bietet beim Foto-Upload die Kamera an. Ohne diese Texte stürzt iOS
+	     die App beim ersten Zugriff ab. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SaddleQuest nutzt deinen Standort für Quests am aktuellen Ort und zum Aufzeichnen von Fahrten.</string>
+	<!-- Automatische Fahrterkennung (Sources/SaddleQuest/RideDetector.swift):
+	     „Immer" für das Wecken bei Bewegung und die Aufzeichnung im Hintergrund,
+	     Bewegung & Fitness für die Rad-Erkennung auf dem Gerät. -->
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Damit SaddleQuest deine Radfahrten auch im Hintergrund erkennt und aufzeichnet. Gespeichert wird eine Fahrt erst, wenn du sie bestätigst.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>SaddleQuest liest Puls und Leistung deiner Apple Watch für automatisch erkannte Fahrten und lädt sie mit der Fahrt hoch, wenn du „Speichern“ wählst.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>SaddleQuest erkennt am Bewegungssensor, wann du Rad fährst. Das passiert nur auf deinem iPhone.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>SaddleQuest nutzt die Kamera, wenn du ein Foto hochladen möchtest.</string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+</dict>
+</plist>

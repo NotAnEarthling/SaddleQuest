@@ -10,7 +10,17 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, ForeignKey, Index, String, UniqueConstraint, false, func, text
+from sqlalchemy import (
+    JSON,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+    false,
+    func,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -71,7 +81,7 @@ class User(Base):
         UniqueConstraint("username", name="uq_users_username"),
         UniqueConstraint("friend_code", name="uq_users_friend_code"),
         # Nutzernamen sind OHNE Rücksicht auf Groß-/Kleinschreibung eindeutig:
-        # „NotAnEarthling" und „notanearthling" sind derselbe Name (sonst
+        # „MaxMuster" und „maxmuster" sind derselbe Name (sonst
         # Verwechslung/Nachahmung, auch beim Login). Gespeichert bleibt die
         # gewählte Schreibweise; die DB erzwingt die Eindeutigkeit selbst
         # (funktionaler Index) — kein Prüf-Rennen in der API.
@@ -109,6 +119,15 @@ class User(Base):
     #: Nutzer fahren kann. Lenkt die „bester Fahrtag"-Empfehlung (nur freie Tage).
     #: Leer = nicht gesetzt → gilt als „jeden Tag frei" (kein Eingriff).
     availability: Mapped[list] = mapped_column(JSON, default=list)
+    #: Saisonziel (core/season_goal): ein Ereignis mit Datum (Rennen, Bergtour,
+    #: Radreise), auf das die Quests rückwärts hinplanen (Erholungswochen,
+    #: Tapering). Alle drei NULL = kein Ziel gesetzt.
+    goal_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    goal_date: Mapped[date | None] = mapped_column(nullable=True)
+    goal_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    #: Zeitbudget [h pro Woche] für die Wochenvorschau; NULL = nicht gesetzt.
+    #: Deckelt die Dauer lockerer Einheiten, nie die Gates.
+    weekly_hours: Mapped[float | None] = mapped_column(nullable=True)
     #: „Geheime" ICS-Feed-URL eines Kalenders (§9, Kalender-Anbindung). Tage mit
     #: belegten Terminen fallen aus der „bester Fahrtag"-Empfehlung. NULL = nicht
     #: verbunden. Read-only-Adresse (kein OAuth); wird nie an den Client zurück-
@@ -164,6 +183,12 @@ class User(Base):
     #: bedingungen/Datenschutzerklärung, der zugestimmt wurde (saddlequest/legal.py).
     #: ``health_consent_at``: ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a
     #: DSGVO für Gesundheitsdaten (Körpergewicht, Herzfrequenz/Leistung aus Dateien).
+    #: Home-Bildschirm-Widget (Opt-in, 17.12.2026): Darf der öffentliche Feed
+    #: ``GET /widget/{username}`` Level, Quests und das Avatar-Porträt OHNE Login
+    #: ausliefern? Ein Widget kann sich nicht anmelden und soll kein Passwort oder
+    #: Sitzungs-Token tragen — darum ein bewusst eingeschalteter, schmaler Feed
+    #: (keine Orte, keine Watt, keine Gesundheitswerte). Default aus.
+    widget_public: Mapped[bool] = mapped_column(default=False, server_default=false())
     terms_accepted_at: Mapped[datetime | None] = mapped_column(nullable=True)
     terms_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
     health_consent_at: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -243,6 +268,11 @@ class User(Base):
     bikes: Mapped[list["Bike"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    #: Porträt des 3D-Avatars fürs Widget (höchstens eins). Löschen kaskadiert
+    #: (ORM, greift auch auf SQLite ohne PRAGMA — wie rides).
+    widget_portrait: Mapped["WidgetPortrait | None"] = relationship(
+        back_populates="user", cascade="all, delete-orphan", uselist=False
+    )
 
 
 class Bike(Base):
@@ -287,6 +317,11 @@ class Bike(Base):
     #: Fahrten auf diesem Rad. KEIN Cascade-Delete: Ein Rad wird archiviert, nicht
     #: gelöscht — und selbst ein echtes Löschen dürfte nie Fahrten mitreißen.
     rides: Mapped[list["Ride"]] = relationship(back_populates="bike")
+    #: Die Werkstatt (Konzept 06.12.2026): eingebaute Teile samt Serviceheft.
+    #: Löschen kaskadiert (ORM, greift auch auf SQLite ohne PRAGMA).
+    components: Mapped[list["BikeComponent"]] = relationship(
+        back_populates="bike", cascade="all, delete-orphan"
+    )
 
 
 class Ride(Base):
@@ -377,6 +412,13 @@ class Ride(Base):
     #: Woher die Watt-Serie kam (§15): "power" = Powermeter (Goldstandard),
     #: "gps" = Physik-Schätzung. Transparenz statt Schein-Präzision.
     score_source: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    #: GEMESSENE Zeit in Zone 2 [s] (core/zones) — für die echte Prüfung der
+    #: Zonen-Quests (Entscheidung 18.12.2026). Nur mit Powermeter (gegen die FTP)
+    #: oder Puls (gegen die LTHR) und erst ab bekannter Schwelle (nach der
+    #: Aufnahmeprüfung). None = keine Messdaten (reine GPS-Fahrt, Bestandsfahrt)
+    #: → die Quest gilt dann nur als „geschätzt" erfüllt. Beim Upload eingefroren,
+    #: weil die Trackpunkte danach weg sind.
+    zone2_s: Mapped[float | None] = mapped_column(nullable=True)
     #: Untergrund-Anteile, z. B. {"asphalt": 0.87, "gravel_compacted": 0.12, "unmatched": 0.01}
     surface_shares: Mapped[dict] = mapped_column(JSON, default=dict)
     #: Auto-Skilling (§12): Skillpunkte je Tree, z. B. {"climber": 12.5, "rouleur": 30.1};
@@ -827,3 +869,100 @@ class DailyQuest(Base):
     gold_granted: Mapped[bool] = mapped_column(default=False)
 
     user: Mapped[User] = relationship(back_populates="daily_quests")
+
+
+class WidgetPortrait(Base):
+    """Ein PNG-Porträt des eigenen 3D-Avatars für das Home-Bildschirm-Widget.
+
+    Der Avatar wird nur im Browser/der App gerendert (three.js) — der Pi hat
+    weder GPU noch Blender. Darum schickt das Frontend nach dem Rendern ein
+    Standbild hoch; der öffentliche Widget-Feed liefert es nur aus, solange
+    ``User.widget_public`` an ist. Eigene Tabelle, damit das Bild nicht bei
+    jedem Laden des Nutzers mitkommt.
+    """
+
+    __tablename__ = "widget_portraits"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    png: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime]
+
+    user: Mapped[User] = relationship(back_populates="widget_portrait")
+
+
+class BikeComponent(Base):
+    """Ein eingebautes Teil eines Rads (Werkstatt, Konzept 06.12.2026).
+
+    Gespeichert wird nur, was der Nutzer TUT (eingebaut, ausgebaut, Intervall
+    geändert). Der Kilometerstand wird NIE gespeichert, sondern bei jedem Abruf
+    aus den Fahrten des Rads neu gerechnet (core/maintenance.py, §3: kein zweiter
+    Wahrheitsspeicher). Ein Tausch schreibt `removed_at` ins alte Teil und legt
+    ein neues an (`replaces_id`) — so bleibt die Historie wahr („deine letzte
+    Kette hielt 3.400 km").
+    """
+
+    __tablename__ = "bike_components"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bike_id: Mapped[int] = mapped_column(ForeignKey("bikes.id", ondelete="CASCADE"), index=True)
+    #: Schlüssel aus core.constants.MAINTENANCE_CATALOG (chain, brake_pads, …, custom).
+    kind: Mapped[str] = mapped_column(String(32))
+    #: Eigener Name („GP 5000"); leer = Katalogname.
+    label: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    #: Ab hier zählen Fahrten auf diesem Rad (naives UTC, Projekt-Konvention).
+    installed_at: Mapped[datetime]
+    #: Ausgebaut (Tausch). NULL = aktiv eingebaut.
+    removed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    #: Kilometer, die das Teil beim Erfassen schon hatte (Einrichtung „ca. ___ km").
+    start_offset_km: Mapped[float] = mapped_column(default=0.0, server_default=text("0"))
+    #: Eigene Intervalle je Aufgabe, z. B. {"check": {"km": 1200}}. NULL = Katalog.
+    interval_overrides: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    #: „Später erinnern": {Aufgabe: ISO-Datum}, bis dahin keine Quest.
+    snoozed_until: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    #: „Habe ich nicht" — ausgeblendet, erzeugt keine Quests.
+    hidden: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Zustand beim Einrichten unbekannt („Weiß ich nicht") → einmalige
+    #: Bestandsaufnahme-Quest ohne Gold; der erste Eintrag löscht das Flag.
+    inventory_pending: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Das Teil, das dieses hier ersetzt hat (Tausch) — für die Lebensdauer-Bilanz
+    #: und das Zurücknehmen eines Tauschs.
+    replaces_id: Mapped[int | None] = mapped_column(
+        ForeignKey("bike_components.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime]
+
+    bike: Mapped[Bike] = relationship(back_populates="components")
+    events: Mapped[list["MaintenanceEvent"]] = relationship(
+        back_populates="component", cascade="all, delete-orphan"
+    )
+
+
+class MaintenanceEvent(Base):
+    """Ein Eintrag im Serviceheft: „Kette geprüft — in Ordnung".
+
+    `was_due` und `gold_granted` werden beim Eintragen EINGEFROREN: Gold zahlt nur,
+    wer durch echtes Fahren fällig war (core/maintenance.gold_for_entry), und das
+    ausgezahlte Gold ist ein reiner Idempotenz-Ledger (wie DailyQuest.gold_granted)
+    — Zurücknehmen zieht genau diesen Betrag wieder ab.
+    """
+
+    __tablename__ = "maintenance_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    component_id: Mapped[int] = mapped_column(
+        ForeignKey("bike_components.id", ondelete="CASCADE"), index=True
+    )
+    #: Aufgabe aus dem Katalog: lube, check, service, inspect.
+    task: Mapped[str] = mapped_column(String(16))
+    #: ok, worn_soon (noch gut genug), replaced.
+    result: Mapped[str] = mapped_column(String(16))
+    #: Vom Nutzer wählbar (nicht in der Zukunft), naives UTC.
+    done_at: Mapped[datetime]
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    was_due: Mapped[bool] = mapped_column(default=False, server_default=false())
+    gold_granted: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(index=True)
+
+    component: Mapped[BikeComponent] = relationship(back_populates="events")

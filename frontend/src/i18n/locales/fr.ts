@@ -56,6 +56,14 @@ export const fr = {
     metric: "Métrique · km, °C",
     imperial: "Impérial · mi, °F",
   },
+  graphics: {
+    title: "Graphismes",
+    hint: "Plus de profondeur pour la figurine 3D : reflets sur le métal, ombre douce au sol, lumière de contour, brume mouvante sur la carte d’exploration. « Classique » est l’ancien rendu, plus léger pour les vieux téléphones.",
+    rich: "Détaillé",
+    classic: "Classique",
+    toggleRich: "Graphismes : détaillé",
+    toggleClassic: "Graphismes : classique",
+  },
   settings: {
     title: "Paramètres",
     subtitle:
@@ -180,6 +188,8 @@ export const fr = {
     doneKicker: "FAIT AUJOURD'HUI",
     doneBadge: "terminé",
     doneRestHint: "Belle sortie — la séance du jour est bouclée. Le repos fait maintenant partie du plan.",
+    doneMeasured: "Vérifié : assez de temps en zone 2 d'après la puissance ou le pouls.",
+    doneEstimated: "Estimé : sans puissance ni pouls, la zone ne peut pas être mesurée. La durée et l'allure facile ont compté.",
     minutes: "~{{min}} min",
     intervals: "{{count}}×{{min}} min",
     whatBehind: "Qu'y a-t-il derrière ?",

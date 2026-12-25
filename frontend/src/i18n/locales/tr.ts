@@ -56,6 +56,14 @@ export const tr = {
     metric: "Metrik · km, °C",
     imperial: "Emperyal · mi, °F",
   },
+  graphics: {
+    title: "Grafik",
+    hint: "3D figür için daha fazla derinlik: metalde yansımalar, yerde yumuşak gölge, kenar ışığı, keşif haritasında süzülen sis. “Klasik” önceki görünümdür, eski telefonlar için daha hafiftir.",
+    rich: "Detaylı",
+    classic: "Klasik",
+    toggleRich: "Grafik: detaylı",
+    toggleClassic: "Grafik: klasik",
+  },
   settings: {
     title: "Ayarlar",
     subtitle:
@@ -179,6 +187,8 @@ export const tr = {
     doneKicker: "BUGÜN TAMAMLANDI",
     doneBadge: "tamamlandı",
     doneRestHint: "Güçlü bir sürüş — bugünkü antrenman tamam. Dinlenmek artık planın bir parçası.",
+    doneMeasured: "Doğrulandı: güç veya nabza göre 2. bölgede yeterli süre.",
+    doneEstimated: "Tahmini: güç veya nabız olmadan bölge ölçülemez. Süre ve rahat tempo sayıldı.",
     minutes: "~{{min}} dk",
     intervals: "{{count}}×{{min}} dk",
     whatBehind: "Ardında ne var?",

@@ -3,13 +3,15 @@
 from datetime import date, timedelta
 
 from saddlequest.core.classification import FormStufe
-from saddlequest.core.constants import SkillTree
+from saddlequest.core.constants import ZONE2_REQUIRED_SHARE, SkillTree
 from saddlequest.core.pmc import current_fitness, mana_share
 from saddlequest.core.quests import (
     DailyRideFacts,
+    QuestBasis,
     QuestType,
     WeeklyProgress,
     daily_quest,
+    daily_quest_check,
     daily_quest_done,
     recovery_gate_active,
     weekly_progress,
@@ -387,6 +389,56 @@ def test_ohne_fahrten_ist_nichts_erfuellt():
     assert not daily_quest_done(_boss_quest(), [])
 
 
+
+# --- Echte Zonenprüfung mit Watt/Puls (Entscheidung 18.12.2026) -------------------
+
+
+def test_gemessene_zone2_erfuellt_echt():
+    rides = [DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=50 * 60)]
+    check = daily_quest_check(_zone2_quest(), rides)
+    assert check.done and check.basis is QuestBasis.MEASURED
+
+
+def test_gemessen_lang_aber_nicht_in_zone2_bleibt_offen():
+    # Mit Watt/Puls zählt die echte Zone: 90 min locker getrödelt (Zone 1) oder
+    # knapp unter „hart" im Sweetspot sind keine Zone-2-Einheit.
+    rides = [DailyRideFacts(moving_time_s=90 * 60, is_hard=False, zone2_s=10 * 60)]
+    check = daily_quest_check(_zone2_quest(), rides)
+    assert not check.done and check.basis is None
+
+
+def test_gemessene_zone2_braucht_den_mindestanteil():
+    need = 60 * 60
+    knapp = DailyRideFacts(moving_time_s=need, is_hard=False, zone2_s=ZONE2_REQUIRED_SHARE * need)
+    drunter = DailyRideFacts(moving_time_s=need, is_hard=False, zone2_s=ZONE2_REQUIRED_SHARE * need - 1)
+    assert daily_quest_done(_zone2_quest(), [knapp])
+    assert not daily_quest_done(_zone2_quest(), [drunter])
+
+
+def test_gps_fahrt_erfuellt_nur_geschaetzt():
+    rides = [DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=None)]
+    check = daily_quest_check(_zone2_quest(), rides)
+    assert check.done and check.basis is QuestBasis.ESTIMATED
+
+
+def test_messung_geht_der_schaetzung_vor():
+    rides = [
+        DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=None),
+        DailyRideFacts(moving_time_s=60 * 60, is_hard=False, zone2_s=55 * 60),
+    ]
+    assert daily_quest_check(_zone2_quest(), rides).basis is QuestBasis.MEASURED
+
+
+def test_gemessene_harte_fahrt_erfuellt_zone2_nicht():
+    rides = [DailyRideFacts(moving_time_s=90 * 60, is_hard=True, zone2_s=80 * 60)]
+    assert not daily_quest_done(_zone2_quest(), rides)
+
+
+def test_boss_quest_hat_keine_zonen_basis():
+    rides = [DailyRideFacts(moving_time_s=50 * 60, is_hard=True)]
+    check = daily_quest_check(_boss_quest(), rides)
+    assert check.done and check.basis is None
+
 # --- Wochen-Konsistenz-Quest: Erledigt-Status (§11 Gold-Vergabe) ------------------
 
 
@@ -412,3 +464,148 @@ def test_wochenquest_erfuellt_bei_uebererfuellung():
     quest = weekly_quest(FormStufe.NEULING)
     progress = WeeklyProgress(rides_done=5, hard_rides_done=2)
     assert weekly_quest_done(progress, quest)
+
+
+# --- Quest-Tausch (kürzer / leichter / länger) ------------------------------------
+
+from saddlequest.core.quests import SwapKind, quest_variant, swap_options  # noqa: E402
+
+
+def _fresh_boss(stufe=FormStufe.VETERAN):
+    loads = {TODAY - timedelta(days=i): 50.0 for i in range(5, 47, 2)}
+    quest = daily_quest(loads, TODAY, stufe)
+    assert quest.quest_type is QuestType.HILL_BOSS
+    return quest
+
+
+def test_tausch_erhoeht_die_intensitaet_nie():
+    """Länger heißt mehr vom Gleichen; aus Grundlage wird nie ein Boss."""
+    zone2 = daily_quest(_loads((1, 100.0)), TODAY, FormStufe.WANDERER)
+    assert zone2.quest_type is QuestType.ZONE2_PATROL
+    for kind in SwapKind:
+        variant = quest_variant(zone2, kind, FormStufe.WANDERER)
+        assert variant is not None
+        assert variant.quest_type in (QuestType.ZONE2_PATROL, QuestType.RECOVERY)
+
+
+def test_grundlage_kuerzer_und_laenger():
+    zone2 = daily_quest(_loads((1, 100.0)), TODAY, FormStufe.WANDERER)
+    shorter = quest_variant(zone2, SwapKind.SHORTER, FormStufe.WANDERER)
+    longer = quest_variant(zone2, SwapKind.LONGER, FormStufe.WANDERER)
+    assert shorter.duration_min == 40 and longer.duration_min == 80
+    assert "40" in shorter.narrative and "80" in longer.workout
+    assert shorter.reason_key == "questContent.reason.swappedShorter"
+    assert quest_variant(zone2, SwapKind.EASIER, FormStufe.WANDERER).quest_type is QuestType.RECOVERY
+
+
+def test_boss_varianten_aendern_nur_die_intervallzahl():
+    boss = _fresh_boss()
+    count, minutes = boss.intervals
+    assert quest_variant(boss, SwapKind.SHORTER, FormStufe.VETERAN).intervals == (count - 1, minutes)
+    assert quest_variant(boss, SwapKind.LONGER, FormStufe.VETERAN).intervals == (count + 1, minutes)
+    assert quest_variant(boss, SwapKind.EASIER, FormStufe.VETERAN).quest_type is QuestType.ZONE2_PATROL
+
+
+def test_rast_hat_keine_varianten():
+    rest = daily_quest(_loads((1, 100.0), (2, 100.0)), TODAY, FormStufe.WANDERER)
+    assert rest.quest_type is QuestType.RECOVERY
+    assert swap_options(rest, FormStufe.WANDERER) == []
+
+
+def test_grenzen_der_varianten():
+    zone2 = daily_quest(_loads((1, 100.0)), TODAY, FormStufe.NEULING)
+    shortest = quest_variant(zone2, SwapKind.SHORTER, FormStufe.NEULING)
+    assert shortest.duration_min == 30
+    assert quest_variant(shortest, SwapKind.SHORTER, FormStufe.NEULING) is None
+
+
+
+# --- Weitere Trainingsarten: Sweet Spot, VO2max, Fernritt -------------------------
+
+from saddlequest.core.quests import HARD_QUEST_TYPES  # noqa: E402
+
+THURSDAY = date(2026, 12, 24)
+SATURDAY = date(2026, 12, 26)
+SUNDAY = date(2026, 12, 27)
+
+
+def _fresh(today, hard_days: int = 0):
+    """Ausgeruht (Mana voll), mit `hard_days` harten Tagen 16+ Tage zurück
+    (außerhalb der 80/20-Woche, aber in den 4 Wochen der Rotation)."""
+    loads = {today - timedelta(days=i): 50.0 for i in range(5, 47, 2)}
+    for k in range(hard_days):
+        loads[today - timedelta(days=16 + 2 * k)] = 85.0
+    return loads
+
+
+def test_harter_slot_rotiert_ohne_historie_erst_der_boss():
+    assert daily_quest(_fresh(THURSDAY), THURSDAY, FormStufe.WANDERER).quest_type is QuestType.HILL_BOSS
+
+
+def test_harter_slot_rotiert_weiter_mit_jedem_harten_tag():
+    types = [
+        daily_quest(_fresh(THURSDAY, n), THURSDAY, FormStufe.WANDERER).quest_type for n in range(3)
+    ]
+    assert types == [QuestType.HILL_BOSS, QuestType.SWEET_SPOT, QuestType.VO2MAX]
+
+
+def test_neuling_bekommt_noch_kein_vo2max():
+    types = {
+        daily_quest(_fresh(THURSDAY, n), THURSDAY, FormStufe.NEULING).quest_type for n in range(4)
+    }
+    assert QuestType.VO2MAX not in types
+    assert types <= {QuestType.HILL_BOSS, QuestType.SWEET_SPOT}
+
+
+def test_sprinter_wechselt_zwischen_sprint_und_vo2max():
+    types = [
+        daily_quest(_fresh(THURSDAY, n), THURSDAY, FormStufe.WANDERER, focus=SkillTree.SPRINTER).quest_type
+        for n in range(2)
+    ]
+    assert types == [QuestType.SPRINT_AMBUSH, QuestType.VO2MAX]
+
+
+def test_neue_harte_arten_sind_erledigt_durch_harte_fahrt():
+    q = daily_quest(_fresh(THURSDAY, 1), THURSDAY, FormStufe.WANDERER)
+    assert q.quest_type is QuestType.SWEET_SPOT and q.quest_type in HARD_QUEST_TYPES
+    assert daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=True)])
+    assert not daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=False)])
+
+
+def test_sprint_hinterhalt_kann_erledigt_werden():
+    """Früher fiel der Sprint durch den Check (keine `intervals`) und galt nie als erledigt."""
+    q = daily_quest(_fresh(THURSDAY), THURSDAY, FormStufe.WANDERER, focus=SkillTree.SPRINTER)
+    assert q.quest_type is QuestType.SPRINT_AMBUSH
+    assert daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=True)])
+
+
+def test_fernritt_am_wochenende_statt_grundlage():
+    loads = _fresh(SATURDAY)
+    loads[SATURDAY - timedelta(days=1)] = 100.0  # gestern hart → lockerer Slot
+    q = daily_quest(loads, SATURDAY, FormStufe.VETERAN)
+    assert q.quest_type is QuestType.LONG_RIDE and q.duration_min == 180
+    weekday = daily_quest(_fresh(THURSDAY) | {THURSDAY - timedelta(days=1): 100.0}, THURSDAY, FormStufe.VETERAN)
+    assert weekday.quest_type is QuestType.ZONE2_PATROL
+
+
+def test_nur_ein_fernritt_pro_wochenende():
+    loads = _fresh(SUNDAY)
+    loads[SATURDAY] = 85.0  # Samstag schon lang gefahren (und damit „gestern hart")
+    q = daily_quest(loads, SUNDAY, FormStufe.VETERAN)
+    assert q.quest_type is QuestType.ZONE2_PATROL
+
+
+def test_fernritt_zaehlt_auch_als_harter_tag_verbucht():
+    loads = _fresh(SATURDAY)
+    loads[SATURDAY - timedelta(days=1)] = 100.0
+    q = daily_quest(loads, SATURDAY, FormStufe.WANDERER)
+    assert q.quest_type is QuestType.LONG_RIDE
+    assert daily_quest_done(q, [DailyRideFacts(moving_time_s=q.duration_min * 60, is_hard=True)])
+    assert not daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=False)])
+
+
+def test_tausch_fuer_neue_arten():
+    sweet = daily_quest(_fresh(THURSDAY, 1), THURSDAY, FormStufe.WANDERER)
+    count, minutes = sweet.intervals
+    assert quest_variant(sweet, SwapKind.LONGER, FormStufe.WANDERER).intervals == (count + 1, minutes)
+    assert quest_variant(sweet, SwapKind.EASIER, FormStufe.WANDERER).quest_type is QuestType.ZONE2_PATROL

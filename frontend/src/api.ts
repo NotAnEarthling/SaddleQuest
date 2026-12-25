@@ -2,7 +2,7 @@
 
 import { translateStandalone } from "./i18n";
 import { externalDownloadUrl } from "./lib/externalUrl";
-import type {
+import type { GoalKind,
   Achievement,
   AdminUser,
   Appearance,
@@ -33,6 +33,13 @@ import type {
   Track,
   User,
   VersionInfo,
+  IntervalMetrics,
+  MaintenanceLogResult,
+  MaintenanceResult,
+  MaintenanceTask,
+  RideWear,
+  Workshop,
+  WorkshopDue,
 } from "./types";
 
 // Web: same-origin über nginx/Vite-Proxy (relativ "/api"). Native App (Capacitor):
@@ -205,6 +212,20 @@ export function getQuests(coords?: { lat: number; lon: number }): Promise<Quests
   return request<Quests>(`/me/quests/today${q}`);
 }
 
+// Tagesquest tauschen (kürzer/leichter/länger) oder mit "reset" zurück zum
+// Vorschlag. Antwort = der komplette neue Quest-Stand.
+export function swapQuest(
+  kind: "shorter" | "easier" | "longer" | "reset",
+  coords?: { lat: number; lon: number },
+): Promise<Quests> {
+  const q = coords ? `?lat=${coords.lat}&lon=${coords.lon}` : "";
+  return request<Quests>(`/me/quests/today/swap${q}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind }),
+  });
+}
+
 export function listRides(): Promise<Ride[]> {
   return request<Ride[]>("/me/rides");
 }
@@ -334,6 +355,33 @@ export function setStatsVisibility(
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ visibility }),
+  });
+}
+
+// --- Home-Bildschirm-Widget (Opt-in-Feed, 17.12.2026) ---------------------------
+export interface WidgetSettings {
+  enabled: boolean;
+  username: string | null;
+  has_portrait: boolean;
+}
+
+export function getWidgetSettings(): Promise<WidgetSettings> {
+  return request<WidgetSettings>("/me/widget");
+}
+
+export function setWidgetEnabled(enabled: boolean): Promise<WidgetSettings> {
+  return request<WidgetSettings>("/me/widget", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function uploadWidgetPortrait(png: Blob): Promise<WidgetSettings> {
+  return request<WidgetSettings>("/me/widget/portrait", {
+    method: "PUT",
+    headers: { "Content-Type": "image/png" },
+    body: png,
   });
 }
 
@@ -522,6 +570,19 @@ export function setRideRpe(rideId: number, rpe: number): Promise<Ride> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ rpe }),
   });
+}
+
+// Nachträgliche Korrektur: GPS-Höhensprünge glätten; Höhenmeter und (bei reiner
+// GPS-Physik) Watt/Effort werden neu gerechnet. Wiederholbar — der Server geht
+// immer von der gesicherten Rohhöhe aus.
+export function recomputeRideElevation(rideId: number): Promise<Ride> {
+  return request<Ride>(`/me/rides/${rideId}/elevation/recompute`, { method: "POST" });
+}
+
+// Fahrt löschen (204 ohne Body, darum nicht über request()).
+export async function deleteRide(rideId: number): Promise<void> {
+  const r = await fetch(`${BASE}/me/rides/${rideId}`, { method: "DELETE" });
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
 }
 
 export function uploadRide(
@@ -867,4 +928,98 @@ export function setCharacter(config: CharacterConfig): Promise<CharacterState> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ config }),
   });
+}
+
+// --- Werkstatt (Konzept 06.12.2026) --------------------------------------------
+
+async function sendNoContent(path: string, method: string, payload?: unknown): Promise<void> {
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers: payload !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: payload !== undefined ? JSON.stringify(payload) : undefined,
+  });
+  if (!response.ok) {
+    const fallback = `${response.status} ${response.statusText}`;
+    let message = fallback;
+    try {
+      const body = await response.json();
+      if (body.detail) message = detailToMessage(body.detail, fallback);
+    } catch {
+      // kein JSON
+    }
+    throw new Error(message);
+  }
+}
+
+export function getWorkshop(bikeId: number): Promise<Workshop> {
+  return request<Workshop>(`/me/bikes/${bikeId}/workshop`);
+}
+
+export function getWorkshopDue(): Promise<WorkshopDue> {
+  return request<WorkshopDue>("/me/workshop/due");
+}
+
+export function logMaintenance(
+  componentId: number,
+  payload: { task: MaintenanceTask; result: MaintenanceResult; note?: string; new_label?: string; done_at?: string },
+): Promise<MaintenanceLogResult> {
+  return request<MaintenanceLogResult>(`/me/components/${componentId}/events`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function undoMaintenance(eventId: number): Promise<void> {
+  return sendNoContent(`/me/maintenance-events/${eventId}`, "DELETE");
+}
+
+export function updateComponent(
+  componentId: number,
+  payload: {
+    label?: string;
+    interval_overrides?: Record<string, IntervalMetrics>;
+    reset_intervals?: boolean;
+    hidden?: boolean;
+    start_offset_km?: number;
+    snooze_task?: MaintenanceTask;
+  },
+): Promise<void> {
+  return sendNoContent(`/me/components/${componentId}`, "PATCH", payload);
+}
+
+export function addComponent(
+  bikeId: number,
+  payload: { kind?: string; label?: string; interval_km?: number; interval_months?: number },
+): Promise<{ id: number }> {
+  return request<{ id: number }>(`/me/bikes/${bikeId}/components`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function setupWorkshop(
+  bikeId: number,
+  entries: { component_id: number; state: "new" | "km" | "unknown" | "absent"; km?: number }[],
+): Promise<void> {
+  return sendNoContent(`/me/bikes/${bikeId}/workshop/setup`, "POST", { entries });
+}
+
+export function getRideWear(rideId: number): Promise<RideWear | null> {
+  return request<RideWear | null>(`/me/rides/${rideId}/wear`);
+}
+
+// --- Saisonziel + Zeitbudget (core/season_goal) --------------------------------
+
+export function setGoal(goal: { name: string; date: string; kind: GoalKind }): Promise<void> {
+  return sendNoContent("/me/goal", "PUT", goal);
+}
+
+export function deleteGoal(): Promise<void> {
+  return sendNoContent("/me/goal", "DELETE");
+}
+
+export function setWeeklyHours(hours: number | null): Promise<void> {
+  return sendNoContent("/me/weekly-hours", "PUT", { hours });
 }

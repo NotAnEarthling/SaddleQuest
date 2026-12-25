@@ -337,6 +337,27 @@ export function hiddenZones(items: Record<string, AvatarItemInfo>, worn: string[
   return out;
 }
 
+/** Slots, deren Teile eng am Körper liegen und darunterliegende Haut-Dreiecke verdecken dürfen
+ *  (Helm/Brille/Haare nicht: unter dem Helm bliebe sonst ein Loch in den Kopf). */
+export const COVERING_SLOTS: ReadonlySet<string> = new Set(["top", "bottom", "shoes"]);
+
+/**
+ * Index-Puffer ohne die Haut-Dreiecke, deren drei Ecken ALLE unter Kleidung liegen.
+ * Ergänzt die groben Haut-Zonen (hiddenZones): Am Trapez/Schulterdach hängen die Flächen am
+ * Hals-Knochen (Zone „neck“, bleibt sichtbar) und stachen durchs Oberteil (Feedback
+ * 02.12.2026: „Klamotten löchrig, vor allem an den Schultern“). Nur ganz verdeckte Dreiecke
+ * fallen weg — am Ausschnitt/Ärmelende bleibt die Haut geschlossen, kein Loch in den Körper.
+ */
+export function uncoveredTriangles(index: ArrayLike<number>, covered: ArrayLike<boolean>): number[] {
+  const out: number[] = [];
+  for (let i = 0; i + 2 < index.length; i += 3) {
+    const a = index[i], b = index[i + 1], c = index[i + 2];
+    if (covered[a] && covered[b] && covered[c]) continue;
+    out.push(a, b, c);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- mobiler Charakter-Editor
 // Ein Editor statt Character Creator + Umkleide (Entscheidung Nils, 05.10.2026). Gezeigt wird
 // nur, was man an der 3D-Figur auch SIEHT; die übrigen Identitäts-IDs (Gesichtsform, Nase …)

@@ -179,6 +179,21 @@ BOSS_MANA_FLOOR = 0.5
 #: Ziel-Härteanteil der Trainingstage (~80 % locker / 20 % hart, Gate 2).
 HARD_SHARE_TARGET = 0.2
 
+# --- Wochenvorschau (core/week_plan) -----------------------------------------
+
+#: Geschätzte Last einer lockeren Stunde [Effort-Score/h] für die Simulation der
+#: Folgetage. TSS-Logik: Stunden × IF² × 100; Zone 2 ≈ IF 0,65 → 0,65² × 100 ≈ 42.
+#: Nur für die Vorschau, nie für XP oder Form (die kommen aus echten Fahrten).
+PLAN_EASY_LOAD_PER_HOUR = 42.0
+
+#: Ein- und Ausfahren um eine Intervall-Einheit [min] (je ~15 min), fürs Soll der
+#: Woche. Der Boss selbst = Intervalle + gleich lange Pausen.
+PLAN_HARD_SESSION_EXTRA_MIN = 30
+
+#: Typische Dauer einer Sprint-Einheit [min]: die Antritte sind kurz, die Fahrt
+#: drumherum (Einrollen, ≥ 4 min Pausen, Ausrollen) macht die Zeit aus.
+PLAN_SPRINT_SESSION_MIN = 60
+
 #: Mindest-Historie [Tage], bevor der Frische-Gate greift. Die Kennzahlen
 #: starten bei 0/0 — in den ersten Wochen ist die Frische strukturell negativ
 #: und bedeutungslos (klassisches PMC-Verhalten). Bis dahin schützen die
@@ -239,6 +254,33 @@ HR_COVERAGE_MIN = 0.8
 #: Faktor als Startwert (§21), tunebar mit echten Nutzerdaten.
 LTHR_FROM_20MIN_FACTOR = 0.97
 
+
+# --- Trainingszonen für Zonen-Quests (PROJECT.md §10 „verifizierbar", §15) ------
+# Echte Zonenprüfung NUR mit Messdaten (Powermeter oder Puls) — Entscheidung des
+# Nutzers 18.12.2026: Eine reine GPS-Physik-Schätzung ist für Zonen zu unscharf,
+# GPS-Fahrten erfüllen die Quest weiter über die Näherung (Dauer + nicht hart),
+# werden aber als „geschätzt" gekennzeichnet. Die Schwellen (FTP/LTHR) stammen
+# aus der Aufnahmeprüfung — vor der Einstufung gibt es keine Zonen-Quests.
+
+#: Zone 2 nach Leistung (Coggan-Zonen: „Endurance" 56–75 % FTP).
+ZONE2_POWER_BAND = (0.56, 0.75)
+
+#: Zone 2 nach Herzfrequenz (Friel-Radzonen: Z2 81–89 % der Schwellen-HF LTHR).
+ZONE2_HR_BAND = (0.81, 0.89)
+
+#: Glättung der Leistung vor der Zonenzuordnung [s] — wie beim NP-Fenster (30 s):
+#: Einzelne Tritt-Spitzen und kurze Rollphasen sollen die Zone nicht zerreißen.
+#: Puls ist von sich aus träge und wird nicht geglättet.
+ZONE_POWER_SMOOTHING_S = 30
+
+#: Längere Lücken zwischen zwei Messpunkten [s] gelten als Pause (Auto-Pause,
+#: Ampel mit gestopptem Gerät) und zählen nicht als Zeit in einer Zone.
+ZONE_MAX_GAP_S = 30
+
+#: Anteil der geforderten Quest-Dauer, der WIRKLICH in Zone 2 liegen muss.
+#: Ein echtes Grundlagen-Training hat Aufwärmen, Ampeln, Abfahrten — 100 % am
+#: Stück wäre auf der Straße kaum machbar. STARTWERT (§21), tunebar.
+ZONE2_REQUIRED_SHARE = 0.75
 
 # --- RPE / Selbsteinschätzung (PROJECT.md §8) ------------------------------------
 # „Wie hart war das?" (1–10) nach jeder Fahrt — validierte Session-RPE-Methode
@@ -443,6 +485,33 @@ MOVING_MIN_SPEED_MPS = 0.5
 MAX_TRACK_POINTS = 400
 
 
+# --- Nachträgliche Korrektur einer Fahrt: Höhe glätten (PROJECT.md §3/§8) ----
+# Anlass (19.12.2026, echte Fahrt): GPS-Höhensprünge machten aus 5,3 km flacher
+# Runde 318 Hm und Effort 142. Die Rohdatei ist nach dem Upload weg — geglättet
+# wird die gespeicherte, verdichtete Zeitreihe (core/correction.py).
+
+#: Fenster des Median-Filters [m Strecke]. Ein Median wirft einzelne Ausreißer
+#: (Satellitensprung, Barometer-Umschaltung) weg, ohne echte Kuppen zu kappen,
+#: die über so eine Strecke anhalten. Startwert (§21).
+ELEVATION_MEDIAN_WINDOW_M = 150.0
+
+#: Größte glaubhafte Steigung zwischen zwei Punkten [Δh/Distanz]. 25 % ist auf
+#: Asphalt schon eine Wand; was steiler „steigt", ist Rauschen. Wichtig vor
+#: allem im Stand: Ohne Strecke darf die Höhe gar nicht wandern.
+ELEVATION_MAX_GRADE = 0.25
+
+#: Fenster des abschließenden gleitenden Mittels [m Strecke] — nimmt das
+#: Restzittern, das sonst über das Totband (ASCENT_DEADBAND_M) Phantom-
+#: Höhenmeter sammelt. Startwert (§21).
+ELEVATION_SMOOTHING_WINDOW_M = 300.0
+
+#: Lücke zwischen zwei gespeicherten Punkten, ab der NICHT mehr auf 1 Hz
+#: interpoliert wird — als Vielfaches der typischen Lücke (Median). Größer ist
+#: eine echte Pause (Auto-Pause der Aufzeichnung); dort Fahren zu erfinden,
+#: schöbe der Fahrt Watt unter, die nie getreten wurden (§3).
+RESAMPLE_MAX_GAP_FACTOR = 3.0
+
+
 # --- Verlaufsansicht (PROJECT.md §3/§5) ----------------------------------------
 # Wie weit die drei Zeitfenster zurückreichen. Die Verdichtungsstufe hängt daran
 # (Wochen -> Tage, Monate -> Wochen, Jahre -> Monate) und steht in
@@ -599,3 +668,164 @@ WEIGHT_CHECKIN_INTERVAL_DAYS = 28
 #: echte VERDIENST-Weg für Gold im Spiel (bisher nur Admin-Vergabe/Ausgeben).
 #: Bewusst klein: ein Nudge, kein Claim-Loop, kein Fitness-Vorteil (§3).
 WEIGHT_CHECKIN_BONUS_GOLD = 15
+
+# --- Werkstatt: Verschleißzähler & Wartungs-Quests (Konzept 06.12.2026) --------
+# Startwerte aus gängigen Werkstatt-Faustregeln (Kettenpflege alle paar hundert
+# km, Kettenlehre ~1.000–1.500 km, Bremsflüssigkeit jährlich, Federgabel-
+# Kleinservice ~50 h laut gängigen Herstellerplänen), NICHT gegen einzelne
+# Herstellerangaben geprüft. Wie Crr/CdA: fundierte Startwerte, Nachjustierung mit
+# echten Nutzerdaten (§21). Die App sagt „prüfen", nicht „tauschen" (§3 Punkt 5).
+
+#: Verschleiß-Gruppe je Bauteil — wählt die Faktoren unten.
+WEAR_DRIVETRAIN = "drivetrain"
+WEAR_BRAKES = "brakes"
+WEAR_TIRES = "tires"
+WEAR_OTHER = "other"
+
+#: Gelände-Faktor je Untergrund und Verschleiß-Gruppe (Konzept-Tabelle). Schotter
+#: und Trail schmirgeln Kette/Beläge; Reifen leiden an Schnitten.
+WEAR_SURFACE_FACTORS: dict[str, dict[str, float]] = {
+    WEAR_DRIVETRAIN: {"asphalt": 1.0, "gravel_compacted": 1.3, "gravel_rough": 1.6, "trail": 1.8},
+    WEAR_BRAKES: {"asphalt": 1.0, "gravel_compacted": 1.2, "gravel_rough": 1.4, "trail": 1.6},
+    WEAR_TIRES: {"asphalt": 1.0, "gravel_compacted": 1.2, "gravel_rough": 1.4, "trail": 1.5},
+    WEAR_OTHER: {"asphalt": 1.0, "gravel_compacted": 1.0, "gravel_rough": 1.0, "trail": 1.0},
+}
+#: Nässe-Faktor (gilt für den Regen-Anteil der Fahrt): Wasser + Sand = Schleifpaste.
+WEAR_WET_FACTORS: dict[str, float] = {
+    WEAR_DRIVETRAIN: 2.0, WEAR_BRAKES: 2.0, WEAR_TIRES: 1.0, WEAR_OTHER: 1.0,
+}
+#: E-Bike-Faktor: höheres Drehmoment an Kette/Ritzeln, höhere Masse an den Bremsen.
+WEAR_EBIKE_FACTORS: dict[str, float] = {
+    WEAR_DRIVETRAIN: 1.5, WEAR_BRAKES: 1.4, WEAR_TIRES: 1.2, WEAR_OTHER: 1.0,
+}
+
+#: Zustands-Schwellen als Anteil am Intervall: soon ab 80 %, due ab 100 %,
+#: overdue ab 130 %. Gold gibt es ab „soon" (wer früh dran ist, wird nicht bestraft).
+MAINTENANCE_SOON_SHARE = 0.8
+MAINTENANCE_DUE_SHARE = 1.0
+MAINTENANCE_OVERDUE_SHARE = 1.3
+
+#: Anti-Grind: Ein Eintrag zahlt nur, wenn auch gegen das KATALOG-Intervall genug
+#: gefahren wurde (40 % = 80 % eines halbierten Intervalls nach „noch gut genug").
+#: Wer sein Intervall auf 10 km stellt, wird gern öfter erinnert, verdient aber
+#: nicht öfter.
+MAINTENANCE_GOLD_MIN_CATALOG_SHARE = 0.4
+
+#: Eine Fahrt mit mindestens so viel Regen [m] macht „Kette pflegen" sofort
+#: fällig — der Moment, in dem der Hinweis wirklich hilft.
+MAINTENANCE_RAIN_LUBE_M = 10_000.0
+
+#: „Noch gut genug" halbiert das NÄCHSTE Intervall dieser Aufgabe einmalig.
+MAINTENANCE_WORN_SOON_FACTOR = 0.5
+
+#: „Später erinnern": blendet die Quest so viele Tage aus (keine Strafe).
+MAINTENANCE_SNOOZE_DAYS = 7
+
+#: Gold je Aufgaben-Art (§11 Ausdrucks-Ökonomie, NIE XP/Form/Skill: Wartung ist
+#: Selbstauskunft, §3 Punkt 3). Zum Vergleich: Tages-Quest 4, Wochen-Quest 20.
+MAINTENANCE_GOLD: dict[str, int] = {"lube": 1, "check": 3, "service": 6, "inspect": 10}
+#: Ein getauschtes Teil zahlt mindestens so viel wie ein Service.
+MAINTENANCE_REPLACE_GOLD = 6
+#: Deckel je Woche (Mo–So) über alle Räder — nur das Sicherheitsnetz.
+MAINTENANCE_WEEKLY_GOLD_CAP = 20
+#: Höchstens so viele Wartungs-Quests gleichzeitig auf der Quest-Seite.
+MAINTENANCE_MAX_QUESTS = 3
+#: Eigener Eintrag lässt sich so lange zurücknehmen (Gold wird abgezogen).
+MAINTENANCE_UNDO_HOURS = 24
+
+#: Der Katalog: Bauteil → Verschleiß-Gruppe, Sicherheitsrelevanz, Radtypen und
+#: Aufgaben. Je Aufgabe Intervalle je Radtyp: km (gefahrene bzw. effektive km),
+#: hours (Betriebsstunden = Summe moving_time), months. Fällig wird, was zuerst
+#: eintritt. `effective`: zählt mit Gelände-/Regen-/E-Bike-Faktor.
+#: `rain_trigger`: eine Regenfahrt macht die Aufgabe sofort fällig.
+#: `quest`: erzeugt bei Fälligkeit eine Quest; False = nur Balken in der Werkstatt
+#: (Kettenpflege alle 150 km als Quest würde nerven — außer nach Regen).
+MAINTENANCE_CATALOG: dict[str, dict] = {
+    "chain": {
+        "wear": WEAR_DRIVETRAIN, "safety": False, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "lube": {"effective": True, "rain_trigger": True, "quest": False,
+                     "intervals": {"road": {"km": 300}, "gravel": {"km": 200}, "mtb": {"km": 150}}},
+            "check": {"effective": True,
+                      "intervals": {"road": {"km": 1500}, "gravel": {"km": 1000}, "mtb": {"km": 800}}},
+        },
+    },
+    "brake_pads": {
+        "wear": WEAR_BRAKES, "safety": True, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "check": {"effective": True,
+                      "intervals": {"road": {"km": 1500}, "gravel": {"km": 1000}, "mtb": {"km": 600}}},
+        },
+    },
+    "tires": {
+        "wear": WEAR_TIRES, "safety": True, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "check": {"effective": True,
+                      "intervals": {"road": {"km": 1500}, "gravel": {"km": 1000}, "mtb": {"km": 800}}},
+        },
+    },
+    "tubeless": {
+        "wear": WEAR_OTHER, "safety": False, "types": ("gravel", "mtb"),
+        "tasks": {
+            "service": {"intervals": {"gravel": {"months": 3}, "mtb": {"months": 3}}},
+        },
+    },
+    "cassette": {
+        "wear": WEAR_DRIVETRAIN, "safety": False, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "check": {"effective": True,
+                      "intervals": {"road": {"km": 8000}, "gravel": {"km": 6000}, "mtb": {"km": 4000}}},
+        },
+    },
+    "chainrings": {
+        "wear": WEAR_DRIVETRAIN, "safety": False, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "check": {"effective": True,
+                      "intervals": {"road": {"km": 15000}, "gravel": {"km": 12000}, "mtb": {"km": 8000}}},
+        },
+    },
+    "cables": {
+        "wear": WEAR_OTHER, "safety": False, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "check": {"intervals": {"road": {"km": 5000, "months": 12},
+                                    "gravel": {"km": 5000, "months": 12},
+                                    "mtb": {"km": 4000, "months": 12}}},
+        },
+    },
+    "brake_fluid": {
+        "wear": WEAR_OTHER, "safety": True, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "service": {"intervals": {"road": {"months": 12}, "gravel": {"months": 12},
+                                      "mtb": {"months": 12}}},
+        },
+    },
+    "fork": {
+        "wear": WEAR_OTHER, "safety": False, "types": ("mtb",),
+        "tasks": {
+            "service": {"intervals": {"mtb": {"hours": 50}}},
+        },
+    },
+    "bearings": {
+        "wear": WEAR_OTHER, "safety": False, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "check": {"intervals": {"road": {"km": 6000, "months": 12},
+                                    "gravel": {"km": 5000, "months": 12},
+                                    "mtb": {"km": 3000, "months": 12}}},
+        },
+    },
+    "bike": {
+        "wear": WEAR_OTHER, "safety": False, "types": ("road", "gravel", "mtb"),
+        "tasks": {
+            "inspect": {"intervals": {"road": {"months": 12}, "gravel": {"months": 12},
+                                      "mtb": {"months": 12}}},
+        },
+    },
+    #: Eigenes Bauteil: eine Prüf-Aufgabe, Intervall legt der Nutzer fest
+    #: (interval_overrides); ohne Angabe 1.000 km.
+    "custom": {
+        "wear": WEAR_OTHER, "safety": False, "types": (),
+        "tasks": {
+            "check": {"intervals": {"road": {"km": 1000}, "gravel": {"km": 1000}, "mtb": {"km": 1000}}},
+        },
+    },
+}

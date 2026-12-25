@@ -32,7 +32,9 @@ def test_alphabet_ohne_verwechselbare_zeichen():
 
 def test_normalize_ist_grosszuegig_beim_lesen():
     ziel = generate_friend_code()
-    body = ziel.replace("SQ-", "").replace("-", "")
+    # removeprefix statt replace: Der Zufallsteil kann selbst „SQ-“ enthalten
+    # (z. B. SQ-NBSQ-YBPX), replace würde das mit wegschneiden.
+    body = ziel.removeprefix("SQ-").replace("-", "")
     # Kleinschreibung, Leerzeichen, fehlendes Präfix, andere Gruppierung — alles
     # muss auf dieselbe kanonische Form abbilden.
     assert normalize_friend_code(ziel.lower()) == ziel

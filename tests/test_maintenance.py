@@ -1,0 +1,249 @@
+"""Kern-Tests der Werkstatt (core/maintenance.py, Konzept 06.12.2026)."""
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from saddlequest.core.constants import WEAR_BRAKES, WEAR_DRIVETRAIN, WEAR_OTHER
+from saddlequest.core.maintenance import (
+    ComponentFacts,
+    EventFacts,
+    RideWear,
+    WearState,
+    apply_weekly_cap,
+    default_kinds,
+    effective_km,
+    gold_for_entry,
+    needs_quest,
+    quest_sort_key,
+    task_status,
+    wear_factor,
+)
+
+T0 = datetime(2026, 6, 1, 8, 0)
+
+
+def ride(day: int, km: float, *, surface=None, rain_km=None, ebike=False, hours=None) -> RideWear:
+    return RideWear(
+        start_time=T0 + timedelta(days=day),
+        distance_m=km * 1000,
+        moving_time_s=(hours * 3600) if hours is not None else km / 25 * 3600,
+        surface_shares=surface or {},
+        rain_m=rain_km * 1000 if rain_km is not None else None,
+        is_ebike=ebike,
+    )
+
+
+def comp(kind="chain", bike_type="gravel", **kw) -> ComponentFacts:
+    return ComponentFacts(kind=kind, bike_type=bike_type, installed_at=T0 - timedelta(hours=1), **kw)
+
+
+NOW = T0 + timedelta(days=60)
+
+
+# --- Faktoren -------------------------------------------------------------------
+
+
+def test_asphalt_trocken_ist_faktor_eins():
+    assert wear_factor(ride(0, 50, surface={"asphalt": 1.0}, rain_km=0), WEAR_DRIVETRAIN) == 1.0
+
+
+def test_fehlende_daten_zaehlen_neutral():
+    assert wear_factor(ride(0, 50), WEAR_DRIVETRAIN) == 1.0
+
+
+def test_schotter_regen_und_ebike_multiplizieren():
+    r = ride(0, 100, surface={"gravel_rough": 1.0}, rain_km=100, ebike=True)
+    assert wear_factor(r, WEAR_DRIVETRAIN) == pytest.approx(1.6 * 2.0 * 1.5)
+    assert wear_factor(r, WEAR_OTHER) == pytest.approx(1.0)
+
+
+def test_teil_unzugeordneter_untergrund_zaehlt_als_asphalt():
+    r = ride(0, 100, surface={"gravel_compacted": 0.5, "unmatched": 0.5})
+    assert wear_factor(r, WEAR_BRAKES) == pytest.approx(0.5 * 1.2 + 0.5)
+
+
+def test_effektive_km():
+    r = ride(0, 10, surface={"trail": 1.0})
+    assert effective_km(r, WEAR_DRIVETRAIN) == pytest.approx(18.0)
+
+
+# --- Katalog --------------------------------------------------------------------
+
+
+def test_federgabel_nur_beim_mtb_tubeless_nicht_beim_rennrad():
+    assert "fork" in default_kinds("mtb")
+    assert "fork" not in default_kinds("gravel")
+    assert "tubeless" not in default_kinds("road")
+    assert "chain" in default_kinds("road")
+
+
+# --- Zähler & Zustände ----------------------------------------------------------
+
+
+def test_kette_pruefen_wird_ab_1000_km_faellig_am_gravelbike():
+    rides = [ride(d, 100, surface={"asphalt": 1.0}, rain_km=0) for d in range(10)]
+    st = task_status(comp(), "check", rides, [], NOW)
+    assert st.km_driven == pytest.approx(1000)
+    assert st.share == pytest.approx(1.0)
+    assert st.state is WearState.DUE
+
+
+def test_zustandsschwellen():
+    def state_for(km):
+        return task_status(comp(), "check", [ride(1, km)], [], NOW).state
+
+    assert state_for(700) is WearState.OK
+    assert state_for(850) is WearState.SOON
+    assert state_for(1100) is WearState.DUE
+    assert state_for(1400) is WearState.OVERDUE
+
+
+def test_fahrten_vor_einbau_und_nach_ausbau_zaehlen_nicht():
+    c = ComponentFacts(
+        kind="chain", bike_type="gravel",
+        installed_at=T0 + timedelta(days=5), removed_at=T0 + timedelta(days=10),
+    )
+    rides = [ride(d, 50) for d in range(15)]
+    st = task_status(c, "check", rides, [], NOW)
+    assert st.km_driven == pytest.approx(5 * 50)
+
+
+def test_eintrag_setzt_nur_die_eigene_aufgabe_zurueck():
+    rides = [ride(d, 100) for d in range(10)]
+    events = [EventFacts(task="lube", result="ok", done_at=T0 + timedelta(days=5))]
+    lube = task_status(comp(), "lube", rides, events, NOW)
+    check = task_status(comp(), "check", rides, events, NOW)
+    assert lube.km_driven == pytest.approx(500)  # Tage 5–9 (Fahrt ab Eintragszeit zählt)
+    assert check.km_driven == pytest.approx(1000)
+
+
+def test_bald_tauschen_halbiert_das_naechste_intervall():
+    events = [EventFacts(task="check", result="worn_soon", done_at=T0)]
+    st = task_status(comp(), "check", [ride(1, 500)], events, NOW)
+    assert st.interval == {"km": 500}
+    assert st.state is WearState.DUE
+    assert st.catalog_share == pytest.approx(0.5)
+
+
+def test_overrides_ersetzen_das_katalog_intervall():
+    c = comp(interval_overrides={"check": {"km": 2000}})
+    st = task_status(c, "check", [ride(1, 1000)], [], NOW)
+    assert st.interval == {"km": 2000.0}
+    assert st.share == pytest.approx(0.5)
+    assert st.catalog_share == pytest.approx(1.0)
+
+
+def test_start_offset_zaehlt_nur_im_ersten_intervall():
+    c = comp(start_offset_km=900)
+    first = task_status(c, "check", [ride(1, 100)], [], NOW)
+    assert first.km_driven == pytest.approx(1000)
+    events = [EventFacts(task="check", result="ok", done_at=T0 + timedelta(days=2))]
+    second = task_status(c, "check", [ride(1, 100), ride(3, 100)], events, NOW)
+    assert second.km_driven == pytest.approx(100)
+
+
+def test_zeit_intervall_bremsfluessigkeit():
+    c = comp(kind="brake_fluid")
+    st = task_status(c, "service", [], [], T0 + timedelta(days=370))
+    assert st.state is WearState.DUE
+
+
+def test_km_oder_monate_was_zuerst_kommt():
+    c = comp(kind="cables")
+    st = task_status(c, "check", [ride(1, 100)], [], T0 + timedelta(days=400))
+    assert st.state is WearState.DUE  # 12 Monate um, obwohl erst 100 km
+
+
+def test_federgabel_zaehlt_betriebsstunden():
+    c = comp(kind="fork", bike_type="mtb")
+    rides = [ride(d, 20, hours=5) for d in range(10)]
+    st = task_status(c, "service", rides, [], NOW)
+    assert st.hours == pytest.approx(50)
+    assert st.state is WearState.DUE
+
+
+def test_effektive_km_bei_kette_aber_nicht_bei_zuegen():
+    rides = [ride(1, 500, surface={"gravel_rough": 1.0})]
+    soon = T0 + timedelta(days=2)
+    chain = task_status(comp(), "check", rides, [], soon)
+    cables = task_status(comp(kind="cables"), "check", rides, [], soon)
+    assert chain.km_effective == pytest.approx(800)
+    assert chain.share == pytest.approx(0.8)
+    assert cables.share == pytest.approx(0.1)  # 500 von 5.000 km, nicht effektiv
+    assert chain.km_gravel == pytest.approx(500)
+
+
+# --- Kettenpflege & Regen -------------------------------------------------------
+
+
+def test_kettenpflege_ohne_regen_ist_keine_quest():
+    st = task_status(comp(), "lube", [ride(1, 400)], [], NOW)
+    assert st.state is WearState.OVERDUE
+    assert not needs_quest(st)
+
+
+def test_regenfahrt_macht_kettenpflege_sofort_faellig():
+    st = task_status(comp(), "lube", [ride(1, 30, rain_km=12)], [], NOW)
+    assert st.rain_triggered
+    assert st.state is WearState.DUE
+    assert needs_quest(st)
+
+
+def test_wenig_regen_loest_nichts_aus():
+    st = task_status(comp(), "lube", [ride(1, 30, rain_km=5)], [], NOW)
+    assert not st.rain_triggered
+
+
+# --- Gold -----------------------------------------------------------------------
+
+
+def test_gold_nur_wenn_faellig():
+    early = task_status(comp(), "check", [ride(1, 500)], [], NOW)
+    assert gold_for_entry(early, "ok").gold == 0
+    due = task_status(comp(), "check", [ride(1, 850)], [], NOW)
+    decision = gold_for_entry(due, "ok")
+    assert decision.was_due and decision.gold == 3
+
+
+def test_kleines_intervall_bringt_kein_gold():
+    c = comp(interval_overrides={"check": {"km": 10}})
+    st = task_status(c, "check", [ride(1, 20)], [], NOW)
+    assert st.state is WearState.OVERDUE
+    assert gold_for_entry(st, "ok").gold == 0
+
+
+def test_offset_zahlt_im_ersten_intervall_nicht():
+    c = comp(start_offset_km=1000)
+    st = task_status(c, "check", [], [], NOW)
+    assert st.state is WearState.DUE
+    assert gold_for_entry(st, "ok", start_offset_km=1000).gold == 0
+
+
+def test_tausch_zahlt_mindestens_service_gold():
+    st = task_status(comp(), "check", [ride(1, 1000)], [], NOW)
+    assert gold_for_entry(st, "replaced").gold == 6
+
+
+def test_kettenpflege_nach_regen_zahlt_ein_gold():
+    st = task_status(comp(), "lube", [ride(1, 30, rain_km=12)], [], NOW)
+    assert gold_for_entry(st, "ok").gold == 1
+
+
+def test_jahresinspektion_zahlt_zehn():
+    st = task_status(comp(kind="bike"), "inspect", [], [], T0 + timedelta(days=366))
+    assert gold_for_entry(st, "ok").gold == 10
+
+
+def test_wochen_deckel():
+    assert apply_weekly_cap(10, 15, 20) == 5
+    assert apply_weekly_cap(3, 20, 20) == 0
+    assert apply_weekly_cap(3, 0, 20) == 3
+
+
+def test_sicherheit_kommt_zuerst():
+    chain = task_status(comp(), "check", [ride(1, 1500)], [], NOW)
+    pads = task_status(comp(kind="brake_pads"), "check", [ride(1, 1000)], [], NOW)
+    keys = sorted([("chain", quest_sort_key("chain", chain)), ("pads", quest_sort_key("brake_pads", pads))],
+                  key=lambda kv: kv[1])
+    assert keys[0][0] == "pads"

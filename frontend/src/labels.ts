@@ -31,6 +31,10 @@ export const QUEST_ICONS: Record<string, string> = {
   zone2_patrol: "🐎",
   hill_boss: "⚔️",
   sprint_ambush: "⚡",
+  sweet_spot: "🏰",
+  vo2max: "🐉",
+  long_ride: "🏞️",
+  goal_event: "🏁",
   exploration: "🧭",
 };
 
@@ -117,6 +121,7 @@ const ACHIEVEMENT_GROUP_KEY: Record<string, string> = {
   Wind: "wind",
   "Distanz & Höhe": "distance",
   "Erkundung & Zeit": "exploration",
+  Werkstatt: "workshop",
 };
 
 /** Backend-Einheit (deutsch) → i18n-Schlüssel; "km" bleibt sprachneutral. */
@@ -125,6 +130,7 @@ const ACHIEVEMENT_UNIT_KEY: Record<string, string> = {
   Fahrten: "rides",
   Felder: "fields",
   POIs: "pois",
+  Einträge: "entries",
 };
 
 export function achievementName(t: TFunc, id: string): string {

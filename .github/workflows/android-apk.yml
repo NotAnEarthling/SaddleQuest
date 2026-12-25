@@ -43,7 +43,7 @@ jobs:
       # Eine Quelle der Wahrheit für Frontend-Build UND Capacitor server.url.
       SQ_API_BASE: ${{ vars.VITE_API_BASE || 'https://saddlequest.de/api' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # Bricht den Build ab, bevor eine APK mit internem Ziel entsteht: Die App muss
       # über öffentliches HTTPS laufen — nie über Pi-/Tailscale-IP, *.ts.net,
@@ -89,7 +89,7 @@ jobs:
           print("API-Basis ok:", base)
           PY
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -147,7 +147,7 @@ jobs:
           SQ_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0' }}
         run: ./mobile/scripts/patch-android.sh
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -195,7 +195,7 @@ jobs:
           ls -l saddlequest.apk
 
       - name: APK als Artefakt hochladen
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: saddlequest-apk
           path: saddlequest.apk

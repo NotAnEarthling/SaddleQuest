@@ -97,8 +97,12 @@ export default function Datenschutz() {
         Angaben, ohne die das Leistungsmodell nicht rechnen kann: <b>Körpergewicht,
         Radgewicht, Radtyp, Geschlecht und Geburtsjahr</b>. Geschlecht und Geburtsjahr dienen
         ausschließlich der fairen Einstufung (Altersausgleich), nie der Wattberechnung.
-        Freiwillig kannst du ein Trainingsziel, deine verfügbaren Wochentage, das Aussehen
-        deiner Spielfigur und weitere Räder angeben.
+        Freiwillig kannst du ein Trainingsziel, ein Saisonziel (Name, Datum, Art), deine
+        verfügbaren Wochentage, ein Zeitbudget pro Woche, das Aussehen deiner Spielfigur und
+        weitere Räder angeben. In der <b>Werkstatt</b> kannst du
+        außerdem Wartungen deiner Räder eintragen (Bauteil, Datum, Ergebnis, optional eine
+        Notiz). Den Verschleiß berechnen wir aus deinen ohnehin gespeicherten Fahrten. Diese
+        Angaben sind nur für dich sichtbar und werden mit dem Konto gelöscht.
       </p>
       <p>
         Dein <b>Nutzername</b> ist zugleich dein Anzeigename und für Freunde sowie für andere
@@ -158,6 +162,46 @@ export default function Datenschutz() {
         erkennbar. Die Standortfreigabe kannst du jederzeit in den Einstellungen deines Geräts
         bzw. Browsers entziehen.
       </p>
+      <p>
+        <b>Automatische Fahrterkennung (iOS-App, nur wenn du sie einschaltest):</b> Die
+        iOS-App kann Radfahrten von selbst erkennen. Dafür nutzt sie den Bewegungssensor deines
+        iPhones („Bewegung &amp; Fitness“) und, mit der Freigabe „Standort: Immer“, die
+        Standortbestimmung auch im Hintergrund. Erkennt das iPhone, dass du Rad fährst, zeichnet
+        die App die Strecke auf (erkennbar an der Standort-Anzeige oben am Bildschirm). Damit
+        der Beginn einer Fahrt nicht verloren geht, fragt die App im Hintergrund außerdem
+        laufend einen groben Standort ab (Funkzelle/WLAN); dieser wird nicht gespeichert und
+        verlässt dein Gerät nicht. Hast du der App den Lesezugriff auf Apple Health erlaubt,
+        übernimmt sie für den Zeitraum der Fahrt Herzfrequenz und Leistung (z. B. von einer
+        Apple Watch) und lädt sie mit der Fahrt hoch; für diese Gesundheitsdaten gilt
+        Abschnitt 5. Diese
+        Daten bleiben zunächst auf deinem Gerät. Erst wenn du die Frage „Fahrt speichern?“
+        bestätigst, wird die Fahrt wie ein normaler Upload an uns übertragen (siehe oben).
+        Verwirfst du sie oder antwortest sieben Tage nicht, löscht die App sie. Daten des
+        Bewegungssensors übertragen wir nie. Ausschalten kannst du die Erkennung, indem du in den
+        iPhone-Einstellungen bei SaddleQuest den Standort auf „Beim Verwenden“ oder „Nie“
+        stellst. Rechtsgrundlage: Art. 6 Abs. 1 lit. a DSGVO (Einwilligung).
+      </p>
+      <p>
+        <b>Automatische Fahrterkennung (Android-App, nur wenn du sie einschaltest):</b> Die
+        Android-App kann Radfahrten ebenfalls von selbst erkennen. Dafür nutzt sie die
+        Aktivitätserkennung deines Geräts (Berechtigung „Körperliche Aktivitäten“, bereitgestellt
+        von den Google-Play-Diensten auf deinem Gerät) und, mit der Freigabe „Standort: Immer
+        zulassen“, die Standortbestimmung auch im Hintergrund. Meldet dein Gerät, dass du Rad
+        fährst, zeichnet die App die Strecke per GPS auf; solange das läuft, siehst du die
+        Benachrichtigung „Fahrt wird aufgezeichnet“. Hast du der App in Health Connect den
+        Lesezugriff auf Herzfrequenz und Leistung erlaubt, übernimmt sie für den Zeitraum der
+        Fahrt diese Werte (z. B. von einer Sportuhr) und lädt sie mit der Fahrt hoch; für diese
+        Gesundheitsdaten gilt Abschnitt 5. Den Zugriff kannst du in Health Connect jederzeit
+        entziehen. Die Aufzeichnung bleibt zunächst auf deinem
+        Gerät. Erst wenn du die Frage „Fahrt speichern?“ bestätigst, wird die Fahrt wie ein
+        normaler Upload an uns übertragen (siehe oben). Verwirfst du sie oder antwortest sieben
+        Tage nicht, löscht die App sie. Daten der Aktivitätserkennung übertragen wir nie. Für die
+        Aktivitätserkennung und die Ortung selbst gelten die Einstellungen und Bedingungen deines
+        Geräts bzw. von Google, auf die wir keinen Einfluss haben. Ausschalten kannst du die
+        Erkennung in den Android-Einstellungen bei SaddleQuest, indem du „Körperliche
+        Aktivitäten“ entziehst oder den Standort nicht mehr „Immer“ erlaubst. Rechtsgrundlage:
+        Art. 6 Abs. 1 lit. a DSGVO (Einwilligung).
+      </p>
 
       <h2>7. Fotos</h2>
       <p>
@@ -188,6 +232,20 @@ export default function Datenschutz() {
           <b>Selbst angelegte Orte:</b> Orte, die du der Karte hinzufügst (Name, Kategorie,
           Position), sind für alle Nutzer sichtbar. Sie bleiben auch nach dem Löschen deines
           Kontos bestehen, aber <b>ohne Bezug zu dir</b>.
+        </li>
+        <li>
+          <b>Home-Bildschirm-Widget (nur wenn du es einschaltest):</b> Unter „Einstellungen“ →
+          „Home-Bildschirm-Widget“ kannst du einen Feed einschalten, den ein Widget auf deinem
+          Handy ohne Anmeldung lesen kann. Er ist unter deinem Nutzernamen <b>für jeden
+          abrufbar</b>, der ihn kennt, und enthält nur deinen Nutzernamen, dein Level, deine
+          aktuellen Quests und ein Bild deiner Figur, das deine App dafür erzeugt und hochlädt.
+          Orte, Leistungswerte und Gesundheitsdaten enthält er nicht. Ausschalten beendet den Feed.
+        </li>
+        <li>
+          <b>Bild deiner Figur für die App-Widgets:</b> Damit die Home-Bildschirm-Widgets der
+          SaddleQuest-App deine Figur zeigen können, erzeugt die App ein Bild deiner Figur und
+          speichert es in deinem Konto. Nur du kannst es angemeldet abrufen (öffentlich nur bei
+          eingeschaltetem Widget-Feed, s. o.). Es wird mit deinem Konto gelöscht.
         </li>
       </ul>
       <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>

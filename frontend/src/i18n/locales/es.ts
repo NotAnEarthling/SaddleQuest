@@ -56,6 +56,14 @@ export const es = {
     metric: "Métrico · km, °C",
     imperial: "Imperial · mi, °F",
   },
+  graphics: {
+    title: "Gráficos",
+    hint: "Más profundidad para la figura 3D: reflejos en el metal, sombra suave en el suelo, luz de contorno, niebla en movimiento en el mapa de exploración. «Clásico» es el aspecto anterior, más ligero para móviles antiguos.",
+    rich: "Detallado",
+    classic: "Clásico",
+    toggleRich: "Gráficos: detallado",
+    toggleClassic: "Gráficos: clásico",
+  },
   settings: {
     title: "Ajustes",
     subtitle:
@@ -179,6 +187,8 @@ export const es = {
     doneKicker: "HECHO HOY",
     doneBadge: "hecho",
     doneRestHint: "Gran salida — la sesión de hoy está hecha. El descanso ahora es parte del plan.",
+    doneMeasured: "Verificado: suficiente tiempo en zona 2 según potencia o pulso.",
+    doneEstimated: "Estimado: sin potencia ni pulso no se puede medir la zona. Contaron la duración y el ritmo suave.",
     minutes: "~{{min}} min",
     intervals: "{{count}}×{{min}} min",
     whatBehind: "¿Qué hay detrás?",

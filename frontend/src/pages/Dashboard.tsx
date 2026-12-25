@@ -26,6 +26,7 @@ import StallPanel from "../components/StallPanel";
 import StatBar from "../components/StatBar";
 import { useCurrentUser } from "../hooks/useAuth";
 import { useAvatarLook } from "../hooks/useAvatarLook";
+import { useWidgetPortraitSync } from "../widgetPortrait";
 import { useDash } from "../hooks/useDash";
 import { localeTag, useI18n, useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
@@ -42,6 +43,8 @@ export default function Dashboard() {
   const ridesWord = (n: number) => t(n === 1 ? "common.rides.one" : "common.rides.other");
   // Nur geladen, wenn der Flag an ist — kein unnötiger /me/character-Request sonst.
   const look3d = useAvatarLook(showAvatar3D ? {} : { config: null, registry: null, slots: null });
+  // Widget-Porträt still nachziehen, wenn sich die Figur geändert hat (nur bei Opt-in).
+  useWidgetPortraitSync(look3d);
 
   async function handleFocus(tree: string) {
     setError(null);
@@ -187,6 +190,7 @@ export default function Dashboard() {
           <QuestHero
             quest={quests.daily}
             done={quests.daily_done}
+            basis={quests.daily_done_basis}
             action={{ label: t("dashboard.toQuests"), to: "/quests" }}
           />
         ) : (

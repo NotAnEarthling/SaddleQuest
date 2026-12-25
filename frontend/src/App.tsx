@@ -56,6 +56,7 @@ const Rides = lazy(() => import("./pages/Rides"));
 const Rueckblick = lazy(() => import("./pages/Rueckblick"));
 const Shop = lazy(() => import("./pages/Shop"));
 const VerifyRequired = lazy(() => import("./pages/VerifyRequired"));
+const Werkstatt = lazy(() => import("./pages/Werkstatt"));
 
 export default function App() {
   return (
@@ -101,6 +102,10 @@ export default function App() {
               <Route path="/einstellungen" element={<Einstellungen />} />
               <Route path="/rides" element={<Rides />} />
               <Route path="/rides/:id" element={<RideAnalysis />} />
+              {/* Werkstatt je Rad (Konzept 06.12.2026): schon vor der Aufnahme-
+                  prüfung offen — das Rad pflegt man ab dem ersten Kilometer. Die
+                  Wartungs-Quests auf der Quest-Seite kommen erst danach. */}
+              <Route path="/werkstatt/:bikeId" element={<Werkstatt />} />
               {/* EIN mobiler Editor für Identität + Ausrüstung (05.10.2026). Schon während
                   der Prüfung offen: Neue gestalten ihre Figur direkt nach der Registrierung
                   im Assistenten (06.10.2026). Die frühere Umkleide-Adresse führt hierher. */}

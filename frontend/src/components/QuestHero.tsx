@@ -9,18 +9,22 @@
 import { Link } from "react-router-dom";
 import { QUEST_ICONS, questText } from "../labels";
 import { useT } from "../i18n";
-import type { DailyQuest } from "../types";
+import type { DailyQuest, DoneBasis } from "../types";
+import DoneBasisHint from "./DoneBasisHint";
 
 export default function QuestHero({
   quest,
   action,
   done = false,
+  basis = null,
 }: {
   quest: DailyQuest;
   action?: { label: string; to: string };
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt auch der
   // Spiegel „erledigt ✓" + Ruhe-Hinweis (§3.4), wie das Quest-Board.
   done?: boolean;
+  // Echt mit Watt/Puls geprüft oder nur geschätzt (reine GPS-Fahrt)?
+  basis?: DoneBasis | null;
 }) {
   const t = useT();
   return (
@@ -40,6 +44,7 @@ export default function QuestHero({
             ? t("quests.doneRestHint")
             : questText(t, quest.narrative_key, quest.params, quest.narrative)}
         </div>
+        {done && <DoneBasisHint basis={basis} />}
         {!done && (
           <div style={{ marginTop: 8, color: "var(--color-accent-700)", fontSize: 14 }}>
             {questText(t, quest.reason_key, quest.params, quest.reason)}

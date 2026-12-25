@@ -15,6 +15,8 @@ einen `router` zusammengesteckt, den `create_app()` einbindet.
     downloads   APK-Updater und GPX-Export über kurzlebige Links
     community   Freunde, Statistik-Sichtbarkeit, geplante Ausfahrten
     appearance  Aussehen, Kosmetik-Shop, Charakter
+    widget      Home-Bildschirm-Widget: /me/widget + öffentlicher Opt-in-Feed
+    workshop    Werkstatt: Bauteile, Serviceheft, Wartungs-Quests
     admin       /door (interne Verwaltung)
 
 Die Reihenfolge unten entspricht der früheren Reihenfolge in der Datei: Bei
@@ -41,11 +43,13 @@ from . import (
     progress,
     rides,
     system,
+    widget,
+    workshop,
 )
 from .common import get_current_user, require_admin
 
 router = APIRouter()
-for _modul in (system, auth, account, rides, explore, progress, downloads, community, appearance, admin):
+for _modul in (system, auth, account, rides, explore, progress, downloads, community, appearance, widget, workshop, admin):
     router.include_router(_modul.router)
 
 __all__ = [
@@ -64,4 +68,6 @@ __all__ = [
     "progress",
     "rides",
     "system",
+    "widget",
+    "workshop",
 ]

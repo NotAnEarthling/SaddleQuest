@@ -932,6 +932,100 @@ def test_tagesquest_bleibt_am_selben_tag_eingefroren(client):
     assert wieder["title"] == erst["title"]
 
 
+def test_wochenvorschau_vor_einstufung_leer_danach_sieben_tage(client):
+    """Die Wochenvorschau (Soll/Ist) kommt erst nach der Aufnahmeprüfung (§7: ein
+    Auftrag für Neue), danach mit sieben Tagen und heute = die Tages-Quest."""
+    user = _create_user(client)
+    assert client.get("/me/quests/today").json()["week"] is None
+
+    _pass_onboarding(client, user["id"])
+    quests = client.get("/me/quests/today").json()
+    week = quests["week"]
+    assert len(week["days"]) == 7
+    today = [d for d in week["days"] if d["status"] == "today"]
+    assert len(today) == 1
+    assert today[0]["quest"]["quest_type"] == quests["daily"]["quest_type"]
+    assert week["rides_target"] == quests["weekly"]["rides_target"]
+    assert week["planned_min"] >= week["ridden_min"]
+
+
+def test_quest_tausch_kuerzer_und_zurueck(client):
+    """Tausch kürzer → Quest ändert sich und bleibt eingefroren; reset stellt den
+    Vorschlag wieder her. Intensität steigt nie."""
+    user = _create_user(client)
+    assert client.post("/me/quests/today/swap", json={"kind": "shorter"}).status_code == 409
+
+    _pass_onboarding(client, user["id"])
+    before = client.get("/me/quests/today").json()
+    assert before["swap"]["kind"] is None
+    assert "shorter" in before["swap"]["options"]
+
+    swapped = client.post("/me/quests/today/swap", json={"kind": "shorter"})
+    assert swapped.status_code == 200, swapped.text
+    data = swapped.json()
+    assert data["swap"]["kind"] == "shorter"
+    assert data["daily"]["reason_key"] == "questContent.reason.swappedShorter"
+    assert data["daily"] != before["daily"]
+    # Bleibt beim nächsten Abruf so (eingefroren).
+    assert client.get("/me/quests/today").json()["daily"] == data["daily"]
+
+    # Varianten beziehen sich immer auf den Vorschlag, nicht auf die Variante.
+    longer = client.post("/me/quests/today/swap", json={"kind": "longer"}).json()
+    assert longer["swap"]["kind"] == "longer"
+
+    reset = client.post("/me/quests/today/swap", json={"kind": "reset"}).json()
+    assert reset["swap"]["kind"] is None
+    assert reset["daily"] == before["daily"]
+
+    assert client.post("/me/quests/today/swap", json={"kind": "harder"}).status_code == 422
+
+
+def test_saisonziel_setzen_tag_x_und_loeschen(client):
+    """Saisonziel mit Datum: heute = Tag X → eigene Quest; löschen → normal."""
+    from datetime import date as _date
+
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    assert client.get("/me/quests/today").json()["goal"] is None
+
+    today = _date.today().isoformat()
+    r = client.put("/me/goal", json={"name": "Gravel-Rennen", "date": today, "kind": "race"})
+    assert r.status_code == 204, r.text
+    # Die Tages-Quest ist schon eingefroren und wechselt erst morgen; geprüft
+    # werden hier Zielangabe und Phase (Tag X vor dem Einfrieren: Test darunter).
+    quests = client.get("/me/quests/today").json()
+    assert quests["goal"]["phase"] == "event"
+    assert quests["goal"]["days_left"] == 0
+
+    past = (_date.today() - timedelta(days=1)).isoformat()
+    assert client.put("/me/goal", json={"name": "x", "date": past, "kind": "race"}).status_code == 422
+    assert client.put("/me/goal", json={"name": "x", "date": today, "kind": "boss"}).status_code == 422
+
+    assert client.delete("/me/goal").status_code == 204
+    assert client.get("/me/quests/today").json()["goal"] is None
+
+
+def test_saisonziel_tag_x_ist_die_tagesquest_vor_dem_einfrieren(client):
+    from datetime import date as _date
+
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    client.put("/me/goal", json={"name": "Alpenpass", "date": _date.today().isoformat(), "kind": "climb"})
+    daily = client.get("/me/quests/today").json()["daily"]
+    assert daily["quest_type"] == "goal_event"
+    assert daily["params"]["name"] == "Alpenpass"
+
+
+def test_zeitbudget_setzen_und_loeschen(client):
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    assert client.put("/me/weekly-hours", json={"hours": 4}).status_code == 204
+    assert client.get("/me/quests/today").json()["weekly_hours"] == 4
+    assert client.put("/me/weekly-hours", json={"hours": 0.2}).status_code == 422
+    assert client.put("/me/weekly-hours", json={"hours": None}).status_code == 204
+    assert client.get("/me/quests/today").json()["weekly_hours"] is None
+
+
 def test_tagesquest_traegt_i18n_schluessel(client):
     """Block B: Der Tages-Quest liefert seine i18n-Schlüssel mit — sonst bliebe
     er in anderen Sprachen deutsch (die *_key-Felder fehlten in _flatten)."""
@@ -2780,11 +2874,76 @@ def test_tagesquest_gold_wird_einmalig_gutschrieben(app):
         quests = _quests_at(app, user["id"], _HEUTE.date())
         assert quests["daily"].quest_type is QuestType.ZONE2_PATROL
         assert quests["daily_done"] is True
+        # Reine GPS-Fahrt: erfüllt nur über die Näherung, gekennzeichnet (18.12.2026).
+        assert quests["daily_done_basis"] == "estimated"
         assert client.get("/auth/me").json()["gold"] == QUEST_DAILY_GOLD
 
         _quests_at(app, user["id"], _HEUTE.date())  # zweiter Abruf, selber Tag
         assert client.get("/auth/me").json()["gold"] == QUEST_DAILY_GOLD
 
+
+
+def _ride_zone2_s(app, ride_id: int) -> float | None:
+    from saddlequest.db.models import Ride as RideRow
+
+    with app.state.session_factory() as session:
+        return session.get(RideRow, ride_id).zone2_s
+
+
+@pytest.mark.parametrize(
+    ("anteil", "erledigt"),
+    [(0.65, True), (0.45, False)],  # 65 % FTP = Zone 2, 45 % FTP = zu locker
+)
+def test_zonen_quest_mit_powermeter_wird_echt_geprueft(app, anteil, erledigt):
+    """Entscheidung 18.12.2026: Mit Watt zählt die echte Zone, nicht nur die Dauer."""
+    from saddlequest.core.quests import QuestType
+
+    with TestClient(app) as client:
+        user = _onboarded_in_fester_woche(client)
+        ftp = client.get("/me/status").json()["ftp_w"]
+        resp = _upload(
+            client,
+            user["id"],
+            "power.gpx",
+            _power_gpx_bytes(duration_s=3000, step_s=13, watts=anteil * ftp, start=_HEUTE),
+        )
+        assert resp.status_code == 201
+        assert resp.json()["score_source"] == "power"
+        zone2_s = _ride_zone2_s(app, resp.json()["id"])
+        assert zone2_s is not None
+        assert (zone2_s > 0) is erledigt
+
+        quests = _quests_at(app, user["id"], _HEUTE.date())
+        assert quests["daily"].quest_type is QuestType.ZONE2_PATROL
+        assert quests["daily_done"] is erledigt
+        assert quests["daily_done_basis"] == ("measured" if erledigt else None)
+
+
+def test_zone2_zeit_nur_mit_messdaten(client):
+    """GPS-Fahrt: keine Zonenzahl. Puls-Fahrt: Zone gegen die LTHR."""
+    user = _create_user(client)
+    gps = _upload(client, user["id"], "gps.gpx", _long_gpx_bytes())
+    assert gps.json()["score_source"] == "gps"
+    # Erste Puls-Fahrt setzt die LTHR (0,97 × 150 ≈ 145,5) und liegt selbst darüber.
+    hart = _upload(
+        client,
+        user["id"],
+        "hf1.gpx",
+        _hr_gpx_bytes(bpm=150, start=datetime(2026, 7, 2, 10, 0, 0, tzinfo=timezone.utc)),
+    )
+    # 125 bpm ≈ 86 % LTHR = Zone 2.
+    locker = _upload(
+        client,
+        user["id"],
+        "hf2.gpx",
+        _hr_gpx_bytes(bpm=125, start=datetime(2026, 7, 3, 10, 0, 0, tzinfo=timezone.utc)),
+    )
+    app = client.app
+    assert _ride_zone2_s(app, gps.json()["id"]) is None
+    assert hart.json()["score_source"] == "hr"
+    assert _ride_zone2_s(app, hart.json()["id"]) == 0
+    assert locker.json()["score_source"] == "hr"
+    assert _ride_zone2_s(app, locker.json()["id"]) > 1000
 
 def test_wochenquest_gold_bei_konsistenz_und_bossfight(app):
     """§11: Der Wochen-Konsistenz-Bonus (WEEKLY_CONSISTENCY_GOLD) zahlt NUR,

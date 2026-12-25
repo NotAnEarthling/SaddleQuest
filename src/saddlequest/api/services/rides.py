@@ -8,6 +8,7 @@ import hashlib
 import logging
 import tempfile
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,9 +17,12 @@ from ...core.activity import implausible_avg_speed_mps, is_ebike_sport, non_cycl
 from ...core.constants import (
     BEST_EFFORT_LONG_WINDOW_S,
     BEST_EFFORT_SHORT_WINDOW_S,
+    CRR_DEFAULTS,
     MAX_PLAUSIBLE_AVG_SPEED_MPS,
+    Surface,
     TOP_SPEED_WINDOW_S,
 )
+from ...core.correction import points_from_track, smooth_elevations
 from ...core.effort import ebike_activity_score, effort_score
 from ...core.exploration import Cell, RideTrace, gravel_cells, new_gravel_by_ride
 from ...core.ftp import best_effort_w
@@ -37,6 +41,7 @@ from ...core.speed import best_window_speed_mps, moving_time_s
 from ...core.track import TrackExtents, TrackSample, compress_track, track_extents
 from ...core.surfaces import match_surfaces, surface_shares
 from ...core.weather import HourWeather, RideWeather, classify_weather, segment_headwind_mps
+from ...core.zones import zone2_seconds_hr, zone2_seconds_power
 from ...db.models import Bike as BikeRow
 from ...db.models import Ride as RideRow
 from ...db.models import RideTrack as RideTrackRow
@@ -459,6 +464,7 @@ def process_upload(
         # auf die GPS-Schätzung — kein Raten (§15).
         lthr = user_lthr([*existing_rides, row])
         if score_source == "hr" and lthr is not None:
+            row.zone2_s = zone2_seconds_hr(hr_vals or [], times, lthr)
             row.effort_score = hr_tss(points, times, lthr)
             row.intensity_factor = hr_intensity(points, times, lthr)
             row.normalized_power_w = None
@@ -467,6 +473,10 @@ def process_upload(
                 score_source = "gps"
                 row.score_source = "gps"
             score = effort_score(watts, times, ftp)  # Watt-Score (Power oder Physik)
+            # Zonen nur mit Messdaten (Entscheidung 18.12.2026): Powermeter-Watt
+            # gegen die FTP. Die GPS-Physik bleibt für Zonen zu unscharf → None.
+            if score_source == "power":
+                row.zone2_s = zone2_seconds_power(watts, times, ftp)
             row.normalized_power_w = score.normalized_power_w
             row.intensity_factor = score.intensity_factor
             row.effort_score = score.score
@@ -494,3 +504,108 @@ def process_upload(
     # reichte aeltere Fahrt verschiebt, wer welches Terrain zuerst gesehen hat.
     _recompute_new_gravel(user, [*existing_rides, row])
     return row
+
+
+# --- Nachträgliche Korrektur (Höhe glätten, Fahrt löschen) ----------------------
+
+
+class NoElevationError(Exception):
+    """Die Fahrt hat keine gespeicherte Höhenserie — nichts zu glätten."""
+
+
+def _weighted_crr_params(params, shares: Mapping[str, float]):
+    """Basis-Crr aus den gespeicherten Belag-Anteilen der Fahrt.
+
+    Die Zuordnung Punkt → Belag liegt nach dem Upload nicht mehr vor, nur die
+    Anteile (`surface_shares`). Ihr gewichtetes Mittel trifft den Rollwiderstand
+    der Fahrt im Ganzen, ohne den OSM-Abgleich (auf dem Pi Minuten) zu
+    wiederholen. „unmatched" und Unbekanntes zählen als Asphalt — so wie beim
+    Upload (physics_params_for)."""
+    total = sum(shares.values())
+    if total <= 0:
+        return params
+    crr = 0.0
+    for key, share in shares.items():
+        try:
+            crr += CRR_DEFAULTS[Surface(key)] * share
+        except ValueError:
+            crr += params.crr * share
+    return replace(params, crr=crr / total)
+
+
+def recompute_ride_elevation(user: UserRow, ride: RideRow) -> RideRow:
+    """Höhe einer gespeicherten Fahrt glätten und, was daran hängt, neu rechnen.
+
+    Ausgangspunkt ist IMMER die Rohhöhe (`ele_raw`, beim ersten Mal aus `ele`
+    gesichert) — wiederholtes Drücken glättet also nicht immer weiter, und das
+    Original geht nie verloren. Neu gerechnet werden:
+
+    - Höhenmeter (`ascent_m`) und das Höhenprofil im Track;
+    - bei reiner GPS-Physik (score_source "gps", kein E-Bike): Watt, Bestwerte,
+      Normalized Power, Effort-Score und Skillpunkte — dort steckte die
+      Phantom-Steigung drin. Gerechnet auf der verdichteten Serie (auf 1 Hz
+      interpoliert, core/correction), weil die Rohdatei weg ist: eine
+      Näherung, die der Nutzer ausdrücklich anfordert. Der Wind vom Upload ist
+      nicht gespeichert → windstill.
+    - Powermeter-/Puls-Fahrten: Der Score hängt nicht an der Höhe (gemessen,
+      §15) und bleibt, wie er ist; nur Höhenmeter und Profil ändern sich.
+
+    Wirft NoElevationError ohne gespeicherte Höhenserie.
+    """
+    track = ride.track
+    data = dict(track.data) if track is not None and track.data else {}
+    raw = data.get("ele_raw") or data.get("ele")
+    if not raw or all(e is None for e in raw):
+        raise NoElevationError("Diese Fahrt hat keine gespeicherten Höhendaten.")
+
+    data["ele_raw"] = list(raw)
+    smoothed = smooth_elevations(data["lat"], data["lon"], raw)
+    data["ele"] = smoothed
+    data["ele_corrected"] = True
+    ranges = dict(data.get("ranges") or {})
+    present = [e for e in smoothed if e is not None]
+    ranges["ele"] = [min(present), max(present)]
+
+    start = ride.start_time.replace(tzinfo=timezone.utc)
+    points, anchor = points_from_track(data, start)
+    ride.ascent_m = total_ascent_m(points)
+
+    if ride.score_source == "gps" and not ride.is_ebike:
+        times = [p.time for p in points]
+        params = _weighted_crr_params(physics_params_for(user, ride.bike), ride.surface_shares or {})
+        watts = estimate_ride_power(points, params)
+        ride.best_5min_w = best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S)
+        ride.best_20min_w = best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S)
+        if "power" in data:
+            data["power"] = [round(watts[i]) for i in anchor]
+            ranges["power"] = [min(watts), max(watts)]
+        ftp = user_ftp_w(list(user.rides))
+        if ftp is not None:
+            score = effort_score(watts, times, ftp)
+            ride.normalized_power_w = score.normalized_power_w
+            ride.intensity_factor = score.intensity_factor
+            ride.effort_score = score.score
+            if score.score is not None:
+                shares = skill_shares(points, watts, times, ftp, params.total_mass_kg)
+                ride.skill_points = {
+                    tree.value: round(value, 2)
+                    for tree, value in skill_points(score.score, shares).items()
+                }
+
+    data["ranges"] = ranges
+    # Neues dict zuweisen: Die JSON-Spalte erkennt In-place-Änderungen nicht.
+    track.data = data
+    return ride
+
+
+def delete_ride(user: UserRow, ride: RideRow) -> None:
+    """Fahrt aus der Wertung nehmen: abgeleitete Werte der übrigen Fahrten
+    nachziehen. Das eigentliche session.delete + der Verweis von POI-Funden
+    macht die Route (DB-Sitzung).
+
+    Was bleibt, bewusst: aufgedeckte Karte (explored_areas/explored_cells) und
+    schon ausgezahltes Gold — beides ist ein monotones Ledger, kein Abbild der
+    Fahrten (§10/§9). Alles andere (XP, Level, Form, Mana, Quests, Bestwerte)
+    rechnet die App ohnehin jedes Mal aus den vorhandenen Fahrten."""
+    remaining = [r for r in user.rides if r.id != ride.id]
+    _recompute_new_gravel(user, remaining)

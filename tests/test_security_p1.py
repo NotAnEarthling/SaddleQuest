@@ -289,23 +289,23 @@ def _register_raw(app, email, username):
     )
 
 
-@pytest.mark.parametrize("variante", ["notanearthling", "NOTANEARTHLING", "NotAnEarthling", " notAnEarthling "])
+@pytest.mark.parametrize("variante", ["maxmuster", "MAXMUSTER", "MaxMuster", " maxMuster "])
 def test_nutzername_case_insensitiv_nur_einmal(app, variante):
-    _register(app, "erster@example.com", "NotAnEarthling")
+    _register(app, "erster@example.com", "MaxMuster")
     resp = _register_raw(app, "zweiter@example.com", variante)
     assert resp.status_code == 409
     assert resp.json()["detail"]["code"] == "username_taken"
 
 
 def test_nutzername_behaelt_schreibweise_und_login_ist_case_insensitiv(app):
-    _, info = _register(app, "erster@example.com", "NotAnEarthling")
-    assert info["username"] == "NotAnEarthling"
-    for ident in ["NotAnEarthling", "notanearthling", "NOTANEARTHLING"]:
+    _, info = _register(app, "erster@example.com", "MaxMuster")
+    assert info["username"] == "MaxMuster"
+    for ident in ["MaxMuster", "maxmuster", "MAXMUSTER"]:
         resp = TestClient(app).post("/auth/login", json={"identifier": ident, "password": PASSWORT})
         assert resp.status_code == 200, ident
         assert resp.json()["id"] == info["id"]
     falsch = TestClient(app).post(
-        "/auth/login", json={"identifier": "notanearthling", "password": "falsch-falsch"}
+        "/auth/login", json={"identifier": "maxmuster", "password": "falsch-falsch"}
     )
     assert falsch.status_code == 401
 
@@ -313,11 +313,11 @@ def test_nutzername_behaelt_schreibweise_und_login_ist_case_insensitiv(app):
 @pytest.mark.parametrize(
     "name",
     [
-        "NotAnE\u0430rthling",  # kyrillisches а
-        "N\u03bftAnEarthling",  # griechisches ο
-        "NötAnEarthling",
-        "Not An Earthling",
-        "notanearthling@x",
+        "M\u0430xMuster",  # kyrillisches а
+        "M\u03b1xMuster",  # griechisches α
+        "MäxMuster",
+        "Max Muster",
+        "maxmuster@x",
     ],
 )
 def test_nutzername_nur_ascii(app, name):
@@ -329,12 +329,12 @@ def test_db_erzwingt_eindeutigkeit_selbst(app):
     direkter DB-Zugriff): der Index lässt keine zweite Schreibweise zu."""
     from sqlalchemy.exc import IntegrityError
 
-    _register(app, "erster@example.com", "NotAnEarthling")
+    _register(app, "erster@example.com", "MaxMuster")
     with app.state.session_factory() as session:
         ersten = session.execute(select(User)).scalars().first()
         kopie = User(
             email="zweiter@example.com",
-            username="notanearthling",
+            username="maxmuster",
             name="X",
             rider_weight_kg=70.0,
             created_at=ersten.created_at,
@@ -376,7 +376,7 @@ def test_migration_loest_bestehende_namenskollisionen(tmp_path):
 
 
 def test_anzeigename_ist_immer_der_nutzername(app):
-    _, info = _register(app, "fake@example.com", "fake123", name="NotAnEarthling")
+    _, info = _register(app, "fake@example.com", "fake123", name="MaxMuster")
     assert info["name"] == "fake123"
     with app.state.session_factory() as session:
         assert session.get(User, info["id"]).name == "fake123"
