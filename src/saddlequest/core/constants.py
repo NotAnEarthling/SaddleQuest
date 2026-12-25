@@ -179,6 +179,21 @@ BOSS_MANA_FLOOR = 0.5
 #: Ziel-Härteanteil der Trainingstage (~80 % locker / 20 % hart, Gate 2).
 HARD_SHARE_TARGET = 0.2
 
+# --- Wochenvorschau (core/week_plan) -----------------------------------------
+
+#: Geschätzte Last einer lockeren Stunde [Effort-Score/h] für die Simulation der
+#: Folgetage. TSS-Logik: Stunden × IF² × 100; Zone 2 ≈ IF 0,65 → 0,65² × 100 ≈ 42.
+#: Nur für die Vorschau, nie für XP oder Form (die kommen aus echten Fahrten).
+PLAN_EASY_LOAD_PER_HOUR = 42.0
+
+#: Ein- und Ausfahren um eine Intervall-Einheit [min] (je ~15 min), fürs Soll der
+#: Woche. Der Boss selbst = Intervalle + gleich lange Pausen.
+PLAN_HARD_SESSION_EXTRA_MIN = 30
+
+#: Typische Dauer einer Sprint-Einheit [min]: die Antritte sind kurz, die Fahrt
+#: drumherum (Einrollen, ≥ 4 min Pausen, Ausrollen) macht die Zeit aus.
+PLAN_SPRINT_SESSION_MIN = 60
+
 #: Mindest-Historie [Tage], bevor der Frische-Gate greift. Die Kennzahlen
 #: starten bei 0/0 — in den ersten Wochen ist die Frische strukturell negativ
 #: und bedeutungslos (klassisches PMC-Verhalten). Bis dahin schützen die

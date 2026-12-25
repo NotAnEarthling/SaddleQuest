@@ -119,6 +119,15 @@ class User(Base):
     #: Nutzer fahren kann. Lenkt die „bester Fahrtag"-Empfehlung (nur freie Tage).
     #: Leer = nicht gesetzt → gilt als „jeden Tag frei" (kein Eingriff).
     availability: Mapped[list] = mapped_column(JSON, default=list)
+    #: Saisonziel (core/season_goal): ein Ereignis mit Datum (Rennen, Bergtour,
+    #: Radreise), auf das die Quests rückwärts hinplanen (Erholungswochen,
+    #: Tapering). Alle drei NULL = kein Ziel gesetzt.
+    goal_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    goal_date: Mapped[date | None] = mapped_column(nullable=True)
+    goal_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    #: Zeitbudget [h pro Woche] für die Wochenvorschau; NULL = nicht gesetzt.
+    #: Deckelt die Dauer lockerer Einheiten, nie die Gates.
+    weekly_hours: Mapped[float | None] = mapped_column(nullable=True)
     #: „Geheime" ICS-Feed-URL eines Kalenders (§9, Kalender-Anbindung). Tage mit
     #: belegten Terminen fallen aus der „bester Fahrtag"-Empfehlung. NULL = nicht
     #: verbunden. Read-only-Adresse (kein OAuth); wird nie an den Client zurück-

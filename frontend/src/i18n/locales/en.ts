@@ -236,6 +236,76 @@ export const en = {
       flat: "flat terrain",
       unknown: "terrain still unknown",
     },
+    plan: {
+      previewHint: "Preview: recalculated after every ride. Ride differently and the week plans around you.",
+      ringTime: "Ride time",
+      today: "today",
+      planned: "planned",
+      ridden: "ridden",
+      hard: "hard",
+      restDay: "Rest day",
+      freeRide: "Free ride",
+    },
+    swap: {
+      label: "Doesn't fit today?",
+      shorter: "Shorter",
+      easier: "Easier",
+      longer: "Longer",
+      reset: "Back to suggestion",
+      hint: "Longer means more of the same. Whether today is a hard day is up to your mana.",
+    },
+    goal: {
+      title: "Season goal & time budget",
+      set: "Set goal",
+      edit: "Edit",
+      empty: "No goal set. With a date, quests plan backwards to it: recovery weeks, tapering, day X.",
+      today: "today is day X",
+      daysLeft: "{{days}} days to go",
+      phase: {
+        base: "Base",
+        build: "Build",
+        recovery: "Recovery week",
+        taper: "Taper",
+        event: "Day X",
+      },
+      phaseHint: {
+        base: "Plenty of time: now you lay the foundation.",
+        build: "Build: the hard sessions aim at your goal.",
+        recovery: "Recovery week: fitness is being stored, rest is progress.",
+        taper: "Taper: less volume, same intensity, so you start fresh.",
+        event: "Today is your day. Enjoy it!",
+      },
+      hoursSet: "Time budget: {{hours}} h per week",
+      hoursNone: "No time budget set",
+      name: "What's your goal?",
+      namePlaceholder: "e.g. gravel race, mountain pass, bike tour",
+      date: "Date",
+      kind: { race: "Race", climb: "Climb", tour: "Bike tour" },
+      hours: "Time budget (hours per week, empty = none)",
+      hoursPlaceholder: "e.g. 5",
+      save: "Save",
+      remove: "Remove goal",
+      cancel: "Cancel",
+    },
+    tips: {
+      label: "Coach tip:",
+      zone2_patrol:
+        "Feels almost too easy, and that's exactly right. You can breathe through your nose and speak full sentences. Classic mistake: pushing on climbs. Shift down and keep it rolling.",
+      long_ride:
+        "Keep the first 30 minutes deliberately slow. Eat regularly from the first hour, before you get hungry, and drink every quarter hour. A café stop is allowed.",
+      hill_boss:
+        "The first interval should feel doable, the last one hard. Start too fast and the second half falls apart. Pedal evenly, stay calm in the saddle.",
+      sweet_spot:
+        "\"Comfortably uncomfortable\": focused but controlled. Only short sentences. Staying steady matters more than getting faster.",
+      vo2max:
+        "The first 30 seconds feel easy, don't be fooled. From the middle on it gets really hard, that's the point. Keep recoveries truly easy or the next interval suffers.",
+      sprint_ambush:
+        "Launch from rolling in a medium gear, out of the saddle, with everything. Stop after 15 seconds. The long rests are part of the drill, not laziness.",
+      recovery:
+        "Rest is training: your body adapts during the break. If you ride, keep it so easy it feels like a walk.",
+      goal_event:
+        "Start slower than you want to. The first half hour decides how the last one feels. Eat and drink before you're hungry or thirsty.",
+    },
     week: {
       title: "This week",
       rides: "Rides",
@@ -980,6 +1050,33 @@ export const en = {
         "Patrol {{minutes}} minutes at a calm pace through your terrain — easy enough to still hold a conversation. Unspectacular? That's exactly what makes heroes strong.",
       workout: "{{minutes}} min Zone 2 (steady effort well below threshold).",
     },
+    sweetSpot: {
+      title: "The Siege March",
+      narrative:
+        "Besiege the fortress: {{count}}×{{minutes}} minutes of steady pressure just below your limit, {{rest}} easy minutes in between. Demanding, but you could still speak short sentences.",
+      workout:
+        "{{count}}×{{minutes}} min sweet spot (88–94 % of threshold), {{rest}} min easy rests. Lots of training stimulus for moderate fatigue.",
+    },
+    vo2: {
+      title: "Dragon's Breath",
+      narrative:
+        "The dragon roars: {{count}}×{{minutes}} minutes really hard, above your limit, {{minutes}} very easy minutes in between. At the end of each interval you'll want to stop — that's exactly where your lungs grow.",
+      workout:
+        "{{count}}×{{minutes}} min VO2max (106–120 % of threshold), {{minutes}} min easy rests. Raises maximal oxygen uptake, the ceiling above your threshold.",
+    },
+    longRide: {
+      title: "The Long Ride",
+      narrative:
+        "Weekend, time for the big loop: {{minutes}} minutes calm and steady — so you could still chat. Pack food and drink; the long ride builds the endurance everything else stands on.",
+      workout:
+        "{{minutes}} min endurance (zone 2) in one go. Long session for fat metabolism and endurance; eat on the way (about 40–60 g carbs per hour).",
+    },
+    goalEvent: {
+      title: "Day X",
+      narrative:
+        "Today's the day: {{name}}. Everything you've built over the past weeks is in your legs. Start easy, eat and drink on the way, and enjoy it.",
+      workout: "Your season goal. Start easy, pace evenly, eat and drink on the way.",
+    },
     sprint: {
       title: "Sprint Ambush",
       narrative:
@@ -1020,6 +1117,14 @@ export const en = {
       enoughHard: "Enough hardness this week — 80/20 keeps you healthy.",
       basePhase:
         "Build chapter of your campaign: the aerobic foundation first — the bosses come later.",
+      swappedShorter: "Swapped by you: shorter. Less beats nothing.",
+      swappedEasier: "Swapped by you: easier. Listening to your body is smart training.",
+      swappedLonger: "Swapped by you: longer, same intensity. Harder only comes when your mana allows it.",
+      manaFullSweetSpot: "Fresh enough — today it's sustained pressure just below threshold.",
+      manaFullVo2: "Fresh enough — today it's short and fierce above threshold.",
+      goalEvent: "Your season goal is today.",
+      goalRecovery: "Recovery week before your goal: fitness is being stored now.",
+      goalTaper: "Taper: less volume, same intensity — start fresh.",
       manaNotFull:
         "Mana not full yet — base today; the boss comes on a fresh day.",
       manaFullSprinter: "Fresh enough — your sprinter focus calls.",
