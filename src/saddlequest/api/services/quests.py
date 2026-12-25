@@ -21,14 +21,17 @@ from ...core.constants import (
     SkillTree,
 )
 from ...core.quests import (
+    HARD_QUEST_TYPES,
     QUEST_DAILY_GOLD,
     WEEKLY_CONSISTENCY_GOLD,
     DailyRideFacts,
     Quest,
     QuestType,
-    daily_quest,
+    SwapKind,
     daily_quest_check,
     daily_quest_done,
+    quest_variant,
+    swap_options,
     weekly_progress,
     weekly_quest,
     weekly_quest_done,
@@ -36,6 +39,8 @@ from ...core.quests import (
 from ...core.terrain import (
     Terrain,
 )
+from ...core.season_goal import GoalKind, SeasonGoal, goal_focus, goal_phase, season_quest
+from ...core.week_plan import RiddenDay, WeekPlan, project_week
 from ...db.models import DailyQuest as DailyQuestRow
 from ...db.models import User as UserRow
 
@@ -50,6 +55,7 @@ from .campaigns import (
 )
 from .forecast import (
     _last_ride_location,
+    calendar_busy_days,
 )
 from .maintenance import (
     due_overview,
@@ -61,6 +67,7 @@ from .history import (
 )
 from .progress import (
     _location_terrain,
+    availability_of,
     _terrain_profile,
     _windy_today,
     ftp_for_classification,
@@ -111,7 +118,7 @@ def _quest_from_payload(payload: dict) -> Quest:
 
 #: „Harte" Quest-Typen (Intervalle/Boss). Nur diese darf die Bereitschafts-Bremse
 #: nachträglich herunterstufen (siehe _frozen_daily_quest).
-_HARD_QUEST_TYPES = frozenset({QuestType.HILL_BOSS, QuestType.SPRINT_AMBUSH})
+_HARD_QUEST_TYPES = HARD_QUEST_TYPES
 
 
 def _is_hard_quest(quest: Quest) -> bool:
@@ -221,6 +228,191 @@ def _grant_weekly_quest_gold(session, user: UserRow, today: date) -> None:
     session.commit()
 
 
+def _quest_brief(quest: Quest | None) -> dict | None:
+    """Schmale Quest-Form für die Wochenvorschau: Typ, Titel-Schlüssel, Zahlen."""
+    if quest is None:
+        return None
+    return {
+        "quest_type": quest.quest_type.value,
+        "title": quest.title,
+        "title_key": quest.title_key,
+        "workout": quest.workout,
+        "workout_key": quest.workout_key,
+        "params": dict(quest.params),
+    }
+
+
+def _week_plan_payload(plan: WeekPlan) -> dict:
+    return {
+        "monday": plan.monday.isoformat(),
+        "planned_min": plan.planned_min,
+        "ridden_min": plan.ridden_min,
+        "rides_target": plan.rides_target,
+        "rides_done": plan.rides_done,
+        "hard_target": plan.hard_target,
+        "hard_done": plan.hard_done,
+        "days": [
+            {
+                "day": d.day.isoformat(),
+                "status": d.status.value,
+                "quest": _quest_brief(d.quest),
+                "planned_min": d.planned_min,
+                "ridden_min": d.ridden_min,
+                "ridden_hard": d.ridden_hard,
+            }
+            for d in plan.days
+        ],
+    }
+
+
+def _ridden_this_week(rides, monday: date, today: date, calibration: float) -> dict[date, RiddenDay]:
+    """Gefahrene Minuten und Härte je Tag der laufenden Woche (bis heute)."""
+    minutes: dict[date, float] = {}
+    hard: dict[date, bool] = {}
+    for r in rides:
+        d = r.start_time.date()
+        if not (monday <= d <= today):
+            continue
+        minutes[d] = minutes.get(d, 0.0) + (r.moving_time_s or 0.0) / 60.0
+        hard[d] = hard.get(d, False) or _ride_is_hard(r, calibration)
+    return {d: RiddenDay(minutes=round(m), hard=hard[d]) for d, m in minutes.items()}
+
+
+def _frozen_quests_between(db, user_id: int, start: date, end: date) -> dict[date, Quest]:
+    """Eingefrorene Tages-Quests im Zeitraum [start, end) — fürs Soll vergangener Tage."""
+    if db is None:
+        return {}
+    rows = db.scalars(
+        select(DailyQuestRow).where(
+            DailyQuestRow.user_id == user_id,
+            DailyQuestRow.quest_date >= start,
+            DailyQuestRow.quest_date < end,
+        )
+    )
+    return {row.quest_date: _quest_from_payload(row.payload) for row in rows}
+
+
+def _quest_stufe(user: UserRow, rides, today: date) -> tuple[FormStufe | None, bool]:
+    """Dosier-/Gate-Stufe der Quests und ob der Nutzer nur E-Bike fährt.
+
+    E-Bike-Explorer (§13): kein Watt-Fitness-Rang (form_stufe bleibt None fürs
+    Display), aber nach der dauerbasierten Prüfung echte Quests + Kampagnen —
+    dosiert auf einer neutralen Default-Stufe (WANDERER). Vor der Prüfung None →
+    Aufnahme-Quest wie beim Muskelrad. Die Stufe hier ist rein die Dosier-/Gate-
+    Stufe; der ANGEZEIGTE Rang (status.form_stufe) bleibt davon unberührt."""
+    ebike = user_is_ebike_only(user)
+    if ebike:
+        return (FormStufe.WANDERER if onboarding_done(user, rides) else None), True
+    ftp = ftp_for_classification(rides)
+    if ftp is None:
+        return None, False
+    age_years = today.year - user.birth_year
+    return classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years), False
+
+
+class SwapError(Exception):
+    """Tausch nicht möglich; `code` ist ein i18n-tauglicher Fehlerschlüssel."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+_SWAP_META_KEYS = ("swapped_from", "swap_kind")
+
+
+def _swap_state(db, user_id: int, day: date, stufe: FormStufe | None, done: bool) -> dict | None:
+    """Tausch-Stand der heutigen Quest fürs Frontend: gewählte Variante + Optionen.
+
+    Varianten beziehen sich immer auf den ursprünglichen Vorschlag der Engine,
+    nicht auf eine schon getauschte Fassung (kein Hochschaukeln durch Ketten)."""
+    if db is None or stufe is None:
+        return None
+    row = db.scalar(
+        select(DailyQuestRow).where(DailyQuestRow.user_id == user_id, DailyQuestRow.quest_date == day)
+    )
+    if row is None:
+        return None
+    original = row.payload.get("swapped_from") or row.payload
+    options = [] if done else [k.value for k in swap_options(_quest_from_payload(original), stufe)]
+    return {"kind": row.payload.get("swap_kind"), "options": options}
+
+
+def swap_daily_quest(session, user: UserRow, kind: str, today: date | None = None) -> None:
+    """Tauscht die heutige Quest gegen eine Variante (kürzer/leichter/länger) oder
+    stellt mit `reset` den Vorschlag der Engine wieder her.
+
+    Nur solange die Quest nicht erledigt ist: danach zählt die Leistung (§11), und
+    ein nachträglicher Tausch wäre ein Weg, Gold umzubuchen."""
+    today = today or date.today()
+    rides = list(user.rides)
+    stufe, _ = _quest_stufe(user, rides, today)
+    if stufe is None:
+        raise SwapError("onboarding")
+    # Sicherstellen, dass die heutige Quest festgeschrieben ist (erster Abruf).
+    state = user_quests(user, today, session=session)
+    if state["daily_done"]:
+        raise SwapError("done")
+    row = session.scalar(
+        select(DailyQuestRow).where(DailyQuestRow.user_id == user.id, DailyQuestRow.quest_date == today)
+    )
+    if row is None:  # pragma: no cover - user_quests schreibt die Zeile immer
+        raise SwapError("missing")
+    original = row.payload.get("swapped_from") or {
+        k: v for k, v in row.payload.items() if k not in _SWAP_META_KEYS
+    }
+    if kind == "reset":
+        row.payload = dict(original)
+    else:
+        try:
+            swap = SwapKind(kind)
+        except ValueError as exc:
+            raise SwapError("unknown") from exc
+        variant = quest_variant(_quest_from_payload(original), swap, stufe)
+        if variant is None:
+            raise SwapError("unavailable")
+        row.payload = {**_quest_to_payload(variant), "swapped_from": original, "swap_kind": swap.value}
+    session.commit()
+
+
+def season_goal_of(user: UserRow, today: date) -> SeasonGoal | None:
+    """Das gesetzte Saisonziel, solange es nicht vorbei ist."""
+    if not (user.goal_name and user.goal_date and user.goal_kind):
+        return None
+    if user.goal_date < today:
+        return None
+    try:
+        kind = GoalKind(user.goal_kind)
+    except ValueError:
+        return None
+    return SeasonGoal(name=user.goal_name, day=user.goal_date, kind=kind)
+
+
+def _goal_payload(goal: SeasonGoal | None, today: date) -> dict | None:
+    if goal is None:
+        return None
+    phase = goal_phase(goal, today)
+    return {
+        "name": goal.name,
+        "date": goal.day.isoformat(),
+        "kind": goal.kind.value,
+        "phase": phase.value if phase else None,
+        "days_left": (goal.day - today).days,
+    }
+
+
+def _candidate_days(user: UserRow, monday: date, cache_dir: Path | None):
+    """An welchen Tagen der Woche kann gefahren werden? Wochentags-Verfügbarkeit
+    (Einstellungen) und, mit Cache, belegte Kalendertage (§9)."""
+    available = availability_of(user)
+    busy = (
+        calendar_busy_days(user, cache_dir, monday, monday + timedelta(days=7))
+        if cache_dir is not None
+        else set()
+    )
+    return lambda day: available[day.weekday()] and day not in busy
+
+
 def user_quests(
     user: UserRow,
     today: date | None = None,
@@ -250,22 +442,7 @@ def user_quests(
     daily_load = _daily_load(rides, calibration)
     focus = SkillTree(user.focus) if user.focus else None
 
-    stufe = None
-    ftp = ftp_for_classification(rides)
-    if ftp is not None:
-        age_years = today.year - user.birth_year
-        stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
-
-    # E-Bike-Explorer (§13): kein Watt-Fitness-Rang (form_stufe bleibt None fürs
-    # Display), aber nach der dauerbasierten Prüfung echte Quests + Kampagnen —
-    # dosiert auf einer neutralen Default-Stufe (WANDERER). Vor der Prüfung None →
-    # Aufnahme-Quest wie beim Muskelrad. `quest_stufe` ist rein die Dosier-/Gate-
-    # Stufe; der ANGEZEIGTE Rang (status.form_stufe) bleibt davon unberührt.
-    ebike = user_is_ebike_only(user)
-    if ebike:
-        quest_stufe = FormStufe.WANDERER if onboarding_done(user, rides) else None
-    else:
-        quest_stufe = stufe
+    quest_stufe, ebike = _quest_stufe(user, rides, today)
 
     # Kampagne (§10 Typ 3): schaltet anhand echter Fahrten fort (nur mit Session,
     # sonst nur-lesend) und setzt für ihre Dauer den Fokus. Das aktuelle Kapitel
@@ -284,6 +461,20 @@ def user_quests(
         kind = campaign_view.get("chapter_kind")
         campaign_base_phase = kind == "build"
         campaign_rest = kind == "recovery"
+    # Saisonziel (core/season_goal): setzt Erholungswochen, Tapering und Tag X.
+    # Den Schwerpunkt schlägt es nur vor, wenn keine Kampagne einen setzt.
+    goal = season_goal_of(user, today)
+    if not (campaign_view and not campaign_view.get("just_completed")):
+        focus = goal_focus(goal, today) or focus
+    # Zeitbudget: Minuten je Trainingstag = Wochenstunden / Wochenziel-Ausfahrten.
+    session_cap = None
+    if user.weekly_hours and quest_stufe is not None:
+        target = (
+            campaign_view["rides_target"]
+            if campaign_view and not campaign_view.get("just_completed")
+            else weekly_quest(quest_stufe).rides_target
+        )
+        session_cap = round(user.weekly_hours * 60 / max(1, target))
 
     # Ort bestimmen: expliziter Standort (GPS) schlägt den letzten Fahrort.
     if location is not None:
@@ -314,10 +505,11 @@ def user_quests(
 
     # Nur die 20-Min-Fahrten zaehlen fuer die Pruefung — genau das verspricht
     # der Quest-Text (§7).
-    quest = daily_quest(
+    quest = season_quest(
         daily_load,
         today,
         quest_stufe,
+        goal=goal,
         rest_week=campaign_rest,
         focus=focus,
         rides_done=len(qualifying_ebike_rides(rides) if ebike else qualifying_rides(rides)),
@@ -325,6 +517,7 @@ def user_quests(
         windy_today=windy,
         base_phase=campaign_base_phase,
         ebike=ebike,
+        session_cap_min=session_cap,
     )
     # Erledigt-Status der Tages-Quest gegen die HEUTIGEN Fahrten (§10 „verifizierbar",
     # §3.4 gesundes Coaching): Ist sie erfüllt, zeigt der Spiegel „erledigt ✓, jetzt
@@ -371,7 +564,10 @@ def user_quests(
         # „measured" = echt mit Watt/Puls geprüft, „estimated" = Näherung ohne
         # Messdaten (reine GPS-Fahrt) — das Frontend kennzeichnet sie (§15).
         "daily_done_basis": daily_check.basis.value if daily_check.basis else None,
+        # Quest-Tausch (kürzer/leichter/länger): nur im App-Abruf mit Session.
+        "swap": _swap_state(session, user.id, today, quest_stufe, daily_check.done),
         "weekly": None,
+        "week": None,
         "exploration": _exploration_status(user, rides) if quest_stufe is not None else None,
         "context": {
             "terrain": terrain.value if terrain is not None else None,
@@ -380,6 +576,8 @@ def user_quests(
             "windy": windy,
         },
         "campaign": campaign,
+        "goal": _goal_payload(goal, today),
+        "weekly_hours": user.weekly_hours,
         # Wartungs-Quests (Werkstatt, Konzept 06.12.2026): additiv neben dem
         # Trainings-Slot wie die Erkundung, erst nach der Aufnahmeprüfung, nie Teil
         # der 80/20-Gates. Nur im App-Abruf (mit Session) — der Widget-Feed bleibt
@@ -427,4 +625,34 @@ def user_quests(
             }
             if session is not None and weekly_quest_done(progress, weekly):
                 _grant_weekly_quest_gold(session, user, today)
+        # Wochenvorschau (Soll/Ist): dieselbe Engine über die restliche Woche gelegt.
+        # Wird bei jedem Abruf aus den echten Fahrten neu gerechnet, nichts wird
+        # festgeschrieben (§9 „um die echte Fahrt herum planen").
+        monday = today - timedelta(days=today.weekday())
+        plan = project_week(
+            daily_load,
+            today,
+            quest_stufe,
+            quest,
+            ridden=_ridden_this_week(rides, monday, today, calibration),
+            past_quests=_frozen_quests_between(session or read_session, user.id, monday, today),
+            rides_target=result["weekly"]["rides_target"],
+            hard_target=result["weekly"]["hard_rides_target"],
+            hard_done=progress.hard_rides_done,
+            quest_fn=lambda load, day: season_quest(
+                load,
+                day,
+                quest_stufe,
+                goal=goal,
+                rest_week=campaign_rest,
+                focus=focus,
+                terrain=terrain,
+                base_phase=campaign_base_phase,
+                ebike=ebike,
+                session_cap_min=session_cap,
+            ),
+            fixed_days=frozenset({goal.day}) if goal is not None else frozenset(),
+            candidate_days=_candidate_days(user, monday, cache_dir),
+        )
+        result["week"] = _week_plan_payload(plan)
     return result

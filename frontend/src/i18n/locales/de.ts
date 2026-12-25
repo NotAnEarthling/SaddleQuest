@@ -248,6 +248,76 @@ export const de = {
       flat: "flaches Gelände",
       unknown: "Gelände noch unbekannt",
     },
+    plan: {
+      previewHint: "Vorschau: rechnet sich nach jeder Fahrt neu. Fährst du anders, plant die Woche um dich herum.",
+      ringTime: "Fahrzeit",
+      today: "heute",
+      planned: "geplant",
+      ridden: "gefahren",
+      hard: "hart",
+      restDay: "Ruhetag",
+      freeRide: "Freie Fahrt",
+    },
+    swap: {
+      label: "Passt heute nicht?",
+      shorter: "Kürzer",
+      easier: "Leichter",
+      longer: "Länger",
+      reset: "Zurück zum Vorschlag",
+      hint: "Länger heißt mehr vom Gleichen. Ob heute hart gefahren wird, entscheidet dein Mana.",
+    },
+    goal: {
+      title: "Saisonziel & Zeitbudget",
+      set: "Ziel setzen",
+      edit: "Ändern",
+      empty: "Kein Ziel gesetzt. Mit einem Datum planen die Quests rückwärts darauf hin: Erholungswochen, Tapering, Tag X.",
+      today: "heute ist Tag X",
+      daysLeft: "noch {{days}} Tage",
+      phase: {
+        base: "Grundlage",
+        build: "Aufbau",
+        recovery: "Erholungswoche",
+        taper: "Tapering",
+        event: "Tag X",
+      },
+      phaseHint: {
+        base: "Noch viel Zeit: Jetzt wird das Fundament gelegt.",
+        build: "Aufbau: Die harten Einheiten zielen auf dein Ziel.",
+        recovery: "Erholungswoche: Die Form wird eingelagert, Rast ist Fortschritt.",
+        taper: "Tapering: weniger Umfang, gleiche Intensität, damit du frisch an den Start gehst.",
+        event: "Heute ist dein Tag. Viel Spaß!",
+      },
+      hoursSet: "Zeitbudget: {{hours}} h pro Woche",
+      hoursNone: "Kein Zeitbudget gesetzt",
+      name: "Was ist dein Ziel?",
+      namePlaceholder: "z. B. Gravel-Rennen, Alpenpass, Radreise",
+      date: "Datum",
+      kind: { race: "Rennen", climb: "Bergtour", tour: "Radreise" },
+      hours: "Zeitbudget (Stunden pro Woche, leer = keins)",
+      hoursPlaceholder: "z. B. 5",
+      save: "Speichern",
+      remove: "Ziel entfernen",
+      cancel: "Abbrechen",
+    },
+    tips: {
+      label: "Trainer-Tipp:",
+      zone2_patrol:
+        "Fühlt sich fast zu leicht an, und genau das ist richtig. Du kannst durch die Nase atmen und ganze Sätze sprechen. Typischer Fehler: am Berg doch Gas geben. Lieber kleiner Gang und rollen lassen.",
+      long_ride:
+        "Die ersten 30 Minuten bewusst langsam. Iss ab der ersten Stunde regelmäßig etwas, bevor der Hunger kommt, und trink jede Viertelstunde. Ein Café-Stopp ist erlaubt.",
+      hill_boss:
+        "Das erste Intervall soll sich machbar anfühlen, das letzte hart. Startest du zu schnell, bricht die zweite Hälfte ein. Gleichmäßig treten, ruhig im Sattel bleiben.",
+      sweet_spot:
+        "„Angenehm unangenehm“: konzentriert, aber kontrolliert. Sprechen geht nur in kurzen Sätzen. Gleichmäßig bleiben ist wichtiger als jede Sekunde schneller zu werden.",
+      vo2max:
+        "Die ersten 30 Sekunden fühlen sich leicht an, täusch dich nicht. Ab der Mitte wird es richtig hart, das ist gewollt. Pausen wirklich locker fahren, sonst leidet das nächste Intervall.",
+      sprint_ambush:
+        "Aus dem Rollen in einem mittleren Gang antreten, aus dem Sattel, mit allem. Nach 15 Sekunden ist Schluss. Die langen Pausen sind Teil der Übung, nicht Faulheit.",
+      recovery:
+        "Ruhe ist Training: In der Pause baut der Körper um. Wenn du rollst, dann so locker, dass es sich nach Spazierengehen anfühlt.",
+      goal_event:
+        "Fang langsamer an, als du willst. Die erste halbe Stunde entscheidet, wie sich die letzte anfühlt. Iss und trink, bevor du Hunger oder Durst hast.",
+    },
     week: {
       title: "Diese Woche",
       rides: "Ausfahrten",
@@ -568,6 +638,18 @@ export const de = {
       markGps: "GPS-basiert",
       footNote:
         "Saddlequest liest, was in der Datei steht — koppeln musst du nichts. Zeichnet dein Gerät Herzfrequenz oder Watt auf, kommen sie beim nächsten Upload automatisch mit.",
+    },
+    correct: {
+      title: "Fahrt korrigieren",
+      sub: "Stimmt etwas nicht? GPS-Höhensprünge treiben Höhenmeter und Effort hoch, obwohl du nicht geklettert bist.",
+      recompute: "Höhe neu berechnen",
+      recomputing: "Rechne…",
+      recomputeHint: "Glättet die Höhenwerte und rechnet Höhenmeter und — bei reiner GPS-Schätzung — Watt und Effort neu. Das Original bleibt gespeichert, du kannst es jederzeit wiederholen.",
+      recomputeDone: "Neu berechnet: Höhenmeter {{ascentBefore}} → {{ascentAfter}}, Effort {{effortBefore}} → {{effortAfter}}.",
+      delete: "Fahrt löschen",
+      deleteConfirm: "Wirklich löschen? Die Fahrt zählt dann nicht mehr für XP, Form und Quests. Das lässt sich nicht rückgängig machen.",
+      deleteYes: "Ja, löschen",
+      deleteNo: "Abbrechen",
     },
     durHours: "{{h}}:{{mm}} h",
     durMin: "{{min}} min",
@@ -981,6 +1063,33 @@ export const de = {
         "Patrouilliere {{minutes}} Minuten in ruhigem Tempo durch dein Revier — so, dass du dich noch unterhalten könntest. Unspektakulär? Genau davon werden Helden stark.",
       workout: "{{minutes}} min Zone 2 (Dauerleistung deutlich unter der Schwelle).",
     },
+    sweetSpot: {
+      title: "Der Belagerungsmarsch",
+      narrative:
+        "Belagere die Festung: {{count}}×{{minutes}} Minuten zäher Druck knapp unter deiner Grenze, dazwischen je {{rest}} Minuten locker. Fordernd, aber du könntest noch kurze Sätze sprechen.",
+      workout:
+        "{{count}}×{{minutes}} min Sweet Spot (88–94 % der Schwelle), Pausen {{rest}} min locker. Viel Trainingsreiz bei moderater Ermüdung.",
+    },
+    vo2: {
+      title: "Drachenatem",
+      narrative:
+        "Der Drache faucht: {{count}}×{{minutes}} Minuten richtig hart, über deiner Grenze, dazwischen je {{minutes}} Minuten ganz locker. Am Ende jedes Intervalls willst du aufhören — genau dort wächst die Lunge.",
+      workout:
+        "{{count}}×{{minutes}} min VO2max (106–120 % der Schwelle), Pausen {{minutes}} min locker. Hebt die maximale Sauerstoffaufnahme, das Dach über der Schwelle.",
+    },
+    longRide: {
+      title: "Der Fernritt",
+      narrative:
+        "Wochenende, Zeit für die große Runde: {{minutes}} Minuten ruhig und gleichmäßig — so, dass du dich noch unterhalten könntest. Pack Essen und Trinken ein; der Fernritt baut die Ausdauer, auf der alles andere steht.",
+      workout:
+        "{{minutes}} min Grundlage (Zone 2) am Stück. Lange Einheit für Fettstoffwechsel und Ausdauer; unterwegs essen (ca. 40–60 g Kohlenhydrate pro Stunde).",
+    },
+    goalEvent: {
+      title: "Tag X",
+      narrative:
+        "Heute ist es so weit: {{name}}. Alles, was du in den letzten Wochen gesammelt hast, steckt in deinen Beinen. Fang ruhig an, iss und trink unterwegs, und genieß es.",
+      workout: "Dein Saisonziel. Locker beginnen, gleichmäßig einteilen, unterwegs essen und trinken.",
+    },
     sprint: {
       title: "Sprint-Hinterhalt",
       narrative:
@@ -1021,6 +1130,14 @@ export const de = {
       enoughHard: "Genug Härte diese Woche — 80/20 hält dich gesund.",
       basePhase:
         "Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.",
+      swappedShorter: "Von dir getauscht: kürzer. Weniger ist besser als gar nicht.",
+      swappedEasier: "Von dir getauscht: leichter. Hör auf deinen Körper — das ist kluges Training.",
+      swappedLonger: "Von dir getauscht: länger, bei gleicher Intensität. Härter wird es nur, wenn dein Mana es hergibt.",
+      manaFullSweetSpot: "Frisch genug — heute Kraftausdauer knapp unter der Schwelle.",
+      manaFullVo2: "Frisch genug — heute kurz und heftig über der Schwelle.",
+      goalEvent: "Dein Saisonziel ist heute.",
+      goalRecovery: "Erholungswoche vor deinem Ziel: Jetzt wird die Form eingelagert.",
+      goalTaper: "Tapering: weniger Umfang, gleiche Intensität — frisch an den Start.",
       manaNotFull:
         "Mana noch nicht voll — heute Grundlage; der Boss kommt an einem frischen Tag.",
       manaFullSprinter: "Frisch genug — dein Sprinter-Fokus ruft.",
@@ -1254,6 +1371,7 @@ export const de = {
     nowDue: "Jetzt fällig: {{list}}",
   },
   errors: {
+    no_elevation: "Diese Fahrt hat keine gespeicherten Höhendaten.",
     planned_ride_not_found: "Ausfahrt nicht gefunden.",
     friend_code_invalid: "Das ist kein gültiger Freundes-Code.",
     friend_code_unknown: "Zu diesem Code gibt es niemanden.",

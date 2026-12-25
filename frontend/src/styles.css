@@ -3743,3 +3743,139 @@ th {
   border-radius: 12px;
   background: var(--color-neutral-100);
 }
+
+/* --- Wochenvorschau mit Soll/Ist (components/WochenPlan.tsx) --- */
+.sq-weekplan-rings {
+  display: flex;
+  justify-content: space-around;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-divider);
+}
+.sq-weekplan-ring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 80px;
+  text-align: center;
+}
+.sq-weekplan-ring-value {
+  font-weight: 700;
+  font-size: 15px;
+  margin-top: 6px;
+}
+.sq-weekplan-ring-sub {
+  font-size: 12px;
+  color: var(--color-neutral-600);
+}
+.sq-weekplan-ring-label {
+  font-size: 12px;
+  color: var(--color-neutral-700);
+  margin-top: 2px;
+}
+.sq-weekplan-days {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+.sq-weekplan-day {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.sq-weekplan-day:last-child {
+  border-bottom: none;
+}
+.sq-weekplan-day--past .sq-weekplan-title {
+  color: var(--color-neutral-600);
+}
+.sq-weekplan-day--today {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  border-radius: 10px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.sq-weekplan-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 36px;
+  font-size: 12px;
+  color: var(--color-neutral-600);
+  text-transform: uppercase;
+}
+.sq-weekplan-date b {
+  font-size: 17px;
+  color: var(--color-text);
+}
+.sq-weekplan-body {
+  flex: 1;
+  min-width: 0;
+}
+.sq-weekplan-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.sq-weekplan-tag {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-accent-700);
+  text-transform: uppercase;
+}
+.sq-weekplan-meta {
+  font-size: 13px;
+  color: var(--color-neutral-600);
+  margin-top: 2px;
+}
+.sq-weekplan-ridden {
+  font-size: 13px;
+  color: var(--color-accent-2-700);
+  margin-top: 2px;
+}
+
+/* --- Quest-Tausch (Quests.tsx QuestTausch) --- */
+.sq-quest-swap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sq-quest-swap-label {
+  font-weight: 600;
+  font-size: 14px;
+  margin-right: 4px;
+}
+.sq-quest-swap-hint {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--color-neutral-600);
+}
+
+/* --- Saisonziel & Zeitbudget (components/ZielKarte.tsx) --- */
+.sq-goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.sq-goal-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-neutral-700);
+}
+.sq-goal-kinds,
+.sq-goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sq-quest-tip {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--color-neutral-700);
+}

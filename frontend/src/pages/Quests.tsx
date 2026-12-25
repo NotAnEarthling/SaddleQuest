@@ -23,14 +23,16 @@ import { ONBOARDING_RIDES, isOnboardingDone, isQualifyingRide, useDash } from ".
 import { useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
 import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
-import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData } from "../types";
+import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData, SwapKind } from "../types";
 import DoneBasisHint from "../components/DoneBasisHint";
+import WochenPlan from "../components/WochenPlan";
+import ZielKarte from "../components/ZielKarte";
 import { useAuth } from "../hooks/useAuth";
 import { barColor, progressText, taskTitle } from "../lib/workshop";
 import type { WorkshopDue } from "../types";
 
 export default function Quests() {
-  const { quests: dashQuests, status, rides } = useDash();
+  const { quests: dashQuests, status, rides, refresh: refreshDash } = useDash();
   const t = useT();
   const u = useUnits();
   // Aktueller Standort: automatisch beim Laden (gecacht + GPS), damit Vorhersage
@@ -164,7 +166,20 @@ export default function Quests() {
         <TagesQuest quest={quests.daily} done={quests.daily_done} basis={quests.daily_done_basis} />
       )}
 
-      {quests.weekly && (
+      {quests.swap && (quests.swap.options.length > 0 || quests.swap.kind) && (
+        <QuestTausch
+          swap={quests.swap}
+          onSwap={async (kind) => {
+            const next = await api.swapQuest(kind, coords ?? undefined);
+            setOrtQuests(next);
+            void refreshDash();
+          }}
+        />
+      )}
+
+      {quests.week ? (
+        <WochenPlan week={quests.week} />
+      ) : quests.weekly && (
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>
             {t("quests.week.title")}
@@ -191,6 +206,17 @@ export default function Quests() {
             )}
           </div>
         </div>
+      )}
+
+      {quests.week && (
+        <ZielKarte
+          goal={quests.goal ?? null}
+          weeklyHours={quests.weekly_hours ?? null}
+          onChanged={async () => {
+            setOrtQuests(await api.getQuests(coords ?? undefined));
+            void refreshDash();
+          }}
+        />
       )}
 
       {quests.exploration && (
@@ -477,6 +503,7 @@ function TagesQuest({
           <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
             {questText(t, quest.workout_key, quest.params, quest.workout)}
           </div>
+          <TrainerTipp questType={quest.quest_type} />
         </details>
       </div>
       {done ? (
@@ -488,6 +515,71 @@ function TagesQuest({
           {t("quests.uploadRide")}
         </Link>
       )}
+    </div>
+  );
+}
+
+// Trainer-Tipp je Trainingsart (Stamina-Vergleich): wie es sich anfühlen soll,
+// der typische Fehler, warum es wirkt. Reiner Text je quest_type, keine Zahl
+// wird behauptet (§3). Ohne Text für den Typ zeigt die Karte nichts.
+function TrainerTipp({ questType }: { questType: string }) {
+  const t = useT();
+  const key = `quests.tips.${questType}`;
+  const text = t(key);
+  if (text === key) return null;
+  return (
+    <div className="sq-quest-tip">
+      <b>💡 {t("quests.tips.label")}</b> {text}
+    </div>
+  );
+}
+
+// Quest-Tausch (Stamina-Vergleich): kürzer, leichter oder länger bei gleicher
+// Intensität. Härter im Sinne von intensiver gibt es bewusst nicht — ob heute
+// hart gefahren wird, entscheiden die Gates (§3.4). Varianten beziehen sich immer
+// auf den Vorschlag; „Zurück zum Vorschlag" stellt ihn wieder her.
+function QuestTausch({
+  swap,
+  onSwap,
+}: {
+  swap: { kind: SwapKind | null; options: SwapKind[] };
+  onSwap: (kind: SwapKind | "reset") => Promise<void>;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function run(kind: SwapKind | "reset") {
+    setBusy(true);
+    setErr(null);
+    try {
+      await onSwap(kind);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="sq-quest-swap">
+      <span className="sq-quest-swap-label">{t("quests.swap.label")}</span>
+      {swap.options.map((k) => (
+        <button
+          key={k}
+          type="button"
+          className={`btn ${swap.kind === k ? "btn-primary" : "btn-secondary"}`}
+          disabled={busy || swap.kind === k}
+          onClick={() => void run(k)}
+        >
+          {t(`quests.swap.${k}`)}
+        </button>
+      ))}
+      {swap.kind && (
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void run("reset")}>
+          ↩ {t("quests.swap.reset")}
+        </button>
+      )}
+      <div className="sq-quest-swap-hint">{t("quests.swap.hint")}</div>
+      {err && <p className="error">{err}</p>}
     </div>
   );
 }
@@ -522,6 +614,7 @@ function RuheGebot({ quest, mana }: { quest: DailyQuest; mana: number | null }) 
         <div style={{ marginTop: 8, color: "var(--color-neutral-700)", fontSize: 14 }}>
           {questText(t, quest.workout_key, quest.params, quest.workout)}
         </div>
+        <TrainerTipp questType={quest.quest_type} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <Link className="btn btn-primary" to="/rides">

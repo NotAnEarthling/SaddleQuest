@@ -527,6 +527,50 @@ export interface VersionInfo {
 
 export type DoneBasis = "measured" | "estimated";
 
+// Wochenvorschau mit Soll/Ist (core/week_plan.py). Die Vorschau rechnet der Server
+// bei jedem Abruf aus den echten Fahrten neu; nichts davon ist festgeschrieben.
+export interface WeekQuestBrief {
+  quest_type: string;
+  title: string;
+  title_key?: string;
+  workout: string;
+  workout_key?: string;
+  params?: QuestParams;
+}
+
+export interface WeekDay {
+  day: string; // ISO-Datum
+  status: "past" | "today" | "planned";
+  quest: WeekQuestBrief | null; // null = Ruhetag / nichts geplant
+  planned_min: number;
+  ridden_min: number;
+  ridden_hard: boolean;
+}
+
+export interface WeekPlan {
+  monday: string;
+  planned_min: number;
+  ridden_min: number;
+  rides_target: number;
+  rides_done: number;
+  hard_target: number;
+  hard_done: number;
+  days: WeekDay[];
+}
+
+export type SwapKind = "shorter" | "easier" | "longer";
+
+export type GoalKind = "race" | "climb" | "tour";
+
+// Saisonziel mit heutiger Phase (core/season_goal).
+export interface SeasonGoal {
+  name: string;
+  date: string;
+  kind: GoalKind;
+  phase: "base" | "build" | "recovery" | "taper" | "event" | null;
+  days_left: number;
+}
+
 export interface Quests {
   daily: DailyQuest;
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI
@@ -535,7 +579,14 @@ export interface Quests {
   // Worauf „erledigt" beruht: echte Zonenprüfung mit Watt/Puls ("measured")
   // oder Näherung ohne Messdaten ("estimated", reine GPS-Fahrt); null sonst.
   daily_done_basis?: DoneBasis | null;
+  // Quest-Tausch: gewählte Variante (null = Vorschlag) + verfügbare Optionen.
+  swap?: { kind: SwapKind | null; options: SwapKind[] } | null;
   weekly: WeeklyQuest | null;
+  // Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
+  week?: WeekPlan | null;
+  // Saisonziel oder null; Zeitbudget [h/Woche] oder null.
+  goal?: SeasonGoal | null;
+  weekly_hours?: number | null;
   exploration: Exploration | null;
   context: QuestContext;
   // Aktive Kampagne (§10 Typ 3) oder null — fürs Kurzband über den Quests.
