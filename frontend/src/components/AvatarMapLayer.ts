@@ -31,6 +31,15 @@
 import * as THREE from "three";
 import * as maplibregl from "maplibre-gl";
 import { loadAvatar, type Built } from "../avatar3dLoader";
+import {
+  disposeStudioEnvironment,
+  environmentFor,
+  eyeFromProjection,
+  gfxLevel,
+  onGfxChange,
+  studioLights,
+  type GfxLevel,
+} from "../lib/gfx3d";
 import { approachAngle, mapYawRad, nextMotion, type AvatarLook, type Motion } from "../avatar3d";
 
 const TILE_SIZE = 512; // MapLibre-Konstante (Transform._tileSize) — worldSize = TILE_SIZE × 2^zoom.
@@ -55,19 +64,16 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
   private built: Built | null = null;
   private pendingLook: AvatarLook | null = null;
   private loadingKey = "";
+  private readonly lights = studioLights({ hemiSky: "#c9d2ff", cyan: 1.4 });
+  private level: GfxLevel = gfxLevel();
+  private offGfx: (() => void) | null = null;
+  private envApplied = false;
 
   constructor() {
     this.scene.add(this.modelGroup);
-    this.scene.add(new THREE.HemisphereLight("#c9d2ff", "#1a1a24", 1.1));
-    const sun = new THREE.DirectionalLight("#fff2e6", 2.2);
-    sun.position.set(1.2, 2.2, 1.6);
-    this.scene.add(sun);
-    const fillCyan = new THREE.DirectionalLight("#34d9ff", 1.4);
-    fillCyan.position.set(-1.8, 1.4, -1.2);
-    this.scene.add(fillCyan);
-    const fillPurple = new THREE.DirectionalLight("#b16bff", 0.6);
-    fillPurple.position.set(-0.5, 0.4, 2.5);
-    this.scene.add(fillPurple);
+    // Gemeinsames Licht (lib/gfx3d.ts); auf der Karte etwas kühleres Himmelslicht und ein
+    // kräftigeres Cyan-Gegenlicht als im Editor (heller Kartengrund).
+    this.scene.add(this.lights.group);
   }
 
   /** Geografische Position (Füße/Rad-Mitte) — bei jedem GPS-Fix aufrufen. */
@@ -113,6 +119,8 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
         // der Standpose (die stehen ~30 cm daneben, mit SIZE_BOOST fast 2 m).
         this.modelGroup.position.set(-built.pivot.x, 0, -built.pivot.z); // Höhe bleibt: Räder am Boden
         built.setMotion(this.motion, this.speed);
+        this.envApplied = false; // Umgebung im nächsten render() (braucht den GL-Kontext)
+        this.lights.fit(this.modelGroup);
         this.map?.triggerRepaint();
       })
       .catch((e) => {
@@ -132,9 +140,25 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
     });
     this.renderer.autoClear = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.applyLevel(this.level);
+    this.offGfx = onGfxChange((l) => this.applyLevel(l));
+  }
+
+  private applyLevel(level: GfxLevel) {
+    this.level = level;
+    this.lights.setLevel(level);
+    // Umgebung + Kantenlicht im nächsten render(): PMREM rendert in eigene Ziele, das gehört
+    // dorthin, wo MapLibre danach seinen GL-Zustand ohnehin neu setzt.
+    this.envApplied = false;
+    this.map?.triggerRepaint();
   }
 
   onRemove() {
+    this.offGfx?.();
+    this.offGfx = null;
+    if (this.renderer) disposeStudioEnvironment(this.renderer);
     this.built?.dispose();
     this.built = null;
     this.renderer = null;
@@ -236,8 +260,20 @@ export class AvatarMapLayer implements maplibregl.CustomLayerInterface {
       .multiply(rotateHeading);
 
     this.camera.projectionMatrix = cameraMatrix.multiply(modelMatrix);
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    // Blickraum = Szenenraum (die ganze Transformation steckt in der Projektion) → den echten
+    // Augpunkt fürs Kantenlicht und die Spiegelungen mitgeben (lib/gfx3d.ts addRim).
+    eyeFromProjection(this.camera.projectionMatrix, this.built.gfx.sqEye.value);
 
     this.renderer.resetState();
+    if (!this.envApplied) {
+      this.built.setGfx(this.level, environmentFor(this.renderer, this.level));
+      this.envApplied = true;
+    }
+    // Der Schatten-Durchgang setzt danach den Viewport aus three.js' eigener Größe zurück —
+    // die stammt vom Anlegen und stimmt nach Drehen/Resize nicht mehr. Darum je Bild die
+    // echte Puffergröße (ohne setSize: das würde MapLibres Canvas anfassen).
+    this.renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     // Nutzer-Report (02.10.2026, Runde G): mit clearDepth() wird die Figur IMMER
     // obenauf gezeichnet, auch über Gebäuden, die eigentlich davor liegen — "scheint
     // durch die Gebäude". clearDepth() löscht den gesamten Tiefenpuffer kurz vor dem

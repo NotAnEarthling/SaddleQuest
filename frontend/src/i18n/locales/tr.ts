@@ -56,6 +56,14 @@ export const tr = {
     metric: "Metrik · km, °C",
     imperial: "Emperyal · mi, °F",
   },
+  graphics: {
+    title: "Grafik",
+    hint: "3D figür için daha fazla derinlik: metalde yansımalar, yerde yumuşak gölge, kenar ışığı, keşif haritasında süzülen sis. “Klasik” önceki görünümdür, eski telefonlar için daha hafiftir.",
+    rich: "Detaylı",
+    classic: "Klasik",
+    toggleRich: "Grafik: detaylı",
+    toggleClassic: "Grafik: klasik",
+  },
   settings: {
     title: "Ayarlar",
     subtitle:

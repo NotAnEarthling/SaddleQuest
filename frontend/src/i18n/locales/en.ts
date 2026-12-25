@@ -56,6 +56,14 @@ export const en = {
     metric: "Metric · km, °C",
     imperial: "Imperial · mi, °F",
   },
+  graphics: {
+    title: "Graphics",
+    hint: "More depth for the 3D figure: reflections on metal, a soft ground shadow, rim light, drifting mist on the exploration map. “Classic” is the previous look and lighter on older phones.",
+    rich: "Detailed",
+    classic: "Classic",
+    toggleRich: "Graphics: detailed",
+    toggleClassic: "Graphics: classic",
+  },
   settings: {
     title: "Settings",
     subtitle:
