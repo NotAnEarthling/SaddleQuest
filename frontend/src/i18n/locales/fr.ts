@@ -58,7 +58,7 @@ export const fr = {
   },
   graphics: {
     title: "Graphismes",
-    hint: "Plus de profondeur pour la figurine 3D : reflets sur le métal, ombre douce au sol, lumière de contour. « Classique » est l’ancien rendu, plus léger pour les vieux téléphones.",
+    hint: "Plus de profondeur pour la figurine 3D : reflets sur le métal, ombre douce au sol, lumière de contour, brume mouvante sur la carte d’exploration. « Classique » est l’ancien rendu, plus léger pour les vieux téléphones.",
     rich: "Détaillé",
     classic: "Classique",
     toggleRich: "Graphismes : détaillé",

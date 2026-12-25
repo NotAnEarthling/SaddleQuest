@@ -58,7 +58,7 @@ export const tr = {
   },
   graphics: {
     title: "Grafik",
-    hint: "3D figür için daha fazla derinlik: metalde yansımalar, yerde yumuşak gölge, kenar ışığı. “Klasik” önceki görünümdür, eski telefonlar için daha hafiftir.",
+    hint: "3D figür için daha fazla derinlik: metalde yansımalar, yerde yumuşak gölge, kenar ışığı, keşif haritasında süzülen sis. “Klasik” önceki görünümdür, eski telefonlar için daha hafiftir.",
     rich: "Detaylı",
     classic: "Klasik",
     toggleRich: "Grafik: detaylı",

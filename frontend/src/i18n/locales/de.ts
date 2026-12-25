@@ -59,7 +59,7 @@ export const de = {
   },
   graphics: {
     title: "Grafik",
-    hint: "Mehr Tiefe für die 3D-Figur: Spiegelungen auf Metall, weicher Schatten am Boden, Kantenlicht. „Klassisch“ ist der bisherige Look, sparsamer für ältere Handys.",
+    hint: "Mehr Tiefe für die 3D-Figur: Spiegelungen auf Metall, weicher Schatten am Boden, Kantenlicht, treibender Nebel auf der Erkundungskarte. „Klassisch“ ist der bisherige Look, sparsamer für ältere Handys.",
     rich: "Detailreich",
     classic: "Klassisch",
     toggleRich: "Grafik: detailreich",
