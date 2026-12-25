@@ -121,6 +121,8 @@ from .quests import (  # noqa: F401
     _frozen_daily_quest,
     _grant_daily_quest_gold,
     _grant_weekly_quest_gold,
+    SwapError,
+    swap_daily_quest,
     user_quests,
 )
 
