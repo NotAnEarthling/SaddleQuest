@@ -26,6 +26,7 @@ import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
 import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData, SwapKind } from "../types";
 import DoneBasisHint from "../components/DoneBasisHint";
 import WochenPlan from "../components/WochenPlan";
+import WorkoutExport from "../components/WorkoutExport";
 import ZielKarte from "../components/ZielKarte";
 import { useAuth } from "../hooks/useAuth";
 import { barColor, progressText, taskTitle } from "../lib/workshop";
@@ -174,6 +175,13 @@ export default function Quests() {
             setOrtQuests(next);
             void refreshDash();
           }}
+        />
+      )}
+
+      {quests.workout_export && !ruhetag && (
+        <WorkoutExport
+          info={quests.workout_export}
+          title={questText(t, quests.daily.title_key, quests.daily.params, quests.daily.title)}
         />
       )}
 

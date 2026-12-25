@@ -19,6 +19,7 @@ alle Namen seiner Module. Die eigentliche Logik liegt in:
 - ``planned_rides`` — geplante Ausfahrten
 - ``widget``        — öffentlicher Opt-in-Feed fürs Home-Bildschirm-Widget
 - ``maintenance``   — Werkstatt: Bauteile, Serviceheft, Wartungs-Quests
+- ``workouts``      — Tagesquest als FIT-/ZWO-Workout fürs Radgerät
 
 Wichtig für ``monkeypatch``: einen Namen dort ersetzen, wo er BENUTZT wird —
 also im Untermodul (z. B. ``services.extern.fetch_route``), nicht hier im Paket.
@@ -204,6 +205,14 @@ from .widget import (  # noqa: F401
     find_public_user,
     save_portrait,
     widget_feed,
+)
+
+from .workouts import (  # noqa: F401
+    WorkoutExportError,
+    WorkoutFile,
+    export_daily_workout,
+    workout_export_info,
+    workout_targets,
 )
 
 from .maintenance import (  # noqa: F401

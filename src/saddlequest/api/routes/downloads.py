@@ -24,10 +24,16 @@ from ...adapters.github_releases import (
 from ...db.models import (
     User,
 )
+from sqlalchemy.orm import Session
+
+from ...db.session import get_session
+from .. import services
 from ..schemas import (
     AppUpdateOut,
     GpxStoreIn,
     GpxTokenOut,
+    WorkoutExportIn,
+    WorkoutTokenOut,
 )
 
 from .common import (
@@ -174,6 +180,74 @@ def gpx_download(request: Request, t: str) -> Response:
     return Response(
         content=gpx,
         media_type="application/gpx+xml",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# --- Workout-Export der Tagesquest (core/workout) ------------------------------
+# Gleicher Weg wie beim GPX: Der Server baut die Datei, legt sie unter einem
+# kurzlebigen Token ab, und die App öffnet die Download-URL — im Web direkt, in
+# der nativen App (Android/iOS) im System-Browser, der „Öffnen mit …" bzw.
+# „Teilen" anbietet (Garmin Connect, Wahoo, Karoo, Zwift, Dateien …).
+
+#: Lebensdauer eines Workout-Download-Tokens [s].
+_WORKOUT_TOKEN_TTL_S = 600
+
+_WORKOUT_ERRORS = {
+    "no_workout": (409, "Die heutige Quest hat keine feste Einheit zum Exportieren."),
+    "unknown_format": (422, "Unbekanntes Dateiformat."),
+    "unknown_target": (422, "Unbekannter Zielbereich."),
+    "target_unavailable": (
+        409,
+        "Für diesen Zielbereich fehlt die Grundlage (Schwellen-HF bzw. Powermeter-Fahrten).",
+    ),
+}
+
+
+def _prune_workout_tokens(store: dict[str, tuple[float, bytes, str, str]], now: float) -> None:
+    for tok in [t for t, entry in store.items() if entry[0] < now]:
+        store.pop(tok, None)
+
+
+@router.post("/me/quests/today/workout", response_model=WorkoutTokenOut)
+def store_workout(
+    payload: WorkoutExportIn,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> WorkoutTokenOut:
+    """Die heutige Tagesquest als FIT- oder ZWO-Workout bereitlegen.
+
+    Gibt einen kurzlebigen Token zurück; die Datei holt ``GET /workout/download``."""
+    try:
+        file = services.export_daily_workout(
+            session, user, payload.format, payload.target, payload.title, payload.lang
+        )
+    except services.WorkoutExportError as exc:
+        status, message = _WORKOUT_ERRORS.get(exc.code, (422, "Export nicht möglich."))
+        raise _api_error(status, f"workout_{exc.code}", message) from exc
+    store: dict[str, tuple[float, bytes, str, str]] = request.app.state.workout_tokens
+    now = time.monotonic()
+    _prune_workout_tokens(store, now)
+    token = secrets.token_urlsafe(24)
+    store[token] = (now + _WORKOUT_TOKEN_TTL_S, file.content, file.filename, file.media_type)
+    return WorkoutTokenOut(token=token, filename=file.filename)
+
+
+@router.get("/workout/download")
+def workout_download(request: Request, t: str) -> Response:
+    """Liefert ein zuvor bereitgelegtes Workout. Token-authentifiziert (der
+    System-Browser hat kein App-Cookie), kurzlebig, als Datei-Download."""
+    store: dict[str, tuple[float, bytes, str, str]] = request.app.state.workout_tokens
+    entry = store.get(t)
+    if entry is None or entry[0] < time.monotonic():
+        raise _api_error(
+            404, "download_expired", "Download-Link abgelaufen. Bitte das Workout erneut exportieren."
+        )
+    _exp, content, filename, media_type = entry
+    return Response(
+        content=content,
+        media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

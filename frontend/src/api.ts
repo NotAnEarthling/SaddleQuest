@@ -2,7 +2,7 @@
 
 import { translateStandalone } from "./i18n";
 import { externalDownloadUrl } from "./lib/externalUrl";
-import type { GoalKind,
+import type { GoalKind, WorkoutTarget,
   Achievement,
   AdminUser,
   Appearance,
@@ -224,6 +224,29 @@ export function swapQuest(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind }),
   });
+}
+
+// Workout-Export (core/workout): Der Server baut die FIT-/ZWO-Datei der heutigen
+// Quest und legt sie unter einem kurzlebigen Token ab. `title` = der angezeigte
+// (übersetzte) Quest-Titel, `lang` = Sprache der Schrittnamen auf dem Gerät.
+export function exportWorkout(
+  format: "fit" | "zwo",
+  target: WorkoutTarget,
+  title: string,
+  lang: string,
+): Promise<{ token: string; filename: string }> {
+  return request<{ token: string; filename: string }>("/me/quests/today/workout", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ format, target, title, lang }),
+  });
+}
+
+/** Download-URL eines bereitgelegten Workouts. Nativ im System-Browser (anderer
+ *  Host, lib/externalUrl.ts), im Web relativ (same-origin). */
+export function workoutDownloadUrl(token: string, native: boolean): string {
+  if (native) return externalDownloadUrl("/workout/download", token);
+  return `${BASE}/workout/download?t=${encodeURIComponent(token)}`;
 }
 
 export function listRides(): Promise<Ride[]> {

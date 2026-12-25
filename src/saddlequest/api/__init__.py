@@ -62,6 +62,7 @@ def create_app(
     # kein App-Session-Cookie), lädt die Datei und bietet „Öffnen mit …" an. Nur
     # im Prozessspeicher; ein Neustart verwirft sie folgenlos (Link ist Sekunden alt).
     app.state.gpx_tokens = {}
+    app.state.workout_tokens = {}
 
     def _session():
         with session_factory() as session:
