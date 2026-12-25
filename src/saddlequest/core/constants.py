@@ -179,6 +179,21 @@ BOSS_MANA_FLOOR = 0.5
 #: Ziel-Härteanteil der Trainingstage (~80 % locker / 20 % hart, Gate 2).
 HARD_SHARE_TARGET = 0.2
 
+# --- Wochenvorschau (core/week_plan) -----------------------------------------
+
+#: Geschätzte Last einer lockeren Stunde [Effort-Score/h] für die Simulation der
+#: Folgetage. TSS-Logik: Stunden × IF² × 100; Zone 2 ≈ IF 0,65 → 0,65² × 100 ≈ 42.
+#: Nur für die Vorschau, nie für XP oder Form (die kommen aus echten Fahrten).
+PLAN_EASY_LOAD_PER_HOUR = 42.0
+
+#: Ein- und Ausfahren um eine Intervall-Einheit [min] (je ~15 min), fürs Soll der
+#: Woche. Der Boss selbst = Intervalle + gleich lange Pausen.
+PLAN_HARD_SESSION_EXTRA_MIN = 30
+
+#: Typische Dauer einer Sprint-Einheit [min]: die Antritte sind kurz, die Fahrt
+#: drumherum (Einrollen, ≥ 4 min Pausen, Ausrollen) macht die Zeit aus.
+PLAN_SPRINT_SESSION_MIN = 60
+
 #: Mindest-Historie [Tage], bevor der Frische-Gate greift. Die Kennzahlen
 #: starten bei 0/0 — in den ersten Wochen ist die Frische strukturell negativ
 #: und bedeutungslos (klassisches PMC-Verhalten). Bis dahin schützen die
@@ -468,6 +483,33 @@ MOVING_MIN_SPEED_MPS = 0.5
 #: Kanälen ≈ 20–30 KB). Eine 2-Stunden-1-Hz-Fahrt (7200 Punkte) wird so auf
 #: ~jeden 18. Punkt verdichtet — für Karte und Kurven mehr als genug (§21).
 MAX_TRACK_POINTS = 400
+
+
+# --- Nachträgliche Korrektur einer Fahrt: Höhe glätten (PROJECT.md §3/§8) ----
+# Anlass (19.12.2026, echte Fahrt): GPS-Höhensprünge machten aus 5,3 km flacher
+# Runde 318 Hm und Effort 142. Die Rohdatei ist nach dem Upload weg — geglättet
+# wird die gespeicherte, verdichtete Zeitreihe (core/correction.py).
+
+#: Fenster des Median-Filters [m Strecke]. Ein Median wirft einzelne Ausreißer
+#: (Satellitensprung, Barometer-Umschaltung) weg, ohne echte Kuppen zu kappen,
+#: die über so eine Strecke anhalten. Startwert (§21).
+ELEVATION_MEDIAN_WINDOW_M = 150.0
+
+#: Größte glaubhafte Steigung zwischen zwei Punkten [Δh/Distanz]. 25 % ist auf
+#: Asphalt schon eine Wand; was steiler „steigt", ist Rauschen. Wichtig vor
+#: allem im Stand: Ohne Strecke darf die Höhe gar nicht wandern.
+ELEVATION_MAX_GRADE = 0.25
+
+#: Fenster des abschließenden gleitenden Mittels [m Strecke] — nimmt das
+#: Restzittern, das sonst über das Totband (ASCENT_DEADBAND_M) Phantom-
+#: Höhenmeter sammelt. Startwert (§21).
+ELEVATION_SMOOTHING_WINDOW_M = 300.0
+
+#: Lücke zwischen zwei gespeicherten Punkten, ab der NICHT mehr auf 1 Hz
+#: interpoliert wird — als Vielfaches der typischen Lücke (Median). Größer ist
+#: eine echte Pause (Auto-Pause der Aufzeichnung); dort Fahren zu erfinden,
+#: schöbe der Fahrt Watt unter, die nie getreten wurden (§3).
+RESAMPLE_MAX_GAP_FACTOR = 3.0
 
 
 # --- Verlaufsansicht (PROJECT.md §3/§5) ----------------------------------------

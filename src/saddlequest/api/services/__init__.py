@@ -81,7 +81,10 @@ from .rides import (  # noqa: F401
     DuplicateRideError,
     NonCyclingActivityError,
     ImplausibleRideError,
+    NoElevationError,
+    delete_ride,
     process_upload,
+    recompute_ride_elevation,
 )
 
 from .forecast import (  # noqa: F401
@@ -121,6 +124,8 @@ from .quests import (  # noqa: F401
     _frozen_daily_quest,
     _grant_daily_quest_gold,
     _grant_weekly_quest_gold,
+    SwapError,
+    swap_daily_quest,
     user_quests,
 )
 

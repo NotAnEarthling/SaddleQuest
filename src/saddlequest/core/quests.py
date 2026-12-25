@@ -50,7 +50,18 @@ class QuestType(Enum):
     ZONE2_PATROL = "zone2_patrol"
     HILL_BOSS = "hill_boss"
     SPRINT_AMBUSH = "sprint_ambush"
+    SWEET_SPOT = "sweet_spot"
+    VO2MAX = "vo2max"
+    LONG_RIDE = "long_ride"
+    GOAL_EVENT = "goal_event"  # Tag X des Saisonziels (core/season_goal)
     EXPLORATION = "exploration"
+
+
+#: Harte Quest-Typen (Intervalle/Sprints): erledigt durch eine harte Fahrt, und
+#: nur diese darf die Bereitschafts-Bremse nachträglich herunterstufen.
+HARD_QUEST_TYPES = frozenset(
+    {QuestType.HILL_BOSS, QuestType.SPRINT_AMBUSH, QuestType.SWEET_SPOT, QuestType.VO2MAX}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,10 +181,36 @@ def daily_quest_check(quest: Quest, rides_today: Sequence[DailyRideFacts]) -> Da
       hat ihren eigenen 3-Fahrten-Fortschritt, die Erkundung ihren Fund, und eine
       Rast-Quest lässt sich nicht am Ausbleiben einer Fahrt „abhaken".
     """
-    if quest.intervals is not None:
+    if quest.quest_type in HARD_QUEST_TYPES:
+        # Auch der Sprint-Hinterhalt (der keine `intervals` trägt) zählt hier;
+        # früher fiel er durch und galt nie als erledigt.
         return DailyQuestCheck(any(r.is_hard for r in rides_today))
     if quest.quest_type is QuestType.ZONE2_PATROL and quest.duration_min is not None:
         return _zone2_check(quest.duration_min * 60, rides_today)
+    if quest.quest_type is QuestType.LONG_RIDE and quest.duration_min is not None:
+        return _long_ride_check(quest.duration_min * 60, rides_today)
+    if quest.quest_type is QuestType.GOAL_EVENT:
+        # Tag X: gefahren ist gefahren — das Ziel bewertet sich nicht in Zonen.
+        return DailyQuestCheck(any((r.moving_time_s or 0.0) > 0 for r in rides_today))
+    return DailyQuestCheck(False)
+
+
+def _long_ride_check(need_s: float, rides_today: Sequence[DailyRideFacts]) -> DailyQuestCheck:
+    """Fernritt: EINE Fahrt mit der geforderten Dauer. Anders als beim Grundlagen-
+    Slot zählt sie auch, wenn sie als „harter Tag" verbucht ist: Ein langer Ritt
+    erreicht allein durch die Dauer eine hohe Tageslast. Mit Messdaten muss genug
+    Zeit in Zone 2 liegen (wie _zone2_check), sonst gilt die Näherung."""
+    estimated = False
+    for r in rides_today:
+        if (r.moving_time_s or 0.0) < need_s:
+            continue
+        if r.zone2_s is not None:
+            if r.zone2_s >= ZONE2_REQUIRED_SHARE * need_s:
+                return DailyQuestCheck(True, QuestBasis.MEASURED)
+        else:
+            estimated = True
+    if estimated:
+        return DailyQuestCheck(True, QuestBasis.ESTIMATED)
     return DailyQuestCheck(False)
 
 
@@ -304,6 +341,12 @@ def daily_quest(
     if stufe is None:
         return _onboarding(rides_done)
 
+    def easy(reason: str, reason_key: str) -> Quest:
+        """Lockerer Slot; am Wochenende als Fernritt (lange Grundlage), §10."""
+        if today.weekday() in LONG_RIDE_WEEKDAYS and not _long_ride_this_week(past, today):
+            return _long_ride(stufe, reason, reason_key)
+        return _zone2(stufe, reason=reason, reason_key=reason_key)
+
     yesterday = today - timedelta(days=1)
     past = {d: v for d, v in daily_load.items() if d < today}
 
@@ -340,39 +383,23 @@ def daily_quest(
     # zwei großen Tagen Rast) bleibt es beim lockeren Grundlagen-Volumen. Die
     # Erkundung läuft additiv daneben (§10 Typ 4).
     if ebike:
-        return _zone2(
-            stufe,
-            reason="E-Bike: heute locker Kilometer sammeln — Intervalle bringen mit Motor nichts.",
-            reason_key="questContent.reason.ebikeBase",
-        )
+        return easy("E-Bike: heute locker Kilometer sammeln — Intervalle bringen mit Motor nichts.", "questContent.reason.ebikeBase")
 
     # Gate 2 — Verteilung (~80/20).
     if load_yesterday >= HARD_DAY_SCORE:
-        return _zone2(
-            stufe,
-            reason="Gestern war hart — heute zählt die Grundlage.",
-            reason_key="questContent.reason.yesterdayHard",
-        )
+        return easy("Gestern war hart — heute zählt die Grundlage.", "questContent.reason.yesterdayHard")
 
     last_week = [past.get(today - timedelta(days=i), 0.0) for i in range(1, 8)]
     active = [v for v in last_week if v > 0]
     hard = [v for v in active if v >= HARD_DAY_SCORE]
     if active and len(hard) / len(active) >= HARD_SHARE_TARGET:
-        return _zone2(
-            stufe,
-            reason="Genug Härte diese Woche — 80/20 hält dich gesund.",
-            reason_key="questContent.reason.enoughHard",
-        )
+        return easy("Genug Härte diese Woche — 80/20 hält dich gesund.", "questContent.reason.enoughHard")
 
     # Aufbau-Etappe einer Kampagne (§10 Typ 3): erst das Fundament, keine Bosse.
     # Steht NACH den Gates 1–2 (Bereitschaft/Verteilung) und ersetzt nur den
     # harten Slot — die Periodisierung, sichtbar gemacht.
     if base_phase:
-        return _zone2(
-            stufe,
-            reason="Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.",
-            reason_key="questContent.reason.basePhase",
-        )
+        return easy("Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.", "questContent.reason.basePhase")
 
     # Weiche Bereitschafts-Bremse (§9): Ein Boss kommt nur, wenn du netto frisch
     # genug bist — gemessen an GENAU DEM Mana, das der Spiegel zeigt (mana_share).
@@ -390,6 +417,27 @@ def daily_quest(
     # Gate 3 — frisch genug, Härteanteil frei: der harte Slot, gelenkt vom Fokus
     # (§12) und verpackt nach dem Revier (§9 Gelände-Boss). Der Fokus wählt WAS
     # (Sprint vs. Schwelle), das Revier nur, wie die Schwellen-Quest heißt.
+    #
+    # Abwechslung (Stamina-Vergleich 25.12.2026): Der harte Slot rotiert durch die
+    # Trainingsarten des Fokus, gezählt an den harten Tagen der letzten 4 Wochen.
+    # Ohne harte Historie kommt immer die erste Art (wie bisher Boss bzw. Sprint);
+    # jede gefahrene harte Einheit schiebt die Rotation eins weiter. Die Gates oben
+    # bleiben unberührt: die Rotation wählt nur WAS, nie OB.
+    kind = _hard_slot_kind(past, today, stufe, focus)
+    if kind is QuestType.SWEET_SPOT:
+        return _interval_quest(
+            QuestType.SWEET_SPOT,
+            stufe,
+            reason="Frisch genug — heute Kraftausdauer knapp unter der Schwelle.",
+            reason_key="questContent.reason.manaFullSweetSpot",
+        )
+    if kind is QuestType.VO2MAX:
+        return _interval_quest(
+            QuestType.VO2MAX,
+            stufe,
+            reason="Frisch genug — heute kurz und heftig über der Schwelle.",
+            reason_key="questContent.reason.manaFullVo2",
+        )
     if focus is SkillTree.SPRINTER:
         return _sprint_ambush(
             stufe,
@@ -558,8 +606,10 @@ def _recovery(reason: str, reason_key: str = "") -> Quest:
     )
 
 
-def _zone2(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
-    minutes = ZONE2_DURATION_MIN[stufe]
+def _zone2(
+    stufe: FormStufe, reason: str, reason_key: str = "", *, minutes: int | None = None
+) -> Quest:
+    minutes = minutes if minutes is not None else ZONE2_DURATION_MIN[stufe]
     return Quest(
         quest_type=QuestType.ZONE2_PATROL,
         title="Grundlagen-Patrouille",
@@ -580,8 +630,10 @@ def _zone2(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
     )
 
 
-def _sprint_ambush(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
-    sprints = SPRINT_DOSAGE[stufe]
+def _sprint_ambush(
+    stufe: FormStufe, reason: str, reason_key: str = "", *, sprints: int | None = None
+) -> Quest:
+    sprints = sprints if sprints is not None else SPRINT_DOSAGE[stufe]
     return Quest(
         quest_type=QuestType.SPRINT_AMBUSH,
         title="Sprint-Hinterhalt",
@@ -613,6 +665,7 @@ def _hill_boss(
     focus: SkillTree | None = None,
     terrain: Terrain | None = None,
     windy_today: bool = False,
+    dosage: tuple[int, int] | None = None,
 ) -> Quest:
     """Der harte Schwellen-Slot, verpackt nach Revier und Fokus (§9 Gelände-Boss).
 
@@ -627,7 +680,7 @@ def _hill_boss(
     nennt die Quest die lange Gerade / den Gegenwind, damit sie im flachen
     Brandenburg nicht nach einem Berg verlangt, den es nicht gibt (§3).
     """
-    count, minutes = HILL_BOSS_DOSAGE[stufe]
+    count, minutes = dosage if dosage is not None else HILL_BOSS_DOSAGE[stufe]
     workout = (
         f"{count}×{minutes} min nahe der Schwelle, Pausen {minutes} min locker "
         "(klassische Schwellen-Intervalle)."
@@ -674,3 +727,305 @@ def _hill_boss(
         reason_key=reason_key,
         params={"count": count, "minutes": minutes},
     )
+
+
+# --- Weitere Trainingsarten (Stamina-Vergleich 25.12.2026) ----------------------
+
+#: Sweet Spot: (Intervalle, Minuten) bei 88–94 % der Schwelle, Pausen 5 min.
+SWEET_SPOT_DOSAGE: dict[FormStufe, tuple[int, int]] = {
+    FormStufe.NEULING: (2, 8),
+    FormStufe.WANDERER: (2, 10),
+    FormStufe.PFADFINDER: (3, 10),
+    FormStufe.VETERAN: (3, 12),
+    FormStufe.GRENZGAENGER: (3, 15),
+    FormStufe.LEGENDE: (3, 20),
+}
+
+#: VO2max: (Intervalle, Minuten) bei 106–120 % der Schwelle, Pausen gleich lang.
+VO2MAX_DOSAGE: dict[FormStufe, tuple[int, int]] = {
+    FormStufe.NEULING: (3, 2),
+    FormStufe.WANDERER: (4, 3),
+    FormStufe.PFADFINDER: (5, 3),
+    FormStufe.VETERAN: (6, 3),
+    FormStufe.GRENZGAENGER: (5, 4),
+    FormStufe.LEGENDE: (6, 4),
+}
+
+#: Pause zwischen Sweet-Spot-Intervallen [min].
+SWEET_SPOT_REST_MIN = 5
+
+#: Fernritt: lange Grundlage [min] je Stufe, einmal pro Woche am Wochenende.
+LONG_RIDE_DURATION_MIN: dict[FormStufe, int] = {
+    FormStufe.NEULING: 90,
+    FormStufe.WANDERER: 120,
+    FormStufe.PFADFINDER: 150,
+    FormStufe.VETERAN: 180,
+    FormStufe.GRENZGAENGER: 210,
+    FormStufe.LEGENDE: 240,
+}
+
+#: Wochentage für den Fernritt (5 = Samstag, 6 = Sonntag).
+LONG_RIDE_WEEKDAYS = (5, 6)
+
+#: Ein Wochenend-Tag mit mindestens dieser Last [Effort-Score] gilt als der
+#: Fernritt der Woche; danach ist der andere Wochenend-Tag wieder normal locker.
+#: 60 ≈ 90 min Grundlage, der kürzeste Fernritt (Neuling).
+LONG_RIDE_DAY_SCORE = 60.0
+
+#: Rotation des harten Slots je Fokus. Index 0 = bisheriges Verhalten.
+#: Einsteiger bekommen noch kein VO2max: erst Schwelle und Sweet Spot.
+_HARD_ROTATION: dict[SkillTree | None, tuple[QuestType, ...]] = {
+    None: (QuestType.HILL_BOSS, QuestType.SWEET_SPOT, QuestType.VO2MAX),
+    SkillTree.ROULEUR: (QuestType.HILL_BOSS, QuestType.SWEET_SPOT, QuestType.VO2MAX),
+    SkillTree.CLIMBER: (QuestType.HILL_BOSS, QuestType.VO2MAX, QuestType.SWEET_SPOT),
+    SkillTree.SPRINTER: (QuestType.SPRINT_AMBUSH, QuestType.VO2MAX),
+}
+_HARD_ROTATION_NEULING = (QuestType.HILL_BOSS, QuestType.SWEET_SPOT)
+
+#: Zeitraum, über den die Rotation harte Tage zählt [Tage].
+HARD_ROTATION_WINDOW_DAYS = 28
+
+
+def _hard_slot_kind(
+    past: Mapping[date, float], today: date, stufe: FormStufe, focus: SkillTree | None
+) -> QuestType:
+    rotation = (
+        _HARD_ROTATION_NEULING
+        if stufe is FormStufe.NEULING and focus is not SkillTree.SPRINTER
+        else _HARD_ROTATION.get(focus, _HARD_ROTATION[None])
+    )
+    start = today - timedelta(days=HARD_ROTATION_WINDOW_DAYS)
+    hard_days = sum(1 for d, v in past.items() if start <= d < today and v >= HARD_DAY_SCORE)
+    return rotation[hard_days % len(rotation)]
+
+
+def _long_ride_this_week(past: Mapping[date, float], today: date) -> bool:
+    monday = today - timedelta(days=today.weekday())
+    return any(
+        monday <= d < today and d.weekday() in LONG_RIDE_WEEKDAYS and v >= LONG_RIDE_DAY_SCORE
+        for d, v in past.items()
+    )
+
+
+def _interval_quest(
+    kind: QuestType,
+    stufe: FormStufe,
+    reason: str,
+    reason_key: str = "",
+    *,
+    dosage: tuple[int, int] | None = None,
+) -> Quest:
+    """Sweet Spot oder VO2max: Intervalle mit Spielname, Dosis nach Stufe."""
+    if kind is QuestType.SWEET_SPOT:
+        count, minutes = dosage or SWEET_SPOT_DOSAGE[stufe]
+        return Quest(
+            quest_type=kind,
+            title="Der Belagerungsmarsch",
+            narrative=(
+                f"Belagere die Festung: {count}×{minutes} Minuten zäher Druck knapp unter "
+                f"deiner Grenze, dazwischen je {SWEET_SPOT_REST_MIN} Minuten locker. "
+                "Fordernd, aber du könntest noch kurze Sätze sprechen."
+            ),
+            workout=(
+                f"{count}×{minutes} min Sweet Spot (88–94 % der Schwelle), Pausen "
+                f"{SWEET_SPOT_REST_MIN} min locker. Viel Trainingsreiz bei moderater Ermüdung."
+            ),
+            duration_min=None,
+            intervals=(count, minutes),
+            reason=reason,
+            title_key="questContent.sweetSpot.title",
+            narrative_key="questContent.sweetSpot.narrative",
+            workout_key="questContent.sweetSpot.workout",
+            reason_key=reason_key,
+            params={"count": count, "minutes": minutes, "rest": SWEET_SPOT_REST_MIN},
+        )
+    count, minutes = dosage or VO2MAX_DOSAGE[stufe]
+    return Quest(
+        quest_type=QuestType.VO2MAX,
+        title="Drachenatem",
+        narrative=(
+            f"Der Drache faucht: {count}×{minutes} Minuten richtig hart, über deiner "
+            f"Grenze, dazwischen je {minutes} Minuten ganz locker. Am Ende jedes "
+            "Intervalls willst du aufhören — genau dort wächst die Lunge."
+        ),
+        workout=(
+            f"{count}×{minutes} min VO2max (106–120 % der Schwelle), Pausen {minutes} min "
+            "locker. Hebt die maximale Sauerstoffaufnahme, das Dach über der Schwelle."
+        ),
+        duration_min=None,
+        intervals=(count, minutes),
+        reason=reason,
+        title_key="questContent.vo2.title",
+        narrative_key="questContent.vo2.narrative",
+        workout_key="questContent.vo2.workout",
+        reason_key=reason_key,
+        params={"count": count, "minutes": minutes},
+    )
+
+
+def _long_ride(
+    stufe: FormStufe, reason: str, reason_key: str = "", *, minutes: int | None = None
+) -> Quest:
+    minutes = minutes if minutes is not None else LONG_RIDE_DURATION_MIN[stufe]
+    return Quest(
+        quest_type=QuestType.LONG_RIDE,
+        title="Der Fernritt",
+        narrative=(
+            f"Wochenende, Zeit für die große Runde: {minutes} Minuten ruhig und gleichmäßig "
+            "— so, dass du dich noch unterhalten könntest. Pack Essen und Trinken ein; "
+            "der Fernritt baut die Ausdauer, auf der alles andere steht."
+        ),
+        workout=(
+            f"{minutes} min Grundlage (Zone 2) am Stück. Lange Einheit für Fettstoffwechsel "
+            "und Ausdauer; unterwegs essen (ca. 40–60 g Kohlenhydrate pro Stunde)."
+        ),
+        duration_min=minutes,
+        intervals=None,
+        reason=reason,
+        title_key="questContent.longRide.title",
+        narrative_key="questContent.longRide.narrative",
+        workout_key="questContent.longRide.workout",
+        reason_key=reason_key,
+        params={"minutes": minutes},
+    )
+
+
+# --- Quest-Tausch: kürzer, leichter, länger (Stamina-Vergleich 25.12.2026) -------
+
+
+class SwapKind(Enum):
+    SHORTER = "shorter"
+    EASIER = "easier"
+    LONGER = "longer"
+
+
+#: Grenzen der Tausch-Varianten. Kürzer geht nie unter eine Einheit, die noch
+#: etwas bewirkt; länger nie über das, was die höchste Stufe ohnehin bekommt.
+SWAP_ZONE2_MIN_MIN = 30
+SWAP_ZONE2_MAX_MIN = 150
+SWAP_BOSS_MIN_INTERVALS = 2
+SWAP_BOSS_MAX_INTERVALS = 8
+SWAP_SPRINT_MIN = 3
+SWAP_SPRINT_MAX = 10
+SWAP_LONG_RIDE_MAX_MIN = 300
+
+_SWAP_REASONS = {
+    SwapKind.SHORTER: (
+        "Von dir getauscht: kürzer. Weniger ist besser als gar nicht.",
+        "questContent.reason.swappedShorter",
+    ),
+    SwapKind.EASIER: (
+        "Von dir getauscht: leichter. Hör auf deinen Körper — das ist kluges Training.",
+        "questContent.reason.swappedEasier",
+    ),
+    SwapKind.LONGER: (
+        "Von dir getauscht: länger, bei gleicher Intensität. Härter wird es nur, wenn dein Mana es hergibt.",
+        "questContent.reason.swappedLonger",
+    ),
+}
+
+
+def _round5(minutes: float) -> int:
+    return int(round(minutes / 5.0) * 5)
+
+
+def quest_variant(quest: Quest, kind: SwapKind, stufe: FormStufe) -> Quest | None:
+    """Die Tausch-Variante einer Tages-Quest, oder None, wenn es sie nicht gibt.
+
+    Grundregel (§3.4, §9): Der Tausch darf die INTENSITÄT nie erhöhen. Die Gates
+    haben entschieden, ob heute hart gefahren wird; „länger" verlängert nur die
+    Einheit bei gleicher Intensität (Grundlage länger, ein Intervall mehr, zwei
+    Antritte mehr). „Leichter" senkt die Intensität um eine Stufe (Boss/Sprint →
+    Grundlage, Grundlage → Rast). „Kürzer" behält die Art, nimmt Umfang weg.
+    Rast und Aufnahmeprüfung haben keine Varianten.
+    """
+    reason, reason_key = _SWAP_REASONS[kind]
+    qt = quest.quest_type
+    if qt is QuestType.ZONE2_PATROL:
+        minutes = int(quest.params.get("minutes", quest.duration_min or ZONE2_DURATION_MIN[stufe]))
+        if kind is SwapKind.EASIER:
+            return _recovery(reason, reason_key)
+        target = minutes * 2 / 3 if kind is SwapKind.SHORTER else minutes * 4 / 3
+        new = min(SWAP_ZONE2_MAX_MIN, max(SWAP_ZONE2_MIN_MIN, _round5(target)))
+        if new == minutes:
+            return None
+        return _zone2(stufe, reason, reason_key, minutes=new)
+    if qt is QuestType.HILL_BOSS:
+        if kind is SwapKind.EASIER:
+            return _zone2(stufe, reason, reason_key)
+        count, minutes = quest.intervals or HILL_BOSS_DOSAGE[stufe]
+        new = count - 1 if kind is SwapKind.SHORTER else count + 1
+        new = min(SWAP_BOSS_MAX_INTERVALS, max(SWAP_BOSS_MIN_INTERVALS, new))
+        if new == count:
+            return None
+        hill = quest.title_key.endswith("titleHill")
+        windy = quest.narrative_key.endswith("Windy")
+        return _hill_boss(
+            stufe,
+            reason,
+            reason_key=reason_key,
+            focus=SkillTree.CLIMBER if hill else None,
+            terrain=None,
+            windy_today=windy,
+            dosage=(new, minutes),
+        )
+    if qt in (QuestType.SWEET_SPOT, QuestType.VO2MAX):
+        if kind is SwapKind.EASIER:
+            return _zone2(stufe, reason, reason_key)
+        count, minutes = quest.intervals or (
+            SWEET_SPOT_DOSAGE[stufe] if qt is QuestType.SWEET_SPOT else VO2MAX_DOSAGE[stufe]
+        )
+        new = count - 1 if kind is SwapKind.SHORTER else count + 1
+        new = min(SWAP_BOSS_MAX_INTERVALS, max(SWAP_BOSS_MIN_INTERVALS, new))
+        if new == count:
+            return None
+        return _interval_quest(qt, stufe, reason, reason_key, dosage=(new, minutes))
+    if qt is QuestType.LONG_RIDE:
+        minutes = int(quest.params.get("minutes", quest.duration_min or LONG_RIDE_DURATION_MIN[stufe]))
+        if kind is SwapKind.EASIER:
+            return _zone2(stufe, reason, reason_key)
+        target = minutes * 2 / 3 if kind is SwapKind.SHORTER else minutes * 4 / 3
+        new = min(SWAP_LONG_RIDE_MAX_MIN, max(SWAP_ZONE2_MIN_MIN, _round5(target)))
+        if new == minutes:
+            return None
+        return _long_ride(stufe, reason, reason_key, minutes=new)
+    if qt is QuestType.SPRINT_AMBUSH:
+        if kind is SwapKind.EASIER:
+            return _zone2(stufe, reason, reason_key)
+        sprints = int(quest.params.get("sprints", SPRINT_DOSAGE[stufe]))
+        new = sprints - 2 if kind is SwapKind.SHORTER else sprints + 2
+        new = min(SWAP_SPRINT_MAX, max(SWAP_SPRINT_MIN, new))
+        if new == sprints:
+            return None
+        return _sprint_ambush(stufe, reason, reason_key, sprints=new)
+    return None
+
+
+def swap_options(quest: Quest, stufe: FormStufe) -> list[SwapKind]:
+    """Welche Tausch-Varianten es für diese Quest gibt (in Anzeige-Reihenfolge)."""
+    return [k for k in SwapKind if quest_variant(quest, k, stufe) is not None]
+
+
+# --- Zeitbudget (Stamina-Vergleich 25.12.2026) -----------------------------------
+
+#: Ein Fernritt darf so viel länger sein als eine normale Einheit im Budget.
+LONG_RIDE_BUDGET_FACTOR = 1.5
+
+
+def capped_to_budget(quest: Quest, session_cap_min: int | None, stufe: FormStufe) -> Quest:
+    """Kürzt lockere Einheiten auf das Zeitbudget je Trainingstag.
+
+    Nur Grundlage und Fernritt werden gekürzt; harte Einheiten sind ohnehin kurz
+    und bleiben, wie die Gates sie wollen. Nie unter SWAP_ZONE2_MIN_MIN: eine
+    Grundlage unter 30 Minuten bewirkt kaum etwas, dann lieber ehrlich 30."""
+    if session_cap_min is None:
+        return quest
+    if quest.quest_type is QuestType.ZONE2_PATROL and quest.duration_min:
+        cap = max(SWAP_ZONE2_MIN_MIN, _round5(session_cap_min))
+        if quest.duration_min > cap:
+            return _zone2(stufe, quest.reason, quest.reason_key, minutes=cap)
+    if quest.quest_type is QuestType.LONG_RIDE and quest.duration_min:
+        cap = max(SWAP_ZONE2_MIN_MIN, _round5(session_cap_min * LONG_RIDE_BUDGET_FACTOR))
+        if quest.duration_min > cap:
+            return _long_ride(stufe, quest.reason, quest.reason_key, minutes=cap)
+    return quest
