@@ -31,6 +31,9 @@ export const QUEST_ICONS: Record<string, string> = {
   zone2_patrol: "🐎",
   hill_boss: "⚔️",
   sprint_ambush: "⚡",
+  sweet_spot: "🏰",
+  vo2max: "🐉",
+  long_ride: "🏞️",
   exploration: "🧭",
 };
 

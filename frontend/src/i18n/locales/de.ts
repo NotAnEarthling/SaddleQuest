@@ -991,6 +991,27 @@ export const de = {
         "Patrouilliere {{minutes}} Minuten in ruhigem Tempo durch dein Revier — so, dass du dich noch unterhalten könntest. Unspektakulär? Genau davon werden Helden stark.",
       workout: "{{minutes}} min Zone 2 (Dauerleistung deutlich unter der Schwelle).",
     },
+    sweetSpot: {
+      title: "Der Belagerungsmarsch",
+      narrative:
+        "Belagere die Festung: {{count}}×{{minutes}} Minuten zäher Druck knapp unter deiner Grenze, dazwischen je {{rest}} Minuten locker. Fordernd, aber du könntest noch kurze Sätze sprechen.",
+      workout:
+        "{{count}}×{{minutes}} min Sweet Spot (88–94 % der Schwelle), Pausen {{rest}} min locker. Viel Trainingsreiz bei moderater Ermüdung.",
+    },
+    vo2: {
+      title: "Drachenatem",
+      narrative:
+        "Der Drache faucht: {{count}}×{{minutes}} Minuten richtig hart, über deiner Grenze, dazwischen je {{minutes}} Minuten ganz locker. Am Ende jedes Intervalls willst du aufhören — genau dort wächst die Lunge.",
+      workout:
+        "{{count}}×{{minutes}} min VO2max (106–120 % der Schwelle), Pausen {{minutes}} min locker. Hebt die maximale Sauerstoffaufnahme, das Dach über der Schwelle.",
+    },
+    longRide: {
+      title: "Der Fernritt",
+      narrative:
+        "Wochenende, Zeit für die große Runde: {{minutes}} Minuten ruhig und gleichmäßig — so, dass du dich noch unterhalten könntest. Pack Essen und Trinken ein; der Fernritt baut die Ausdauer, auf der alles andere steht.",
+      workout:
+        "{{minutes}} min Grundlage (Zone 2) am Stück. Lange Einheit für Fettstoffwechsel und Ausdauer; unterwegs essen (ca. 40–60 g Kohlenhydrate pro Stunde).",
+    },
     sprint: {
       title: "Sprint-Hinterhalt",
       narrative:
@@ -1034,6 +1055,8 @@ export const de = {
       swappedShorter: "Von dir getauscht: kürzer. Weniger ist besser als gar nicht.",
       swappedEasier: "Von dir getauscht: leichter. Hör auf deinen Körper — das ist kluges Training.",
       swappedLonger: "Von dir getauscht: länger, bei gleicher Intensität. Härter wird es nur, wenn dein Mana es hergibt.",
+      manaFullSweetSpot: "Frisch genug — heute Kraftausdauer knapp unter der Schwelle.",
+      manaFullVo2: "Frisch genug — heute kurz und heftig über der Schwelle.",
       manaNotFull:
         "Mana noch nicht voll — heute Grundlage; der Boss kommt an einem frischen Tag.",
       manaFullSprinter: "Frisch genug — dein Sprinter-Fokus ruft.",

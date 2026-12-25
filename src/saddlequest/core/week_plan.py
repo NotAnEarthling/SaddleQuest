@@ -34,7 +34,7 @@ from .constants import (
     PLAN_SPRINT_SESSION_MIN,
     SkillTree,
 )
-from .quests import Quest, QuestType, daily_quest
+from .quests import HARD_QUEST_TYPES, SWEET_SPOT_REST_MIN, Quest, QuestType, daily_quest
 from .terrain import Terrain
 
 
@@ -76,7 +76,7 @@ class WeekPlan:
     hard_done: int
 
 
-_HARD_TYPES = frozenset({QuestType.HILL_BOSS, QuestType.SPRINT_AMBUSH})
+_HARD_TYPES = HARD_QUEST_TYPES
 
 
 def planned_minutes(quest: Quest | None) -> int:
@@ -97,6 +97,16 @@ def planned_minutes(quest: Quest | None) -> int:
             return 2 * count * minutes + PLAN_HARD_SESSION_EXTRA_MIN
         case QuestType.SPRINT_AMBUSH:
             return PLAN_SPRINT_SESSION_MIN
+        case QuestType.VO2MAX:
+            if quest.intervals is None:
+                return PLAN_HARD_SESSION_EXTRA_MIN
+            count, minutes = quest.intervals
+            return 2 * count * minutes + PLAN_HARD_SESSION_EXTRA_MIN
+        case QuestType.SWEET_SPOT:
+            if quest.intervals is None:
+                return PLAN_HARD_SESSION_EXTRA_MIN
+            count, minutes = quest.intervals
+            return count * minutes + (count - 1) * SWEET_SPOT_REST_MIN + PLAN_HARD_SESSION_EXTRA_MIN
         case _:
             return quest.duration_min or 0
 
@@ -113,6 +123,10 @@ def expected_load(quest: Quest | None) -> float:
     if quest.quest_type in _HARD_TYPES:
         return HARD_DAY_SCORE
     easy = planned_minutes(quest) / 60.0 * PLAN_EASY_LOAD_PER_HOUR
+    if quest.quest_type is QuestType.LONG_RIDE:
+        # Ein Fernritt ist durch die Dauer ein großer Tag; ungedeckelt, damit
+        # der Folgetag in der Vorschau wie später echt locker wird.
+        return easy
     return min(easy, HARD_DAY_SCORE - 1.0)
 
 

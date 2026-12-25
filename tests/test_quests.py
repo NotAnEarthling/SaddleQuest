@@ -518,3 +518,94 @@ def test_grenzen_der_varianten():
     assert shortest.duration_min == 30
     assert quest_variant(shortest, SwapKind.SHORTER, FormStufe.NEULING) is None
 
+
+
+# --- Weitere Trainingsarten: Sweet Spot, VO2max, Fernritt -------------------------
+
+from saddlequest.core.quests import HARD_QUEST_TYPES  # noqa: E402
+
+THURSDAY = date(2026, 12, 24)
+SATURDAY = date(2026, 12, 26)
+SUNDAY = date(2026, 12, 27)
+
+
+def _fresh(today, hard_days: int = 0):
+    """Ausgeruht (Mana voll), mit `hard_days` harten Tagen 16+ Tage zurück
+    (außerhalb der 80/20-Woche, aber in den 4 Wochen der Rotation)."""
+    loads = {today - timedelta(days=i): 50.0 for i in range(5, 47, 2)}
+    for k in range(hard_days):
+        loads[today - timedelta(days=16 + 2 * k)] = 85.0
+    return loads
+
+
+def test_harter_slot_rotiert_ohne_historie_erst_der_boss():
+    assert daily_quest(_fresh(THURSDAY), THURSDAY, FormStufe.WANDERER).quest_type is QuestType.HILL_BOSS
+
+
+def test_harter_slot_rotiert_weiter_mit_jedem_harten_tag():
+    types = [
+        daily_quest(_fresh(THURSDAY, n), THURSDAY, FormStufe.WANDERER).quest_type for n in range(3)
+    ]
+    assert types == [QuestType.HILL_BOSS, QuestType.SWEET_SPOT, QuestType.VO2MAX]
+
+
+def test_neuling_bekommt_noch_kein_vo2max():
+    types = {
+        daily_quest(_fresh(THURSDAY, n), THURSDAY, FormStufe.NEULING).quest_type for n in range(4)
+    }
+    assert QuestType.VO2MAX not in types
+    assert types <= {QuestType.HILL_BOSS, QuestType.SWEET_SPOT}
+
+
+def test_sprinter_wechselt_zwischen_sprint_und_vo2max():
+    types = [
+        daily_quest(_fresh(THURSDAY, n), THURSDAY, FormStufe.WANDERER, focus=SkillTree.SPRINTER).quest_type
+        for n in range(2)
+    ]
+    assert types == [QuestType.SPRINT_AMBUSH, QuestType.VO2MAX]
+
+
+def test_neue_harte_arten_sind_erledigt_durch_harte_fahrt():
+    q = daily_quest(_fresh(THURSDAY, 1), THURSDAY, FormStufe.WANDERER)
+    assert q.quest_type is QuestType.SWEET_SPOT and q.quest_type in HARD_QUEST_TYPES
+    assert daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=True)])
+    assert not daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=False)])
+
+
+def test_sprint_hinterhalt_kann_erledigt_werden():
+    """Früher fiel der Sprint durch den Check (keine `intervals`) und galt nie als erledigt."""
+    q = daily_quest(_fresh(THURSDAY), THURSDAY, FormStufe.WANDERER, focus=SkillTree.SPRINTER)
+    assert q.quest_type is QuestType.SPRINT_AMBUSH
+    assert daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=True)])
+
+
+def test_fernritt_am_wochenende_statt_grundlage():
+    loads = _fresh(SATURDAY)
+    loads[SATURDAY - timedelta(days=1)] = 100.0  # gestern hart → lockerer Slot
+    q = daily_quest(loads, SATURDAY, FormStufe.VETERAN)
+    assert q.quest_type is QuestType.LONG_RIDE and q.duration_min == 180
+    weekday = daily_quest(_fresh(THURSDAY) | {THURSDAY - timedelta(days=1): 100.0}, THURSDAY, FormStufe.VETERAN)
+    assert weekday.quest_type is QuestType.ZONE2_PATROL
+
+
+def test_nur_ein_fernritt_pro_wochenende():
+    loads = _fresh(SUNDAY)
+    loads[SATURDAY] = 85.0  # Samstag schon lang gefahren (und damit „gestern hart")
+    q = daily_quest(loads, SUNDAY, FormStufe.VETERAN)
+    assert q.quest_type is QuestType.ZONE2_PATROL
+
+
+def test_fernritt_zaehlt_auch_als_harter_tag_verbucht():
+    loads = _fresh(SATURDAY)
+    loads[SATURDAY - timedelta(days=1)] = 100.0
+    q = daily_quest(loads, SATURDAY, FormStufe.WANDERER)
+    assert q.quest_type is QuestType.LONG_RIDE
+    assert daily_quest_done(q, [DailyRideFacts(moving_time_s=q.duration_min * 60, is_hard=True)])
+    assert not daily_quest_done(q, [DailyRideFacts(moving_time_s=3600, is_hard=False)])
+
+
+def test_tausch_fuer_neue_arten():
+    sweet = daily_quest(_fresh(THURSDAY, 1), THURSDAY, FormStufe.WANDERER)
+    count, minutes = sweet.intervals
+    assert quest_variant(sweet, SwapKind.LONGER, FormStufe.WANDERER).intervals == (count + 1, minutes)
+    assert quest_variant(sweet, SwapKind.EASIER, FormStufe.WANDERER).quest_type is QuestType.ZONE2_PATROL

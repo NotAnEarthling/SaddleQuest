@@ -21,6 +21,7 @@ from ...core.constants import (
     SkillTree,
 )
 from ...core.quests import (
+    HARD_QUEST_TYPES,
     QUEST_DAILY_GOLD,
     WEEKLY_CONSISTENCY_GOLD,
     DailyRideFacts,
@@ -115,7 +116,7 @@ def _quest_from_payload(payload: dict) -> Quest:
 
 #: „Harte" Quest-Typen (Intervalle/Boss). Nur diese darf die Bereitschafts-Bremse
 #: nachträglich herunterstufen (siehe _frozen_daily_quest).
-_HARD_QUEST_TYPES = frozenset({QuestType.HILL_BOSS, QuestType.SPRINT_AMBUSH})
+_HARD_QUEST_TYPES = HARD_QUEST_TYPES
 
 
 def _is_hard_quest(quest: Quest) -> bool:

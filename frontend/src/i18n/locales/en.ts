@@ -986,6 +986,27 @@ export const en = {
         "Patrol {{minutes}} minutes at a calm pace through your terrain — easy enough to still hold a conversation. Unspectacular? That's exactly what makes heroes strong.",
       workout: "{{minutes}} min Zone 2 (steady effort well below threshold).",
     },
+    sweetSpot: {
+      title: "The Siege March",
+      narrative:
+        "Besiege the fortress: {{count}}×{{minutes}} minutes of steady pressure just below your limit, {{rest}} easy minutes in between. Demanding, but you could still speak short sentences.",
+      workout:
+        "{{count}}×{{minutes}} min sweet spot (88–94 % of threshold), {{rest}} min easy rests. Lots of training stimulus for moderate fatigue.",
+    },
+    vo2: {
+      title: "Dragon's Breath",
+      narrative:
+        "The dragon roars: {{count}}×{{minutes}} minutes really hard, above your limit, {{minutes}} very easy minutes in between. At the end of each interval you'll want to stop — that's exactly where your lungs grow.",
+      workout:
+        "{{count}}×{{minutes}} min VO2max (106–120 % of threshold), {{minutes}} min easy rests. Raises maximal oxygen uptake, the ceiling above your threshold.",
+    },
+    longRide: {
+      title: "The Long Ride",
+      narrative:
+        "Weekend, time for the big loop: {{minutes}} minutes calm and steady — so you could still chat. Pack food and drink; the long ride builds the endurance everything else stands on.",
+      workout:
+        "{{minutes}} min endurance (zone 2) in one go. Long session for fat metabolism and endurance; eat on the way (about 40–60 g carbs per hour).",
+    },
     sprint: {
       title: "Sprint Ambush",
       narrative:
@@ -1029,6 +1050,8 @@ export const en = {
       swappedShorter: "Swapped by you: shorter. Less beats nothing.",
       swappedEasier: "Swapped by you: easier. Listening to your body is smart training.",
       swappedLonger: "Swapped by you: longer, same intensity. Harder only comes when your mana allows it.",
+      manaFullSweetSpot: "Fresh enough — today it's sustained pressure just below threshold.",
+      manaFullVo2: "Fresh enough — today it's short and fierce above threshold.",
       manaNotFull:
         "Mana not full yet — base today; the boss comes on a fresh day.",
       manaFullSprinter: "Fresh enough — your sprinter focus calls.",
