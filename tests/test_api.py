@@ -949,6 +949,37 @@ def test_wochenvorschau_vor_einstufung_leer_danach_sieben_tage(client):
     assert week["planned_min"] >= week["ridden_min"]
 
 
+def test_quest_tausch_kuerzer_und_zurueck(client):
+    """Tausch kürzer → Quest ändert sich und bleibt eingefroren; reset stellt den
+    Vorschlag wieder her. Intensität steigt nie."""
+    user = _create_user(client)
+    assert client.post("/me/quests/today/swap", json={"kind": "shorter"}).status_code == 409
+
+    _pass_onboarding(client, user["id"])
+    before = client.get("/me/quests/today").json()
+    assert before["swap"]["kind"] is None
+    assert "shorter" in before["swap"]["options"]
+
+    swapped = client.post("/me/quests/today/swap", json={"kind": "shorter"})
+    assert swapped.status_code == 200, swapped.text
+    data = swapped.json()
+    assert data["swap"]["kind"] == "shorter"
+    assert data["daily"]["reason_key"] == "questContent.reason.swappedShorter"
+    assert data["daily"] != before["daily"]
+    # Bleibt beim nächsten Abruf so (eingefroren).
+    assert client.get("/me/quests/today").json()["daily"] == data["daily"]
+
+    # Varianten beziehen sich immer auf den Vorschlag, nicht auf die Variante.
+    longer = client.post("/me/quests/today/swap", json={"kind": "longer"}).json()
+    assert longer["swap"]["kind"] == "longer"
+
+    reset = client.post("/me/quests/today/swap", json={"kind": "reset"}).json()
+    assert reset["swap"]["kind"] is None
+    assert reset["daily"] == before["daily"]
+
+    assert client.post("/me/quests/today/swap", json={"kind": "harder"}).status_code == 422
+
+
 def test_tagesquest_traegt_i18n_schluessel(client):
     """Block B: Der Tages-Quest liefert seine i18n-Schlüssel mit — sonst bliebe
     er in anderen Sprachen deutsch (die *_key-Felder fehlten in _flatten)."""

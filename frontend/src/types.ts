@@ -558,6 +558,8 @@ export interface WeekPlan {
   days: WeekDay[];
 }
 
+export type SwapKind = "shorter" | "easier" | "longer";
+
 export interface Quests {
   daily: DailyQuest;
   // Tages-Quest heute durch echte Fahrten erfüllt (§10)? Dann zeigt die UI
@@ -566,6 +568,8 @@ export interface Quests {
   // Worauf „erledigt" beruht: echte Zonenprüfung mit Watt/Puls ("measured")
   // oder Näherung ohne Messdaten ("estimated", reine GPS-Fahrt); null sonst.
   daily_done_basis?: DoneBasis | null;
+  // Quest-Tausch: gewählte Variante (null = Vorschlag) + verfügbare Optionen.
+  swap?: { kind: SwapKind | null; options: SwapKind[] } | null;
   weekly: WeeklyQuest | null;
   // Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
   week?: WeekPlan | null;

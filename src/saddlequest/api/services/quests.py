@@ -26,9 +26,12 @@ from ...core.quests import (
     DailyRideFacts,
     Quest,
     QuestType,
+    SwapKind,
     daily_quest,
     daily_quest_check,
     daily_quest_done,
+    quest_variant,
+    swap_options,
     weekly_progress,
     weekly_quest,
     weekly_quest_done,
@@ -286,6 +289,89 @@ def _frozen_quests_between(db, user_id: int, start: date, end: date) -> dict[dat
     return {row.quest_date: _quest_from_payload(row.payload) for row in rows}
 
 
+def _quest_stufe(user: UserRow, rides, today: date) -> tuple[FormStufe | None, bool]:
+    """Dosier-/Gate-Stufe der Quests und ob der Nutzer nur E-Bike fährt.
+
+    E-Bike-Explorer (§13): kein Watt-Fitness-Rang (form_stufe bleibt None fürs
+    Display), aber nach der dauerbasierten Prüfung echte Quests + Kampagnen —
+    dosiert auf einer neutralen Default-Stufe (WANDERER). Vor der Prüfung None →
+    Aufnahme-Quest wie beim Muskelrad. Die Stufe hier ist rein die Dosier-/Gate-
+    Stufe; der ANGEZEIGTE Rang (status.form_stufe) bleibt davon unberührt."""
+    ebike = user_is_ebike_only(user)
+    if ebike:
+        return (FormStufe.WANDERER if onboarding_done(user, rides) else None), True
+    ftp = ftp_for_classification(rides)
+    if ftp is None:
+        return None, False
+    age_years = today.year - user.birth_year
+    return classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years), False
+
+
+class SwapError(Exception):
+    """Tausch nicht möglich; `code` ist ein i18n-tauglicher Fehlerschlüssel."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+_SWAP_META_KEYS = ("swapped_from", "swap_kind")
+
+
+def _swap_state(db, user_id: int, day: date, stufe: FormStufe | None, done: bool) -> dict | None:
+    """Tausch-Stand der heutigen Quest fürs Frontend: gewählte Variante + Optionen.
+
+    Varianten beziehen sich immer auf den ursprünglichen Vorschlag der Engine,
+    nicht auf eine schon getauschte Fassung (kein Hochschaukeln durch Ketten)."""
+    if db is None or stufe is None:
+        return None
+    row = db.scalar(
+        select(DailyQuestRow).where(DailyQuestRow.user_id == user_id, DailyQuestRow.quest_date == day)
+    )
+    if row is None:
+        return None
+    original = row.payload.get("swapped_from") or row.payload
+    options = [] if done else [k.value for k in swap_options(_quest_from_payload(original), stufe)]
+    return {"kind": row.payload.get("swap_kind"), "options": options}
+
+
+def swap_daily_quest(session, user: UserRow, kind: str, today: date | None = None) -> None:
+    """Tauscht die heutige Quest gegen eine Variante (kürzer/leichter/länger) oder
+    stellt mit `reset` den Vorschlag der Engine wieder her.
+
+    Nur solange die Quest nicht erledigt ist: danach zählt die Leistung (§11), und
+    ein nachträglicher Tausch wäre ein Weg, Gold umzubuchen."""
+    today = today or date.today()
+    rides = list(user.rides)
+    stufe, _ = _quest_stufe(user, rides, today)
+    if stufe is None:
+        raise SwapError("onboarding")
+    # Sicherstellen, dass die heutige Quest festgeschrieben ist (erster Abruf).
+    state = user_quests(user, today, session=session)
+    if state["daily_done"]:
+        raise SwapError("done")
+    row = session.scalar(
+        select(DailyQuestRow).where(DailyQuestRow.user_id == user.id, DailyQuestRow.quest_date == today)
+    )
+    if row is None:  # pragma: no cover - user_quests schreibt die Zeile immer
+        raise SwapError("missing")
+    original = row.payload.get("swapped_from") or {
+        k: v for k, v in row.payload.items() if k not in _SWAP_META_KEYS
+    }
+    if kind == "reset":
+        row.payload = dict(original)
+    else:
+        try:
+            swap = SwapKind(kind)
+        except ValueError as exc:
+            raise SwapError("unknown") from exc
+        variant = quest_variant(_quest_from_payload(original), swap, stufe)
+        if variant is None:
+            raise SwapError("unavailable")
+        row.payload = {**_quest_to_payload(variant), "swapped_from": original, "swap_kind": swap.value}
+    session.commit()
+
+
 def user_quests(
     user: UserRow,
     today: date | None = None,
@@ -315,22 +401,7 @@ def user_quests(
     daily_load = _daily_load(rides, calibration)
     focus = SkillTree(user.focus) if user.focus else None
 
-    stufe = None
-    ftp = ftp_for_classification(rides)
-    if ftp is not None:
-        age_years = today.year - user.birth_year
-        stufe = classify_form_stufe(ftp, user.rider_weight_kg, Sex(user.sex), age_years)
-
-    # E-Bike-Explorer (§13): kein Watt-Fitness-Rang (form_stufe bleibt None fürs
-    # Display), aber nach der dauerbasierten Prüfung echte Quests + Kampagnen —
-    # dosiert auf einer neutralen Default-Stufe (WANDERER). Vor der Prüfung None →
-    # Aufnahme-Quest wie beim Muskelrad. `quest_stufe` ist rein die Dosier-/Gate-
-    # Stufe; der ANGEZEIGTE Rang (status.form_stufe) bleibt davon unberührt.
-    ebike = user_is_ebike_only(user)
-    if ebike:
-        quest_stufe = FormStufe.WANDERER if onboarding_done(user, rides) else None
-    else:
-        quest_stufe = stufe
+    quest_stufe, ebike = _quest_stufe(user, rides, today)
 
     # Kampagne (§10 Typ 3): schaltet anhand echter Fahrten fort (nur mit Session,
     # sonst nur-lesend) und setzt für ihre Dauer den Fokus. Das aktuelle Kapitel
@@ -436,6 +507,8 @@ def user_quests(
         # „measured" = echt mit Watt/Puls geprüft, „estimated" = Näherung ohne
         # Messdaten (reine GPS-Fahrt) — das Frontend kennzeichnet sie (§15).
         "daily_done_basis": daily_check.basis.value if daily_check.basis else None,
+        # Quest-Tausch (kürzer/leichter/länger): nur im App-Abruf mit Session.
+        "swap": _swap_state(session, user.id, today, quest_stufe, daily_check.done),
         "weekly": None,
         "week": None,
         "exploration": _exploration_status(user, rides) if quest_stufe is not None else None,

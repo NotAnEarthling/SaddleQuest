@@ -464,3 +464,57 @@ def test_wochenquest_erfuellt_bei_uebererfuellung():
     quest = weekly_quest(FormStufe.NEULING)
     progress = WeeklyProgress(rides_done=5, hard_rides_done=2)
     assert weekly_quest_done(progress, quest)
+
+
+# --- Quest-Tausch (kürzer / leichter / länger) ------------------------------------
+
+from saddlequest.core.quests import SwapKind, quest_variant, swap_options  # noqa: E402
+
+
+def _fresh_boss(stufe=FormStufe.VETERAN):
+    loads = {TODAY - timedelta(days=i): 50.0 for i in range(5, 47, 2)}
+    quest = daily_quest(loads, TODAY, stufe)
+    assert quest.quest_type is QuestType.HILL_BOSS
+    return quest
+
+
+def test_tausch_erhoeht_die_intensitaet_nie():
+    """Länger heißt mehr vom Gleichen; aus Grundlage wird nie ein Boss."""
+    zone2 = daily_quest(_loads((1, 100.0)), TODAY, FormStufe.WANDERER)
+    assert zone2.quest_type is QuestType.ZONE2_PATROL
+    for kind in SwapKind:
+        variant = quest_variant(zone2, kind, FormStufe.WANDERER)
+        assert variant is not None
+        assert variant.quest_type in (QuestType.ZONE2_PATROL, QuestType.RECOVERY)
+
+
+def test_grundlage_kuerzer_und_laenger():
+    zone2 = daily_quest(_loads((1, 100.0)), TODAY, FormStufe.WANDERER)
+    shorter = quest_variant(zone2, SwapKind.SHORTER, FormStufe.WANDERER)
+    longer = quest_variant(zone2, SwapKind.LONGER, FormStufe.WANDERER)
+    assert shorter.duration_min == 40 and longer.duration_min == 80
+    assert "40" in shorter.narrative and "80" in longer.workout
+    assert shorter.reason_key == "questContent.reason.swappedShorter"
+    assert quest_variant(zone2, SwapKind.EASIER, FormStufe.WANDERER).quest_type is QuestType.RECOVERY
+
+
+def test_boss_varianten_aendern_nur_die_intervallzahl():
+    boss = _fresh_boss()
+    count, minutes = boss.intervals
+    assert quest_variant(boss, SwapKind.SHORTER, FormStufe.VETERAN).intervals == (count - 1, minutes)
+    assert quest_variant(boss, SwapKind.LONGER, FormStufe.VETERAN).intervals == (count + 1, minutes)
+    assert quest_variant(boss, SwapKind.EASIER, FormStufe.VETERAN).quest_type is QuestType.ZONE2_PATROL
+
+
+def test_rast_hat_keine_varianten():
+    rest = daily_quest(_loads((1, 100.0), (2, 100.0)), TODAY, FormStufe.WANDERER)
+    assert rest.quest_type is QuestType.RECOVERY
+    assert swap_options(rest, FormStufe.WANDERER) == []
+
+
+def test_grenzen_der_varianten():
+    zone2 = daily_quest(_loads((1, 100.0)), TODAY, FormStufe.NEULING)
+    shortest = quest_variant(zone2, SwapKind.SHORTER, FormStufe.NEULING)
+    assert shortest.duration_min == 30
+    assert quest_variant(shortest, SwapKind.SHORTER, FormStufe.NEULING) is None
+

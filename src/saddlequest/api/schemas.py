@@ -685,6 +685,17 @@ class WeekPlanOut(BaseModel):
     days: list[WeekDayOut]
 
 
+class QuestSwapOut(BaseModel):
+    """Quest-Tausch: gewählte Variante (null = Vorschlag der Engine) + Optionen."""
+
+    kind: Literal["shorter", "easier", "longer"] | None = None
+    options: list[Literal["shorter", "easier", "longer"]] = []
+
+
+class QuestSwapIn(BaseModel):
+    kind: Literal["shorter", "easier", "longer", "reset"]
+
+
 class QuestsOut(BaseModel):
     daily: QuestOut
     #: Ist die Tages-Quest durch die heutigen Fahrten erfüllt (§10 „verifizierbar")?
@@ -695,6 +706,9 @@ class QuestsOut(BaseModel):
     #: "estimated" (Näherung ohne Messdaten, reine GPS-Fahrt) oder null (nicht
     #: erledigt / Quest ohne Zonenbezug). Das Frontend kennzeichnet "estimated".
     daily_done_basis: Literal["measured", "estimated"] | None = None
+    #: Quest-Tausch (kürzer/leichter/länger) oder null (vor der Einstufung,
+    #: Widget-Feed). Optionen sind leer, sobald die Quest erledigt ist.
+    swap: QuestSwapOut | None = None
     weekly: WeeklyQuestOut | None
     #: Wochenvorschau (Soll/Ist) oder null vor der Aufnahmeprüfung.
     week: WeekPlanOut | None = None

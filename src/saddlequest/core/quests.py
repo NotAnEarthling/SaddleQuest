@@ -558,8 +558,10 @@ def _recovery(reason: str, reason_key: str = "") -> Quest:
     )
 
 
-def _zone2(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
-    minutes = ZONE2_DURATION_MIN[stufe]
+def _zone2(
+    stufe: FormStufe, reason: str, reason_key: str = "", *, minutes: int | None = None
+) -> Quest:
+    minutes = minutes if minutes is not None else ZONE2_DURATION_MIN[stufe]
     return Quest(
         quest_type=QuestType.ZONE2_PATROL,
         title="Grundlagen-Patrouille",
@@ -580,8 +582,10 @@ def _zone2(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
     )
 
 
-def _sprint_ambush(stufe: FormStufe, reason: str, reason_key: str = "") -> Quest:
-    sprints = SPRINT_DOSAGE[stufe]
+def _sprint_ambush(
+    stufe: FormStufe, reason: str, reason_key: str = "", *, sprints: int | None = None
+) -> Quest:
+    sprints = sprints if sprints is not None else SPRINT_DOSAGE[stufe]
     return Quest(
         quest_type=QuestType.SPRINT_AMBUSH,
         title="Sprint-Hinterhalt",
@@ -613,6 +617,7 @@ def _hill_boss(
     focus: SkillTree | None = None,
     terrain: Terrain | None = None,
     windy_today: bool = False,
+    dosage: tuple[int, int] | None = None,
 ) -> Quest:
     """Der harte Schwellen-Slot, verpackt nach Revier und Fokus (§9 Gelände-Boss).
 
@@ -627,7 +632,7 @@ def _hill_boss(
     nennt die Quest die lange Gerade / den Gegenwind, damit sie im flachen
     Brandenburg nicht nach einem Berg verlangt, den es nicht gibt (§3).
     """
-    count, minutes = HILL_BOSS_DOSAGE[stufe]
+    count, minutes = dosage if dosage is not None else HILL_BOSS_DOSAGE[stufe]
     workout = (
         f"{count}×{minutes} min nahe der Schwelle, Pausen {minutes} min locker "
         "(klassische Schwellen-Intervalle)."
@@ -674,3 +679,98 @@ def _hill_boss(
         reason_key=reason_key,
         params={"count": count, "minutes": minutes},
     )
+
+
+# --- Quest-Tausch: kürzer, leichter, länger (Stamina-Vergleich 25.12.2026) -------
+
+
+class SwapKind(Enum):
+    SHORTER = "shorter"
+    EASIER = "easier"
+    LONGER = "longer"
+
+
+#: Grenzen der Tausch-Varianten. Kürzer geht nie unter eine Einheit, die noch
+#: etwas bewirkt; länger nie über das, was die höchste Stufe ohnehin bekommt.
+SWAP_ZONE2_MIN_MIN = 30
+SWAP_ZONE2_MAX_MIN = 150
+SWAP_BOSS_MIN_INTERVALS = 2
+SWAP_BOSS_MAX_INTERVALS = 8
+SWAP_SPRINT_MIN = 3
+SWAP_SPRINT_MAX = 10
+
+_SWAP_REASONS = {
+    SwapKind.SHORTER: (
+        "Von dir getauscht: kürzer. Weniger ist besser als gar nicht.",
+        "questContent.reason.swappedShorter",
+    ),
+    SwapKind.EASIER: (
+        "Von dir getauscht: leichter. Hör auf deinen Körper — das ist kluges Training.",
+        "questContent.reason.swappedEasier",
+    ),
+    SwapKind.LONGER: (
+        "Von dir getauscht: länger, bei gleicher Intensität. Härter wird es nur, wenn dein Mana es hergibt.",
+        "questContent.reason.swappedLonger",
+    ),
+}
+
+
+def _round5(minutes: float) -> int:
+    return int(round(minutes / 5.0) * 5)
+
+
+def quest_variant(quest: Quest, kind: SwapKind, stufe: FormStufe) -> Quest | None:
+    """Die Tausch-Variante einer Tages-Quest, oder None, wenn es sie nicht gibt.
+
+    Grundregel (§3.4, §9): Der Tausch darf die INTENSITÄT nie erhöhen. Die Gates
+    haben entschieden, ob heute hart gefahren wird; „länger" verlängert nur die
+    Einheit bei gleicher Intensität (Grundlage länger, ein Intervall mehr, zwei
+    Antritte mehr). „Leichter" senkt die Intensität um eine Stufe (Boss/Sprint →
+    Grundlage, Grundlage → Rast). „Kürzer" behält die Art, nimmt Umfang weg.
+    Rast und Aufnahmeprüfung haben keine Varianten.
+    """
+    reason, reason_key = _SWAP_REASONS[kind]
+    qt = quest.quest_type
+    if qt is QuestType.ZONE2_PATROL:
+        minutes = int(quest.params.get("minutes", quest.duration_min or ZONE2_DURATION_MIN[stufe]))
+        if kind is SwapKind.EASIER:
+            return _recovery(reason, reason_key)
+        target = minutes * 2 / 3 if kind is SwapKind.SHORTER else minutes * 4 / 3
+        new = min(SWAP_ZONE2_MAX_MIN, max(SWAP_ZONE2_MIN_MIN, _round5(target)))
+        if new == minutes:
+            return None
+        return _zone2(stufe, reason, reason_key, minutes=new)
+    if qt is QuestType.HILL_BOSS:
+        if kind is SwapKind.EASIER:
+            return _zone2(stufe, reason, reason_key)
+        count, minutes = quest.intervals or HILL_BOSS_DOSAGE[stufe]
+        new = count - 1 if kind is SwapKind.SHORTER else count + 1
+        new = min(SWAP_BOSS_MAX_INTERVALS, max(SWAP_BOSS_MIN_INTERVALS, new))
+        if new == count:
+            return None
+        hill = quest.title_key.endswith("titleHill")
+        windy = quest.narrative_key.endswith("Windy")
+        return _hill_boss(
+            stufe,
+            reason,
+            reason_key=reason_key,
+            focus=SkillTree.CLIMBER if hill else None,
+            terrain=None,
+            windy_today=windy,
+            dosage=(new, minutes),
+        )
+    if qt is QuestType.SPRINT_AMBUSH:
+        if kind is SwapKind.EASIER:
+            return _zone2(stufe, reason, reason_key)
+        sprints = int(quest.params.get("sprints", SPRINT_DOSAGE[stufe]))
+        new = sprints - 2 if kind is SwapKind.SHORTER else sprints + 2
+        new = min(SWAP_SPRINT_MAX, max(SWAP_SPRINT_MIN, new))
+        if new == sprints:
+            return None
+        return _sprint_ambush(stufe, reason, reason_key, sprints=new)
+    return None
+
+
+def swap_options(quest: Quest, stufe: FormStufe) -> list[SwapKind]:
+    """Welche Tausch-Varianten es für diese Quest gibt (in Anzeige-Reihenfolge)."""
+    return [k for k in SwapKind if quest_variant(quest, k, stufe) is not None]

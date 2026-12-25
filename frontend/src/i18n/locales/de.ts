@@ -250,6 +250,14 @@ export const de = {
       restDay: "Ruhetag",
       freeRide: "Freie Fahrt",
     },
+    swap: {
+      label: "Passt heute nicht?",
+      shorter: "Kürzer",
+      easier: "Leichter",
+      longer: "Länger",
+      reset: "Zurück zum Vorschlag",
+      hint: "Länger heißt mehr vom Gleichen. Ob heute hart gefahren wird, entscheidet dein Mana.",
+    },
     week: {
       title: "Diese Woche",
       rides: "Ausfahrten",
@@ -1023,6 +1031,9 @@ export const de = {
       enoughHard: "Genug Härte diese Woche — 80/20 hält dich gesund.",
       basePhase:
         "Aufbau-Etappe deiner Kampagne: erst das aerobe Fundament — die Bosse kommen später.",
+      swappedShorter: "Von dir getauscht: kürzer. Weniger ist besser als gar nicht.",
+      swappedEasier: "Von dir getauscht: leichter. Hör auf deinen Körper — das ist kluges Training.",
+      swappedLonger: "Von dir getauscht: länger, bei gleicher Intensität. Härter wird es nur, wenn dein Mana es hergibt.",
       manaNotFull:
         "Mana noch nicht voll — heute Grundlage; der Boss kommt an einem frischen Tag.",
       manaFullSprinter: "Frisch genug — dein Sprinter-Fokus ruft.",

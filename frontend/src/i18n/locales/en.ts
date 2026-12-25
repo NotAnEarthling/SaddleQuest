@@ -246,6 +246,14 @@ export const en = {
       restDay: "Rest day",
       freeRide: "Free ride",
     },
+    swap: {
+      label: "Doesn't fit today?",
+      shorter: "Shorter",
+      easier: "Easier",
+      longer: "Longer",
+      reset: "Back to suggestion",
+      hint: "Longer means more of the same. Whether today is a hard day is up to your mana.",
+    },
     week: {
       title: "This week",
       rides: "Rides",
@@ -1018,6 +1026,9 @@ export const en = {
       enoughHard: "Enough hardness this week — 80/20 keeps you healthy.",
       basePhase:
         "Build chapter of your campaign: the aerobic foundation first — the bosses come later.",
+      swappedShorter: "Swapped by you: shorter. Less beats nothing.",
+      swappedEasier: "Swapped by you: easier. Listening to your body is smart training.",
+      swappedLonger: "Swapped by you: longer, same intensity. Harder only comes when your mana allows it.",
       manaNotFull:
         "Mana not full yet — base today; the boss comes on a fresh day.",
       manaFullSprinter: "Fresh enough — your sprinter focus calls.",

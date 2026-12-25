@@ -23,7 +23,7 @@ import { ONBOARDING_RIDES, isOnboardingDone, isQualifyingRide, useDash } from ".
 import { useT, type TFunc } from "../i18n";
 import { useUnits } from "../units";
 import { QUEST_ICONS, questText, campaignField, chapterField } from "../labels";
-import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData } from "../types";
+import type { DailyQuest, DoneBasis, ForecastDay, Quests as QuestsData, SwapKind } from "../types";
 import DoneBasisHint from "../components/DoneBasisHint";
 import WochenPlan from "../components/WochenPlan";
 import { useAuth } from "../hooks/useAuth";
@@ -31,7 +31,7 @@ import { barColor, progressText, taskTitle } from "../lib/workshop";
 import type { WorkshopDue } from "../types";
 
 export default function Quests() {
-  const { quests: dashQuests, status, rides } = useDash();
+  const { quests: dashQuests, status, rides, refresh: refreshDash } = useDash();
   const t = useT();
   const u = useUnits();
   // Aktueller Standort: automatisch beim Laden (gecacht + GPS), damit Vorhersage
@@ -163,6 +163,17 @@ export default function Quests() {
         <RuheGebot quest={quests.daily} mana={mana} />
       ) : (
         <TagesQuest quest={quests.daily} done={quests.daily_done} basis={quests.daily_done_basis} />
+      )}
+
+      {quests.swap && (quests.swap.options.length > 0 || quests.swap.kind) && (
+        <QuestTausch
+          swap={quests.swap}
+          onSwap={async (kind) => {
+            const next = await api.swapQuest(kind, coords ?? undefined);
+            setOrtQuests(next);
+            void refreshDash();
+          }}
+        />
       )}
 
       {quests.week ? (
@@ -491,6 +502,56 @@ function TagesQuest({
           {t("quests.uploadRide")}
         </Link>
       )}
+    </div>
+  );
+}
+
+// Quest-Tausch (Stamina-Vergleich): kürzer, leichter oder länger bei gleicher
+// Intensität. Härter im Sinne von intensiver gibt es bewusst nicht — ob heute
+// hart gefahren wird, entscheiden die Gates (§3.4). Varianten beziehen sich immer
+// auf den Vorschlag; „Zurück zum Vorschlag" stellt ihn wieder her.
+function QuestTausch({
+  swap,
+  onSwap,
+}: {
+  swap: { kind: SwapKind | null; options: SwapKind[] };
+  onSwap: (kind: SwapKind | "reset") => Promise<void>;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function run(kind: SwapKind | "reset") {
+    setBusy(true);
+    setErr(null);
+    try {
+      await onSwap(kind);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="sq-quest-swap">
+      <span className="sq-quest-swap-label">{t("quests.swap.label")}</span>
+      {swap.options.map((k) => (
+        <button
+          key={k}
+          type="button"
+          className={`btn ${swap.kind === k ? "btn-primary" : "btn-secondary"}`}
+          disabled={busy || swap.kind === k}
+          onClick={() => void run(k)}
+        >
+          {t(`quests.swap.${k}`)}
+        </button>
+      ))}
+      {swap.kind && (
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void run("reset")}>
+          ↩ {t("quests.swap.reset")}
+        </button>
+      )}
+      <div className="sq-quest-swap-hint">{t("quests.swap.hint")}</div>
+      {err && <p className="error">{err}</p>}
     </div>
   );
 }

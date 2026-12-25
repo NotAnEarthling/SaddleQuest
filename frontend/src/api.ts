@@ -212,6 +212,20 @@ export function getQuests(coords?: { lat: number; lon: number }): Promise<Quests
   return request<Quests>(`/me/quests/today${q}`);
 }
 
+// Tagesquest tauschen (kürzer/leichter/länger) oder mit "reset" zurück zum
+// Vorschlag. Antwort = der komplette neue Quest-Stand.
+export function swapQuest(
+  kind: "shorter" | "easier" | "longer" | "reset",
+  coords?: { lat: number; lon: number },
+): Promise<Quests> {
+  const q = coords ? `?lat=${coords.lat}&lon=${coords.lon}` : "";
+  return request<Quests>(`/me/quests/today/swap${q}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind }),
+  });
+}
+
 export function listRides(): Promise<Ride[]> {
   return request<Ride[]>("/me/rides");
 }
