@@ -14,7 +14,8 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    // Vite 8 baut mit Rolldown; `rollupOptions` ist dort nur noch ein Alias.
+    rolldownOptions: {
       output: {
         // MapLibres Web-Worker (lib/maplibreWorker.ts) kommt als `.mjs` aus dem
         // Paket. nginx kennt `.mjs` nicht (liefert application/octet-stream), und
