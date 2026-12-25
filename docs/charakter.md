@@ -142,9 +142,12 @@ eine ein. Griff-Ankerpunkte hängen an der Lenker-Variante (die Hände folgen de
   Raddrehung (Radius je Familie statt fest 0,35 m in `avatar3dLoader.ts`).
 - **Oberflächen** (25.12.2026): Normal-Maps aus Code (Carbon, Lenkerband, Reifenprofil,
   Sattel) über UVs in Metern, dazu gebackene AO als Vertex-Farbe (COLOR_0, three.js
-  multipliziert sie auf die Grundfarbe). Kein Laufzeit-Aufwand; GLB je Rad ≈ 2,4 MB.
+  multipliziert sie auf die Grundfarbe). Kein Laufzeit-Aufwand; GLB je Rad ≈ 2,4 MB roh, ≈ 0,95 MB gepackt.
   **City/Trekking und Fixie gibt es als `BikeType` noch nicht** — sie brauchen einen
   neuen Typ samt Physik-Werten (CdA/Position), bevor der Stall sie anbieten kann.
+- **Kompression** (25.12.2026): Alle GLBs sind mit meshoptimizer gepackt (`npm run pack-models`
+  in `frontend/` nach jedem Blender-Export; Decoder im GLTFLoader). Positionen bleiben float,
+  Texturen unverändert; 41 → 21 MB ohne sichtbaren Unterschied.
 - **Teile = Kosmetik-Slots** (frei wählbar, nie ein Vorteil):
   | Slot | Varianten | Status |
   |---|---|---|

@@ -17,6 +17,10 @@
 #                            — gleiche Objekt-, Varianten- und Ankernamen, noch nicht im Manifest/in der App
 #   manifest.json            was es gibt + welche Haut-Zonen ein Teil verdeckt
 #
+# Danach IMMER `cd frontend && npm run pack-models`: packt die neuen GLBs mit meshoptimizer
+# (etwa halbe Größe, ohne sichtbaren Verlust; frontend/scripts/pack-models.mjs). Der Test
+# frontend/src/models.test.ts schlägt fehl, solange eine ungepackte GLB im Repo liegt.
+#
 # Materialien werden für den Export vorübergehend vereinfacht (Principled + Bild), weil
 # glTF keine Knoten-Bäume kennt; die App färbt nach: Design-Masken (R/G/B-Kanäle),
 # Haar-Graustufen × Haarfarbe, Haut-Zonen × Hautton. Die Arbeitsdatei bleibt unverändert.
