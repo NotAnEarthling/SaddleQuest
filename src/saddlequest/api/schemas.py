@@ -331,6 +331,9 @@ class RideOut(BaseModel):
     #: Distanz/Tempo/Erkundung, aber ohne Powermeter keine Watt-Kennzahlen —
     #: die GPS-Physik kann Motor und Beine nicht trennen.
     is_ebike: bool
+    #: Heimtrainer-Fahrt (Zwift, Rolle; core/indoor.py): keine Karte, kein
+    #: Wetter, keine Erkundung; `distance_m` ist die virtuelle Trainer-Distanz.
+    indoor: bool = False
     #: Das Rad aus dem Stall (§13), mit dem gefahren wurde; null bei Bestands-
     #: fahrten ohne Zuordnung. Die Fahrtenliste zeigt darüber den Radnamen.
     bike_id: int | None = None
@@ -417,6 +420,8 @@ class TrackOut(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     available: bool
+    #: Heimtrainer-Fahrt: `lat`/`lon` sind leer (keine Weltposition), Kurven gibt es.
+    indoor: bool = False
     #: Zahl der Punkte (= Länge von `t`); 0, wenn kein Track gespeichert ist.
     point_count: int
     #: Sekunden seit Fahrtbeginn — die gemeinsame x-Achse aller Kurven.

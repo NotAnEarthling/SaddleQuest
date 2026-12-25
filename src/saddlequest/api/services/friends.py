@@ -28,6 +28,7 @@ from .progress import (
     user_status,
 )
 from .rides import (
+    counted_distance_m,
     _naive_utc,
 )
 
@@ -291,7 +292,7 @@ def _weekly_activity(rides: Sequence[RideRow], today: date) -> dict:
         day = r.start_time.date()
         ride_days.add(day)
         if window_start <= day <= today:
-            dist_m += r.distance_m or 0.0
+            dist_m += counted_distance_m(r)
             ascent += r.ascent_m or 0.0
             count += 1
     # Serie: nur „lebendig", wenn der jüngste Fahrtag heute oder gestern war.

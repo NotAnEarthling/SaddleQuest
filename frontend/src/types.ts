@@ -224,11 +224,14 @@ export interface Ride {
   // Selbsteinschätzung „Wie hart war das?" (1–10, §8); null = unbeantwortet.
   rpe: number | null;
   best_20min_hr: number | null;
-  // Score-Quelle (§15): "power" = Powermeter, "hr" = Herzfrequenz, "gps" = Schätzung.
+  // Score-Quelle (§15): "power" = Powermeter, "hr" = Herzfrequenz, "gps" = Schätzung,
+  // "time" = nur Bewegungszeit (Rolle ohne Watt/Puls).
   score_source: string | null;
   // Deklariert als E-Bike (§6/§8): ohne Powermeter keine Watt-Kennzahlen,
   // Distanz/Tempo/Erkundung bleiben.
   is_ebike: boolean;
+  // Heimtrainer-Fahrt (Zwift, Rolle): keine Karte/Erkundung, km sind virtuell.
+  indoor?: boolean;
   // Das Rad aus dem Stall (§13), mit dem gefahren wurde; null bei Bestandsfahrten.
   bike_id: number | null;
   surface_shares: Record<string, number>;
@@ -244,6 +247,8 @@ export interface Ride {
 // vorhandenen Kanal sind Lücken — die x-Achse (t) verrutscht nie.
 export interface Track {
   available: boolean;
+  // Heimtrainer-Fahrt: lat/lon leer (keine Weltposition), Kurven gibt es.
+  indoor?: boolean;
   // Zahl der Punkte (= Länge von t); 0, wenn kein Track gespeichert ist
   // (Bestandsfahrt von vor der Einführung, Datei gelöscht).
   point_count: number;

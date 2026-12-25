@@ -554,6 +554,7 @@ export const en = {
     srcPower: "⚡ measured",
     srcHr: "❤️ heart rate",
     srcGps: "GPS · estimated",
+    srcTime: "⏱ time only",
     today: "Today",
     yesterday: "Yesterday",
   },
@@ -566,6 +567,9 @@ export const en = {
     removeFromQueue: "Remove {{name}} from the queue",
     bikeLabel: "Bike ridden",
     osmLabel: "Detect surface via OpenStreetMap (needs internet)",
+    indoorLabel: "Indoor trainer ride (Zwift, MyWhoosh, turbo trainer …)",
+    indoorHint:
+      "Counts for training (quests, XP, form) but reveals nothing on the map. SaddleQuest also detects Zwift files and rides without GPS on its own.",
     importing: "Importing…",
     importBtn: "Import {{count}} {{rides}}",
     booked: "booked",
@@ -886,6 +890,8 @@ export const en = {
     loading: "Loading the route…",
     noRoute:
       "There's no saved route for this ride: it was uploaded before Saddlequest kept each ride's time series — its track points were deleted after upload and can't be reconstructed. From your next ride, map and curves appear here.",
+    indoorNoMap:
+      "Indoor trainer ride: no route in the real world, so no map. The curves show what the trainer measured.",
     colorBy: "Colour the route by",
     less: "less",
     more: "more",

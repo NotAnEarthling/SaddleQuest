@@ -589,6 +589,7 @@ export function uploadRide(
   file: File,
   useOsm: boolean,
   bikeId?: number | null,
+  indoor = false,
 ): Promise<Ride> {
   const form = new FormData();
   form.append("file", file);
@@ -597,10 +598,14 @@ export function uploadRide(
   const bikeParam = bikeId != null ? `&bike_id=${bikeId}` : "";
   // use_weather=true: fuer die Wetter-Achievements holt der Server beim Upload
   // das historische Wetter der Fahrt (best-effort, §11).
-  return request<Ride>(`/me/rides?use_osm=${useOsm}&use_weather=true${bikeParam}`, {
-    method: "POST",
-    body: form,
-  });
+  // indoor=true: Heimtrainer-Fahrt (Zwift & Co.) — zählt fürs Training, deckt
+  // aber nichts auf der Karte auf. Zwift-FITs und Dateien ohne GPS erkennt der
+  // Server auch ohne den Schalter.
+  const indoorParam = indoor ? "&indoor=true" : "";
+  return request<Ride>(
+    `/me/rides?use_osm=${useOsm}&use_weather=true${bikeParam}${indoorParam}`,
+    { method: "POST", body: form },
+  );
 }
 
 // --- Der Stall (§13): mehrere Räder je Nutzer ---------------------------------
