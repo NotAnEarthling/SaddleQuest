@@ -5,6 +5,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
   blenderToThree,
@@ -28,7 +29,9 @@ import {
 import { addRim, makeGfxUniforms, makeGround, setEnvironment, setRimLevel, type GfxLevel, type GfxUniforms } from "./lib/gfx3d";
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
-const loader = new GLTFLoader();
+// Modelle sind mit meshoptimizer (gltfpack, art/3d/pack_glb.sh) komprimiert: EXT_meshopt_compression
+// + KHR_mesh_quantization. Der Decoder ist WebAssembly, klein und wird mit dem Loader-Chunk geladen.
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const gltfCache = new Map<string, Promise<GLTF>>();
 let manifestPromise: Promise<AvatarManifest> | null = null;
 
