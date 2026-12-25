@@ -3866,3 +3866,9 @@ th {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.sq-quest-tip {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--color-neutral-700);
+}

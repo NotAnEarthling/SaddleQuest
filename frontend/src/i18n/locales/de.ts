@@ -291,6 +291,25 @@ export const de = {
       remove: "Ziel entfernen",
       cancel: "Abbrechen",
     },
+    tips: {
+      label: "Trainer-Tipp:",
+      zone2_patrol:
+        "Fühlt sich fast zu leicht an, und genau das ist richtig. Du kannst durch die Nase atmen und ganze Sätze sprechen. Typischer Fehler: am Berg doch Gas geben. Lieber kleiner Gang und rollen lassen.",
+      long_ride:
+        "Die ersten 30 Minuten bewusst langsam. Iss ab der ersten Stunde regelmäßig etwas, bevor der Hunger kommt, und trink jede Viertelstunde. Ein Café-Stopp ist erlaubt.",
+      hill_boss:
+        "Das erste Intervall soll sich machbar anfühlen, das letzte hart. Startest du zu schnell, bricht die zweite Hälfte ein. Gleichmäßig treten, ruhig im Sattel bleiben.",
+      sweet_spot:
+        "„Angenehm unangenehm“: konzentriert, aber kontrolliert. Sprechen geht nur in kurzen Sätzen. Gleichmäßig bleiben ist wichtiger als jede Sekunde schneller zu werden.",
+      vo2max:
+        "Die ersten 30 Sekunden fühlen sich leicht an, täusch dich nicht. Ab der Mitte wird es richtig hart, das ist gewollt. Pausen wirklich locker fahren, sonst leidet das nächste Intervall.",
+      sprint_ambush:
+        "Aus dem Rollen in einem mittleren Gang antreten, aus dem Sattel, mit allem. Nach 15 Sekunden ist Schluss. Die langen Pausen sind Teil der Übung, nicht Faulheit.",
+      recovery:
+        "Ruhe ist Training: In der Pause baut der Körper um. Wenn du rollst, dann so locker, dass es sich nach Spazierengehen anfühlt.",
+      goal_event:
+        "Fang langsamer an, als du willst. Die erste halbe Stunde entscheidet, wie sich die letzte anfühlt. Iss und trink, bevor du Hunger oder Durst hast.",
+    },
     week: {
       title: "Diese Woche",
       rides: "Ausfahrten",

@@ -503,6 +503,7 @@ function TagesQuest({
           <div style={{ marginTop: 6, fontSize: 14, color: "var(--color-neutral-800)" }}>
             {questText(t, quest.workout_key, quest.params, quest.workout)}
           </div>
+          <TrainerTipp questType={quest.quest_type} />
         </details>
       </div>
       {done ? (
@@ -514,6 +515,21 @@ function TagesQuest({
           {t("quests.uploadRide")}
         </Link>
       )}
+    </div>
+  );
+}
+
+// Trainer-Tipp je Trainingsart (Stamina-Vergleich): wie es sich anfühlen soll,
+// der typische Fehler, warum es wirkt. Reiner Text je quest_type, keine Zahl
+// wird behauptet (§3). Ohne Text für den Typ zeigt die Karte nichts.
+function TrainerTipp({ questType }: { questType: string }) {
+  const t = useT();
+  const key = `quests.tips.${questType}`;
+  const text = t(key);
+  if (text === key) return null;
+  return (
+    <div className="sq-quest-tip">
+      <b>💡 {t("quests.tips.label")}</b> {text}
     </div>
   );
 }
@@ -598,6 +614,7 @@ function RuheGebot({ quest, mana }: { quest: DailyQuest; mana: number | null }) 
         <div style={{ marginTop: 8, color: "var(--color-neutral-700)", fontSize: 14 }}>
           {questText(t, quest.workout_key, quest.params, quest.workout)}
         </div>
+        <TrainerTipp questType={quest.quest_type} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <Link className="btn btn-primary" to="/rides">

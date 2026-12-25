@@ -287,6 +287,25 @@ export const en = {
       remove: "Remove goal",
       cancel: "Cancel",
     },
+    tips: {
+      label: "Coach tip:",
+      zone2_patrol:
+        "Feels almost too easy, and that's exactly right. You can breathe through your nose and speak full sentences. Classic mistake: pushing on climbs. Shift down and keep it rolling.",
+      long_ride:
+        "Keep the first 30 minutes deliberately slow. Eat regularly from the first hour, before you get hungry, and drink every quarter hour. A café stop is allowed.",
+      hill_boss:
+        "The first interval should feel doable, the last one hard. Start too fast and the second half falls apart. Pedal evenly, stay calm in the saddle.",
+      sweet_spot:
+        "\"Comfortably uncomfortable\": focused but controlled. Only short sentences. Staying steady matters more than getting faster.",
+      vo2max:
+        "The first 30 seconds feel easy, don't be fooled. From the middle on it gets really hard, that's the point. Keep recoveries truly easy or the next interval suffers.",
+      sprint_ambush:
+        "Launch from rolling in a medium gear, out of the saddle, with everything. Stop after 15 seconds. The long rests are part of the drill, not laziness.",
+      recovery:
+        "Rest is training: your body adapts during the break. If you ride, keep it so easy it feels like a walk.",
+      goal_event:
+        "Start slower than you want to. The first half hour decides how the last one feels. Eat and drink before you're hungry or thirsty.",
+    },
     week: {
       title: "This week",
       rides: "Rides",
