@@ -18,6 +18,7 @@ from ...core.constants import (
     BEST_EFFORT_LONG_WINDOW_S,
     BEST_EFFORT_SHORT_WINDOW_S,
     CRR_DEFAULTS,
+    INDOOR_KM_IN_TOTALS,
     MAX_PLAUSIBLE_AVG_SPEED_MPS,
     Surface,
     TOP_SPEED_WINDOW_S,
@@ -26,6 +27,7 @@ from ...core.correction import points_from_track, smooth_elevations
 from ...core.effort import ebike_activity_score, effort_score
 from ...core.exploration import Cell, RideTrace, gravel_cells, new_gravel_by_ride
 from ...core.ftp import best_effort_w
+from ...core.indoor import indoor_moving_time_s
 from ...core.hr import (
     has_usable_hr,
     hr_intensity,
@@ -57,6 +59,15 @@ from .progress import (
 from . import extern
 
 logger = logging.getLogger(__name__)
+
+
+def counted_distance_m(ride: RideRow) -> float:
+    """Strecke dieser Fahrt für Summen über mehrere Fahrten (Erfolge, Kampagnen,
+    Wochen-km, eigenes Tempo). Indoor-km (virtuell, core/indoor.py) zählen nur
+    bei INDOOR_KM_IN_TOTALS — die Fahrt selbst zeigt sie immer."""
+    if ride.indoor and not INDOOR_KM_IN_TOTALS:
+        return 0.0
+    return ride.distance_m or 0.0
 
 
 def _cells_to_json(cells: Mapping[Cell, float]) -> dict[str, float]:
@@ -219,6 +230,7 @@ def process_upload(
     osm_cache_dir: Path,
     use_weather: bool = False,
     bike: BikeRow | None = None,
+    indoor: bool = False,
 ) -> RideRow:
     """Hochgeladene FIT-/GPX-Datei -> verbuchte Fahrt mit Kennzahlen.
 
@@ -229,6 +241,11 @@ def process_upload(
     Score wird gegen die FTP inkl. dieser Fahrt gerechnet (beim Onboarding
     gibt es noch keine ältere Schwelle). None, solange keine 5-Min-Anstrengung
     existiert.
+
+    `indoor`: Der Nutzer sagt „Heimtrainer" (core/indoor.py, Stufe 3). Auch
+    ohne den Schalter erkennt der Parser Zwift & Co. und Dateien ganz ohne GPS.
+    Eine Indoor-Fahrt zählt fürs Training voll (Watt/Puls sind gemessen), deckt
+    aber nichts auf der Karte auf und holt weder OSM noch Wetter.
 
     Wirft DuplicateRideError, wenn die Fahrt schon verbucht ist (§15.1),
     und NonCyclingActivityError, wenn es gar keine Radfahrt ist (§3).
@@ -250,7 +267,7 @@ def process_upload(
     try:
         tmp.write(data)
         tmp.close()
-        ride = parse_ride(tmp.name)
+        ride = parse_ride(tmp.name, force_indoor=indoor)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
 
@@ -266,9 +283,12 @@ def process_upload(
     # Unmöglich schneller Brutto-Schnitt? Kaputte/fehlskalierte Datei oder ein
     # versehentlich hochgeladener Fahrzeug-Track. Wie die Nicht-Rad-Prüfung VOR
     # dem teuren OSM-Abgleich und vor jeder Nebenwirkung (explored_cells!).
-    too_fast = implausible_avg_speed_mps(
-        track_distance_m(ride.points), ride.duration.total_seconds()
+    # Indoor: Die Punkte tragen keine Weltposition (core/indoor.py) — die
+    # Distanz kommt vom Trainer, nicht aus Koordinaten.
+    distance_m = (
+        (ride.indoor_distance_m or 0.0) if ride.indoor else track_distance_m(ride.points)
     )
+    too_fast = implausible_avg_speed_mps(distance_m, ride.duration.total_seconds())
     if too_fast is not None:
         raise ImplausibleRideError(too_fast * 3.6, MAX_PLAUSIBLE_AVG_SPEED_MPS * 3.6)
 
@@ -284,6 +304,13 @@ def process_upload(
 
     points = ride.points
     times = [p.time for p in points]
+
+    # Heimtrainer: keine Strecke in der Welt → kein OSM, keine Erkundung, kein
+    # Wetter. Virtuelle Koordinaten (Watopia im Pazifik) hat der Parser schon
+    # verworfen; hier schaltet ein Flag alle Geo-Schritte auf einmal ab.
+    geo = not ride.indoor
+    use_osm = use_osm and geo
+    use_weather = use_weather and geo
 
     surfaces = None
     shares: dict[str, float] = {}
@@ -326,7 +353,7 @@ def process_upload(
     # Kachel aufdecken. Anders als der Schotter braucht das KEIN OSM (reine
     # GPS-Position) und gilt auch fürs E-Bike — gefahren ist gefahren. Reine
     # Vereinigung, reihenfolgeunabhängig, darum kein Recompute wie bei new_gravel.
-    felder = tiles_from_track(points)
+    felder = tiles_from_track(points) if geo else set()
     if felder:
         bekannt = {tuple(t) for t in (user.explored_areas or [])}
         user.explored_areas = sorted(list(t) for t in bekannt | felder)
@@ -358,9 +385,16 @@ def process_upload(
     # für Bestwerte/FTP/Einstufung/Skills — HF liefert nur den besseren
     # LAST-Score, ersetzt aber keine W/kg.
     params = physics_params_for(user, bike)
+    watts: list[float] | None
     if has_usable_power(points):
         watts = recorded_power_w(points)
         score_source = "power"
+    elif ride.indoor:
+        # Rolle ohne Watt: Die GPS-Physik braucht Steigung und Position, beides
+        # gibt es drinnen nicht — eine Watt-Schätzung wäre erfunden (§3). Puls
+        # liefert den hrTSS-Score, sonst bleibt der Aktivitäts-Score (unten).
+        watts = None
+        score_source = "hr" if has_usable_hr(points) else None
     else:
         # Windkorrektur (§20) nur für die PHYSIK-Schätzung — ein echter
         # Powermeter misst bereits, was der Wind tatsächlich gekostet/
@@ -384,7 +418,7 @@ def process_upload(
     # nicht). So bekommt eine E-Bike-Fahrt keinen erfundenen Rang, während die
     # Fahrten desselben Nutzers auf dem Muskelrad ganz normal Watt tragen.
     ebike = is_ebike_sport(ride.sport) or bool(bike and bike.is_ebike)
-    honest_watts = (not ebike) or score_source == "power"
+    honest_watts = watts is not None and ((not ebike) or score_source == "power")
 
     # Beste 20-Min-HF für die spätere LTHR-Schätzung (§15), sofern HF da ist.
     hr_vals = hr_series(points)
@@ -403,8 +437,16 @@ def process_upload(
         sport=ride.sport,
         # Tempo-Kennzahlen jetzt rechnen: Die Datei ist gleich weg (unlink im
         # finally), spaeter liesse sich das nicht mehr nachholen.
-        moving_time_s=moving_time_s(ride.points),
-        top_speed_mps=best_window_speed_mps(ride.points, TOP_SPEED_WINDOW_S),
+        moving_time_s=(
+            indoor_moving_time_s(ride.points, moving_time_s(ride.points))
+            if ride.indoor
+            else moving_time_s(ride.points)
+        ),
+        # Indoor-Tempo ist gerechnet (virtuelle Steigung, Windschatten) — eine
+        # „Höchstgeschwindigkeit" daraus wäre keine (§3).
+        top_speed_mps=(
+            None if ride.indoor else best_window_speed_mps(ride.points, TOP_SPEED_WINDOW_S)
+        ),
         # Höhenmeter jetzt festhalten (Datei ist gleich weg): Grundlage der
         # Revier-Ableitung (§9/§12). None statt 0.0, wenn die Fahrt GAR KEINE
         # Höhendaten trägt — „0 hm" wäre sonst als „gemessen flach" gelesen und
@@ -419,15 +461,20 @@ def process_upload(
         score_source=score_source,
         start_time=start_time,
         duration_s=ride.duration.total_seconds(),
-        distance_m=track_distance_m(points),
+        distance_m=distance_m,
+        indoor=ride.indoor,
         # E-Bike ohne Powermeter: keine Watt-Bestwerte (Motor-Anteil nicht
         # trennbar). None hält die Fahrt automatisch aus FTP (user_ftp_w) und
         # Aufnahmeprüfung (qualifying_rides) heraus — kein zweiter Filter nötig.
         best_5min_w=(
-            best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S) if honest_watts else None
+            best_effort_w(watts, times, BEST_EFFORT_SHORT_WINDOW_S)
+            if honest_watts and watts is not None
+            else None
         ),
         best_20min_w=(
-            best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S) if honest_watts else None
+            best_effort_w(watts, times, BEST_EFFORT_LONG_WINDOW_S)
+            if honest_watts and watts is not None
+            else None
         ),
         best_20min_hr=best_20min_hr,
         surface_shares=shares,
@@ -450,12 +497,17 @@ def process_upload(
     # echten Spitzenwert verschweigen, der zufällig zwischen zwei Stichproben
     # fiel (§3, per echter Fahrt gefunden).
     honest_watts_values = watts if honest_watts else None
-    row.track = RideTrackRow(
-        data=_track_payload(
-            compress_track(points, honest_watts_values),
-            track_extents(points, honest_watts_values),
-        )
+    payload = _track_payload(
+        compress_track(points, honest_watts_values),
+        track_extents(points, honest_watts_values),
     )
+    if ride.indoor:
+        # Keine Weltposition → keine Karte. Leere Arrays statt Platzhalter-
+        # Nullen, damit niemand (Karte, Prognose, Erfolge) 0/0 für einen Ort hält.
+        payload["lat"] = []
+        payload["lon"] = []
+        payload["indoor"] = True
+    row.track = RideTrackRow(data=payload)
 
     ftp = user_ftp_w([*existing_rides, row])
     if ftp is not None:
@@ -468,7 +520,7 @@ def process_upload(
             row.effort_score = hr_tss(points, times, lthr)
             row.intensity_factor = hr_intensity(points, times, lthr)
             row.normalized_power_w = None
-        elif honest_watts:
+        elif honest_watts and watts is not None:
             if score_source == "hr":
                 score_source = "gps"
                 row.score_source = "gps"
@@ -483,7 +535,7 @@ def process_upload(
         # else: E-Bike, GPS-only — es gibt keine ehrliche Lastzahl, also keinen
         # Score und keine XP für diese Fahrt. Keine Zahl ist ehrlicher als eine
         # erfundene (§3); mit Brustgurt oder Powermeter gäbe es eine.
-        if honest_watts and row.effort_score is not None:
+        if honest_watts and watts is not None and row.effort_score is not None:
             # Auto-Skilling (§12): der Last-Score fließt dahin, wo die Leistung
             # erbracht wurde (Kletterarbeit/Sprints/Rest) — Anteile aus den Watt.
             shares = skill_shares(points, watts, times, ftp, params.total_mass_kg)
@@ -497,8 +549,12 @@ def process_upload(
     # Liga") — speist Level/XP/Mana/Kampagnen. Die Form-Stufe (Fitness-Rang) bleibt
     # leer; Skillpunkte auch (kein Watt zum Verteilen). Läuft außerhalb des
     # `if ftp is not None`-Blocks, weil ein E-Bike ohne Watt gar keine FTP hat.
-    if ebike and row.effort_score is None:
+    # Dasselbe für die Rolle ohne Watt und ohne verwertbaren Puls: gefahren ist
+    # gefahren, aber eine Watt-Zahl gäbe es nur erfunden.
+    if (ebike or ride.indoor) and row.effort_score is None:
         row.effort_score = ebike_activity_score(row.moving_time_s, row.duration_s)
+        if ride.indoor:
+            row.score_source = "time"  # Bewegungszeit, keine Last-Messung
 
     # Neuland fuer ALLE Fahrten bestimmen, nicht nur fuer diese: Eine nachge-
     # reichte aeltere Fahrt verschiebt, wer welches Terrain zuerst gesehen hat.

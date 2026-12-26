@@ -36,28 +36,90 @@ import gpxpy
 from defusedxml.common import DefusedXmlException
 from gpxpy.gpx import GPXException
 
+from .indoor import RawSample, indoor_points, is_indoor_declared
 from .models import Ride, TrackPoint
 
 # FIT speichert Koordinaten als "semicircles" (int32); Umrechnung in Grad.
 _SEMICIRCLES_TO_DEG = 180.0 / 2**31
 
 
-def parse_ride(path: str | Path) -> Ride:
-    """Liest eine FIT- oder GPX-Datei anhand der Dateiendung ein."""
+def parse_ride(path: str | Path, *, force_indoor: bool = False) -> Ride:
+    """Liest eine FIT-, GPX- oder TCX-Datei anhand der Dateiendung ein.
+
+    `force_indoor`: Der Nutzer sagt beim Hochladen „Heimtrainer" — dann wird
+    die Fahrt auch ohne Deklaration in der Datei ohne Weltposition gelesen
+    (core/indoor.py, Stufe 3).
+    """
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".gpx":
-        return parse_gpx(path)
+        return parse_gpx(path, force_indoor=force_indoor)
     if suffix == ".fit":
-        return parse_fit(path)
+        return parse_fit(path, force_indoor=force_indoor)
     if suffix == ".tcx":
-        return parse_tcx(path)
+        return parse_tcx(path, force_indoor=force_indoor)
     raise ValueError(
         f"Nicht unterstütztes Dateiformat: {suffix!r} (erwartet .gpx, .fit oder .tcx)"
     )
 
 
-def parse_gpx(path: str | Path) -> Ride:
+def _build_ride(
+    samples: list[RawSample],
+    *,
+    source_format: str,
+    path: str | Path,
+    name: str | None,
+    sport: str | None,
+    indoor: bool,
+    what: str = "Trackpunkte",
+) -> Ride:
+    """Messpunkte → Ride, draußen wie drinnen (core/indoor.py).
+
+    Draußen zählen nur Punkte MIT Position (ohne sind sie fürs Scoring wertlos
+    — kurze GPS-Aussetzer). Hat die Datei gar keine Position, aber Messwerte,
+    ist es eine Rolle ohne GPS (Stufe 2) — früher eine Ablehnung.
+    """
+    with_position = [s for s in samples if s.has_position]
+    if not indoor and not with_position and any(s.has_measurement for s in samples):
+        indoor = True
+    if indoor:
+        usable = [s for s in samples if s.has_measurement or s.has_position]
+        if len(usable) < 2:
+            raise ValueError(
+                f"{source_format.upper()}-Datei enthält keine verwertbaren Messpunkte: {path}"
+            )
+        points, distance = indoor_points(usable)
+        return Ride(
+            points=points,
+            name=name,
+            source_format=source_format,
+            sport=sport,
+            indoor=True,
+            indoor_distance_m=distance,
+        )
+    if not with_position:
+        raise ValueError(
+            f"{source_format.upper()}-Datei enthält keine verwertbaren {what}: {path}"
+        )
+    points = sorted(
+        (
+            TrackPoint(
+                time=s.time,
+                latitude_deg=s.lat,  # type: ignore[arg-type]
+                longitude_deg=s.lon,  # type: ignore[arg-type]
+                elevation_m=s.elevation_m,
+                speed_mps=s.speed_mps,
+                heart_rate_bpm=s.heart_rate_bpm,
+                power_w=s.power_w,
+            )
+            for s in with_position
+        ),
+        key=lambda tp: tp.time,
+    )
+    return Ride(points=tuple(points), name=name, source_format=source_format, sport=sport)
+
+
+def parse_gpx(path: str | Path, *, force_indoor: bool = False) -> Ride:
     """Liest eine GPX-Datei ein (alle Tracks/Segmente zu einer Fahrt zusammengefasst)."""
     xml = Path(path).read_text(encoding="utf-8")
     _reject_unsafe_xml(xml)
@@ -68,7 +130,7 @@ def parse_gpx(path: str | Path) -> Ride:
         # ebenfalls ein Datei-, kein Serverfehler -> 422.
         raise ValueError(f"Die Datei ist kein gültiges GPX: {exc}") from exc
 
-    points: list[TrackPoint] = []
+    samples: list[RawSample] = []
     name: str | None = None
     sport: str | None = None
     for track in gpx.tracks:
@@ -87,11 +149,11 @@ def parse_gpx(path: str | Path) -> Ride:
                 if p.time is None or p.latitude is None or p.longitude is None:
                     continue  # ohne Zeit/Position ist der Punkt fürs Scoring wertlos
                 hr, power = _gpx_extension_values(p)
-                points.append(
-                    TrackPoint(
+                samples.append(
+                    RawSample(
                         time=_as_utc(p.time),
-                        latitude_deg=p.latitude,
-                        longitude_deg=p.longitude,
+                        lat=p.latitude,
+                        lon=p.longitude,
                         elevation_m=p.elevation,
                         speed_mps=None,  # GPX-Kern kennt keine Geschwindigkeit
                         heart_rate_bpm=hr,
@@ -99,20 +161,41 @@ def parse_gpx(path: str | Path) -> Ride:
                     )
                 )
 
-    if not points:
-        raise ValueError(f"GPX-Datei enthält keine verwertbaren Trackpunkte: {path}")
-    points.sort(key=lambda tp: tp.time)
-    return Ride(points=tuple(points), name=name, source_format="gpx", sport=sport)
+    # GPX hat immer Positionen; indoor nur per Deklaration (Stravas
+    # "VirtualRide") oder Nutzer-Schalter — dann sind die Koordinaten virtuell.
+    return _build_ride(
+        samples,
+        source_format="gpx",
+        path=path,
+        name=name,
+        sport=sport,
+        indoor=force_indoor or is_indoor_declared(sport),
+    )
 
 
-def parse_fit(path: str | Path) -> Ride:
-    """Liest eine FIT-Datei ein (record-Messages + Sportart)."""
-    points: list[TrackPoint] = []
+def parse_fit(path: str | Path, *, force_indoor: bool = False) -> Ride:
+    """Liest eine FIT-Datei ein (record-Messages + Sportart).
+
+    Records OHNE Position werden mitgelesen (Zeit, Distanz, Watt, Puls): Sie
+    sind die ganze Fahrt, wenn die Datei von der Rolle kommt (core/indoor.py).
+    Draußen fallen sie in _build_ride weg wie bisher.
+    """
+    samples: list[RawSample] = []
     sport: str | None = None
+    sub_sport: str | None = None
+    manufacturer: str | None = None
     with fitdecode.FitReader(str(path)) as reader:
         for frame in reader:
             if not isinstance(frame, fitdecode.FitDataMessage):
                 continue
+            if manufacturer is None and frame.name == "file_id":
+                value = _fit_value(frame, "manufacturer")
+                if value is not None:
+                    manufacturer = str(value)
+            if sub_sport is None and frame.name in ("sport", "session"):
+                value = _fit_value(frame, "sub_sport")
+                if value is not None:
+                    sub_sport = str(value)
             if sport is None and frame.name in ("sport", "session"):
                 # FIT hat als einziges Format ein genormtes Sport-Feld (Enum,
                 # z. B. "cycling"/"running"). Die sport-Message steht am Anfang
@@ -126,33 +209,41 @@ def parse_fit(path: str | Path) -> Ride:
             if frame.name != "record":
                 continue
             time = _fit_value(frame, "timestamp")
+            if time is None:
+                continue
             lat_sc = _fit_value(frame, "position_lat")
             lon_sc = _fit_value(frame, "position_long")
-            if time is None or lat_sc is None or lon_sc is None:
-                continue
+            has_pos = lat_sc is not None and lon_sc is not None
             elevation = _fit_value(frame, "enhanced_altitude", "altitude")
             speed = _fit_value(frame, "enhanced_speed", "speed")
             hr = _fit_value(frame, "heart_rate")
             power = _fit_value(frame, "power")
-            points.append(
-                TrackPoint(
+            distance = _fit_value(frame, "distance")
+            samples.append(
+                RawSample(
                     time=_as_utc(time),
-                    latitude_deg=lat_sc * _SEMICIRCLES_TO_DEG,
-                    longitude_deg=lon_sc * _SEMICIRCLES_TO_DEG,
+                    lat=lat_sc * _SEMICIRCLES_TO_DEG if has_pos else None,
+                    lon=lon_sc * _SEMICIRCLES_TO_DEG if has_pos else None,
                     elevation_m=float(elevation) if elevation is not None else None,
                     speed_mps=float(speed) if speed is not None else None,
                     heart_rate_bpm=int(hr) if hr is not None else None,
                     power_w=float(power) if power is not None else None,
+                    distance_m=float(distance) if distance is not None else None,
                 )
             )
 
-    if not points:
-        raise ValueError(f"FIT-Datei enthält keine verwertbaren record-Messages: {path}")
-    points.sort(key=lambda tp: tp.time)
-    return Ride(points=tuple(points), name=None, source_format="fit", sport=sport)
+    return _build_ride(
+        samples,
+        source_format="fit",
+        path=path,
+        name=None,
+        sport=sport,
+        indoor=force_indoor or is_indoor_declared(sport, sub_sport, manufacturer),
+        what="record-Messages",
+    )
 
 
-def parse_tcx(path: str | Path) -> Ride:
+def parse_tcx(path: str | Path, *, force_indoor: bool = False) -> Ride:
     """Liest eine TCX-Datei ein (Garmin Training Center XML, z. B. iGPSPORT-Export).
 
     Positionen stehen bereits in Grad (keine Semicircles). Geschwindigkeit/Power
@@ -161,7 +252,7 @@ def parse_tcx(path: str | Path) -> Ride:
     Namespace-tolerant über den lokalen Tag-Namen, unabhängig vom Präfix.
     """
     root = _safe_xml_root(Path(path).read_text(encoding="utf-8"))
-    points: list[TrackPoint] = []
+    samples: list[RawSample] = []
     sport: str | None = None
     for elem in root.iter():
         tag = _local_tag(elem.tag)
@@ -172,14 +263,18 @@ def parse_tcx(path: str | Path) -> Ride:
             if sport is None:
                 sport = elem.get("Sport")
         elif tag == "Trackpoint":
-            tp = _tcx_trackpoint(elem)
-            if tp is not None:
-                points.append(tp)
+            sample = _tcx_trackpoint(elem)
+            if sample is not None:
+                samples.append(sample)
 
-    if not points:
-        raise ValueError(f"TCX-Datei enthält keine verwertbaren Trackpunkte: {path}")
-    points.sort(key=lambda tp: tp.time)
-    return Ride(points=tuple(points), name=None, source_format="tcx", sport=sport)
+    return _build_ride(
+        samples,
+        source_format="tcx",
+        path=path,
+        name=None,
+        sport=sport,
+        indoor=force_indoor or is_indoor_declared(sport),
+    )
 
 
 def _safe_xml_root(xml: str):
@@ -220,10 +315,10 @@ def _reject_unsafe_xml(xml: str) -> None:
     _safe_xml_root(xml)
 
 
-def _tcx_trackpoint(elem) -> TrackPoint | None:
-    """Ein <Trackpoint> -> TrackPoint; None ohne Zeit/Position (fürs Scoring wertlos)."""
+def _tcx_trackpoint(elem) -> RawSample | None:
+    """Ein <Trackpoint> -> RawSample; None ohne Zeit. Position optional (Rolle)."""
     time = lat = lon = None
-    elevation = speed = power = None
+    elevation = speed = power = distance = None
     hr: int | None = None
     for child in elem:
         tag = _local_tag(child.tag)
@@ -238,6 +333,8 @@ def _tcx_trackpoint(elem) -> TrackPoint | None:
                     lon = _float_or_none(pos.text)
         elif tag == "AltitudeMeters":
             elevation = _float_or_none(child.text)
+        elif tag == "DistanceMeters":
+            distance = _float_or_none(child.text)
         elif tag == "HeartRateBpm":
             for value in child:
                 if _local_tag(value.tag) == "Value" and value.text:
@@ -253,16 +350,18 @@ def _tcx_trackpoint(elem) -> TrackPoint | None:
                 elif power is None and etag == "Watts":
                     power = _float_or_none(ext.text)
 
-    if time is None or lat is None or lon is None:
+    if time is None:
         return None
-    return TrackPoint(
+    has_pos = lat is not None and lon is not None
+    return RawSample(
         time=_as_utc(time),
-        latitude_deg=lat,
-        longitude_deg=lon,
+        lat=lat if has_pos else None,
+        lon=lon if has_pos else None,
         elevation_m=elevation,
         speed_mps=speed,
         heart_rate_bpm=hr,
         power_w=power,
+        distance_m=distance,
     )
 
 
