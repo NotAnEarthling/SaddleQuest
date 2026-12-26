@@ -21,6 +21,7 @@ from ...db.models import Ride as RideRow
 from ...db.models import User as UserRow
 
 from .rides import (
+    counted_distance_m,
     _weather_summary,
 )
 from . import extern
@@ -58,9 +59,9 @@ def _achievement_stats(session, user: UserRow) -> AchievementStats:
         return n
 
     return AchievementStats(
-        total_distance_km=sum(r.distance_m for r in rides) / 1000.0,
+        total_distance_km=sum(counted_distance_m(r) for r in rides) / 1000.0,
         total_ascent_m=sum(r.ascent_m for r in rides if r.ascent_m is not None),
-        longest_ride_km=max((r.distance_m for r in rides), default=0.0) / 1000.0,
+        longest_ride_km=max((counted_distance_m(r) for r in rides), default=0.0) / 1000.0,
         rain_km=wsum("rain_m") / 1000.0,
         snow_km=wsum("snow_m") / 1000.0,
         sun_km=wsum("clear_m") / 1000.0,

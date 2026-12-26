@@ -24,6 +24,7 @@ export default function RideRow({ ride }: { ride: Ride }) {
     <Link className="sq-ride" to={`/rides/${ride.id}`}>
       <div>
         <div style={{ fontFamily: "var(--font-heading)", fontSize: 16 }}>
+          {ride.indoor ? "🏠 " : ""}
           {ride.is_ebike ? "🔋 " : ""}
           {ride.name ?? t("rideRow.defaultName")}
         </div>
@@ -47,6 +48,7 @@ export default function RideRow({ ride }: { ride: Ride }) {
 function quelle(ride: Ride, t: TFunc): string {
   if (ride.score_source === "power") return t("rideRow.srcPower");
   if (ride.score_source === "hr") return t("rideRow.srcHr");
+  if (ride.score_source === "time") return t("rideRow.srcTime");
   return t("rideRow.srcGps");
 }
 

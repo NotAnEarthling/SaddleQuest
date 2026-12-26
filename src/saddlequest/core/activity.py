@@ -149,6 +149,11 @@ def non_cycling_reason(ride: Ride) -> str | None:
     if verdict is SportVerdict.CYCLING:
         return None
 
+    if ride.indoor and not any((p.speed_mps or 0.0) > 0 for p in ride.points):
+        # Rolle ohne Tempo (reine Watt-/Puls-Aufzeichnung): Es gibt nichts, woran
+        # der Tempo-Riegel urteilen könnte — 0 km/h hieße hier „nicht gemessen",
+        # nicht „gewandert". Im Zweifel annehmen (§7).
+        return None
     best = best_minute_speed_mps(ride.points)
     if best is not None and best < CYCLING_MIN_BEST_MINUTE_MPS:
         kmh = f"{best * 3.6:.1f}".replace(".", ",")  # deutsches Dezimalkomma

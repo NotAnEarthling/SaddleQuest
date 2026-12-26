@@ -43,6 +43,13 @@ class Ride:
     #: Datenbasis, um später zu sehen, was echte Nutzer hochladen
     #: (PROJECT.md §21). Interpretiert wird sie in core/activity.py.
     sport: str | None = None
+    #: Heimtrainer-Fahrt (core/indoor.py): Die Punkte tragen KEINE Weltposition
+    #: (Platzhalter 0/0), nur Zeit, Tempo und Messwerte. Karte, Kacheln, OSM,
+    #: Wetter und Revier gelten nur für indoor=False.
+    indoor: bool = False
+    #: Bei Indoor-Fahrten die gefahrene (virtuelle) Distanz [m] aus dem Gerät —
+    #: Haversine über die Platzhalter ergäbe 0. Draußen None (Track zählt).
+    indoor_distance_m: float | None = None
 
     @property
     def start_time(self) -> datetime:

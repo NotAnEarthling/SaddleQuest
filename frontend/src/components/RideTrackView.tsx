@@ -371,14 +371,21 @@ export default function RideTrackView({ ride }: { ride: Ride }) {
         ))}
       </div>
 
-      <RouteMap track={track} metric={aktiveMetrik} />
-      <div className="map-legend">
-        <span>{t("rideTrack.less")}</span>
-        <i className="map-scale" />
-        <span>
-          {t("rideTrack.more")} {metricUnit(aktiveMetrik, u)}
-        </span>
-      </div>
+      {track.lat.length > 0 ? (
+        <>
+          <RouteMap track={track} metric={aktiveMetrik} />
+          <div className="map-legend">
+            <span>{t("rideTrack.less")}</span>
+            <i className="map-scale" />
+            <span>
+              {t("rideTrack.more")} {metricUnit(aktiveMetrik, u)}
+            </span>
+          </div>
+        </>
+      ) : (
+        // Heimtrainer: keine Strecke in der Welt — ehrlich keine Karte (§3).
+        <p className="reason">🏠 {t("rideTrack.indoorNoMap")}</p>
+      )}
 
       <p className="reason">{coachingText(track, ride, t, u)}</p>
 

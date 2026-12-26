@@ -99,6 +99,7 @@ async def upload_ride(
     use_osm: bool = True,
     use_weather: bool = False,
     bike_id: int | None = None,
+    indoor: bool = False,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Ride:
@@ -116,6 +117,7 @@ async def upload_ride(
         use_osm=use_osm,
         use_weather=use_weather,
         bike_id=bike_id,
+        indoor=indoor,
         osm_cache_dir=request.app.state.osm_cache_dir,
     )
 
@@ -130,6 +132,7 @@ def _process_and_store_upload(
     use_weather: bool,
     bike_id: int | None,
     osm_cache_dir: Path,
+    indoor: bool = False,
 ) -> Ride:
     """Synchroner Teil von upload_ride — läuft im Threadpool (s. dort)."""
     # Welches Rad (§13)? Die gewählte ID, sonst das Standard-Rad. Es entscheidet
@@ -145,6 +148,7 @@ def _process_and_store_upload(
                 osm_cache_dir=osm_cache_dir,
                 use_weather=use_weather,
                 bike=bike,
+                indoor=indoor,
             )
     except services.DuplicateRideError as err:
         # 409, nicht 422: die Datei ist nicht kaputt, sie ist nur nicht neu (§15.1).

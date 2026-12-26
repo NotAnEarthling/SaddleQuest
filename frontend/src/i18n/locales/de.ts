@@ -572,6 +572,7 @@ export const de = {
     srcPower: "⚡ gemessen",
     srcHr: "❤️ Herzfrequenz",
     srcGps: "GPS · geschätzt",
+    srcTime: "⏱ nur Zeit",
     today: "Heute",
     yesterday: "Gestern",
   },
@@ -584,6 +585,9 @@ export const de = {
     removeFromQueue: "{{name}} aus der Warteschlange nehmen",
     bikeLabel: "Gefahrenes Rad",
     osmLabel: "Untergrund über OpenStreetMap erkennen (braucht Internet)",
+    indoorLabel: "Heimtrainer-Fahrt (Zwift, MyWhoosh, Rolle …)",
+    indoorHint:
+      "Zählt fürs Training (Quests, XP, Form), deckt aber nichts auf der Karte auf. Zwift-Dateien und Fahrten ohne GPS erkennt SaddleQuest auch von selbst.",
     importing: "Importiere…",
     importBtn: "{{count}} {{rides}} importieren",
     booked: "verbucht",
@@ -904,6 +908,8 @@ export const de = {
     loading: "Lade die Route…",
     noRoute:
       "Für diese Fahrt gibt es keine gespeicherte Route: Sie wurde hochgeladen, bevor Saddlequest die Zeitreihe jeder Fahrt behalten hat — ihre Trackpunkte wurden nach dem Upload gelöscht und lassen sich nicht rekonstruieren. Ab deiner nächsten Fahrt erscheinen hier Karte und Kurven.",
+    indoorNoMap:
+      "Heimtrainer-Fahrt: keine Strecke in der Welt, darum keine Karte. Die Kurven zeigen, was der Trainer gemessen hat.",
     colorBy: "Route einfärben nach",
     less: "weniger",
     more: "mehr",
