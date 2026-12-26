@@ -294,7 +294,8 @@ def materials(style="real"):
 # als Normal-Map ins GLB gepackt (glTF normalTexture + KHR_texture_transform für die Kachelung).
 # Die UVs dafür schreiben loft()/lathe() in Metern (UV_QUANT), der Sattel eigene (build_saddle).
 
-TEX = 256  # px je Kachel
+TEX = 256  # px je Kachel (Normal-Maps)
+TEX_R = 128  # px je Kachel der Rauheits-Karten (weiches Rauschen braucht weniger, spart ~0,25 MB je Rad)
 
 
 def _noise(n, scale, seed):
@@ -418,6 +419,88 @@ def attach_normal(mat, img, tile_u, tile_v, strength=1.0):
     nt.links.new(nm.outputs["Normal"], _socket(bsdf, "Normal"))
 
 
+# Rauheits-Karten: kein Teil glänzt überall gleich. Jede Karte trägt die ECHTE Rauheit im
+# G-Kanal (glTF metallicRoughnessTexture, roughnessFactor = 1); der Mittelwert bleibt beim
+# Grundwert des Materials, die Karte verteilt nur um ihn herum. B = 1, die Metallizität bleibt
+# als metallicFactor am Material: lib/gfx3d.ts setEnvironment entscheidet nach ihm, ob ein
+# Material volle Umgebungs-Spiegelung bekommt (stünde sie in der Karte, wäre metalness = 1
+# und Gummi/Lack glänzten wie Chrom).
+
+def _remap(v, lo, hi):
+    """Feld (beliebiger Bereich) linear auf lo…hi strecken."""
+    v0, v1 = float(v.min()), float(v.max())
+    return lo + (hi - lo) * (v - v0) / ((v1 - v0) or 1.0)
+
+
+def rough_paint(n):
+    """Lack: Orangenhaut (fein) + Wolken (Polierspuren, Handschmutz)."""
+    return 0.55 * _noise(n, 1.5, 21) + _noise(n, 18.0, 22)
+
+
+def rough_brushed(n):
+    """Gebürstetes/gedrehtes Metall: feine Riefen längs U (Rohr-/Drehrichtung) + Flecken."""
+    rng = np.random.default_rng(32)
+    lines = np.fft.ifft(np.fft.fft(rng.standard_normal(n)) * np.exp(-(np.fft.fftfreq(n) * 3) ** 2)).real
+    streak = np.tile(lines[:, None], (1, n))                          # Zeile = V: Riefe läuft längs U
+    return 0.7 * streak / (np.abs(streak).max() or 1.0) + 0.6 * _noise(n, 14.0, 33)
+
+
+def rough_rubber(n):
+    """Gummi/Leder: matt mit glatter abgegriffenen Stellen."""
+    return _noise(n, 3.0, 41) + 0.8 * _noise(n, 20.0, 42)
+
+
+def rough_carbon(n):
+    """Carbon-Köper: Faserbündel oben glänzender als die Kreuzungen unter dem Lack."""
+    return height_carbon(n) + 0.3 * _noise(n, 10.0, 51)
+
+
+def rough_tire(n, knobby):
+    """Reifen: Profilblöcke oben abgefahren (glatter), Rillen und Flanke matt."""
+    return -height_tire(n, knobby) + 0.4 * _noise(n, 8.0, 61)
+
+
+def rough_image(name, field, lo, hi):
+    """Rauheitsfeld → glTF-Metallic-Roughness-Bild (R = 1, G = Rauheit lo…hi, B = 1)."""
+    n = field.shape[0]
+    g = _remap(field, lo, hi)
+    rgba = np.dstack((np.ones((n, n)), g, np.ones((n, n)), np.ones((n, n))))
+    img = bpy.data.images.get(name)
+    if img is not None:
+        bpy.data.images.remove(img)
+    img = bpy.data.images.new(name, n, n, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(rgba.astype(np.float32).ravel())
+    img.pack()
+    return img
+
+
+def attach_rough(mat, img, tile_u, tile_v):
+    """Rauheits-Karte über die UVs (Kachel tile_u × tile_v) einhängen."""
+    nt = mat.node_tree
+    for nd in [nd for nd in nt.nodes if nd.name.startswith("SQ_R_")]:
+        nt.nodes.remove(nd)
+    bsdf = next(nd for nd in nt.nodes if nd.type == "BSDF_PRINCIPLED")
+    uv = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.0 / tile_u, 1.0 / tile_v, 1.0)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "REPEAT"
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    for nd, nm_ in ((uv, "UV"), (mp, "Map"), (tex, "Tex"), (sep, "Sep")):
+        nd.name = "SQ_R_" + nm_
+    nt.links.new(uv.outputs["UV"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], _socket(bsdf, "Roughness"))
+
+
+def _base(mat, socket):
+    bsdf = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
+    return _socket(bsdf, socket).default_value
+
+
 def tire_profile_len():
     """Umfang des Reifenquerschnitts (circle() in build_wheel_variants) — V-Kachel der Reifen-Map."""
     prof = circle(0.0, TIRE_W / 2, 14)
@@ -434,6 +517,33 @@ def surfaces(M):
     for key in ("tire", "tan"):
         attach_normal(M[key], tire, 0.01, tire_profile_len(), 1.6)
     attach_normal(M["leather"], normal_image("SQ_N_Saddle", height_saddle(TEX), 5.0), 0.04, 1.0, 0.8)
+
+    # Rauheit: (Feld, ± um den Grundwert, Kachel U × V in Metern). Spanne nach Augenmaß im
+    # Reel-Sinn „hier ölig, dort stumpf“: Lack/Metall eng, Gummi/Leder weiter.
+    rough = {
+        "paint": (rough_paint(TEX_R), 0.10, 0.12, 0.12),
+        "black": (rough_paint(TEX_R), 0.12, 0.10, 0.10),
+        "carbon": (rough_carbon(128), 0.10, 0.01, 0.01),
+        "alloy": (rough_brushed(TEX_R), 0.14, 0.08, 0.06),
+        "metal": (rough_brushed(TEX_R), 0.14, 0.06, 0.04),
+        "stanchion": (rough_brushed(TEX_R), 0.08, 0.10, 0.06),
+        "rubber": (rough_rubber(TEX_R), 0.10, 0.06, 0.06),
+        "hood": (rough_rubber(TEX_R), 0.12, 0.06, 0.06),
+        "tape": (rough_rubber(TEX_R), 0.10, 0.08, 0.08),
+        "leather": (rough_rubber(TEX_R), 0.14, 0.08, 1.0),
+        "tire": (rough_tire(TEX, knobby), 0.14, 0.01, tire_profile_len()),
+    }
+    if M["tan"] is not M["tire"]:
+        rough["tan"] = (rough_rubber(TEX), 0.10, 0.03, tire_profile_len())
+    done = set()
+    for key, (field, spread, tu, tv) in rough.items():
+        mat = M[key]
+        if mat.name in done:
+            continue
+        done.add(mat.name)
+        r0 = _base(mat, "Roughness")
+        img = rough_image("SQ_R_" + mat.name[3:], field, max(0.04, r0 - spread), min(1.0, r0 + spread))
+        attach_rough(mat, img, tu, tv)
 
 
 def neon_stripe(part, pts, ab, u0, u1, where, mat, width=0.005, t=0.0012):
@@ -777,7 +887,8 @@ def place(ob, world, parent):
 def finish(part, coll, parent):
     bm = part.bm
     # UVs nur behalten, wo eine Oberflächen-Map sie braucht (spart ~8 Byte je Eckpunkt im GLB)
-    if not any(m.node_tree.nodes.get("SQ_N_Tex") for m in part.mats) and bm.loops.layers.uv.active:
+    if not any(m.node_tree.nodes.get("SQ_N_Tex") or m.node_tree.nodes.get("SQ_R_Tex") for m in part.mats) \
+            and bm.loops.layers.uv.active:
         bm.loops.layers.uv.remove(bm.loops.layers.uv.active)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(part.name)
