@@ -831,6 +831,42 @@ MAINTENANCE_CATALOG: dict[str, dict] = {
 }
 
 
+# --- Heimtrainer-/Indoor-Fahrten (Zwift, MyWhoosh, TrainerRoad, Rolle) ---------
+# Eine Indoor-Fahrt ist echtes Training (Watt/Puls sind gemessen), aber keine
+# Strecke in der Welt: Virtuelle Koordinaten (Watopia liegt im Pazifik, andere
+# Welten über echten Städten) dürfen weder Karte/Fog of War aufdecken noch POIs,
+# Schotter, Wetter oder Revier speisen. core/indoor.py erkennt sie; die
+# Vorbelegungen unten sind Startwerte (25.12.2026), mit einem Handgriff änderbar.
+
+#: FIT `sub_sport`-Werte, die eine Indoor-Fahrt deklarieren (fitdecode-Namen).
+INDOOR_FIT_SUB_SPORTS: tuple[str, ...] = ("virtual_activity", "indoor_cycling", "spin")
+
+#: FIT-Hersteller (file_id.manufacturer), die NUR Indoor-Fahrten schreiben —
+#: Trainings-Apps, keine Radcomputer. Tacx/Wahoo/Elite fehlen bewusst: Deren
+#: Geräte zeichnen auch draußen auf.
+INDOOR_FIT_MANUFACTURERS: tuple[str, ...] = (
+    "zwift", "zwift_byte", "mywhoosh", "trainer_road", "the_sufferfest", "bkool",
+)
+
+#: Teilwörter im Sportart-Rohwert (GPX <type>, Strava-Export), die indoor
+#: bedeuten: Stravas "VirtualRide", "indoor_cycling", "Trainer" …
+INDOOR_SPORT_KEYWORDS: tuple[str, ...] = ("virtual", "indoor", "trainer", "spin", "zwift")
+
+#: Zählen die (virtuellen) Indoor-Kilometer in Summen über mehrere Fahrten —
+#: Erfolge (Gesamt-km, längste Fahrt), Kampagnen-Kapitel, Wochen-km bei Freunden
+#: und das eigene Tempo für die Routen-Vorschläge? Vorbelegung NEIN: Rollen-km
+#: sind gerechnet (Windschatten, virtuelle Steigung), keine Straße — sie an
+#: echten Kilometern messen hieße, Äpfel mit Birnen zu addieren (§3). Die Fahrt
+#: selbst zeigt ihre km trotzdem an. Auf True setzen, um sie mitzuzählen.
+INDOOR_KM_IN_TOTALS = False
+
+#: Verschleiß je Gruppe für Indoor-km (core/maintenance.wear_factor). Auf dem
+#: Direct-Drive-Trainer arbeiten Kette, Ritzel und Kettenblätter wie draußen;
+#: Reifen (kein Laufrad hinten) und Bremsen (nie gebremst) ruhen. Wer mit
+#: Laufrad auf der Rolle fährt, setzt Reifen hoch.
+INDOOR_WEAR_FACTORS: dict[str, float] = {
+    WEAR_DRIVETRAIN: 1.0, WEAR_BRAKES: 0.0, WEAR_TIRES: 0.0, WEAR_OTHER: 1.0,
+}
 # --- Workout-Export aufs Radgerät (core/workout.py) ------------------------------
 # Die Tagesquest als strukturiertes Workout (FIT/ZWO) für Radcomputer und
 # Trainings-Apps. Bänder als Anteil der Schwelle: Leistung relativ zur FTP

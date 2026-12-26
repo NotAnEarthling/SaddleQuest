@@ -21,6 +21,7 @@ from datetime import datetime
 from enum import Enum
 
 from .constants import (
+    INDOOR_WEAR_FACTORS,
     MAINTENANCE_CATALOG,
     MAINTENANCE_DUE_SHARE,
     MAINTENANCE_GOLD,
@@ -62,6 +63,9 @@ class RideWear:
     surface_shares: Mapping[str, float]
     rain_m: float | None
     is_ebike: bool = False
+    #: Heimtrainer (core/indoor.py): kein Untergrund, kein Regen; Verschleiß je
+    #: Gruppe nach INDOOR_WEAR_FACTORS (Kette ja, Reifen/Bremsen nein).
+    indoor: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +130,9 @@ def wear_factor(ride: RideWear, wear_group: str) -> float:
     """Verschleiß-Faktor einer Fahrt: Gelände gewichtet nach Anteilen, Regen-Anteil
     mit Nässe-Faktor, E-Bike obendrauf. Fehlt Untergrund oder Wetter (alte Fahrt,
     Netzfehler), zählt der jeweilige Teil mit 1,0 — nie eine erfundene Zahl."""
+    if ride.indoor:
+        f_ebike = WEAR_EBIKE_FACTORS[wear_group] if ride.is_ebike else 1.0
+        return INDOOR_WEAR_FACTORS[wear_group] * f_ebike
     surf = WEAR_SURFACE_FACTORS[wear_group]
     known = 0.0
     weighted = 0.0

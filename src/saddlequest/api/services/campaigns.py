@@ -40,6 +40,7 @@ from ...db.models import PoiDiscovery as PoiDiscoveryRow
 from ...db.models import Ride as RideRow
 from ...db.models import User as UserRow
 
+from .rides import counted_distance_m
 from .history import (
     user_calibration,
 )
@@ -121,8 +122,8 @@ def _chapter_stats(
         else:
             day = r.start_time.date()
             base_s_by_day[day] = max(base_s_by_day.get(day, 0.0), r.moving_time_s or 0.0)
-        dist_m += r.distance_m
-        best_dist_km = max(best_dist_km, r.distance_m / 1000.0)
+        dist_m += counted_distance_m(r)
+        best_dist_km = max(best_dist_km, counted_distance_m(r) / 1000.0)
         if r.ascent_m is not None:
             ascent += r.ascent_m
             best_asc = max(best_asc, r.ascent_m)

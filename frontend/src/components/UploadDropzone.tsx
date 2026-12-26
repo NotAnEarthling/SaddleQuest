@@ -37,6 +37,8 @@ export default function UploadDropzone({
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [useOsm, setUseOsm] = useState(true);
+  // Heimtrainer (Zwift & Co.): zählt fürs Training, deckt nichts auf der Karte auf.
+  const [indoor, setIndoor] = useState(false);
   const [results, setResults] = useState<UploadResult[]>([]);
   // Belohnungs-Karte der zuletzt importierten Fahrt (§8/§9): XP + Mana-Verbrauch.
   const [reward, setReward] = useState<api.RideReward | null>(null);
@@ -78,7 +80,7 @@ export default function UploadDropzone({
     const rides: Ride[] = [];
     for (const file of queue) {
       try {
-        rides.push(await api.uploadRide(file, useOsm, bikeId));
+        rides.push(await api.uploadRide(file, useOsm && !indoor, bikeId, indoor));
         done.push({ file: file.name, error: null });
       } catch (err) {
         done.push({ file: file.name, error: err instanceof Error ? err.message : String(err) });
@@ -202,7 +204,7 @@ export default function UploadDropzone({
           <label
             style={{
               display: "flex",
-              alignItems: "center",
+              alignItems: "flex-start",
               gap: 8,
               fontSize: 14,
               color: "var(--color-neutral-700)",
@@ -210,12 +212,38 @@ export default function UploadDropzone({
           >
             <input
               type="checkbox"
-              checked={useOsm}
-              onChange={(event) => setUseOsm(event.target.checked)}
-              style={{ width: "auto" }}
+              checked={indoor}
+              onChange={(event) => setIndoor(event.target.checked)}
+              style={{ width: "auto", marginTop: 3 }}
             />
-            {t("upload.osmLabel")}
+            <span>
+              {t("upload.indoorLabel")}
+              <br />
+              <span style={{ fontSize: 12, color: "var(--color-neutral-500)" }}>
+                {t("upload.indoorHint")}
+              </span>
+            </span>
           </label>
+
+          {!indoor && (
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 14,
+                color: "var(--color-neutral-700)",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={useOsm}
+                onChange={(event) => setUseOsm(event.target.checked)}
+                style={{ width: "auto" }}
+              />
+              {t("upload.osmLabel")}
+            </label>
+          )}
 
           <button
             type="button"

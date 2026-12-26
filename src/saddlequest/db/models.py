@@ -441,6 +441,11 @@ class Ride(Base):
     #: aus Open-Meteo geholt (opt-in, best-effort). Leer, wenn kein Wetterabruf
     #: lief — Netzfehler, use_weather=false, oder Fahrt vor der Einführung.
     weather: Mapped[dict] = mapped_column(JSON, default=dict)
+    #: Heimtrainer-Fahrt (Zwift, Rolle; core/indoor.py), beim Upload
+    #: eingefroren: keine Weltposition, also keine Karte, Erkundung, POIs,
+    #: Wetter, Revier; `distance_m` ist die (virtuelle) Trainer-Distanz und
+    #: zählt nur bei INDOOR_KM_IN_TOTALS in Summen über Fahrten.
+    indoor: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     user: Mapped[User] = relationship(back_populates="rides")
     bike: Mapped["Bike | None"] = relationship(back_populates="rides")

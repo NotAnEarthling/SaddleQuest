@@ -37,6 +37,8 @@ def _user_avg_speed_kmh(user: UserRow) -> float | None:
     dist_m = 0.0
     time_s = 0.0
     for r in user.rides:
+        if r.indoor:
+            continue  # Rollen-Tempo sagt nichts über das Tempo draußen
         t = r.moving_time_s or r.duration_s
         if r.distance_m and t and t > 0:
             dist_m += r.distance_m

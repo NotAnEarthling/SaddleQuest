@@ -80,6 +80,7 @@ def _ride_wear(ride: RideRow) -> RideWear:
         surface_shares=ride.surface_shares or {},
         rain_m=float(rain) if rain is not None else None,
         is_ebike=ride.is_ebike,
+        indoor=bool(ride.indoor),
     )
 
 
