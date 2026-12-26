@@ -1175,7 +1175,9 @@ def test_ebike_liga_progression_ohne_watt(client):
     assert status["total_xp"] > 0  # XP aus Fahrzeit → Level läuft
 
     daily = client.get("/me/quests/today").json()["daily"]
-    assert daily["quest_type"] == "zone2_patrol"  # Volumen, kein Boss, kein Onboarding
+    # Volumen, kein Boss, kein Onboarding. Am Wochenende ist der lockere Slot der
+    # Fernritt (core/quests.LONG_RIDE_WEEKDAYS) — sonst kippt der Test samstags.
+    assert daily["quest_type"] in ("zone2_patrol", "long_ride")
 
 
 def test_ebike_aufnahme_zaehlt_gesamtdauer_nicht_bewegungszeit():
