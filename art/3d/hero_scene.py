@@ -455,7 +455,7 @@ def vol_flame():
     return m
 
 
-def roughen_bike():
+def roughen_bike(repaint=True):
     """5 Roughness Variation auf dem Rad (nur fürs Titelbild — die App-Modelle bleiben, wie sie
     sind): Lack/Metall bekommen 0,16…0,50 je nach Noise, Gummi wird ungleichmäßig speckig."""
     ranges = {
@@ -475,13 +475,13 @@ def roughen_bike():
         N.link(map_range(N, n.outputs["Fac"], lo, hi, 0.3, 0.7).outputs[0], bsdf.inputs["Roughness"])
     # Rahmenlack im Titelbild etwas wärmer/heller, damit er gegen die Nacht trägt
     paint = bpy.data.materials.get("SQ_Paint")
-    if paint is not None:
+    if paint is not None and repaint:
         bsdf = next(n for n in paint.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         bsdf.inputs["Base Color"].default_value = lin("#6f8069")
 
 
 # ------------------------------------------------------------------ Geometrie
-def build_plinth(coll):
+def build_plinth(coll, ground_mat=None, side_mat=None, base_mat=None):
     """Runde Diorama-Scheibe: gewellte Oberfläche, angeschnittene Erde, Holzsockel."""
     rings, segs = 90, 220
     bm = bmesh.new()
@@ -516,7 +516,7 @@ def build_plinth(coll):
     me = bm_to_mesh(bm, "HERO_Ground")
     for name in ("sq_path", "sq_grass"):   # Attribute auch fürs Shading (Attribute-Knoten)
         pass
-    ground = obj("HERO_Ground", me, mat_ground(), coll)
+    ground = obj("HERO_Ground", me, ground_mat or mat_ground(), coll)
 
     # Erdschicht (Mantel) und Holzsockel
     def band(name, r_top, r_bot, z_top_fn, z_bot, mat, segs_=segs):
@@ -533,7 +533,7 @@ def build_plinth(coll):
         bm.faces.new(bot[::-1])
         return obj(name, bm_to_mesh(bm, name), mat, coll)
 
-    band("HERO_Soil", R_PLINTH, R_PLINTH - 0.015, ground_z, -SOIL, mat_soil())
+    band("HERO_Soil", R_PLINTH, R_PLINTH - 0.015, ground_z, -SOIL, side_mat or mat_soil())
     # Sockel: leicht ausladend mit Fase
     bm = bmesh.new()
     prof = [(R_PLINTH + 0.02, -SOIL), (R_PLINTH + 0.06, -SOIL - 0.03), (R_PLINTH + 0.06, -SOIL - 0.17),
@@ -549,7 +549,8 @@ def build_plinth(coll):
     top = [bm.verts.new((R_PLINTH + 0.02) * Vector((math.cos(2 * math.pi * j / segs), math.sin(2 * math.pi * j / segs), 0))
                         + Vector((0, 0, -SOIL))) for j in range(segs)]
     bm.faces.new(top)
-    obj("HERO_Base", bm_to_mesh(bm, "HERO_Base"), mat_wood("HERO_Walnut", "#1a0d06", "#3d2414", 35.0), coll)
+    obj("HERO_Base", bm_to_mesh(bm, "HERO_Base"),
+        base_mat or mat_wood("HERO_Walnut", "#1a0d06", "#3d2414", 35.0), coll)
     return ground
 
 
@@ -670,11 +671,11 @@ def lathe_obj(name, profile, mat, coll, segs=24, loc=(0, 0, 0)):
     return ob
 
 
-def build_lamp(coll):
+def build_lamp(coll, glass=None, light_color="#ffb060", energy=90.0):
     """Gusseiserne Parklaterne mit Milchglas, innen ein Punktlicht (7 Practical Lights)."""
     iron = mat_metal("HERO_Iron", "#2b2d30", (0.22, 0.55))
     brass = mat_metal("HERO_Brass", "#9c7a3c", (0.16, 0.40))
-    glass = mat_glass_lamp()
+    glass = glass or mat_glass_lamp()
     x, y = LAMP.x, LAMP.y
     z0 = ground_z(x, y) - 0.01
     lathe_obj("HERO_LampPost", [(0.0, z0), (0.075, z0), (0.075, z0 + 0.05), (0.055, z0 + 0.07), (0.05, z0 + 0.16),
@@ -700,8 +701,8 @@ def build_lamp(coll):
     lathe_obj("HERO_LampKnob", [(0.0, zh + 0.37), (0.015, zh + 0.38), (0.0, zh + 0.40)], brass, coll, segs=12,
               loc=(x, y, 0))
     light = bpy.data.lights.new("HERO_LampLight", "POINT")
-    light.energy = 90.0
-    light.color = lin("#ffb060")[:3]
+    light.energy = energy
+    light.color = lin(light_color)[:3]
     light.shadow_soft_size = 0.04
     lo = bpy.data.objects.new("HERO_LampLight", light)
     lo.location = (x, y, zh + 0.12)
@@ -914,7 +915,7 @@ def build_camera(fmt):
     return cam
 
 
-def build_compositor():
+def build_compositor(offset=(-0.006, 0.002, 0.008), slope=(1.07, 1.0, 0.88), bloom=(1.5, 0.18, 0.08)):
     """10 Bloom + Colour Grade: Glare (Bloom) → Farbbalance (Schatten teal, Lichter bernstein)
     → Vignette."""
     scn = bpy.context.scene
@@ -926,17 +927,17 @@ def build_compositor():
     gl = N.new("CompositorNodeGlare")
     gl.inputs["Type"].default_value = "Bloom"
     gl.inputs["Quality"].default_value = "High"
-    gl.inputs["Threshold"].default_value = 1.5
-    gl.inputs["Strength"].default_value = 0.18
-    gl.inputs["Size"].default_value = 0.08
+    gl.inputs["Threshold"].default_value = bloom[0]
+    gl.inputs["Strength"].default_value = bloom[1]
+    gl.inputs["Size"].default_value = bloom[2]
     N.link(rl.outputs["Image"], gl.inputs["Image"])
     cb = N.new("CompositorNodeColorBalance")
     # ASC-CDL: Offset schiebt die Schatten leicht nach teal, Slope wärmt die Lichter (bernstein)
     cb.inputs["Type"].default_value = "Offset/Power/Slope (ASC-CDL)"
     cb.inputs[9].default_value = 0.0
-    cb.inputs[10].default_value = (-0.006, 0.002, 0.008, 1.0)   # Offset
+    cb.inputs[10].default_value = (*offset, 1.0)   # Offset
     cb.inputs[12].default_value = (1.0, 1.0, 1.02, 1.0)         # Power
-    cb.inputs[14].default_value = (1.07, 1.0, 0.88, 1.0)        # Slope
+    cb.inputs[14].default_value = (*slope, 1.0)   # Slope
     N.link(gl.outputs["Image"], cb.inputs["Image"])
     # Vignette: weiche Ellipse multiplizieren
     em = N.new("CompositorNodeEllipseMask")
@@ -962,11 +963,11 @@ SIGN = Vector((1.00, 0.58, 0.0))
 PUDDLE = Vector((-0.15, -0.30, 0.0))
 
 
-def load_bike():
+def load_bike(style="real"):
     g = {"__name__": "hero_bike"}
     p = os.path.join(HERE, "bike_gravel.py")
     exec(compile(open(p, encoding="utf-8").read(), p, "exec"), g)
-    info = g["build"](style="real", family="gravel", ao=False)
+    info = g["build"](style=style, family="gravel", ao=False)
     # Leichte Lenkung + Kurbel nicht genau waagrecht wirkt lebendiger
     steer = bpy.data.objects.get("SQ_Steer")
     if steer is not None:
@@ -983,6 +984,232 @@ def load_bike():
     root.rotation_euler = (0.0, 0.0, math.radians(4))
     for ob in bpy.data.objects:   # Rückseiten zeichnen (Cycles), Backface-Culling ist nur für die App
         pass
+    return info
+
+
+# ================================================================== Look „cyber“
+# Dieselbe Diorama-Idee als Cyberpunk-Nacht: Neon-Rad (bike_gravel STYLE "neon"), nasser Asphalt mit
+# Spiegelungen, Neonröhre um den Sockelrand, Neon-Laterne, Dampf aus einem Gully statt Lagerfeuer,
+# Neon-Wegweiser und eine unscharfe Neon-Stadt im Hintergrund (Bokeh). Grade: Schatten blau, Lichter magenta.
+MAGENTA, CYAN, VIOLET, AMBER = "#ff2bd6", "#16e8ff", "#8b5cff", "#ffb347"
+
+
+def mat_asphalt():
+    """Nasser Asphalt: fast schwarz, Rauheit 0,04 (Pfützenfilm) … 0,45 (trocken), feine Körnung."""
+    m, N, bsdf = mat_new("HERO_Asphalt")
+    tc = N.new("ShaderNodeTexCoord").outputs["Object"]
+    grain = noise_tex(N, 90.0, detail=4, rough=0.7, coord=tc)
+    blot = noise_tex(N, 3.0, detail=4, coord=tc)
+    col = ramp(N, grain.outputs["Fac"], [(0.3, "#050608"), (0.55, "#0b0c10"), (0.75, "#14161b")])
+    N.link(col.outputs["Color"], bsdf.inputs["Base Color"])
+    N.link(map_range(N, blot.outputs["Fac"], 0.06, 0.32, 0.35, 0.65).outputs[0], bsdf.inputs["Roughness"])
+    h = N.new("ShaderNodeMath", operation="MULTIPLY")
+    N.link(grain.outputs["Fac"], h.inputs[0])
+    N.link(map_range(N, blot.outputs["Fac"], 1.0, 0.0, 0.38, 0.62).outputs[0], h.inputs[1])   # nass = glatt
+    bump(N, bsdf, h.outputs[0], 0.35, 0.003)
+    return m
+
+
+def neon_tube(name, pts, color, strength, coll, r=0.006, cyclic=False):
+    """Neonröhre entlang einer Punktliste (Kurve mit rundem Querschnitt, leuchtet selbst)."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 3
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(pts) - 1)
+    for p, q in zip(sp.points, pts):
+        p.co = (*q, 1.0)
+    sp.use_cyclic_u = cyclic
+    ob = bpy.data.objects.new(name, cu)
+    cu.materials.append(mat_emit(name + "_M", color, strength))
+    coll.objects.link(ob)
+    return ob
+
+
+def build_lane(coll):
+    """Gestrichelte Fahrbahnmarkierung längs der Wegmitte."""
+    paint = mat_new("HERO_LanePaint")
+    paint[2].inputs["Base Color"].default_value = lin("#d8d2c0")
+    paint[2].inputs["Roughness"].default_value = 0.35
+    bm = bmesh.new()
+    x = -R_PLINTH
+    while x < R_PLINTH:
+        x0, x1 = x, x + 0.16
+        quad = []
+        for xx, side in ((x0, -1), (x1, -1), (x1, 1), (x0, 1)):
+            y = path_y(xx) + side * 0.012
+            if math.hypot(xx, y) > R_PLINTH - 0.03:
+                break
+            quad.append(bm.verts.new((xx, y, 0.0035)))
+        if len(quad) == 4:
+            bm.faces.new(quad)
+        x += 0.30
+    obj("HERO_Lane", bm_to_mesh(bm, "HERO_Lane", False), paint[0], coll)
+
+
+def build_vent(coll):
+    """Gully mit Dampfsäule (8 Volumetric Steam), von unten cyan angeleuchtet."""
+    fx, fy = FIRE.x, FIRE.y
+    fz = ground_z(fx, fy)
+    steel = mat_metal("HERO_Grate", "#3a3d44", (0.25, 0.55), 40.0)
+    lathe_obj("HERO_VentRim", [(0.0, fz + 0.004), (0.20, fz + 0.004), (0.20, fz + 0.012), (0.0, fz + 0.012)],
+              steel, coll, segs=32, loc=(fx, fy, 0))
+    for i in range(-4, 5):   # Gitterstäbe
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bar = obj(f"HERO_VentBar{i}", bm_to_mesh(bm, f"HERO_VentBar{i}", False), steel, coll)
+        w = 2 * math.sqrt(max(0.0, 0.19 ** 2 - (i * 0.04) ** 2))
+        bar.scale = (0.012, w, 0.014)
+        bar.location = (fx + i * 0.04, fy, fz + 0.018)
+    glow = mat_emit("HERO_VentGlow", CYAN, 3.0)
+    lathe_obj("HERO_VentGlow", [(0.0, fz - 0.02), (0.17, fz - 0.02), (0.0, fz - 0.019)], glow, coll, segs=24, loc=(fx, fy, 0))
+    smoke = vol_smoke()
+    vol = next(n for n in smoke.node_tree.nodes if n.type == "PRINCIPLED_VOLUME")
+    vol.inputs["Color"].default_value = lin("#d9e2ff")
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    ob = obj("HERO_Steam", bm_to_mesh(bm, "HERO_Steam", False), smoke, coll)
+    ob.scale = (0.8, 0.8, 1.6)
+    ob.location = (fx + 0.05, fy, fz + 0.80)
+    lt = bpy.data.lights.new("HERO_VentLight", "POINT")
+    lt.energy, lt.color, lt.shadow_soft_size = 25.0, lin(CYAN)[:3], 0.12
+    lo = bpy.data.objects.new("HERO_VentLight", lt)
+    lo.location = (fx, fy, fz + 0.12)
+    coll.objects.link(lo)
+
+
+def build_neon_sign(coll):
+    """Wegweiser aus Metall, die Pfeile als Neonröhren (magenta/cyan), ohne Schrift."""
+    steel = mat_metal("HERO_SignSteel", "#2a2c31", (0.2, 0.5))
+    x, y = SIGN.x, SIGN.y
+    z0 = ground_z(x, y) - 0.02
+    lathe_obj("HERO_SignPost", [(0.0, z0), (0.018, z0), (0.018, z0 + 1.02), (0.0, z0 + 1.03)], steel, coll,
+              segs=12, loc=(x, y, 0))
+    for i, (h, ang, ln, col) in enumerate(((0.92, 0.55, 0.40, MAGENTA), (0.74, -2.4, 0.34, CYAN))):
+        d = Vector((math.cos(ang), math.sin(ang), 0))
+        o = Vector((x, y, z0 + h)) + d * 0.03
+        up = Vector((0, 0, 0.045))
+        pts = [o - up, o + d * (ln - 0.06) - up, o + d * ln, o + d * (ln - 0.06) + up, o + up]
+        bm = bmesh.new()   # dunkle Trägerplatte
+        vs = [bm.verts.new(p - d.cross(Vector((0, 0, 1))) * 0.004) for p in pts]
+        bm.faces.new(vs)
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.008)
+        obj(f"HERO_SignPlate{i}", bm_to_mesh(bm, f"HERO_SignPlate{i}", False), steel, coll)
+        off = d.cross(Vector((0, 0, 1))) * -0.012   # Röhre vor der Platte (Kameraseite)
+        inset = [o + d * 0.03 - up * 0.6, o + d * (ln - 0.08) - up * 0.6, o + d * (ln - 0.03),
+                 o + d * (ln - 0.08) + up * 0.6, o + d * 0.03 + up * 0.6]
+        neon_tube(f"HERO_SignNeon{i}", [tuple(p + off) for p in inset], col, 14.0, coll, r=0.004, cyclic=True)
+
+
+def build_rim_neon(coll):
+    """Neonröhre rund um den Sockelrand — die Diorama-Kante leuchtet cyan."""
+    n = 160
+    pts = [((R_PLINTH + 0.012) * math.cos(2 * math.pi * j / n), (R_PLINTH + 0.012) * math.sin(2 * math.pi * j / n),
+            -0.05) for j in range(n)]
+    neon_tube("HERO_RimNeon", pts, CYAN, 18.0, coll, r=0.007, cyclic=True)
+    pts = [((R_PLINTH + 0.065) * math.cos(2 * math.pi * j / n), (R_PLINTH + 0.065) * math.sin(2 * math.pi * j / n),
+            -SOIL - 0.10) for j in range(n)]
+    neon_tube("HERO_BaseNeon", pts, MAGENTA, 10.0, coll, r=0.005, cyclic=True)
+
+
+def build_city(coll, view=(-0.55, 0.83)):
+    """Neon-Stadt hinter dem Diorama: dunkle Blöcke mit leuchtenden Fenstern und Schildern. Liegt weit
+    außerhalb der Schärfe → wird zu weichem, farbigem Bokeh."""
+    rng = random.Random(SEED + 21)
+    dark = mat_metal("HERO_Tower", "#0b0c12", (0.3, 0.6))
+    win = {c: mat_emit("HERO_Win" + c, c, s) for c, s in ((MAGENTA, 6.0), (CYAN, 6.0), (VIOLET, 5.0),
+                                                           (AMBER, 4.5), ("#e8f0ff", 4.0))}
+    fwd = Vector((*view, 0)).normalized()
+    side = Vector((fwd.y, -fwd.x, 0))
+    for b in range(16):
+        dist = rng.uniform(7.0, 12.0)
+        lat = rng.uniform(-7.5, 7.5)
+        w, dpt, h = rng.uniform(1.0, 2.2), rng.uniform(1.0, 2.0), rng.uniform(3.0, 10.0)
+        c = fwd * dist + side * lat
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        tw = obj(f"HERO_Tower{b}", bm_to_mesh(bm, f"HERO_Tower{b}", False), dark, coll)
+        tw.scale = (w, dpt, h)
+        ang = math.atan2(fwd.y, fwd.x)
+        tw.rotation_euler = (0, 0, ang)
+        base_z = -3.0
+        tw.location = (c.x, c.y, base_z + h / 2)
+        face = c - fwd * (w / 2 + 0.02)      # Vorderseite (zur Kamera)
+        bm = bmesh.new()
+        cols = list(win)
+        for row in range(int(h / 0.45)):
+            for k in range(int(dpt / 0.35)):
+                if rng.random() < 0.8:
+                    continue
+                u = -dpt / 2 + 0.2 + k * 0.35
+                zc = base_z + 0.3 + row * 0.45
+                p = face + side * u
+                q = [p + side * sx + Vector((0, 0, zc + sz)) for sx, sz in ((-0.05, -0.06), (0.05, -0.06), (0.05, 0.06),
+                                                                             (-0.05, 0.06))]
+                f = bm.faces.new([bm.verts.new(v) for v in q])
+                f.material_index = rng.randrange(len(cols))
+        me = bm_to_mesh(bm, f"HERO_Windows{b}", False)
+        for cc in cols:
+            me.materials.append(win[cc])
+        obj(f"HERO_Windows{b}", me, None, coll)
+        if rng.random() < 0.35:   # großes Schild
+            col = rng.choice([MAGENTA, CYAN, VIOLET])
+            zc = base_z + h * rng.uniform(0.5, 0.95)
+            p = face - fwd * 0.05 + side * rng.uniform(-0.3, 0.3)
+            sw, sh = rng.uniform(0.4, 0.9), rng.uniform(0.6, 1.6)
+            pts = [p + side * sx + Vector((0, 0, zc + sz)) for sx, sz in ((-sw / 2, -sh / 2), (sw / 2, -sh / 2),
+                                                                           (sw / 2, sh / 2), (-sw / 2, sh / 2))]
+            neon_tube(f"HERO_Sign{b}", [tuple(v) for v in pts], col, 12.0, coll, r=0.02, cyclic=True)
+
+
+def build_lights_cyber(coll):
+    def area(name, energy, size, color, loc, target, size_y=None):
+        lt = bpy.data.lights.new(name, "AREA")
+        lt.energy, lt.shape, lt.size = energy, "RECTANGLE", size
+        lt.size_y = size_y or size
+        lt.color = lin(color)[:3]
+        ob = bpy.data.objects.new(name, lt)
+        ob.location = loc
+        ob.rotation_mode = "QUATERNION"
+        ob.rotation_quaternion = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y")
+        coll.objects.link(ob)
+
+    area("HERO_Key", 160.0, 2.2, "#8a86ff", (2.6, -2.2, 3.4), (0, 0, 0.3), 1.4)      # kühles Softbox-Licht
+    area("HERO_Rim", 350.0, 0.6, CYAN, (-2.4, 2.1, 1.4), (0.2, 0, 0.6), 2.0)         # Kante cyan
+    area("HERO_Fill", 260.0, 1.0, MAGENTA, (-2.6, -1.8, 1.0), (0.0, 0, 0.5), 1.5)    # Gegenlicht magenta
+
+
+def build_scene_cyber():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    info = load_bike(style="neon")
+    roughen_bike(repaint=False)
+    coll = bpy.data.collections.new("HERO_Diorama")
+    bpy.context.scene.collection.children.link(coll)
+    build_plinth(coll, mat_asphalt(), mat_metal("HERO_SideSteel", "#16181e", (0.25, 0.5), 30.0),
+                 mat_metal("HERO_BaseSteel", "#0e0f13", (0.2, 0.45), 20.0))
+    build_lane(coll)
+    glass = mat_glass_lamp()
+    b = next(n for n in glass.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = lin("#ffc2f2")
+    b.inputs["Emission Color"].default_value = lin(MAGENTA)
+    b.inputs["Emission Strength"].default_value = 10.0
+    build_lamp(coll, glass, MAGENTA, 110.0)
+    build_vent(coll)
+    build_neon_sign(coll)
+    build_rim_neon(coll)
+    build_city(coll)
+    build_mist(coll)
+    mist = bpy.data.materials["HERO_Mist"]
+    next(n for n in mist.node_tree.nodes if n.type == "PRINCIPLED_VOLUME").inputs["Color"].default_value = lin("#c9c0ff")
+    dens = next(n for n in mist.node_tree.nodes if n.type == "MATH" and n.operation == "MULTIPLY"
+                and abs(n.inputs[1].default_value - 1.0) < 1e-6 and not n.inputs[1].is_linked)
+    dens.inputs[1].default_value = 0.45   # dünner als im warmen Look: Neon reicht für die Lichthöfe
+    build_lights_cyber(coll)
+    build_world()
+    bg = next(n for n in bpy.data.worlds["HERO_Night"].node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Strength"].default_value = 0.5
+    build_compositor(offset=(-0.004, -0.002, 0.014), slope=(1.06, 0.93, 1.10), bloom=(1.0, 0.32, 0.12))
     return info
 
 
@@ -1056,9 +1283,11 @@ def main(argv):
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--blend", help="Szene zusätzlich als .blend speichern")
+    ap.add_argument("--look", choices=("cyber", "warm"), default="cyber",
+                    help="cyber = Neon-Nacht (Standard), warm = Lagerfeuer/Laterne")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
-    build_scene()
+    (build_scene_cyber if a.look == "cyber" else build_scene)()
     setup_render(a.samples, a.preview)
     if a.blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.blend))
