@@ -247,3 +247,63 @@ def test_sicherheit_kommt_zuerst():
     keys = sorted([("chain", quest_sort_key("chain", chain)), ("pads", quest_sort_key("brake_pads", pads))],
                   key=lambda kv: kv[1])
     assert keys[0][0] == "pads"
+
+
+# --- Vorn/hinten und Handy-Erinnerungen (Werkstatt-Ausbau 27.12.2026) ------------
+
+
+def test_reifen_und_belaege_haben_vorn_und_hinten():
+    from saddlequest.core.maintenance import positions
+
+    assert positions("tires") == ("front", "rear")
+    assert positions("brake_pads") == ("front", "rear")
+    assert positions("chain") == ()
+
+
+def test_vorderreifen_haelt_laenger_vordere_belaege_kuerzer():
+    rides = [ride(i, 100) for i in range(10)]  # 1.000 km Asphalt
+    front_tire = task_status(comp("tires", position="front"), "check", rides, [], NOW)
+    rear_tire = task_status(comp("tires", position="rear"), "check", rides, [], NOW)
+    assert rear_tire.interval == {"km": 1000}
+    assert front_tire.interval == {"km": pytest.approx(1600)}
+    assert rear_tire.state is WearState.DUE
+    assert front_tire.state is WearState.OK
+
+    front_pads = task_status(comp("brake_pads", position="front"), "check", rides, [], NOW)
+    rear_pads = task_status(comp("brake_pads", position="rear"), "check", rides, [], NOW)
+    assert front_pads.state is WearState.DUE
+    assert rear_pads.interval == {"km": pytest.approx(1500)}
+
+
+def test_positionsfaktor_laesst_monate_unberuehrt():
+    from saddlequest.core.maintenance import catalog_interval
+
+    assert catalog_interval("cables", "check", "road", "front") == {"km": 5000, "months": 12}
+
+
+def test_erinnerungs_schluessel_wechselt_nur_bei_neuer_stufe():
+    from saddlequest.core.maintenance import reminder_key
+
+    c = comp("brake_pads", position="front")
+    ok = task_status(c, "check", [ride(0, 100)], [], NOW)
+    assert reminder_key(1, "check", ok, last_event_id=None) is None
+
+    due = task_status(c, "check", [ride(i, 100) for i in range(11)], [], NOW)
+    assert due.state is WearState.DUE
+    k_due = reminder_key(1, "check", due, last_event_id=None)
+    assert k_due == "1:check:0:due"
+
+    over = task_status(c, "check", [ride(i, 100) for i in range(14)], [], NOW)
+    assert over.state is WearState.OVERDUE
+    assert reminder_key(1, "check", over, last_event_id=None) == "1:check:0:overdue"
+    # Nach einem Eintrag (neue Event-ID) und nach „Später erinnern" ein neuer Schlüssel.
+    assert reminder_key(1, "check", due, last_event_id=7) != k_due
+    assert reminder_key(1, "check", due, last_event_id=None, snoozed_until="2026-08-01") != k_due
+
+
+def test_kettenpflege_ohne_regen_erinnert_nicht():
+    from saddlequest.core.maintenance import reminder_key
+
+    st = task_status(comp("chain"), "lube", [ride(i, 100) for i in range(3)], [], NOW)
+    assert st.state in (WearState.DUE, WearState.OVERDUE)
+    assert reminder_key(1, "lube", st, last_event_id=None) is None

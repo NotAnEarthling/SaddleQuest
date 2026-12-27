@@ -68,6 +68,12 @@ struct SaddleQuestApp: App {
                 )
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                // Werkstatt: Fälliges melden, nächsten Hintergrund-Abruf anmelden.
+                WorkshopReminders.scheduleRefresh()
+                Task { await WorkshopReminders.check() }
+                return
+            }
             guard phase == .active else { return }
             // App geöffnet: das Widget gleich mit frischen Zahlen versorgen.
             WidgetCenter.shared.reloadAllTimelines()
@@ -77,6 +83,9 @@ struct SaddleQuestApp: App {
             Task { await rides.retryApproved() }
             if !RideDetector.shared.asked && RideDetector.available {
                 askAutoRide = true
+            } else {
+                // Erst fragen, wenn in der Werkstatt wirklich etwas fällig ist.
+                Task { await WorkshopReminders.check(askPermission: true) }
             }
         }
     }

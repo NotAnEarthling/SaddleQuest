@@ -1027,6 +1027,11 @@ export function addComponent(
   });
 }
 
+/** Werkstatt-Erinnerungen aufs Handy an/aus (die Apps fragen sie selbst ab). */
+export function setWorkshopReminders(enabled: boolean): Promise<void> {
+  return sendNoContent("/me/workshop/reminders", "PUT", { enabled });
+}
+
 export function setupWorkshop(
   bikeId: number,
   entries: { component_id: number; state: "new" | "km" | "unknown" | "absent"; km?: number }[],

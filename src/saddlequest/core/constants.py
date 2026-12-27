@@ -733,6 +733,20 @@ MAINTENANCE_MAX_QUESTS = 3
 #: Eigener Eintrag lässt sich so lange zurücknehmen (Gold wird abgezogen).
 MAINTENANCE_UNDO_HOURS = 24
 
+#: Vorn und hinten getrennt (Werkstatt-Ausbau 27.12.2026): Reifen und Beläge gibt
+#: es je Rad zweimal. Das Katalog-Intervall gilt für die Seite, die schneller
+#: verschleißt; die andere bekommt ein längeres Prüf-Intervall (Faktor darauf).
+#: - Reifen: Hinten trägt ~60 % des Gewichts und überträgt den Antrieb; Hinterreifen
+#:   halten typischerweise nur gut halb so lange wie Vorderreifen (Herstellerangaben
+#:   Schwalbe/Continental: „hinten etwa doppelt so schnell"). Vorn × 1,6.
+#: - Beläge: Vorn liegen ~70 % der Bremsleistung (Gewichtsverlagerung beim Bremsen),
+#:   die vorderen Beläge sind zuerst runter. Hinten × 1,5.
+#: Fundierte Startwerte wie der Rest (PROJECT.md §8/§21), keine Endwahrheit.
+MAINTENANCE_POSITION_FACTORS: dict[str, dict[str, float]] = {
+    "tires": {"front": 1.6, "rear": 1.0},
+    "brake_pads": {"front": 1.0, "rear": 1.5},
+}
+
 #: Der Katalog: Bauteil → Verschleiß-Gruppe, Sicherheitsrelevanz, Radtypen und
 #: Aufgaben. Je Aufgabe Intervalle je Radtyp: km (gefahrene bzw. effektive km),
 #: hours (Betriebsstunden = Summe moving_time), months. Fällig wird, was zuerst
@@ -752,6 +766,7 @@ MAINTENANCE_CATALOG: dict[str, dict] = {
     },
     "brake_pads": {
         "wear": WEAR_BRAKES, "safety": True, "types": ("road", "gravel", "mtb"),
+        "positions": ("front", "rear"),
         "tasks": {
             "check": {"effective": True,
                       "intervals": {"road": {"km": 1500}, "gravel": {"km": 1000}, "mtb": {"km": 600}}},
@@ -759,6 +774,7 @@ MAINTENANCE_CATALOG: dict[str, dict] = {
     },
     "tires": {
         "wear": WEAR_TIRES, "safety": True, "types": ("road", "gravel", "mtb"),
+        "positions": ("front", "rear"),
         "tasks": {
             "check": {"effective": True,
                       "intervals": {"road": {"km": 1500}, "gravel": {"km": 1000}, "mtb": {"km": 800}}},

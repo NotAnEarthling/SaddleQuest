@@ -266,3 +266,97 @@ def test_eigenes_bauteil_und_export(app):
     custom = _comp(ws, "custom")
     assert custom["label"] == "Dynamo"
     assert custom["tasks"][0]["interval"] == {"km": 3000.0}
+
+
+# --- Vorn/hinten und Handy-Erinnerungen (Werkstatt-Ausbau 27.12.2026) ------------
+
+
+def _age_components(app, days: int = 30) -> None:
+    with app.state.session_factory() as session:
+        for c in session.query(BikeComponent).all():
+            c.installed_at = _now() - timedelta(days=days)
+        session.commit()
+
+
+def test_reifen_und_belaege_vorn_und_hinten_getrennt(app):
+    client, uid = _register(app)
+    bike = _bike_id(client)
+    ws = client.get(f"/me/bikes/{bike}/workshop").json()
+    tires = [c for c in ws["components"] if c["kind"] == "tires"]
+    pads = [c for c in ws["components"] if c["kind"] == "brake_pads"]
+    assert [c["position"] for c in tires] == ["front", "rear"]
+    assert [c["position"] for c in pads] == ["front", "rear"]
+    assert _comp(ws, "chain")["position"] is None
+
+    # 1.100 km Gravel: Hinterreifen (1.000) fällig, Vorderreifen (1.600) nicht;
+    # vordere Beläge (1.000) fällig, hintere (1.500) nicht.
+    _age_components(app)
+    _add_rides(app, uid, bike, [110.0] * 10, start=_now() - timedelta(days=5))
+    ws = client.get(f"/me/bikes/{bike}/workshop").json()
+    state = {(c["kind"], c["position"]): c["tasks"][0]["state"] for c in ws["components"]
+             if c["kind"] in ("tires", "brake_pads")}
+    assert state[("tires", "rear")] == "due"
+    assert state[("tires", "front")] == "ok"
+    assert state[("brake_pads", "front")] == "due"
+    assert state[("brake_pads", "rear")] == "ok"
+
+    # Tausch hinten: Das neue Teil bleibt hinten, vorn ist unberührt.
+    rear = next(c for c in ws["components"] if c["kind"] == "tires" and c["position"] == "rear")
+    res = client.post(f"/me/components/{rear['id']}/events", json={"task": "check", "result": "replaced"})
+    ws = client.get(f"/me/bikes/{bike}/workshop").json()
+    new = next(c for c in ws["components"] if c["id"] == res.json()["new_component_id"])
+    assert new["position"] == "rear"
+    assert len([c for c in ws["components"] if c["kind"] == "tires"]) == 2
+
+
+def test_eigener_reifen_braucht_position(app):
+    client, _ = _register(app)
+    bike = _bike_id(client)
+    bad = client.post(f"/me/bikes/{bike}/components", json={"kind": "tires", "label": "Spikes"})
+    assert bad.status_code == 422
+    ok = client.post(f"/me/bikes/{bike}/components",
+                     json={"kind": "tires", "label": "Spikes", "position": "front"})
+    assert ok.status_code == 201
+    chain = client.post(f"/me/bikes/{bike}/components", json={"kind": "chain", "position": "rear"})
+    assert chain.status_code == 422
+
+
+def test_erinnerungen_fuers_handy(app):
+    client, uid = _register(app)
+    bike = _bike_id(client)
+    empty = client.get("/me/workshop/reminders").json()
+    assert empty == {"enabled": True, "items": [], "title": None, "body": None, "path": None}
+
+    client.get(f"/me/bikes/{bike}/workshop")
+    _age_components(app)
+    _add_rides(app, uid, bike, [110.0] * 10, start=_now() - timedelta(days=5))
+    rem = client.get("/me/workshop/reminders").json()
+    texts = [i["text"] for i in rem["items"]]
+    assert texts[0] == "Bremsbeläge vorn prüfen"  # Sicherheit zuerst
+    assert "Hinterreifen prüfen" in texts
+    assert "Vorderreifen prüfen" not in texts
+    assert "Kette reinigen und ölen" not in texts  # ohne Regen keine Mahnung
+    assert rem["title"].startswith("🔧 Werkstatt")
+    assert rem["path"] == f"/werkstatt/{bike}"
+    keys = {i["key"] for i in rem["items"]}
+    assert len(keys) == len(rem["items"])
+    # Stabil: zweiter Abruf, gleiche Schlüssel.
+    assert {i["key"] for i in client.get("/me/workshop/reminders").json()["items"]} == keys
+
+    en = client.get("/me/workshop/reminders", headers={"Accept-Language": "en-GB,en;q=0.9"}).json()
+    assert en["items"][0]["text"] == "Check the front brake pads"
+
+    # Erledigt → weg; „Später erinnern" → weg.
+    pads = next(i for i in rem["items"] if i["kind"] == "brake_pads")
+    client.post(f"/me/components/{pads['component_id']}/events", json={"task": "check", "result": "ok"})
+    tire = next(i for i in rem["items"] if i["kind"] == "tires")
+    client.patch(f"/me/components/{tire['component_id']}", json={"snooze_task": "check"})
+    left = {i["component_id"] for i in client.get("/me/workshop/reminders").json()["items"]}
+    assert pads["component_id"] not in left
+    assert tire["component_id"] not in left
+
+    # Ausschalten.
+    assert client.put("/me/workshop/reminders", json={"enabled": False}).status_code == 204
+    off = client.get("/me/workshop/reminders").json()
+    assert off["enabled"] is False and off["items"] == []
+    assert client.get(f"/me/bikes/{bike}/workshop").json()["reminders_enabled"] is False

@@ -325,7 +325,7 @@ function WartungsQuests({ initial }: { initial: WorkshopDue }) {
               <div className="sq-questcard-head">
                 <span className="sq-questcard-title">
                   {q.safety ? "🛡️ " : ""}
-                  {taskTitle(t, q.kind, q.task)}
+                  {taskTitle(t, q.kind, q.task, q.position)}
                   {q.label ? ` (${q.label})` : ""}
                 </span>
                 <span className="sq-questcard-status" style={{ color: barColor(q.state) }}>

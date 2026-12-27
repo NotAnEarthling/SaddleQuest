@@ -20,6 +20,7 @@ from sqlalchemy import (
     false,
     func,
     text,
+    true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -128,6 +129,9 @@ class User(Base):
     #: Zeitbudget [h pro Woche] für die Wochenvorschau; NULL = nicht gesetzt.
     #: Deckelt die Dauer lockerer Einheiten, nie die Gates.
     weekly_hours: Mapped[float | None] = mapped_column(nullable=True)
+    #: Werkstatt-Erinnerungen aufs Handy (iOS-/Android-App, lokale Mitteilung,
+    #: kein Push-Dienst). Standard an; Schalter in der Werkstatt.
+    workshop_reminders: Mapped[bool] = mapped_column(default=True, server_default=true())
     #: „Geheime" ICS-Feed-URL eines Kalenders (§9, Kalender-Anbindung). Tage mit
     #: belegten Terminen fallen aus der „bester Fahrtag"-Empfehlung. NULL = nicht
     #: verbunden. Read-only-Adresse (kein OAuth); wird nie an den Client zurück-
@@ -916,6 +920,9 @@ class BikeComponent(Base):
     kind: Mapped[str] = mapped_column(String(32))
     #: Eigener Name („GP 5000"); leer = Katalogname.
     label: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    #: "front"/"rear" bei Reifen und Belägen (Katalog `positions`), sonst NULL.
+    #: Je Position ein eigenes Teil mit eigenem Zähler und eigener Historie.
+    position: Mapped[str | None] = mapped_column(String(8), nullable=True)
     #: Ab hier zählen Fahrten auf diesem Rad (naives UTC, Projekt-Konvention).
     installed_at: Mapped[datetime]
     #: Ausgebaut (Tausch). NULL = aktiv eingebaut.

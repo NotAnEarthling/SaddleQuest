@@ -36,7 +36,9 @@ from ...core.maintenance import (
     gold_for_entry,
     is_safety,
     needs_quest,
+    positions,
     quest_sort_key,
+    reminder_key,
     task_status,
 )
 from ...db.models import Bike as BikeRow
@@ -92,6 +94,7 @@ def _facts(component: ComponentRow) -> ComponentFacts:
         removed_at=component.removed_at,
         start_offset_km=component.start_offset_km or 0.0,
         interval_overrides=component.interval_overrides,
+        position=component.position,
     )
 
 
@@ -136,15 +139,18 @@ def ensure_components(session: Session, bike: BikeRow, now: datetime | None = No
     now = now or _now()
     unknown = bool(bike.rides)
     for kind in default_kinds(bike.bike_type):
-        session.add(
-            ComponentRow(
-                bike=bike,
-                kind=kind,
-                installed_at=now,
-                inventory_pending=unknown,
-                created_at=now,
+        # Reifen und Beläge je Seite ein eigenes Teil (vorn verschleißt anders).
+        for position in positions(kind) or (None,):
+            session.add(
+                ComponentRow(
+                    bike=bike,
+                    kind=kind,
+                    position=position,
+                    installed_at=now,
+                    inventory_pending=unknown,
+                    created_at=now,
+                )
             )
-        )
     session.flush()
     return True
 
@@ -185,6 +191,7 @@ def _component_view(component: ComponentRow, rides: list[RideWear], now: datetim
     return {
         "id": component.id,
         "kind": component.kind,
+        "position": component.position,
         "label": component.label,
         "safety": is_safety(component.kind),
         "installed_at": component.installed_at,
@@ -251,7 +258,8 @@ def bike_workshop(session: Session, user: UserRow, bike_id: int, now: datetime |
     order = list(MAINTENANCE_CATALOG.keys())
     comps.sort(
         key=lambda c: (c["hidden"], -c["worst_share"] if c["worst_share"] >= 0.8 else 0,
-                       order.index(c["kind"]) if c["kind"] in order else len(order))
+                       order.index(c["kind"]) if c["kind"] in order else len(order),
+                       _POSITION_ORDER.get(c["position"], 0))
     )
     due_count = sum(
         1 for c in visible for t in c["tasks"] if t["state"] in ("due", "overdue")
@@ -271,7 +279,12 @@ def bike_workshop(session: Session, user: UserRow, bike_id: int, now: datetime |
         "components": comps,
         "weekly_gold": _weekly_gold(session, user, now),
         "weekly_gold_cap": MAINTENANCE_WEEKLY_GOLD_CAP,
+        "reminders_enabled": bool(user.workshop_reminders),
     }
+
+
+#: Vorn vor hinten, wie man am Rad entlang schaut.
+_POSITION_ORDER = {"front": 0, "rear": 1}
 
 
 def due_overview(session: Session, user: UserRow, now: datetime | None = None) -> dict:
@@ -310,6 +323,7 @@ def due_overview(session: Session, user: UserRow, now: datetime | None = None) -
                                 "bike_name": bike.name,
                                 "component_id": comp.id,
                                 "kind": comp.kind,
+                                "position": comp.position,
                                 "label": comp.label,
                                 "safety": is_safety(comp.kind),
                                 **_task_view(comp, st, today),
@@ -408,6 +422,7 @@ def log_event(
             bike=comp.bike,
             kind=comp.kind,
             label=new_label if new_label is not None else comp.label,
+            position=comp.position,
             installed_at=when,
             interval_overrides=comp.interval_overrides,
             replaces_id=comp.id,
@@ -506,6 +521,7 @@ def add_custom_component(
     label: str | None,
     interval_km: float | None = None,
     interval_months: float | None = None,
+    position: str | None = None,
     now: datetime | None = None,
 ) -> ComponentRow:
     """Eigenes Bauteil (oder ein Katalog-Teil, das der Radtyp sonst nicht hat,
@@ -514,6 +530,11 @@ def add_custom_component(
     bike = _owned_bike(user, bike_id)
     if kind not in MAINTENANCE_CATALOG:
         raise InvalidTaskError(f"Bauteil {kind!r} ist unbekannt.")
+    allowed = positions(kind)
+    if position is not None and position not in allowed:
+        raise InvalidTaskError(f"Position {position!r} gibt es für {kind!r} nicht.")
+    if allowed and position is None:
+        raise InvalidTaskError(f"Für {kind!r} bitte vorn oder hinten wählen.")
     ensure_components(session, bike, now)
     overrides = None
     if interval_km or interval_months:
@@ -525,7 +546,7 @@ def add_custom_component(
             metrics["months"] = float(interval_months)
         overrides = {task: metrics}
     comp = ComponentRow(
-        bike=bike, kind=kind, label=(label or None), installed_at=now,
+        bike=bike, kind=kind, position=position, label=(label or None), installed_at=now,
         interval_overrides=overrides, created_at=now,
     )
     session.add(comp)
@@ -592,7 +613,10 @@ def ride_wear(user: UserRow, ride_id: int, now: datetime | None = None) -> dict 
             if after.state in (WearState.DUE, WearState.OVERDUE) and before.state not in (
                 WearState.DUE, WearState.OVERDUE
             ):
-                newly_due.append({"component_id": comp.id, "kind": comp.kind, "label": comp.label, "task": task})
+                newly_due.append({
+                    "component_id": comp.id, "kind": comp.kind, "position": comp.position,
+                    "label": comp.label, "task": task,
+                })
     return {
         "bike_id": ride.bike.id,
         "km": round(wear.distance_m / 1000.0, 1),
@@ -600,6 +624,160 @@ def ride_wear(user: UserRow, ride_id: int, now: datetime | None = None) -> dict 
         "rain_share": round(min(max(rain_share, 0.0), 1.0), 2),
         "newly_due": newly_due,
     }
+
+
+# --- Handy-Erinnerungen (Werkstatt-Ausbau 27.12.2026) -----------------------------
+#
+# Kein Push-Dienst: Die iOS- und die Android-App fragen diesen Stand selbst ab
+# (nach einer hochgeladenen Fahrt und regelmäßig im Hintergrund) und zeigen eine
+# LOKALE Mitteilung. Das Gerät merkt sich die gemeldeten Schlüssel; der Server
+# speichert nichts dafür (§3, kein zweiter Wahrheitsspeicher).
+
+_PART_NAMES = {
+    "de": {
+        "chain": "Kette", "brake_pads": "Bremsbeläge", "tires": "Reifen",
+        "tubeless": "Tubeless-Milch", "cassette": "Kassette", "chainrings": "Kettenblätter",
+        "cables": "Züge", "brake_fluid": "Bremsflüssigkeit", "fork": "Federgabel",
+        "bearings": "Lager", "bike": "Rad", "custom": "Bauteil",
+    },
+    "en": {
+        "chain": "chain", "brake_pads": "brake pads", "tires": "tyre",
+        "tubeless": "tubeless sealant", "cassette": "cassette", "chainrings": "chainrings",
+        "cables": "cables", "brake_fluid": "brake fluid", "fork": "fork",
+        "bearings": "bearings", "bike": "bike", "custom": "part",
+    },
+}
+_TASK_TITLES = {
+    "de": {
+        ("chain", "lube"): "Kette reinigen und ölen",
+        ("chain", "check"): "Kettenlängung messen",
+        ("tires", "check"): "{tire} prüfen",
+        ("brake_pads", "check"): "Bremsbeläge {pos} prüfen",
+        ("tubeless", "service"): "Tubeless-Milch nachfüllen",
+        ("brake_fluid", "service"): "Bremse entlüften",
+        ("fork", "service"): "Gabel-Service",
+        ("bike", "inspect"): "Jahresinspektion",
+    },
+    "en": {
+        ("chain", "lube"): "Clean and lube the chain",
+        ("chain", "check"): "Measure chain wear",
+        ("tires", "check"): "Check the {pos} tyre",
+        ("brake_pads", "check"): "Check the {pos} brake pads",
+        ("tubeless", "service"): "Top up tubeless sealant",
+        ("brake_fluid", "service"): "Bleed the brakes",
+        ("fork", "service"): "Fork service",
+        ("bike", "inspect"): "Annual inspection",
+    },
+}
+_POS_WORDS = {"de": {"front": "vorn", "rear": "hinten"}, "en": {"front": "front", "rear": "rear"}}
+_TIRE_WORDS = {"front": "Vorderreifen", "rear": "Hinterreifen"}
+
+
+def reminder_lang(accept_language: str | None) -> str:
+    """de oder en aus dem Accept-Language-Kopf (Standard de, wie die Web-App)."""
+    first = (accept_language or "").split(",")[0].strip().lower()
+    return "en" if first.startswith("en") else "de"
+
+
+def reminder_title(kind: str, task: str, position: str | None, label: str | None, lang: str = "de") -> str:
+    """Kurztitel einer Aufgabe für die Mitteilung, mit vorn/hinten."""
+    lang = lang if lang in _TASK_TITLES else "de"
+    pos = _POS_WORDS[lang].get(position or "", "")
+    template = _TASK_TITLES[lang].get((kind, task))
+    if template is None:
+        name = label or _PART_NAMES[lang].get(kind, kind)
+        if pos:
+            name = f"{name} ({pos})"
+        template = f"{name} prüfen" if lang == "de" else f"Check {name}"
+        return template
+    tire = _TIRE_WORDS.get(position or "", "Reifen")
+    text = template.format(pos=pos, tire=tire)
+    return " ".join(text.split())  # ohne Position: doppeltes Leerzeichen weg
+
+
+def reminders(
+    session: Session, user: UserRow, now: datetime | None = None, lang: str = "de"
+) -> dict:
+    """Was die Handy-App melden soll: jede Aufgabe, die eine Wartungs-Quest wäre
+    (fällig oder überfällig, nicht „später erinnern"), mit stabilem Schlüssel
+    (core/maintenance.reminder_key) und fertigem Mitteilungstext.
+
+    Legt nichts an: Ein Rad, dessen Werkstatt nie geöffnet wurde, meldet nichts."""
+    now = now or _now()
+    today = now.date()
+    enabled = bool(user.workshop_reminders)
+    found: list[tuple[tuple, dict]] = []
+    if enabled:
+        for bike in user.bikes:
+            if bike.archived or not bike.components:
+                continue
+            rides = _bike_rides(bike)
+            for comp in _active_components(bike):
+                if comp.hidden:
+                    continue
+                facts = _facts(comp)
+                events = _event_facts(comp)
+                for task in component_tasks(comp.kind):
+                    if _snoozed(comp, task, today):
+                        continue
+                    st = task_status(facts, task, rides, events, now)
+                    last_id = max((e.id for e in comp.events if e.task == task), default=None)
+                    key = reminder_key(
+                        comp.id, task, st, last_event_id=last_id,
+                        snoozed_until=(comp.snoozed_until or {}).get(task),
+                    )
+                    if key is None:
+                        continue
+                    found.append((
+                        quest_sort_key(comp.kind, st),
+                        {
+                            "key": key,
+                            "bike_id": bike.id,
+                            "bike_name": bike.name,
+                            "component_id": comp.id,
+                            "kind": comp.kind,
+                            "position": comp.position,
+                            "task": task,
+                            "state": st.state.value,
+                            "safety": is_safety(comp.kind),
+                            "text": reminder_title(comp.kind, task, comp.position, comp.label, lang),
+                        },
+                    ))
+    found.sort(key=lambda kv: kv[0])
+    items = [item for _, item in found]
+    return {
+        "enabled": enabled,
+        "items": items,
+        **_reminder_summary(items, lang),
+    }
+
+
+def _reminder_summary(items: list[dict], lang: str) -> dict:
+    """Titel, Text und Ziel der einen zusammengefassten Mitteilung."""
+    if not items:
+        return {"title": None, "body": None, "path": None}
+    bikes = {i["bike_id"] for i in items}
+    first = items[0]
+    if lang == "en":
+        title = "🔧 Workshop: due now" if len(items) == 1 else f"🔧 Workshop: {len(items)} jobs due"
+    else:
+        title = "🔧 Werkstatt: jetzt fällig" if len(items) == 1 else f"🔧 Werkstatt: {len(items)} Aufgaben fällig"
+    lines = []
+    for i in items[:4]:
+        line = i["text"]
+        if len(bikes) > 1:
+            line += f" ({i['bike_name']})"
+        if i["state"] == "overdue":
+            line += " · überfällig" if lang == "de" else " · overdue"
+        lines.append(line)
+    if len(items) > 4:
+        lines.append(f"+{len(items) - 4} weitere" if lang == "de" else f"+{len(items) - 4} more")
+    return {"title": title, "body": "\n".join(lines), "path": f"/werkstatt/{first['bike_id']}"}
+
+
+def set_reminders(session: Session, user: UserRow, enabled: bool) -> None:
+    user.workshop_reminders = bool(enabled)
+    session.commit()
 
 
 __all__ = [
@@ -617,4 +795,8 @@ __all__ = [
     "add_custom_component",
     "setup_bike",
     "ride_wear",
+    "reminders",
+    "reminder_lang",
+    "reminder_title",
+    "set_reminders",
 ]

@@ -27,6 +27,7 @@ import net.saddlequest.app.ride.RideNotifications;
 import net.saddlequest.app.ride.RideRecorderService;
 import net.saddlequest.app.ride.RideUploader;
 import net.saddlequest.app.widget.BaseWidgetProvider;
+import net.saddlequest.app.workshop.WorkshopReminders;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +46,7 @@ import java.util.Set;
 public class MainActivity extends BridgeActivity {
     private static final int REQ_BASE = 7101;
     private static final int REQ_BACKGROUND = 7102;
+    private static final int REQ_NOTIFY = 7103;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private AlertDialog dialog;
@@ -81,6 +83,13 @@ public class MainActivity extends BridgeActivity {
         }
         // Auf die Aufzeichnungs-Mitteilung getippt: „Fahrt läuft“ zeigen (wie iOS PR 187).
         Intent start = getIntent();
+        // Auf eine Werkstatt-Erinnerung getippt: gleich in die Werkstatt des Rads.
+        String path = start != null ? start.getStringExtra(WorkshopReminders.EXTRA_PATH) : null;
+        if (path != null && path.startsWith("/") && getBridge() != null) {
+            start.removeExtra(WorkshopReminders.EXTRA_PATH);
+            final String url = net.saddlequest.app.widget.WidgetData.ORIGIN + path;
+            handler.post(() -> getBridge().getWebView().loadUrl(url));
+        }
         if (start != null && start.getBooleanExtra(RideNotifications.EXTRA_RIDE_DIALOG, false)) {
             start.removeExtra(RideNotifications.EXTRA_RIDE_DIALOG);
             handler.postDelayed(this::showRideRunning, 400);
@@ -124,6 +133,9 @@ public class MainActivity extends BridgeActivity {
         handler.removeCallbacksAndMessages(null);
         CookieManager.getInstance().flush();
         BaseWidgetProvider.refreshAll(this);
+        // Werkstatt: regelmäßigen Abruf anmelden und gleich einmal nachsehen.
+        WorkshopReminders.schedule(this);
+        WorkshopReminders.checkAsync(this);
     }
 
     private void maybeAsk() {
@@ -135,6 +147,13 @@ public class MainActivity extends BridgeActivity {
         PendingRides.Ride ride = PendingRides.nextUndecided(this);
         if (ride != null) {
             askSaveRide(ride);
+            return;
+        }
+        // Werkstatt-Erinnerung wartet, Mitteilungen sind aber aus: einmal fragen.
+        if (Build.VERSION.SDK_INT >= 33 && WorkshopReminders.takePermissionRequest(this)) {
+            askingPermissions = true;
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
             return;
         }
         maybeAskHealth();
@@ -237,6 +256,9 @@ public class MainActivity extends BridgeActivity {
             }
         } else if (requestCode == REQ_BACKGROUND) {
             finishSetup();
+        } else if (requestCode == REQ_NOTIFY) {
+            askingPermissions = false;
+            WorkshopReminders.checkAsync(this);
         }
     }
 

@@ -1627,6 +1627,14 @@ class ComponentIn(BaseModel):
     label: str | None = Field(default=None, max_length=80)
     interval_km: float | None = Field(default=None, gt=0, le=200_000)
     interval_months: float | None = Field(default=None, gt=0, le=120)
+    #: Reifen/Beläge: "front" oder "rear" (Pflicht), sonst leer.
+    position: Literal["front", "rear"] | None = None
+
+
+class WorkshopRemindersIn(BaseModel):
+    """Werkstatt-Erinnerungen aufs Handy an/aus."""
+
+    enabled: bool
 
 
 class WorkshopSetupEntryIn(BaseModel):

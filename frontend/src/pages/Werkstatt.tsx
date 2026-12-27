@@ -185,7 +185,7 @@ export default function Werkstatt() {
           <h3 style={{ marginTop: 0 }}>{t("workshop.hiddenTitle")}</h3>
           {hidden.map((comp) => (
             <div key={comp.id} className="sq-ws-hidden-row">
-              <span>{partName(t, comp.kind, comp.label)}</span>
+              <span>{partName(t, comp.kind, comp.label, comp.position)}</span>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -200,6 +200,23 @@ export default function Werkstatt() {
       )}
 
       <AddCustom busy={busy} onAdd={(label, km) => void run(() => api.addComponent(ws.bike.id, { label, interval_km: km }))} />
+
+      <label className="sq-ws-reminders">
+        <input
+          type="checkbox"
+          checked={ws.reminders_enabled}
+          disabled={busy}
+          onChange={(e) => {
+            const enabled = e.currentTarget.checked;
+            void run(() => api.setWorkshopReminders(enabled));
+          }}
+        />
+        <span>
+          <strong>{t("workshop.reminders.title")}</strong>
+          <br />
+          <span className="reason">{t("workshop.reminders.hint")}</span>
+        </span>
+      </label>
 
       <p className="reason">
         {t("workshop.weeklyGold", { gold: ws.weekly_gold, cap: ws.weekly_gold_cap })} · {t("workshop.goldRule")}
@@ -257,7 +274,7 @@ function ComponentRow({
       <button type="button" className="sq-ws-row-main" onClick={onToggle} aria-expanded={open}>
         <span className="sq-ws-row-title">
           {comp.safety ? "🛡️ " : ""}
-          {partName(t, comp.kind, comp.label)}
+          {partName(t, comp.kind, comp.label, comp.position)}
         </span>
         <span className="sq-ws-row-state" style={{ color: barColor(worst.state) }}>
           {t(`workshop.states.${worst.state}`)}
@@ -271,7 +288,7 @@ function ComponentRow({
           {comp.tasks.map((task) => (
             <div key={task.task} className="sq-ws-task">
               <div className="sq-ws-task-head">
-                <strong>{taskTitle(t, comp.kind, task.task)}</strong>
+                <strong>{taskTitle(t, comp.kind, task.task, comp.position)}</strong>
                 <span style={{ color: barColor(task.state) }}>
                   {t(`workshop.states.${task.state}`)}
                   {task.snoozed ? ` · ${t("workshop.snoozed")}` : ""}
@@ -336,7 +353,7 @@ function ComponentRow({
               {comp.events.map((ev) => (
                 <li key={ev.id}>
                   <span>
-                    {new Date(ev.done_at + "Z").toLocaleDateString()} · {taskTitle(t, comp.kind, ev.task)} ·{" "}
+                    {new Date(ev.done_at + "Z").toLocaleDateString()} · {taskTitle(t, comp.kind, ev.task, comp.position)} ·{" "}
                     {t(`workshop.results.${ev.result}`)}
                     {ev.gold_granted > 0 ? ` · 🪙 ${ev.gold_granted}` : ""}
                     {ev.note ? ` · ${ev.note}` : ""}
@@ -479,11 +496,11 @@ function IntervalForm({
     <form className="sq-settings sq-ws-interval" onSubmit={handleSubmit}>
       <label>
         <span className="sq-label">{t("workshop.rename")}</span>
-        <input className="sq-input" name="label" defaultValue={comp.label ?? ""} maxLength={80} placeholder={partName(t, comp.kind)} />
+        <input className="sq-input" name="label" defaultValue={comp.label ?? ""} maxLength={80} placeholder={partName(t, comp.kind, null, comp.position)} />
       </label>
       {comp.tasks.map((task) => (
         <fieldset key={task.task} className="sq-ws-fieldset">
-          <legend>{taskTitle(t, comp.kind, task.task)}</legend>
+          <legend>{taskTitle(t, comp.kind, task.task, comp.position)}</legend>
           {(["km", "hours", "months"] as const)
             .filter((m) => task.catalog_interval[m] != null || task.interval[m] != null)
             .map((m) => (
@@ -551,7 +568,7 @@ function SetupWizard({
       <p className="reason">{t("workshop.setup.intro")}</p>
       {parts.map((c) => (
         <div key={c.id} className="sq-ws-setup-row">
-          <strong>{partName(t, c.kind, c.label)}</strong>
+          <strong>{partName(t, c.kind, c.label, c.position)}</strong>
           <div className="sq-ws-chips">
             {(["new", "km", "unknown", "absent"] as const).map((s) => (
               <button

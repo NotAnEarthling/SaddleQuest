@@ -4,6 +4,7 @@ import android.content.Context;
 import android.webkit.CookieManager;
 
 import net.saddlequest.app.widget.BaseWidgetProvider;
+import net.saddlequest.app.workshop.WorkshopReminders;
 import net.saddlequest.app.widget.WidgetData;
 
 import org.json.JSONObject;
@@ -90,6 +91,8 @@ public final class RideUploader {
         if (code >= 200 && code < 300) {
             PendingRides.remove(context, ride.id);
             BaseWidgetProvider.refreshAll(context);
+            // Die neue Fahrt kann ein Verschleißteil fällig machen (Werkstatt-Erinnerung).
+            WorkshopReminders.checkAsync(context);
             // Wie iOS: sagen, ob der Puls mitkam, und wenn er zu selten war, warum nicht.
             AutoRide.HrStatus hr = AutoRide.hrStatus(ride.points, health.hr);
             String msg = ride.summary()

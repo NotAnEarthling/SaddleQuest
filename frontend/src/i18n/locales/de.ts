@@ -1313,6 +1313,23 @@ export const de = {
       bike: "Ganzes Rad",
       custom: "Eigenes Bauteil",
     },
+    positions: { front: "vorn", rear: "hinten" },
+    partsByPosition: {
+      tires_front: "Vorderreifen",
+      tires_rear: "Hinterreifen",
+      brake_pads_front: "Bremsbeläge vorn",
+      brake_pads_rear: "Bremsbeläge hinten",
+    },
+    taskTitlesByPosition: {
+      tires_check_front: "Vorderreifen prüfen",
+      tires_check_rear: "Hinterreifen prüfen",
+      brake_pads_check_front: "Bremsbeläge vorn prüfen",
+      brake_pads_check_rear: "Bremsbeläge hinten prüfen",
+    },
+    reminders: {
+      title: "Erinnerungen aufs Handy",
+      hint: "Die SaddleQuest-App fürs iPhone bzw. Android meldet sich, wenn etwas fällig wird, und noch einmal, wenn es überfällig ist. Die Mitteilung entsteht auf deinem Handy, kein Push-Dienst.",
+    },
     taskTitles: {
       chain_lube: "Kette reinigen und ölen",
       chain_check: "Kettenlängung messen",

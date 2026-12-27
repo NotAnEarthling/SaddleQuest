@@ -1308,6 +1308,23 @@ export const en = {
       bike: "Whole bike",
       custom: "Custom part",
     },
+    positions: { front: "front", rear: "rear" },
+    partsByPosition: {
+      tires_front: "Front tyre",
+      tires_rear: "Rear tyre",
+      brake_pads_front: "Front brake pads",
+      brake_pads_rear: "Rear brake pads",
+    },
+    taskTitlesByPosition: {
+      tires_check_front: "Check the front tyre",
+      tires_check_rear: "Check the rear tyre",
+      brake_pads_check_front: "Check the front brake pads",
+      brake_pads_check_rear: "Check the rear brake pads",
+    },
+    reminders: {
+      title: "Reminders on your phone",
+      hint: "The SaddleQuest app for iPhone or Android lets you know when something is due, and once more when it is overdue. The notification is created on your phone, no push service involved.",
+    },
     taskTitles: {
       chain_lube: "Clean and lube the chain",
       chain_check: "Measure chain wear",

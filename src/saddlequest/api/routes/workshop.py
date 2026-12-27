@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from sqlalchemy.orm import Session
 
 from ...db.models import User
@@ -18,6 +18,7 @@ from ..schemas import (
     ComponentIn,
     ComponentUpdateIn,
     MaintenanceEventIn,
+    WorkshopRemindersIn,
     WorkshopSetupIn,
 )
 from .common import _api_error, _now_utc, get_current_user
@@ -50,6 +51,29 @@ def get_workshop_due(
 ) -> dict:
     """Alles Fällige über alle Räder: Quests (max. 3), Ampel je Rad, Bestandsaufnahme."""
     return services.due_overview(session, user, now=_now_utc())
+
+
+@router.get("/me/workshop/reminders")
+def get_workshop_reminders(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+    accept_language: str | None = Header(default=None),
+) -> dict:
+    """Für die Handy-Apps: Fälliges mit stabilem Schlüssel und fertigem Text. Die
+    App zeigt daraus eine lokale Mitteilung (kein Push-Dienst) und merkt sich die
+    gemeldeten Schlüssel selbst."""
+    return services.workshop_reminders(
+        session, user, now=_now_utc(), lang=services.reminder_lang(accept_language)
+    )
+
+
+@router.put("/me/workshop/reminders", status_code=204)
+def put_workshop_reminders(
+    payload: WorkshopRemindersIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    services.set_workshop_reminders(session, user, payload.enabled)
 
 
 @router.post("/me/bikes/{bike_id}/workshop/setup", status_code=204)
@@ -87,6 +111,7 @@ def post_component(
             label=payload.label,
             interval_km=payload.interval_km,
             interval_months=payload.interval_months,
+            position=payload.position,
             now=_now_utc(),
         )
     except services.BikeNotFoundError as err:
