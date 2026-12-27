@@ -38,7 +38,9 @@ struct WebView: UIViewRepresentable {
 
         context.coordinator.webView = web
         bridge.attach(config.websiteDataStore.httpCookieStore)
-        web.load(URLRequest(url: SQConfig.siteURL))
+        // Kaltstart per Tipp auf eine Mitteilung: gleich die richtige Seite laden.
+        web.load(URLRequest(url: WebNavigator.shared.take() ?? SQConfig.siteURL))
+        context.coordinator.observeNavigator()
         return web
     }
 
@@ -52,6 +54,18 @@ struct WebView: UIViewRepresentable {
         private var downloads: [ObjectIdentifier: URL] = [:]
 
         init(bridge: SessionBridge) { self.bridge = bridge }
+
+        /// Tipp auf eine Werkstatt-Mitteilung bei laufender App: Seite wechseln.
+        func observeNavigator() {
+            NotificationCenter.default.addObserver(
+                forName: WebNavigator.notification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let url = WebNavigator.shared.take() else { return }
+                    self?.webView?.load(URLRequest(url: url))
+                }
+            }
+        }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             bridge.pageDidLoad(webView.configuration.websiteDataStore.httpCookieStore)

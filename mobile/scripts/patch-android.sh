@@ -216,6 +216,32 @@ with open(path, "w", encoding="utf-8") as fh:
 print("Fahrterkennung: Dienst + Empfänger eingesetzt.")
 PY
 
+# Werkstatt-Erinnerungen (27.12.2026, Gegenstück zur iOS-App): regelmäßiger Abruf per
+# JobScheduler, lokale Mitteilung, kein Push-Dienst. Code: native/android/java/.../workshop/.
+python3 - "$MANIFEST" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as fh:
+    text = fh.read()
+if ".workshop.WorkshopRefreshJob" in text:
+    print("Werkstatt-Job bereits im Manifest — nichts zu tun.")
+    sys.exit(0)
+block = """        <service
+            android:name=".workshop.WorkshopRefreshJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+"""
+idx = text.rfind("    </application>")
+if idx == -1:
+    print("Kein </application> gefunden — Manifest unerwartet.", file=sys.stderr)
+    sys.exit(1)
+text = text[:idx] + block + text[idx:]
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(text)
+print("Werkstatt-Job eingesetzt.")
+PY
+
 # Aktivitätserkennung und Fused-Standort stecken in den Play-Diensten. Das
 # Ortungs-Plugin bringt sie zwar mit, aber nur für sich (implementation), die App
 # braucht sie direkt. Gleiche Version wie das Plugin.

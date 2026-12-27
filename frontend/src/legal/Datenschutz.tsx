@@ -102,7 +102,10 @@ export default function Datenschutz() {
         weitere Räder angeben. In der <b>Werkstatt</b> kannst du
         außerdem Wartungen deiner Räder eintragen (Bauteil, Datum, Ergebnis, optional eine
         Notiz). Den Verschleiß berechnen wir aus deinen ohnehin gespeicherten Fahrten. Diese
-        Angaben sind nur für dich sichtbar und werden mit dem Konto gelöscht.
+        Angaben sind nur für dich sichtbar und werden mit dem Konto gelöscht. Die iOS- und die
+        Android-App fragen ab und zu ab, ob etwas fällig ist, und zeigen dann eine Mitteilung
+        auf dem Handy. Die Mitteilung entsteht auf dem Gerät selbst; es ist kein Push-Dienst
+        (etwa von Apple oder Google) beteiligt. Abschalten kannst du das in der Werkstatt.
       </p>
       <p>
         Dein <b>Nutzername</b> ist zugleich dein Anzeigename und für Freunde sowie für andere

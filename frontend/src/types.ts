@@ -735,6 +735,8 @@ export interface MaintenanceEvent {
 export interface WorkshopComponent {
   id: number;
   kind: string;
+  /** Reifen/Beläge: vorn oder hinten; sonst null. */
+  position: "front" | "rear" | null;
   label: string | null;
   safety: boolean;
   installed_at: string;
@@ -757,6 +759,8 @@ export interface Workshop {
   components: WorkshopComponent[];
   weekly_gold: number;
   weekly_gold_cap: number;
+  /** Erinnerungen aufs Handy (iOS-/Android-App) an? */
+  reminders_enabled: boolean;
 }
 
 export interface WorkshopQuest extends WorkshopTask {
@@ -764,6 +768,7 @@ export interface WorkshopQuest extends WorkshopTask {
   bike_name: string;
   component_id: number;
   kind: string;
+  position: "front" | "rear" | null;
   label: string | null;
   safety: boolean;
 }
@@ -792,5 +797,11 @@ export interface RideWear {
   km: number;
   chain_km_effective: number;
   rain_share: number;
-  newly_due: { component_id: number; kind: string; label: string | null; task: MaintenanceTask }[];
+  newly_due: {
+    component_id: number;
+    kind: string;
+    position: "front" | "rear" | null;
+    label: string | null;
+    task: MaintenanceTask;
+  }[];
 }

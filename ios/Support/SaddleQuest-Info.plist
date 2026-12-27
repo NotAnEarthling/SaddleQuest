@@ -21,6 +21,13 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<!-- Werkstatt-Erinnerungen (Sources/SaddleQuest/WorkshopReminders.swift):
+		     BGAppRefreshTask fragt ab und zu nach Fälligem, lokale Mitteilung. -->
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>net.saddlequest.app.workshop-refresh</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>SaddleQuest nutzt die Kamera, wenn du ein Foto hochladen möchtest.</string>

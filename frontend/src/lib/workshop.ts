@@ -5,17 +5,29 @@
 import type { TFunc } from "../i18n";
 import type { WearState, WorkshopTask } from "../types";
 
-export function partName(t: TFunc, kind: string, label?: string | null): string {
-  if (label) return label;
-  const key = `workshop.parts.${kind}`;
+/** Reifen und Beläge gibt es vorn und hinten (Werkstatt-Ausbau 27.12.2026). */
+export type PartPosition = "front" | "rear";
+
+function lookup(t: TFunc, key: string): string | null {
   const text = t(key);
-  return text === key ? kind : text;
+  return text === key ? null : text;
 }
 
-export function taskTitle(t: TFunc, kind: string, task: string): string {
-  const key = `workshop.taskTitles.${kind}_${task}`;
-  const text = t(key);
-  return text === key ? t(`workshop.taskTitles.custom_check`) : text;
+export function partName(t: TFunc, kind: string, label?: string | null, position?: PartPosition | null): string {
+  if (label) return position ? `${label} (${t(`workshop.positions.${position}`)})` : label;
+  if (position) {
+    const own = lookup(t, `workshop.partsByPosition.${kind}_${position}`);
+    if (own) return own;
+  }
+  return lookup(t, `workshop.parts.${kind}`) ?? kind;
+}
+
+export function taskTitle(t: TFunc, kind: string, task: string, position?: PartPosition | null): string {
+  if (position) {
+    const own = lookup(t, `workshop.taskTitlesByPosition.${kind}_${task}_${position}`);
+    if (own) return own;
+  }
+  return lookup(t, `workshop.taskTitles.${kind}_${task}`) ?? t(`workshop.taskTitles.custom_check`);
 }
 
 /** Fortschritt in der Metrik, die gerade am nächsten am Intervall ist. */

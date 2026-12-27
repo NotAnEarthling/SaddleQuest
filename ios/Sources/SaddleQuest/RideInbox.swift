@@ -177,6 +177,8 @@ final class RideInbox: ObservableObject {
         case .saved:
             PendingRides.remove(ride.id)
             WidgetCenter.shared.reloadAllTimelines()
+            // Die neue Fahrt kann ein Verschleißteil fällig machen.
+            Task { await WorkshopReminders.check() }
             // Ehrlich sagen, ob der Puls mitkam. Werte da, aber zu selten (Ring,
             // Uhr ohne Training): Fahrt zählt als GPS-Fahrt.
             var note = ride.summary

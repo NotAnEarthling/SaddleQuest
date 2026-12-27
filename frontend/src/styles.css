@@ -3736,6 +3736,8 @@ th {
   100% { transform: scale(1); }
 }
 .sq-ws-hidden-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.sq-ws-reminders { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; cursor: pointer; }
+.sq-ws-reminders input { margin-top: 4px; width: 18px; height: 18px; accent-color: #b16bff; }
 .sq-ws-setup-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--card-edge); }
 .sq-ws-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .sq-ws-chip {

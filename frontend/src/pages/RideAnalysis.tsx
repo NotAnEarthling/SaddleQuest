@@ -147,7 +147,7 @@ export default function RideAnalysis() {
             <strong>
               {" · "}
               {t("workshop.nowDue", {
-                list: wear.newly_due.map((d) => taskTitle(t, d.kind, d.task)).join(", "),
+                list: wear.newly_due.map((d) => taskTitle(t, d.kind, d.task, d.position)).join(", "),
               })}
             </strong>
           )}

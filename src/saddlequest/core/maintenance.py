@@ -27,6 +27,7 @@ from .constants import (
     MAINTENANCE_GOLD,
     MAINTENANCE_GOLD_MIN_CATALOG_SHARE,
     MAINTENANCE_OVERDUE_SHARE,
+    MAINTENANCE_POSITION_FACTORS,
     MAINTENANCE_RAIN_LUBE_M,
     MAINTENANCE_REPLACE_GOLD,
     MAINTENANCE_SOON_SHARE,
@@ -78,6 +79,9 @@ class ComponentFacts:
     removed_at: datetime | None = None
     start_offset_km: float = 0.0
     interval_overrides: Mapping[str, Mapping[str, float]] | None = None
+    #: "front"/"rear" bei Reifen und Belägen (s. MAINTENANCE_POSITION_FACTORS),
+    #: sonst None.
+    position: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +122,19 @@ def default_kinds(bike_type: str) -> list[str]:
     return [k for k, spec in MAINTENANCE_CATALOG.items() if bike_type in spec["types"]]
 
 
+def positions(kind: str) -> tuple[str, ...]:
+    """Die Einbau-Positionen eines Bauteils: ("front", "rear") bei Reifen und
+    Belägen, sonst leer (ein Teil je Rad)."""
+    return tuple(catalog_entry(kind).get("positions", ()))
+
+
+def position_factor(kind: str, position: str | None) -> float:
+    """Faktor aufs Katalog-Intervall je Position (1,0 ohne Position)."""
+    if not position:
+        return 1.0
+    return float(MAINTENANCE_POSITION_FACTORS.get(kind, {}).get(position, 1.0))
+
+
 def component_tasks(kind: str) -> list[str]:
     return list(catalog_entry(kind)["tasks"].keys())
 
@@ -155,13 +172,23 @@ def effective_km(ride: RideWear, wear_group: str) -> float:
     return ride.distance_m / 1000.0 * wear_factor(ride, wear_group)
 
 
-def _catalog_interval(kind: str, task: str, bike_type: str) -> dict[str, float]:
+def catalog_interval(
+    kind: str, task: str, bike_type: str, position: str | None = None
+) -> dict[str, float]:
+    """Katalog-Intervall einer Aufgabe für Radtyp und Position. Der Positions-
+    Faktor gilt nur für Strecke und Stunden; Monate (Gummi altert vorn wie
+    hinten) bleiben."""
     intervals = catalog_entry(kind)["tasks"][task]["intervals"]
     if bike_type in intervals:
-        return dict(intervals[bike_type])
-    # Teil, das der Radtyp normalerweise nicht hat (z. B. Tubeless am Rennrad):
-    # das erste vorhandene Intervall.
-    return dict(next(iter(intervals.values())))
+        base = dict(intervals[bike_type])
+    else:
+        # Teil, das der Radtyp normalerweise nicht hat (z. B. Tubeless am Rennrad):
+        # das erste vorhandene Intervall.
+        base = dict(next(iter(intervals.values())))
+    factor = position_factor(kind, position)
+    if factor == 1.0:
+        return base
+    return {m: (v * factor if m in ("km", "hours") else v) for m, v in base.items()}
 
 
 def _metric_shares(values: Mapping[str, float], interval: Mapping[str, float]) -> float:
@@ -222,9 +249,9 @@ def task_status(
         km_eff += component.start_offset_km
 
     days = max((until - since).total_seconds() / 86400.0, 0.0)
-    catalog_interval = _catalog_interval(component.kind, task, component.bike_type)
+    catalog_iv = catalog_interval(component.kind, task, component.bike_type, component.position)
     overrides = (component.interval_overrides or {}).get(task)
-    interval = {m: float(v) for m, v in (overrides or catalog_interval).items() if v}
+    interval = {m: float(v) for m, v in (overrides or catalog_iv).items() if v}
     if last is not None and last.result == "worn_soon":
         interval = {m: v * MAINTENANCE_WORN_SOON_FACTOR for m, v in interval.items()}
 
@@ -235,7 +262,7 @@ def task_status(
         "months": days / DAYS_PER_MONTH,
     }
     share = _metric_shares(values, interval)
-    catalog_share = _metric_shares(values, catalog_interval)
+    catalog_share = _metric_shares(values, catalog_iv)
     if rain_triggered:
         share = max(share, MAINTENANCE_DUE_SHARE)
         catalog_share = max(catalog_share, MAINTENANCE_DUE_SHARE)
@@ -249,7 +276,7 @@ def task_status(
         hours=hours,
         days=days,
         interval=interval,
-        catalog_interval=catalog_interval,
+        catalog_interval=catalog_iv,
         share=share,
         catalog_share=catalog_share,
         state=_state_for(share),
@@ -314,3 +341,31 @@ def quest_sort_key(kind: str, status: TaskStatus) -> tuple:
     """Reihenfolge auf der Quest-Seite: zuerst Sicherheit (Bremsen, Reifen), dann
     nach Anteil über dem Intervall."""
     return (not is_safety(kind), -status.share)
+
+
+#: Stufen, zu denen eine Handy-Erinnerung kommt: einmal bei „fällig“, einmal
+#: bei „überfällig“ — danach nicht mehr (kein Dauer-Nörgeln).
+REMINDER_STATES = (WearState.DUE, WearState.OVERDUE)
+
+
+def reminder_key(
+    component_id: int,
+    task: str,
+    status: TaskStatus,
+    *,
+    last_event_id: int | None,
+    snoozed_until: str | None = None,
+) -> str | None:
+    """Schlüssel einer Handy-Erinnerung, oder None, wenn keine fällig ist.
+
+    Das Gerät merkt sich, welche Schlüssel es schon gemeldet hat. Der Schlüssel
+    bleibt gleich, solange sich am Stand nichts ändert, und wechselt, wenn
+    - die Aufgabe von „fällig“ auf „überfällig“ springt (zweite und letzte Mahnung),
+    - sie erledigt und später wieder fällig wird (neuer letzter Eintrag),
+    - ein „Später erinnern“ abgelaufen ist (genau dann soll erinnert werden)."""
+    if not needs_quest(status) or status.state not in REMINDER_STATES:
+        return None
+    key = f"{component_id}:{task}:{last_event_id or 0}:{status.state.value}"
+    if snoozed_until:
+        key += f":s{snoozed_until}"
+    return key

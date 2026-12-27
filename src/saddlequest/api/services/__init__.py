@@ -229,4 +229,7 @@ from .maintenance import (  # noqa: F401
     add_custom_component,
     setup_bike,
     ride_wear,
+    reminders as workshop_reminders,
+    reminder_lang,
+    set_reminders as set_workshop_reminders,
 )

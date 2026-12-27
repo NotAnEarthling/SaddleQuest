@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         RideNotifications.register()
+        WorkshopReminders.registerBackgroundTask()
         // Auch beim Start durch eine Standortänderung (launchOptions[.location]):
         // Die Überwachung muss sofort wieder laufen, sonst verpasst die App die Fahrt.
         MainActor.assumeIsolated { RideDetector.shared.resume() }
@@ -30,6 +31,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didReceive response: UNNotificationResponse
     ) async {
         let cat = response.notification.request.content.categoryIdentifier
+        if cat == WorkshopReminders.category {
+            // Werkstatt-Erinnerung: direkt in die Werkstatt des Rads.
+            if let path = response.notification.request.content.userInfo[WorkshopReminders.pathKey] as? String {
+                await WebNavigator.shared.open(path)
+            }
+            return
+        }
         if cat == RideNotifications.recordingCategory || cat == RideNotifications.pauseCategory {
             switch response.actionIdentifier {
             case RideNotifications.stopAction: RideDetector.shared.stopNow()
