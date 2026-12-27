@@ -18,8 +18,11 @@ add_header X-Frame-Options "DENY" always;
 #   style-src 'unsafe-inline'  React-style-Attribute, MapLibre/Leaflet setzen Inline-Styles
 #   img-src/connect-src blob: data:  Kartenkacheln und 3D-Texturen (MapLibre, three.js)
 #   worker-src blob:           MapLibre startet seine Web-Worker aus einem Blob
+#   script-src 'wasm-unsafe-eval'  NUR WebAssembly kompilieren (kein JS-eval): Der
+#                              meshopt-Decoder der 3D-Modelle ist Wasm. Ohne das blockt
+#                              jeder Browser ihn, und die 3D-Figur lädt nirgends.
 # Kein Dritt-Host: Kacheln, Schriften und API liegen alle auf saddlequest.de.
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 # Standort braucht die Aufzeichnung/Karte, Kamera ggf. das Trophäen-Foto —
 # beides nur für die eigene Origin; Mikrofon & Co. gar nicht.
 add_header Permissions-Policy "geolocation=(self), camera=(self), microphone=(), payment=(), usb=()" always;

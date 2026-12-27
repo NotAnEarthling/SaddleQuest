@@ -45,9 +45,11 @@ struct WebView: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         let bridge: SessionBridge
         weak var webView: WKWebView?
+        /// Zielpfad je laufendem Download (FIT/ZWO-Workout, GPX-Export …).
+        private var downloads: [ObjectIdentifier: URL] = [:]
 
         init(bridge: SessionBridge) { self.bridge = bridge }
 
@@ -66,6 +68,11 @@ struct WebView: UIViewRepresentable {
             _ webView: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction
         ) async -> WKNavigationActionPolicy {
+            // <a download> (Web-Pfad des Workout- und GPX-Exports): als Datei holen,
+            // nicht als Seite anzeigen.
+            if navigationAction.shouldPerformDownload {
+                return .download
+            }
             guard let url = navigationAction.request.url,
                   navigationAction.targetFrame?.isMainFrame ?? true else {
                 return .allow
@@ -76,6 +83,75 @@ struct WebView: UIViewRepresentable {
             }
             UIApplication.shared.open(url, options: [:], completionHandler: nil)
             return .cancel
+        }
+
+        /// Antworten mit „Content-Disposition: attachment" (oder einem Typ, den die
+        /// WebView nicht anzeigen kann) werden heruntergeladen. Sonst zeigt WebKit
+        /// z. B. die ZWO-Datei (XML) als schwarze Seite an, und man steckt fest.
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationResponse: WKNavigationResponse
+        ) async -> WKNavigationResponsePolicy {
+            if let http = navigationResponse.response as? HTTPURLResponse,
+               let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
+               disposition.lowercased().hasPrefix("attachment") {
+                return .download
+            }
+            return navigationResponse.canShowMIMEType ? .allow : .download
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            navigationAction: WKNavigationAction,
+            didBecome download: WKDownload
+        ) {
+            download.delegate = self
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            navigationResponse: WKNavigationResponse,
+            didBecome download: WKDownload
+        ) {
+            download.delegate = self
+        }
+
+        // MARK: Downloads → Teilen-Menü („In Dateien sichern", Zwift, Radcomputer-App …)
+
+        func download(
+            _ download: WKDownload,
+            decideDestinationUsing response: URLResponse,
+            suggestedFilename: String
+        ) async -> URL? {
+            let dir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("Downloads", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let name = (suggestedFilename as NSString).lastPathComponent
+            let target = dir.appendingPathComponent(name.isEmpty ? "saddlequest-download" : name)
+            try? FileManager.default.removeItem(at: target)
+            downloads[ObjectIdentifier(download)] = target
+            return target
+        }
+
+        func downloadDidFinish(_ download: WKDownload) {
+            guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+            share(file)
+        }
+
+        func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
+            downloads.removeValue(forKey: ObjectIdentifier(download))
+        }
+
+        private func share(_ file: URL) {
+            guard let web = webView, var top = web.window?.rootViewController else { return }
+            while let presented = top.presentedViewController { top = presented }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            // iPad: Das Teilen-Menü braucht einen Anker.
+            sheet.popoverPresentationController?.sourceView = web
+            sheet.popoverPresentationController?.sourceRect = CGRect(
+                x: web.bounds.midX, y: web.bounds.midY, width: 1, height: 1
+            )
+            top.present(sheet, animated: true)
         }
 
         /// Links mit target="_blank": eigene Seite in der Ansicht, fremde im System.
