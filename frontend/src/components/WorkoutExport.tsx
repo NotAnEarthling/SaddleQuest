@@ -2,9 +2,10 @@
 // Wahoo, Karoo, Bryton …) und ZWO für Indoor-Apps (Zwift & Co.). Der Server baut
 // die Datei; hier nur Auswahl des Zielbereichs und der Download.
 //
-// Gilt für Web, Android- und iOS-App gleichermaßen: Nativ öffnet der Link im
-// System-Browser (der WebView speichert keine Downloads), der dann „Öffnen mit …"
-// bzw. „Teilen" anbietet — genau wie beim GPX-Export.
+// Android-App (Capacitor): Der Link öffnet im System-Browser (der WebView speichert
+// keine Downloads), der dann „Öffnen mit …" anbietet — genau wie beim GPX-Export.
+// Die iOS-App ist eine eigene WKWebView-Hülle (kein Capacitor) und nimmt den Web-Pfad:
+// ios/Sources/SaddleQuest/WebView.swift lädt die Datei und öffnet das Teilen-Menü.
 import { useState } from "react";
 import * as api from "../api";
 import { useI18n } from "../i18n";
