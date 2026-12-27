@@ -2025,6 +2025,24 @@ th {
   align-items: center;
 }
 .sq-landing-claim { font-family: var(--font-heading); font-size: 52px; line-height: 1.05; margin: 0; }
+/* Titelbild (art/3d/hero_scene.py): volle Breite, läuft nach unten in die Seitenfarbe aus;
+   das Raster darunter rückt ein Stück hinein. */
+.sq-landing-hero {
+  display: block;
+  width: 100%;
+  height: clamp(240px, 42vw, 640px);
+  margin-bottom: -40px;
+}
+.sq-landing-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 40%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+.sq-landing-grid { position: relative; }
 .sq-feat-ic {
   width: 44px;
   height: 44px;
@@ -2054,6 +2072,8 @@ th {
   .sq-landing-grid > .sq-auth-card { order: -1; }
   .sq-landing-row { padding: 18px 20px; }
   .sq-landing-claim { font-size: 34px; }
+  .sq-landing-hero { height: 240px; margin-bottom: -40px; }
+  .sq-landing-hero img { object-position: 50% 55%; }
 }
 
 /* Unterhalb dieser Breite wird die Sidebar zum Hamburger-Overlay. Der Entwurf

@@ -143,6 +143,21 @@ export default function Landing() {
         </div>
       </div>
 
+      {/* Titelbild: das Rad als Miniatur-Diorama bei Nacht, ein fertiges Standbild aus Blender
+          (art/3d/hero_scene.py). Rein dekorativ, daher alt="". Am Handy der quadratische
+          Ausschnitt, damit das Rad nicht winzig wird. */}
+      <picture className="sq-landing-hero" aria-hidden>
+        <source media="(max-width: 899px)" srcSet="/hero/titelbild-quadrat-900.webp" />
+        <img
+          src="/hero/titelbild-1280.webp"
+          srcSet="/hero/titelbild-1280.webp 1280w, /hero/titelbild-2560.webp 2560w"
+          sizes="100vw"
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+        />
+      </picture>
+
       <div className="sq-landing-grid">
         {/* Erklärung */}
         <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
