@@ -9,9 +9,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import * as api from "../api";
 import BikeUmbau from "../components/BikeUmbau";
+import WorkshopGuideView from "../components/WorkshopGuideView";
 import { useAuth } from "../hooks/useAuth";
 import { useT } from "../i18n";
 import { barColor, partName, progressText, taskTitle } from "../lib/workshop";
+import { guideFor } from "../lib/workshopGuides";
 import type {
   ChainLube,
   IntervalMetrics,
@@ -337,6 +339,7 @@ function ComponentRow({
   const t = useT();
   const worst = [...comp.tasks].sort((a, b) => b.share - a.share)[0];
   const [logTask, setLogTask] = useState<MaintenanceTask | null>(null);
+  const [guideTask, setGuideTask] = useState<MaintenanceTask | null>(null);
   const [editing, setEditing] = useState(false);
 
   return (
@@ -399,12 +402,29 @@ function ComponentRow({
                   >
                     {t("workshop.log.title")}
                   </button>
+                  {guideFor(comp.kind, task.task) && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      aria-expanded={guideTask === task.task}
+                      onClick={() => setGuideTask(guideTask === task.task ? null : task.task)}
+                    >
+                      📖 {t(guideTask === task.task ? "workshop.guide.close" : "workshop.guide.open")}
+                    </button>
+                  )}
                   {(task.state === "due" || task.state === "overdue") && !task.snoozed && (
                     <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onSnooze(task.task)}>
                       {t("workshop.later")}
                     </button>
                   )}
                 </div>
+              )}
+              {guideTask === task.task && guideFor(comp.kind, task.task) && (
+                <WorkshopGuideView
+                  guide={guideFor(comp.kind, task.task)!}
+                  chainLube={chainLube}
+                  lubeChoice={comp.kind === "chain" && task.task === "lube"}
+                />
               )}
             </div>
           ))}

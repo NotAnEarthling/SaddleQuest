@@ -3933,3 +3933,89 @@ th {
   display: inline-flex;
   gap: 4px;
 }
+
+/* Wartungsanleitungen (Werkstatt, 28.12.2026): Bild-Schritte wie eine Aufbauanleitung */
+.sq-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--card-edge);
+  border-radius: 12px;
+  background: var(--color-neutral-100, rgba(127, 127, 127, 0.06));
+}
+.sq-guide h5 { margin: 6px 0 0; font-size: 14px; }
+.sq-guide-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--color-neutral-700); }
+.sq-guide-switch { display: flex; gap: 6px; flex-wrap: wrap; }
+.sq-guide-switch button {
+  flex: 1 1 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--card-edge);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sq-guide-switch button.on { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); font-weight: 700; }
+.sq-guide-tools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+.sq-guide-tools li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.25;
+}
+.sq-guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.sq-guide-steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 12px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1.5px solid var(--card-edge);
+}
+.sq-guide-steps li.mark-bad { border-color: #e0313155; }
+.sq-guide-steps li.mark-warn { border-color: #d9a80066; }
+.sq-guide-steps li.mark-ok { border-color: #2f9e4455; }
+.sq-guide-steps p { margin: 0; font-size: 13px; line-height: 1.35; }
+.sq-guide-num {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-weight: 800;
+  font-size: 18px;
+}
+.sq-picto { display: block; flex: none; }
+.sq-picto-ok { color: #2f9e44; }
+.sq-picto-bad { color: #e03131; }
+.sq-picto-warn { color: #d9a800; }
+.sq-guide-box { padding: 8px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--card-edge); font-size: 13px; }
+.sq-guide-box ul { margin: 4px 0 0; padding-left: 18px; }
+.sq-guide-box p { margin: 4px 0 0; }
+.sq-guide-box.warn { border-color: #d9a80088; }
