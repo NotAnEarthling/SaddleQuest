@@ -4032,3 +4032,53 @@ th {
 .sq-workout-icu input {
   flex: 1 1 220px;
 }
+
+/* Werkstatt-Karten und Teil-Seite (Vorlage: Video des Nutzers 28.12.2026):
+   Rad grau, Bauteil blau hervorgehoben, große Zahlen „Genutzt | Übrig“. */
+:root { --sq-hl: #3d7cff; }
+.sq-part-hero { display: block; width: 100%; height: auto; aspect-ratio: 116 / 76; }
+.sq-part-hero.small { width: 112px; flex: none; }
+.sq-part-hero-base { opacity: 0.38; }
+.sq-part-hero-hl { color: var(--sq-hl); }
+.sq-part-hero.large .sq-part-hero-arrow { animation: sq-hero-arrow 1.6s ease-in-out infinite; }
+@keyframes sq-hero-arrow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-part-hero.large .sq-part-hero-arrow { animation: none; }
+}
+.sq-ws-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 12px 14px 14px;
+  border-radius: 18px;
+  border: 1.5px solid var(--card-edge);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 96px;
+}
+.sq-ws-card:hover { border-color: var(--color-accent); }
+.sq-ws-card-body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.sq-ws-card-chevron { font-size: 26px; opacity: 0.4; }
+.sq-ws-big-numbers { display: flex; align-items: stretch; gap: 14px; }
+.sq-ws-big-numbers > span:not(.sep) { display: flex; flex-direction: column; }
+.sq-ws-big-numbers b { font-size: 22px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.sq-ws-big-numbers b small { font-size: 12px; margin-left: 2px; }
+.sq-ws-big-numbers em { font-style: normal; font-size: 11px; color: var(--color-neutral-700); }
+.sq-ws-big-numbers .sep { width: 1px; background: var(--card-edge); }
+.sq-ws-big-numbers.large { gap: 22px; }
+.sq-ws-big-numbers.large b { font-size: 44px; font-weight: 300; }
+.sq-ws-big-numbers.large b small { font-size: 18px; }
+.sq-ws-big-numbers.large em { font-size: 13px; order: -1; margin-bottom: 4px; }
+.sq-ws-page-head { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 4px; }
+.sq-ws-page-head h2 { margin: 0; text-align: center; font-size: 20px; }
+.sq-ws-page-head .sq-part-hero { max-width: 420px; margin: 0 auto; }
+.sq-ws-part-info { margin: 0; line-height: 1.55; color: var(--color-neutral-700); }
+.sq-ws-big { width: 100%; min-height: 52px; border-radius: 999px; font-size: 16px; }
+.sq-ws-row.open:has(.sq-ws-page-head) { border-color: var(--card-edge); }

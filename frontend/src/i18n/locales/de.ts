@@ -1351,6 +1351,15 @@ export const de = {
       brake_pads_front: "Bremsbeläge vorn",
       brake_pads_rear: "Bremsbeläge hinten",
     },
+    card: {
+      used: "Genutzt",
+      remaining: "Übrig",
+      unit_km: "km",
+      unit_h: "h",
+      unit_months: "Mon.",
+      back: "‹ Werkstatt",
+      open: "Details öffnen",
+    },
     guide: {
       open: "Anleitung",
       close: "Anleitung schließen",

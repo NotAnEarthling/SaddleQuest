@@ -1346,6 +1346,15 @@ export const en = {
       brake_pads_front: "Front brake pads",
       brake_pads_rear: "Rear brake pads",
     },
+    card: {
+      used: "Used",
+      remaining: "Remaining",
+      unit_km: "km",
+      unit_h: "h",
+      unit_months: "mo",
+      back: "‹ Workshop",
+      open: "Open details",
+    },
     guide: {
       open: "How-to",
       close: "Close how-to",
