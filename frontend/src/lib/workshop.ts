@@ -90,3 +90,25 @@ export const STATE_COLORS: Record<WearState, string> = {
 export function barColor(state: WearState): string {
   return STATE_COLORS[state];
 }
+
+/**
+ * Große Zahlen für Liste und Teil-Seite: genutzt (in der Metrik, die am
+ * nächsten am Intervall ist) und wie viel Prozent noch übrig sind.
+ */
+export function usedRemaining(task: WorkshopTask): { value: number; unit: "km" | "h" | "months"; remaining: number } {
+  const iv = task.interval;
+  const options: { share: number; value: number; unit: "km" | "h" | "months" }[] = [];
+  if (iv.km) {
+    const v = task.effective ? task.km_effective : task.km_driven;
+    options.push({ share: v / iv.km, value: Math.round(task.km_driven), unit: "km" });
+  }
+  if (iv.hours) options.push({ share: task.hours / iv.hours, value: Math.round(task.hours), unit: "h" });
+  if (iv.months) {
+    const m = task.days / 30.4375;
+    options.push({ share: m / iv.months, value: Math.round(m * 10) / 10, unit: "months" });
+  }
+  options.sort((a, b) => b.share - a.share);
+  const best = options[0] ?? { share: task.share, value: Math.round(task.km_driven), unit: "km" as const };
+  const share = Math.max(best.share, task.share);
+  return { value: best.value, unit: best.unit, remaining: Math.max(0, Math.min(100, Math.round((1 - share) * 100))) };
+}

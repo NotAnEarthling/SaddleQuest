@@ -10,10 +10,11 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import * as api from "../api";
 import BikeUmbau from "../components/BikeUmbau";
 import WorkshopGuideView from "../components/WorkshopGuideView";
+import { PartHero } from "../components/WorkshopScene";
 import { useAuth } from "../hooks/useAuth";
-import { useT } from "../i18n";
-import { barColor, partName, progressText, taskTitle } from "../lib/workshop";
-import { guideFor } from "../lib/workshopGuides";
+import { localeTag, useI18n, useT } from "../i18n";
+import { barColor, partName, progressText, taskTitle, usedRemaining } from "../lib/workshop";
+import { guideFor, guideLang, partInfo } from "../lib/workshopGuides";
 import type {
   ChainLube,
   IntervalMetrics,
@@ -107,6 +108,44 @@ export default function Werkstatt() {
 
   const visible = ws.components.filter((c) => !c.hidden);
   const hidden = ws.components.filter((c) => c.hidden);
+  // Teil-Seite (Vorlage Video 28.12.2026): ein angetipptes Teil füllt die Seite,
+  // „‹ Werkstatt“ führt zurück zur Liste.
+  const openComp = tab === "pflege" ? visible.find((c) => c.id === openId) : undefined;
+  const openPart = (id: number | null) => {
+    setOpenId(id);
+    window.scrollTo({ top: 0 });
+  };
+
+  if (openComp) {
+    return (
+      <>
+        <button type="button" className="btn btn-ghost" style={{ alignSelf: "flex-start" }} onClick={() => openPart(null)}>
+          {t("workshop.card.back")}
+        </button>
+        {error && <p className="error">{error}</p>}
+        {feedback && (
+          <FeedbackToast feedback={feedback} busy={busy} onUndo={() => void undo(feedback.result.event_id, openComp.id)} />
+        )}
+        <ComponentRow
+          comp={openComp}
+          chainLube={ws.bike.chain_lube}
+          open
+          busy={busy}
+          onToggle={() => openPart(null)}
+          onLog={(task, result, note, label) => void log(openComp, task, result, note, label)}
+          onSnooze={(task) => void run(() => api.updateComponent(openComp.id, { snooze_task: task }))}
+          onHide={() => {
+            openPart(null);
+            void run(() => api.updateComponent(openComp.id, { hidden: true }));
+          }}
+          onUndo={(eventId) => void undo(eventId, openComp.id)}
+          onIntervals={(overrides) => void run(() => api.updateComponent(openComp.id, { interval_overrides: overrides }))}
+          onResetIntervals={() => void run(() => api.updateComponent(openComp.id, { reset_intervals: true }))}
+          onRename={(label) => void run(() => api.updateComponent(openComp.id, { label }))}
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -147,28 +186,7 @@ export default function Werkstatt() {
         {error && <p className="error">{error}</p>}
 
         {feedback && (
-          <div className="sq-ws-toast" role="status">
-            <div>
-              {feedback.result.gold > 0 ? (
-                <strong className="sq-ws-gold">🪙 {t("workshop.log.gold", { gold: feedback.result.gold })}</strong>
-              ) : feedback.result.was_due && feedback.result.gold_before_cap > 0 ? (
-                <span>{t("workshop.log.capped")}</span>
-              ) : (
-                <span>{t("workshop.log.noGold")}</span>
-              )}
-              {feedback.result.replaced_km != null && (
-                <div className="reason">{t("workshop.log.replacedKm", { km: feedback.result.replaced_km })}</div>
-              )}
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={() => void undo(feedback.result.event_id)}
-            >
-              {t("workshop.log.undo")}
-            </button>
-          </div>
+          <FeedbackToast feedback={feedback} busy={busy} onUndo={() => void undo(feedback.result.event_id)} />
         )}
 
         {ws.setup_pending && !setupDismissed && (
@@ -193,9 +211,9 @@ export default function Werkstatt() {
               key={comp.id}
               comp={comp}
               chainLube={ws.bike.chain_lube}
-              open={openId === comp.id}
+              open={false}
               busy={busy}
-              onToggle={() => setOpenId(openId === comp.id ? null : comp.id)}
+              onToggle={() => openPart(comp.id)}
               onLog={(task, result, note, label) => void log(comp, task, result, note, label)}
               onSnooze={(task) => void run(() => api.updateComponent(comp.id, { snooze_task: task }))}
               onHide={() => void run(() => api.updateComponent(comp.id, { hidden: true }))}
@@ -336,27 +354,45 @@ function ComponentRow({
   onResetIntervals: () => void;
   onRename: (label: string) => void;
 }) {
-  const t = useT();
+  const { t, lang } = useI18n();
   const worst = [...comp.tasks].sort((a, b) => b.share - a.share)[0];
   const [logTask, setLogTask] = useState<MaintenanceTask | null>(null);
   const [guideTask, setGuideTask] = useState<MaintenanceTask | null>(null);
   const [editing, setEditing] = useState(false);
 
-  return (
-    <div className={`sq-ws-row${open ? " open" : ""}`}>
-      <button type="button" className="sq-ws-row-main" onClick={onToggle} aria-expanded={open}>
-        <span className="sq-ws-row-title">
-          {comp.safety ? "🛡️ " : ""}
-          {partName(t, comp.kind, comp.label, comp.position)}
-        </span>
-        <span className="sq-ws-row-state" style={{ color: barColor(worst.state) }}>
-          {t(`workshop.states.${worst.state}`)}
-        </span>
-        <TaskBar task={worst} />
-        <span className="reason">{progressText(t, worst)}</span>
-      </button>
+  const name = partName(t, comp.kind, comp.label, comp.position);
 
-      {open && (
+  if (!open) {
+    return (
+      <button type="button" className="sq-ws-card" onClick={onToggle} aria-label={`${name}: ${t("workshop.card.open")}`}>
+        <PartHero kind={comp.kind} position={comp.position} size="small" />
+        <span className="sq-ws-card-body">
+          <span className="sq-ws-row-title">
+            {comp.safety ? "🛡️ " : ""}
+            {name}
+          </span>
+          <BigNumbers task={worst} />
+        </span>
+        <span className="sq-ws-card-chevron" aria-hidden="true">
+          ›
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="sq-ws-row open">
+      <section className="sq-ws-page-head">
+        <h2>
+          {comp.safety ? "🛡️ " : ""}
+          {name}
+        </h2>
+        <PartHero kind={comp.kind} position={comp.position} />
+        <BigNumbers task={worst} large />
+        <p className="sq-ws-part-info">{partInfo(comp.kind, guideLang(lang))}</p>
+      </section>
+
+      {(
         <div className="sq-ws-detail">
           {comp.tasks.map((task) => (
             <div key={task.task} className="sq-ws-task">
@@ -396,7 +432,7 @@ function ComponentRow({
                 <div className="sq-ws-actions">
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-primary sq-ws-big"
                     disabled={busy}
                     onClick={() => setLogTask(task.task)}
                   >
@@ -737,5 +773,61 @@ function AddCustom({ busy, onAdd }: { busy: boolean; onAdd: (label: string, km?:
         </button>
       </div>
     </form>
+  );
+}
+
+function FeedbackToast({ feedback, busy, onUndo }: { feedback: Feedback; busy: boolean; onUndo: () => void }) {
+  const t = useT();
+  return (
+    <div className="sq-ws-toast" role="status">
+            <div>
+              {feedback.result.gold > 0 ? (
+                <strong className="sq-ws-gold">🪙 {t("workshop.log.gold", { gold: feedback.result.gold })}</strong>
+              ) : feedback.result.was_due && feedback.result.gold_before_cap > 0 ? (
+                <span>{t("workshop.log.capped")}</span>
+              ) : (
+                <span>{t("workshop.log.noGold")}</span>
+              )}
+              {feedback.result.replaced_km != null && (
+                <div className="reason">{t("workshop.log.replacedKm", { km: feedback.result.replaced_km })}</div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={onUndo}
+            >
+              {t("workshop.log.undo")}
+            </button>
+          </div>
+  );
+}
+
+/** Große Zahlen „Genutzt | Übrig“ (Liste und Teil-Seite). */
+function BigNumbers({ task, large = false }: { task: WorkshopTask; large?: boolean }) {
+  const { t, lang } = useI18n();
+  const u = usedRemaining(task);
+  return (
+    <span className={`sq-ws-big-numbers${large ? " large" : ""}`}>
+      <span>
+        <b>
+          {u.value.toLocaleString(localeTag(lang))}
+          <small>{t(`workshop.card.unit_${u.unit}`)}</small>
+        </b>
+        <em>{t("workshop.card.used")}</em>
+      </span>
+      <span className="sep" aria-hidden="true" />
+      <span>
+        <b style={{ color: task.state === "ok" ? undefined : barColor(task.state) }}>
+          {u.remaining}
+          <small>%</small>
+        </b>
+        <em>
+          {t("workshop.card.remaining")}
+          {task.state !== "ok" ? ` · ${t(`workshop.states.${task.state}`)}` : ""}
+        </em>
+      </span>
+    </span>
   );
 }

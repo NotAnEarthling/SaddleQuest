@@ -394,3 +394,163 @@ export function WorkshopScene({ spot, pic, mark }: { spot: Spot; pic: PictoName;
     </svg>
   );
 }
+
+// ---------------------------------------------------------------- Teil-Bild
+
+/**
+ * Rad grau, das gewählte Bauteil farbig hervorgehoben, mit Pfeil darauf
+ * (Werkstatt-Liste und Teil-Seite, Vorlage: Video des Nutzers 28.12.2026 —
+ * Bauteil im Gesamtgerät hervorheben, Pfeil zeigt, wo man hinlangt).
+ */
+function Highlight({ kind, position }: { kind: string; position: "front" | "rear" | null }) {
+  const wheel = position === "rear" ? R : F;
+  const hl = { strokeWidth: 3.2, fill: "none" } as const;
+  switch (kind) {
+    case "tires":
+      return <circle cx={wheel[0]} cy={wheel[1]} r={WHEEL_R - 0.5} {...hl} strokeWidth={4.4} />;
+    case "tubeless":
+      return (
+        <g>
+          <circle cx={F[0]} cy={F[1]} r={WHEEL_R - 1.5} {...hl} strokeWidth={2.4} strokeDasharray="3 2" />
+          <circle cx={R[0]} cy={R[1]} r={WHEEL_R - 1.5} {...hl} strokeWidth={2.4} strokeDasharray="3 2" />
+          <line x1={F[0] + 2} y1={F[1] + 16} x2={F[0] + 2.8} y2={F[1] + 11} strokeWidth={3} />
+        </g>
+      );
+    case "brake_pads":
+      return position === "rear" ? (
+        <g>
+          <circle cx={R[0]} cy={R[1]} r={7} {...hl} strokeWidth={1.6} />
+          <rect x={40} y={63} width={9} height={6} rx={1.5} transform="rotate(35 44.5 66)" fill="currentColor" stroke="none" />
+        </g>
+      ) : (
+        <g>
+          <circle cx={F[0]} cy={F[1]} r={7} {...hl} strokeWidth={1.6} />
+          <rect x={102.5} y={62.5} width={9} height={6} rx={1.5} transform="rotate(-35 107 65.5)" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "chain":
+      return (
+        <g {...hl} strokeWidth={2.6}>
+          <line x1={77} y1={66.5} x2={50} y2={69} />
+          <path d="M77,85.5 L60,87 L54,90 L50,81" />
+          <path d="M77,66.5 A9.5,9.5 0 0 1 77,85.5" strokeWidth={2} />
+        </g>
+      );
+    case "cassette":
+      return (
+        <g strokeWidth={2.2}>
+          <PictoCog cx={R[0]} cy={R[1]} r={6.5} teeth={11} />
+        </g>
+      );
+    case "chainrings":
+      return (
+        <g strokeWidth={2.2}>
+          <PictoCog cx={BB[0]} cy={BB[1]} r={10.5} teeth={22} />
+        </g>
+      );
+    case "cables":
+      return (
+        <g {...hl} strokeWidth={2}>
+          <path d="M120,46 C126,50 112,52 106,56 L80,74" />
+          <path d="M80,74 C70,78 62,80 56,84" />
+          <path d="M118,44 C116,56 110,60 106,64" />
+        </g>
+      );
+    case "brake_fluid":
+      return (
+        <g>
+          <path d="M116,40 L120,38 L121,44" {...hl} strokeWidth={3} />
+          <path d="M120,42 C118,52 110,58 106,64" {...hl} strokeWidth={2} strokeDasharray="2.5 1.5" />
+          <rect x={102.5} y={62.5} width={9} height={6} rx={1.5} transform="rotate(-35 107 65.5)" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case "fork":
+      return <path d="M106,53 C108,60 110,66 112,74" {...hl} strokeWidth={4.4} />;
+    case "bearings":
+      return (
+        <g {...hl} strokeWidth={2.4}>
+          <circle cx={105} cy={47} r={4.5} />
+          <circle cx={BB[0]} cy={BB[1]} r={4} />
+          <circle cx={R[0]} cy={R[1]} r={3.6} />
+          <circle cx={F[0]} cy={F[1]} r={3.6} />
+        </g>
+      );
+    case "bike":
+      return <BikeDetail />;
+    default:
+      return (
+        <g {...hl} strokeWidth={2}>
+          <circle cx={88} cy={56} r={9} strokeDasharray="3 2" />
+          <text x={88} y={60} fontSize={11} textAnchor="middle" fill="currentColor" stroke="none">
+            ?
+          </text>
+        </g>
+      );
+  }
+}
+
+/** Wo der Pfeil hinzeigt (Spitze) je Bauteil. */
+function arrowTip(kind: string, position: "front" | "rear" | null): P | null {
+  const wheel = position === "rear" ? R : F;
+  switch (kind) {
+    case "tires":
+      return [wheel[0], wheel[1] - WHEEL_R - 3];
+    case "tubeless":
+      return [F[0] + 3, F[1] + 9];
+    case "brake_pads":
+      return position === "rear" ? [44, 61] : [107, 61];
+    case "chain":
+      return [64, 65];
+    case "cassette":
+      return [R[0], R[1] - 8];
+    case "chainrings":
+      return [BB[0], BB[1] - 12];
+    case "cables":
+      return [96, 60];
+    case "brake_fluid":
+      return [119, 36];
+    case "fork":
+      return [111, 62];
+    case "bearings":
+      return [105, 41];
+    default:
+      return null;
+  }
+}
+
+export function PartHero({
+  kind,
+  position = null,
+  size = "large",
+}: {
+  kind: string;
+  position?: "front" | "rear" | null;
+  size?: "small" | "large";
+}) {
+  const tip = arrowTip(kind, position);
+  return (
+    <svg
+      className={`sq-part-hero ${size}`}
+      viewBox="24 22 116 76"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <g className="sq-part-hero-base">{kind !== "bike" && <BikeDetail />}</g>
+      <g className="sq-part-hero-hl">
+        <Highlight kind={kind} position={position} />
+        {tip && (
+          <g className="sq-part-hero-arrow">
+            <path
+              d={`M${tip[0]},${tip[1]} l-4.5,-6 h2.6 v-8 h3.8 v8 h2.6 z`}
+              fill="currentColor"
+              stroke="none"
+            />
+          </g>
+        )}
+      </g>
+    </svg>
+  );
+}

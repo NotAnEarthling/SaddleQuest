@@ -1065,3 +1065,62 @@ export function visibleTools(guide: WorkshopGuide, kit: Kit, lube: ChainLube | n
 export function hasKitChoice(guide: WorkshopGuide): boolean {
   return guide.steps.some((s) => s.kit) || guide.tools.some((x) => x.kit);
 }
+
+// ---------------------------------------------------------------- Kurzbeschreibung je Teil
+// Ein Absatz auf der Teil-Seite (über der Anleitung): was das Teil tut und was
+// man grob tun sollte. Die genauen Intervalle stehen in den Zahlen darüber.
+
+export const PART_INFO: Record<string, L> = {
+  chain: {
+    de: "Die Kette überträgt deine Kraft aufs Hinterrad. Sauber und geschmiert läuft sie leise und hält lange. Sie längt sich mit der Zeit; wer rechtzeitig tauscht, schont Kassette und Kettenblätter.",
+    en: "The chain transfers your power to the rear wheel. Kept clean and lubed it runs quietly and lasts. It stretches over time; replacing it in time saves the cassette and chainrings.",
+  },
+  brake_pads: {
+    de: "Die Beläge drücken beim Bremsen auf Scheibe oder Felge und nutzen sich dabei ab, bei Nässe und Schotter schneller. Regelmäßig nachsehen: Sind sie zu dünn, bremst Metall auf Metall.",
+    en: "Pads press on the rotor or rim when braking and wear away, faster in wet and gravel. Check them regularly: when too thin, it's metal on metal.",
+  },
+  tires: {
+    de: "Reifen sind dein einziger Kontakt zur Straße. Richtiger Luftdruck spart Kraft und Pannen. Hinten nutzt sich der Reifen etwa doppelt so schnell ab wie vorn.",
+    en: "Tyres are your only contact with the road. The right pressure saves effort and punctures. The rear wears roughly twice as fast as the front.",
+  },
+  tubeless: {
+    de: "Die Dichtmilch im schlauchlosen Reifen verschließt kleine Löcher sofort. Sie trocknet mit der Zeit ein, deshalb alle paar Monate prüfen und nachfüllen.",
+    en: "Sealant inside a tubeless tyre plugs small holes instantly. It dries out over time, so check and top it up every few months.",
+  },
+  cassette: {
+    de: "Die Ritzel hinten. Sie verschleißen langsam mit der Kette. Springt eine neue Kette unter Last, ist die Kassette fällig.",
+    en: "The rear sprockets. They wear slowly along with the chain. If a new chain skips under load, the cassette is due.",
+  },
+  chainrings: {
+    de: "Die Zahnräder vorn an der Kurbel. Sie halten meist mehrere Ketten und Kassetten lang. Auf spitze oder hakige Zähne achten.",
+    en: "The front gears on the crank. They usually outlast several chains and cassettes. Watch for pointed or hooked teeth.",
+  },
+  cables: {
+    de: "Schalt- und Bremszüge übertragen den Hebelweg. Sie dehnen sich, rosten oder fransen aus; dann schaltet es ungenau. Einmal im Jahr prüfen, ausgefranste Züge sofort tauschen.",
+    en: "Gear and brake cables transmit lever movement. They stretch, rust or fray, and shifting gets vague. Check yearly, replace frayed cables at once.",
+  },
+  brake_fluid: {
+    de: "Hydraulische Scheibenbremsen arbeiten mit Öl oder DOT-Flüssigkeit. Sie nimmt mit der Zeit Luft oder Wasser auf, der Druckpunkt wird weich. Etwa einmal im Jahr entlüften.",
+    en: "Hydraulic disc brakes use mineral oil or DOT fluid. Over time it takes in air or water and the lever goes soft. Bleed about once a year.",
+  },
+  fork: {
+    de: "Die Federgabel schluckt Stöße. Staub und Schmutz an den Dichtungen schaden ihr; nach jeder Fahrt kurz abwischen. Öl und Dichtungen brauchen regelmäßig Service.",
+    en: "The suspension fork soaks up bumps. Dirt on the seals harms it; wipe it after every ride. Oil and seals need regular servicing.",
+  },
+  bearings: {
+    de: "Lager im Steuersatz, Tretlager und in den Naben lassen alles leicht drehen. Spiel, Knacken oder raues Laufen zeigen, dass sie Pflege oder Ersatz brauchen.",
+    en: "Bearings in the headset, bottom bracket and hubs keep everything turning smoothly. Play, clicking or roughness means they need care or replacing.",
+  },
+  bike: {
+    de: "Einmal im Jahr das ganze Rad gründlich durchsehen: Rahmen, Schrauben, Laufräder, Schaltung, Licht. So fallen kleine Schäden auf, bevor sie teuer werden.",
+    en: "Once a year, go over the whole bike: frame, bolts, wheels, gears, lights. Small problems show up before they get expensive.",
+  },
+  custom: {
+    de: "Ein Teil, das du selbst angelegt hast. Intervall und Grenzwerte findest du in der Anleitung des Herstellers.",
+    en: "A part you added yourself. See the manufacturer's manual for intervals and limits.",
+  },
+};
+
+export function partInfo(kind: string, lang: GuideLang): string {
+  return (PART_INFO[kind] ?? PART_INFO.custom)[lang];
+}
