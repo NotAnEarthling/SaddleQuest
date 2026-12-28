@@ -37,6 +37,11 @@ class CosmeticItem:
     price: int = 0
     #: Ab diesem Charakter-Level freigeschaltet (nur source="earned").
     unlock_level: int = 0
+    #: Rad-Umbau: feste Palettenfarbe (#rrggbb) des Teils. None = keine eigene Farbe
+    #: (z. B. Felgen-Grafik „wie Akzent").
+    hex: str | None = None
+    #: Rad-Umbau: Varianten-Name im Rad-Modell (SQ_V_<slot>_<variant>, art/3d/bike_gravel.py).
+    variant: str | None = None
 
 
 #: Der Katalog. Jede Basis-Slot hat mindestens ein kostenloses Teil, damit ein
@@ -85,7 +90,65 @@ CATALOG: tuple[CosmeticItem, ...] = (
     CosmeticItem("shoes_sneaker", "shoes", "Sneaker", "common", "free"),
     CosmeticItem("shoes_cycling", "shoes", "Klickschuhe", "common", "free"),
     CosmeticItem("shoes_boa", "shoes", "BOA-Schuhe", "rare", "gold", price=150),
+    # --- Rad-Umbau (Werkstatt-Reiter „Umbau", Plan 28.12.2026) -------------------
+    # Pro RAD gespeichert (Bike.look), nicht pro Nutzer; Besitz gilt für alle Räder.
+    # Version 1: nur der Gratis-Grundstock. Alles, was ein echtes Rad haben kann
+    # (Reifen, Bremse, Laufradform), bleibt gratis — man soll sein echtes Rad nachbauen
+    # können. Besondere Lacke/Effekte (Level/Kampagne/Abzeichen/Gold) folgen in Schritt 2.
+    # Die Defaults sind exakt die Farben/Varianten des Modells (materials() in
+    # bike_gravel.py, manifest bike.variants.default) — ohne Umbau ändert sich nichts.
+    # Rahmenlack (SQ_Paint)
+    CosmeticItem("bike_paint_sage", "bike_paint", "Salbei", "common", "free", hex="#5d6b5a"),
+    CosmeticItem("bike_paint_night", "bike_paint", "Nachtschwarz", "common", "free", hex="#1b1d22"),
+    CosmeticItem("bike_paint_polar", "bike_paint", "Polarweiß", "common", "free", hex="#e4e6ea"),
+    CosmeticItem("bike_paint_red", "bike_paint", "Signalrot", "common", "free", hex="#b3262d"),
+    CosmeticItem("bike_paint_cobalt", "bike_paint", "Kobaltblau", "common", "free", hex="#2c4fa3"),
+    CosmeticItem("bike_paint_sand", "bike_paint", "Sand", "common", "free", hex="#b9a27e"),
+    # Akzent: eloxierte Kleinteile (SQ_Accent)
+    CosmeticItem("bike_accent_cyan", "bike_accent", "Cyan", "common", "free", hex="#1aa9d6"),
+    CosmeticItem("bike_accent_graphite", "bike_accent", "Graphit", "common", "free", hex="#2a2c31"),
+    CosmeticItem("bike_accent_silver", "bike_accent", "Silber", "common", "free", hex="#b4b9c0"),
+    CosmeticItem("bike_accent_red", "bike_accent", "Rot", "common", "free", hex="#d03a3a"),
+    # Lenkerband (SQ_Tape)
+    CosmeticItem("bike_tape_black", "bike_tape", "Schwarz", "common", "free", hex="#1b1c1f"),
+    CosmeticItem("bike_tape_white", "bike_tape", "Weiß", "common", "free", hex="#e6e6e3"),
+    CosmeticItem("bike_tape_cork", "bike_tape", "Kork", "common", "free", hex="#8a6a48"),
+    CosmeticItem("bike_tape_blue", "bike_tape", "Blau", "common", "free", hex="#2c4fa3"),
+    # Sattel (SQ_Saddle) — Formen kommen mit neuen Blender-Varianten (Schritt 4)
+    CosmeticItem("bike_saddle_black", "bike_saddle", "Schwarz", "common", "free", hex="#1a1b1d"),
+    CosmeticItem("bike_saddle_brown", "bike_saddle", "Braun", "common", "free", hex="#6b4a2f"),
+    CosmeticItem("bike_saddle_white", "bike_saddle", "Weiß", "common", "free", hex="#e4e3de"),
+    CosmeticItem("bike_saddle_grey", "bike_saddle", "Grau", "common", "free", hex="#55585e"),
+    # Felgen-Grafik (SQ_Decal); „wie Akzent" trägt keine eigene Farbe
+    CosmeticItem("bike_decal_subtle", "bike_decal", "Dezent", "common", "free", hex="#4d5259"),
+    CosmeticItem("bike_decal_accent", "bike_decal", "Wie Akzent", "common", "free"),
+    # Laufräder, Reifen, Reifenflanke, Bremsen (Varianten im Modell)
+    CosmeticItem("bike_wheel_deep", "bike_wheel", "Hochprofil", "common", "free", variant="deep"),
+    CosmeticItem("bike_wheel_shallow", "bike_wheel", "Flachprofil", "common", "free", variant="shallow"),
+    CosmeticItem("bike_wheel_classic", "bike_wheel", "Klassisch gespeicht", "common", "free", variant="classic"),
+    CosmeticItem("bike_tire_gravel", "bike_tire", "Gravel", "common", "free", variant="gravel"),
+    CosmeticItem("bike_tire_slick", "bike_tire", "Slick", "common", "free", variant="slick"),
+    CosmeticItem("bike_tire_knobby", "bike_tire", "Stollen", "common", "free", variant="knobby"),
+    CosmeticItem("bike_tirewall_tan", "bike_tirewall", "Helle Flanke", "common", "free", hex="#a8845a"),
+    CosmeticItem("bike_tirewall_black", "bike_tirewall", "Schwarze Flanke", "common", "free", hex="#1e1e1f"),
+    CosmeticItem("bike_brake_disc", "bike_brake", "Scheibenbremse", "common", "free", variant="disc"),
+    CosmeticItem("bike_brake_rim", "bike_brake", "Felgenbremse", "common", "free", variant="rim"),
 )
+
+#: Fächer des Rad-Umbaus (Reihenfolge = Reiter in der Werkstatt) und ihr Standard-Teil.
+#: Gespeichert je Rad als {fach: item_id} (Bike.look); fehlt ein Fach, gilt der Standard.
+BIKE_LOOK_DEFAULTS: dict[str, str] = {
+    "bike_paint": "bike_paint_sage",
+    "bike_accent": "bike_accent_cyan",
+    "bike_tape": "bike_tape_black",
+    "bike_saddle": "bike_saddle_black",
+    "bike_wheel": "bike_wheel_deep",
+    "bike_decal": "bike_decal_subtle",
+    "bike_tire": "bike_tire_gravel",
+    "bike_tirewall": "bike_tirewall_tan",
+    "bike_brake": "bike_brake_disc",
+}
+BIKE_SLOTS: tuple[str, ...] = tuple(BIKE_LOOK_DEFAULTS)
 
 #: Schneller Zugriff: (slot, id) -> Item und id -> Item.
 _BY_SLOT_ID: dict[tuple[str, str], CosmeticItem] = {(i.slot, i.id): i for i in CATALOG}
@@ -117,3 +180,17 @@ def is_owned(item: CosmeticItem, unlocked: Iterable[str], level: int) -> bool:
     if item.source == "earned":
         return level >= item.unlock_level
     return False
+
+
+def sanitize_bike_look(raw: object) -> dict[str, str]:
+    """Gespeicherter Rad-Look → vollständiger, gültiger {fach: item_id}.
+
+    Robust gegen NULL/Müll: Unbekannte Fächer fallen weg, fehlende oder unbekannte
+    Teile werden zum Standard (nie eine Ersatz-ID erfinden). Besitz prüft das NICHT —
+    das tut nur das Speichern (gespeichert wird ohnehin nur Besessenes)."""
+    data = raw if isinstance(raw, dict) else {}
+    out: dict[str, str] = {}
+    for slot, default in BIKE_LOOK_DEFAULTS.items():
+        value = data.get(slot)
+        out[slot] = value if isinstance(value, str) and get_item(slot, value) else default
+    return out

@@ -403,7 +403,9 @@ export function buildAvatar(
 
   // Rad: Standard-Varianten, Lenker passend zur Pose (die Hand greift dessen Griff)
   const bikeScene = bike ? bike.scene.clone(true) : new THREE.Group();
-  const choice = { ...manifest.bike.variants.default, bar: fig.stand_bike.bar };
+  // Rad-Umbau (look.bike): Laufrad/Reifen/Bremse aus dem Umbau; der Lenker bleibt an
+  // die Pose gebunden (die Hand greift dessen Griff), andere Formen brauchen eigene Posen.
+  const choice = { ...manifest.bike.variants.default, ...(look.bike?.variants ?? {}), bar: fig.stand_bike.bar };
   bikeScene.traverse((o) => {
     if (o.name.startsWith("SQ_V_")) o.visible = variantVisible(o.name, choice);
   });
@@ -415,6 +417,9 @@ export function buildAvatar(
     bikeScene.traverse((o) => {
       if (!isMesh(o) || Array.isArray(o.material)) return;
       const mat = o.material.clone();
+      // Umbau-Farbe je Material (SQ_Paint, SQ_Tape …); AO (Vertex-Farbe) wirkt weiter darauf
+      const hex = look.bike?.colors[mat.name];
+      if (hex && "color" in mat && mat.color instanceof THREE.Color) mat.color.set(hex);
       owned.push(mat);
       o.material = mat;
       o.frustumCulled = false;

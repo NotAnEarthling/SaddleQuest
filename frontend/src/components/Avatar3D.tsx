@@ -53,6 +53,15 @@ function focusRegion(root: THREE.Object3D | null, focus: EditorFocus): Region {
   const handX = Math.max(Math.abs(at("hand_l", [0.3, 0.9, 0]).x), Math.abs(at("hand_r", [-0.3, 0.9, 0]).x));
   const footL = at("foot_l", [0.12, 0.07, 0]);
   const footR = at("foot_r", [-0.12, 0.07, 0]);
+  if (focus === "bike") {
+    // Werkstatt: Rad samt Figur, die es hält (nur das Rad schnitte den Kopf ab), etwas Luft
+    const box = root ? figureBox(root) : null;
+    if (box && !box.isEmpty()) {
+      const c = box.getCenter(new THREE.Vector3());
+      const s = box.getSize(new THREE.Vector3());
+      return { center: c, halfH: s.y / 2 + 0.04, halfW: Math.hypot(s.x, s.z) / 2 };
+    }
+  }
   switch (focus) {
     case "head":
       return { center: new THREE.Vector3(head.x, head.y + 0.1, head.z), halfH: 0.19, halfW: 0.17 };
@@ -192,6 +201,8 @@ const VIEW = {
   // Karten-HUD-Icon unten rechts) — darum frontal statt des alten Schrägblicks von
   // schräg oben (Nutzerwunsch, 02.10.2026: "frontal, nicht schräg").
   map: { position: [0, 1.3, 3] as [number, number, number], fov: 30, target: [0, 0.9, 0] as [number, number, number] },
+  // Werkstatt-Umbau: schräg von vorn auf das Rad, das die Figur vor sich hält
+  workshop: { position: [2.4, 1.1, 2.2] as [number, number, number], fov: 34, target: [0, 0.5, 0.3] as [number, number, number] },
 };
 
 export default function Avatar3D({
@@ -200,7 +211,7 @@ export default function Avatar3D({
   focus = "full",
 }: {
   look: AvatarLook | null;
-  variant?: "editor" | "map";
+  variant?: "editor" | "map" | "workshop";
   /** Nur Editor: worauf die Kamera fährt (Kategorie). */
   focus?: EditorFocus;
 }) {
@@ -244,8 +255,9 @@ export default function Avatar3D({
   );
 
   const view = VIEW[variant];
+  const orbit = variant !== "map";
   return (
-    <div className={`sq-avatar3d sq-avatar3d-${variant}`} aria-label={variant === "editor" ? "3D-Ansicht deiner Figur" : undefined} aria-hidden={variant === "map" ? true : undefined}>
+    <div className={`sq-avatar3d sq-avatar3d-${variant}`} aria-label={variant === "editor" ? "3D-Ansicht deiner Figur" : variant === "workshop" ? "3D-Ansicht deines Rads" : undefined} aria-hidden={variant === "map" ? true : undefined}>
       <Canvas
         frameloop="demand"
         dpr={[1, 1.75]}
@@ -261,15 +273,15 @@ export default function Avatar3D({
             und heller Haut mischte sich das zu Grün (Feedback 06.10.2026). Lichter, Umgebung
             und Schatten gemeinsam mit Karte/Widget in lib/gfx3d.ts. */}
         <Studio built={built} level={level} />
-        {variant === "editor" ? (
-          <Orbit root={built?.root ?? null} focus={focus} />
+        {orbit ? (
+          <Orbit root={built?.root ?? null} focus={variant === "workshop" ? "bike" : focus} />
         ) : (
           <FitCamera object={built?.root ?? null} from={view.position} to={view.target} />
         )}
         {built && <primitive object={built.root} />}
         <Redraw token={built} />
       </Canvas>
-      {variant === "editor" && built && (
+      {orbit && built && (
         // Vorher/Nachher im selben Bild, aus derselben Kamera (gilt überall, auch auf der Karte)
         <button
           type="button"
@@ -281,7 +293,7 @@ export default function Avatar3D({
         </button>
       )}
       {!built && !error && <div className="sq-avatar3d-status">3D-Figur lädt…</div>}
-      {error && variant === "editor" && <div className="sq-avatar3d-status">3D-Figur nicht verfügbar ({error})</div>}
+      {error && orbit && <div className="sq-avatar3d-status">3D-Figur nicht verfügbar ({error})</div>}
     </div>
   );
 }

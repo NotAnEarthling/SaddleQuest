@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ... import character, cosmetics
 from ...db.models import (
+    Bike,
     User,
 )
 from ...db.session import get_session
@@ -18,6 +19,8 @@ from .. import services
 from ..schemas import (
     AppearanceIn,
     AppearanceOut,
+    BikeLookIn,
+    BikeOut,
     BuyResultOut,
     CharacterCategoryOut,
     CharacterIn,
@@ -106,6 +109,8 @@ def list_cosmetics(user: User = Depends(get_current_user)) -> CosmeticsOut:
                 unlock_level=item.unlock_level,
                 owned=owned,
                 locked_reason=None if owned else ("gold" if item.source == "gold" else "level"),
+                hex=item.hex,
+                variant=item.variant,
             )
         )
     return CosmeticsOut(gold=user.gold or 0, level=level, items=items)
@@ -138,6 +143,39 @@ def buy_cosmetic(
     session.commit()
     session.refresh(user)
     return BuyResultOut(gold=user.gold or 0, unlocked=list(user.unlocked_cosmetics or []))
+
+
+# --- Rad-Umbau (Werkstatt-Reiter „Umbau") -------------------------------------
+# Der Look gehört dem RAD (Bike.look), die Teile dem Nutzer (Katalog + Besitz wie bei
+# der Garderobe). Reine Ausdrucks-Ökonomie: Typ/Gewicht/Physik bleiben unberührt.
+
+
+@router.put("/me/bikes/{bike_id}/look", response_model=BikeOut)
+def set_bike_look(
+    bike_id: int,
+    payload: BikeLookIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Bike:
+    """Ersetzt den Umbau eines Rads. Jedes Teil muss es im Katalog für sein Fach geben
+    und dem Nutzer gehören; fehlende Fächer bekommen den Standard."""
+    bike = next((b for b in user.bikes if b.id == bike_id and not b.archived), None)
+    if bike is None:
+        raise _api_error(404, "bike_not_found", "Dieses Rad gibt es nicht.", id=bike_id)
+    level = services.user_level(user)
+    unlocked = set(user.unlocked_cosmetics or [])
+    for slot, item_id in payload.look.items():
+        if slot not in cosmetics.BIKE_LOOK_DEFAULTS:
+            raise _api_error(422, "unknown_slot", f"Unbekanntes Fach {slot}.")
+        item = cosmetics.get_item(slot, item_id)
+        if item is None:
+            raise _api_error(422, "unknown_cosmetic", f"Unbekanntes Teil {item_id} für {slot}.")
+        if not cosmetics.is_owned(item, unlocked, level):
+            raise _api_error(403, "cosmetic_locked", f"{item.name} ist noch nicht freigeschaltet.")
+    bike.look = cosmetics.sanitize_bike_look(payload.look)
+    session.commit()
+    session.refresh(bike)
+    return bike
 
 
 # --- Charakter-Identität (§ character.py) -------------------------------------

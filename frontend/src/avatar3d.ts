@@ -9,7 +9,7 @@
 // - Körperbau = vorerst NUR lokal pro Gerät (noch kein Feld im Konto) — siehe PREFS_STORAGE_KEY
 
 import { hexOf } from "./character";
-import type { CharacterConfig, CharacterRegistry, SlotValue } from "./types";
+import type { CharacterConfig, CharacterRegistry, CosmeticItem, SlotValue } from "./types";
 
 export type Figure = "M" | "F";
 
@@ -216,6 +216,46 @@ export interface AvatarLook {
   tints: Record<OutfitSlot, string | null>;
   /** Glastönung (Katalog-ID aus Slot „lens“) oder null = Originalglas des Brillenmodells. */
   lens: string | null;
+  /** Rad-Umbau des Standard-Rads (bikeRender) oder null = Standard-Ausstattung des Modells. */
+  bike: BikeRender | null;
+}
+
+// ---------------------------------------------------------------- Rad-Umbau
+/** Was der Lader am Rad ändert: Materialfarben (Name im GLB → #rrggbb) + sichtbare Varianten. */
+export interface BikeRender {
+  colors: Record<string, string>;
+  variants: Record<string, string>;
+}
+
+/** Umbau-Fach (cosmetics.BIKE_SLOTS) → Material im Rad-Modell (art/3d/bike_gravel.py materials()). */
+const BIKE_MATERIAL: Record<string, string> = {
+  bike_paint: "SQ_Paint",
+  bike_accent: "SQ_Accent",
+  bike_tape: "SQ_Tape",
+  bike_saddle: "SQ_Saddle",
+  bike_decal: "SQ_Decal",
+  bike_tirewall: "SQ_Tanwall",
+};
+/** Umbau-Fach → Varianten-Slot im Modell (SQ_V_<slot>_<variante>). */
+const BIKE_VARIANT_SLOT: Record<string, string> = { bike_wheel: "wheel", bike_tire: "tire", bike_brake: "brake" };
+
+/** Rad-Look {fach: item_id} + Katalog → BikeRender. Unbekanntes bleibt Modell-Standard. */
+export function bikeRender(look: Record<string, string> | null | undefined, items: readonly CosmeticItem[]): BikeRender | null {
+  if (!look || items.length === 0) return null;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const colors: Record<string, string> = {};
+  const variants: Record<string, string> = {};
+  for (const [slot, id] of Object.entries(look)) {
+    const item = byId.get(id);
+    if (!item || item.slot !== slot) continue;
+    const mat = BIKE_MATERIAL[slot];
+    if (mat && item.hex) colors[mat] = item.hex.toLowerCase();
+    const vslot = BIKE_VARIANT_SLOT[slot];
+    if (vslot && item.variant) variants[vslot] = item.variant;
+  }
+  // Felgen-Grafik „wie Akzent“ trägt keine eigene Farbe → nimmt die Akzentfarbe
+  if (look.bike_decal && byId.get(look.bike_decal)?.hex == null && colors.SQ_Accent) colors.SQ_Decal = colors.SQ_Accent;
+  return { colors, variants };
 }
 
 /** Wie eine Glastönung in 3D aussieht + Farbfeld für die Editor-Kachel (cosmetics.py lens_*). */
@@ -263,6 +303,7 @@ export function lookFrom(input: {
   slots: Record<string, SlotValue> | null;
   resolvedBase: string | null;
   body: BodyPreset;
+  bike?: BikeRender | null;
 }): AvatarLook {
   const { config, registry, slots } = input;
   const base = slots?.figure_base?.item_id ?? input.resolvedBase ?? "male";
@@ -289,6 +330,7 @@ export function lookFrom(input: {
     outfit,
     tints,
     lens: slots?.lens?.item_id ?? null,
+    bike: input.bike ?? null,
   };
 }
 
@@ -383,7 +425,8 @@ export const CLOTHING_PALETTE: { id: string; label: string; hex: string }[] = [
 ];
 
 /** Worauf die Kamera springt, wenn eine Kategorie offen ist. */
-export type EditorFocus = "full" | "head" | "torso" | "legs" | "feet";
+/** "bike" = Rad-Umbau in der Werkstatt (ganzes Rad, Figur hält es). */
+export type EditorFocus = "full" | "head" | "torso" | "legs" | "feet" | "bike";
 
 export interface EditorTab {
   key: "body" | "hair" | "beard" | OutfitSlot;

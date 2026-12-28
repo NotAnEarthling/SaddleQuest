@@ -637,6 +637,15 @@ export function listBikes(): Promise<Bike[]> {
   return request<Bike[]>("/me/bikes");
 }
 
+// Rad-Umbau speichern ({fach: item_id}); fehlende Fächer setzt der Server auf Standard.
+export function setBikeLook(bikeId: number, look: Record<string, string>): Promise<Bike> {
+  return request<Bike>(`/me/bikes/${bikeId}/look`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ look }),
+  });
+}
+
 export function createBike(payload: BikeInput): Promise<Bike> {
   return request<Bike>("/me/bikes", {
     method: "POST",
