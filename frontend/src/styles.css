@@ -3933,3 +3933,12 @@ th {
   display: inline-flex;
   gap: 4px;
 }
+.sq-workout-icu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+.sq-workout-icu input {
+  flex: 1 1 220px;
+}

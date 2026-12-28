@@ -300,6 +300,17 @@ export default function Datenschutz() {
           Vorschläge zu erkennen. Der abgerufene Kalender wird dafür bis zu 30 Minuten
           zwischengespeichert. Der Kalender-Anbieter sieht diese Abrufe unseres Servers. Du kannst die Verbindung jederzeit in den Einstellungen trennen.
         </li>
+        <li>
+          <b>intervals.icu</b> (Trainingsplattform, Betreiber und Sitz siehe deren
+          Datenschutzerklärung): Wenn du freiwillig deinen intervals.icu-API-Schlüssel
+          hinterlegst, speichern wir ihn und senden <b>nur auf deinen Tipp</b> die heutige
+          Tages-Quest als geplantes Workout in deinen eigenen intervals.icu-Kalender: Titel,
+          Datum und die Trainingsschritte (Dauer und Zielbereich als Prozent deiner Schwelle,
+          keine Pulswerte oder Fahrten). Von dort reicht intervals.icu das Workout nach deinen
+          dortigen Einstellungen an deine Geräte weiter. Den Schlüssel geben wir nie heraus,
+          auch nicht im Datenexport. Du kannst die Verbindung jederzeit bei den Tages-Quests
+          trennen; der Schlüssel wird dann gelöscht.
+        </li>
       </ul>
       <p>
         Die Routenberechnung (BRouter) und die Vektor-Karten der Startseite laufen auf unserem

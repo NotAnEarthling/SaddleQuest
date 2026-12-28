@@ -2,7 +2,7 @@
 
 import { translateStandalone } from "./i18n";
 import { externalDownloadUrl } from "./lib/externalUrl";
-import type { GoalKind, WorkoutTarget,
+import type { GoalKind, WorkoutFormat, WorkoutTarget,
   Achievement,
   AdminUser,
   Appearance,
@@ -231,7 +231,7 @@ export function swapQuest(
 // Quest und legt sie unter einem kurzlebigen Token ab. `title` = der angezeigte
 // (übersetzte) Quest-Titel, `lang` = Sprache der Schrittnamen auf dem Gerät.
 export function exportWorkout(
-  format: "fit" | "zwo",
+  format: WorkoutFormat,
   target: WorkoutTarget,
   title: string,
   lang: string,
@@ -248,6 +248,24 @@ export function exportWorkout(
 export function workoutDownloadUrl(token: string, native: boolean): string {
   if (native) return externalDownloadUrl("/workout/download", token);
   return `${BASE}/workout/download?t=${encodeURIComponent(token)}`;
+}
+
+// intervals.icu (Entscheidung 28.12.2026): Quest als geplantes Workout in den
+// Trainingskalender; intervals.icu reicht sie an Garmin, Wahoo, Coros, Karoo … weiter.
+export function connectIntervals(apiKey: string): Promise<{ connected: boolean; athlete?: string | null }> {
+  return request("/me/intervals", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: apiKey }),
+  });
+}
+
+export function disconnectIntervals(): Promise<{ connected: boolean }> {
+  return request("/me/intervals", { method: "DELETE" });
+}
+
+export function pushWorkoutToIntervals(target: WorkoutTarget, title: string, lang: string): Promise<void> {
+  return sendNoContent("/me/quests/today/intervals", "POST", { target, title, lang });
 }
 
 export function listRides(): Promise<Ride[]> {

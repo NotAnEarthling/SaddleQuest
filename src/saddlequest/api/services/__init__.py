@@ -210,7 +210,10 @@ from .widget import (  # noqa: F401
 from .workouts import (  # noqa: F401
     WorkoutExportError,
     WorkoutFile,
+    connect_intervals,
+    disconnect_intervals,
     export_daily_workout,
+    push_daily_workout_to_intervals,
     workout_export_info,
     workout_targets,
 )
