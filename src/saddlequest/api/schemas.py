@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 from ..core.constants import RPE_MAX, RPE_MIN, BikeType, Sex, SkillTree
+from .. import cosmetics
 
 
 #: Erlaubte Nutzernamen: ASCII-Buchstaben, Ziffern, - und _ (Länge prüft Field).
@@ -208,6 +209,21 @@ class BikeOut(BaseModel):
     is_default: bool
     #: Aus dem Stall genommen, aber wegen alter Fahrten behalten (§3).
     archived: bool
+    #: Rad-Umbau: vollständiger {fach: item_id} (cosmetics.BIKE_SLOTS), Lücken/Müll
+    #: aus der DB schon durch den Standard ersetzt.
+    look: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("look", mode="before")
+    @classmethod
+    def _sanitize_look(cls, v: object) -> dict[str, str]:
+        return cosmetics.sanitize_bike_look(v)
+
+
+class BikeLookIn(BaseModel):
+    """Rad-Umbau speichern: {fach: item_id}. Fehlende Fächer = Standard. Ob die Teile
+    existieren und dem Nutzer gehören, prüft die Route."""
+
+    look: dict[str, str] = Field(default_factory=dict, max_length=32)
 
 
 class ConsentIn(BaseModel):
@@ -1254,6 +1270,9 @@ class CosmeticItemOut(BaseModel):
     owned: bool = False
     #: Wenn nicht: warum gesperrt — "gold" (kaufbar) oder "level" (erspielbar).
     locked_reason: str | None = None
+    #: Rad-Umbau: Palettenfarbe (#rrggbb) bzw. Varianten-Name im Rad-Modell.
+    hex: str | None = None
+    variant: str | None = None
 
 
 class CosmeticsOut(BaseModel):

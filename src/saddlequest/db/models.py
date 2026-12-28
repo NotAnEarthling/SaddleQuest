@@ -316,6 +316,11 @@ class Bike(Base):
     #: Sanft gelöscht (aus dem Stall genommen), aber wegen alter Fahrten behalten.
     archived: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    #: Rad-Umbau (Werkstatt-Reiter „Umbau"): JSON {fach: item_id} aus dem Kosmetik-
+    #: Katalog (cosmetics.BIKE_SLOTS) — Lack, Akzent, Lenkerband, Laufräder … PRO RAD
+    #: (docs/charakter.md). NULL/leer = Standard-Ausstattung. Reine Ausdrucks-
+    #: Ökonomie (§11): ändert nie Physik oder Wertung, die hängen an `bike_type`.
+    look: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
 
     user: Mapped[User] = relationship(back_populates="bikes")
     #: Fahrten auf diesem Rad. KEIN Cascade-Delete: Ein Rad wird archiviert, nicht
