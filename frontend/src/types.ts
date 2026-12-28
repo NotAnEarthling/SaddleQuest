@@ -92,11 +92,15 @@ export interface CosmeticItem {
   price: number;
   unlock_level: number;
   owned: boolean;
-  // null wenn owned; sonst "gold" (kaufbar) oder "level" (erspielbar).
+  // null wenn owned; sonst "gold" (kaufbar) oder erspielbar: "level" | "badge" | "campaign".
   locked_reason: string | null;
-  // Rad-Umbau: Palettenfarbe (#rrggbb) bzw. Varianten-Name im Rad-Modell.
+  // Erspielbare Teile: wie man sie bekommt („Ab Level 5“, „Abzeichen … in Gold“).
+  unlock_hint?: string | null;
+  // Rad-Umbau: Palettenfarbe (#rrggbb), Varianten-Name im Rad-Modell, Oberfläche
+  // ("chrome" | "pearl" | "neon").
   hex?: string | null;
   variant?: string | null;
+  finish?: string | null;
 }
 
 // Der Katalog aus Nutzersicht: Kontostand, Level, alle Teile mit Status.

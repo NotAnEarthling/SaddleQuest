@@ -56,12 +56,14 @@ def test_jedes_fach_hat_gratis_standard_der_zum_fach_passt():
 
 def test_farb_faecher_tragen_hex_varianten_faecher_variant():
     variant_slots = {"bike_wheel", "bike_tire", "bike_brake"}
+    # Ohne eigene Farbe: Felgen-Grafik „wie Akzent" (auch leuchtend) und die Ausgabe
+    no_hex = {"bike_decal_accent", "bike_decal_glow", "bike_edition_standard", "bike_edition_neon"}
     for item in cosmetics.CATALOG:
         if item.slot not in cosmetics.BIKE_SLOTS:
             continue
         if item.slot in variant_slots:
             assert item.variant and item.hex is None, item.id
-        elif item.id != "bike_decal_accent":  # „wie Akzent" hat bewusst keine eigene Farbe
+        elif item.id not in no_hex:
             assert item.hex and len(item.hex) == 7 and item.hex.startswith("#"), item.id
 
 
@@ -139,3 +141,75 @@ def test_katalog_liefert_farbe_und_variante(app):
     assert items["bike_paint_sage"]["hex"] == "#5d6b5a"
     assert items["bike_wheel_classic"]["variant"] == "classic"
     assert items["bike_wheel_classic"]["owned"] is True
+
+
+# --- Freischalten (Schritt 2) -----------------------------------------------------
+
+
+def _item(item_id):
+    item = cosmetics.get_item_by_id(item_id)
+    assert item is not None
+    return item
+
+
+def test_erspielt_ueber_level():
+    pearl = _item("bike_paint_pearl")
+    assert not cosmetics.is_owned(pearl, set(), level=4)
+    assert cosmetics.is_owned(pearl, set(), level=5)
+    assert cosmetics.locked_reason(pearl) == "level"
+    assert cosmetics.unlock_hint(pearl) == "Ab Level 5"
+
+
+def test_erspielt_ueber_abzeichen_stufe():
+    chrome = _item("bike_paint_chrome")  # Distanz-Sammler in Gold
+    assert not cosmetics.is_owned(chrome, set(), 1, badges={"distance": "silber"})
+    assert not cosmetics.is_owned(chrome, set(), 1, badges={"distance": None})
+    assert not cosmetics.is_owned(chrome, set(), 1)
+    assert cosmetics.is_owned(chrome, set(), 1, badges={"distance": "gold"})
+    assert cosmetics.is_owned(chrome, set(), 1, badges={"distance": "diamant"})
+    assert cosmetics.locked_reason(chrome) == "badge"
+    assert "Distanz-Sammler" in cosmetics.unlock_hint(chrome)
+
+
+def test_erspielt_ueber_kampagne():
+    neon = _item("bike_edition_neon")
+    assert not cosmetics.is_owned(neon, set(), 30, campaigns=0)
+    assert cosmetics.is_owned(neon, set(), 1, campaigns=1)
+    assert cosmetics.locked_reason(neon) == "campaign"
+
+
+def test_erspieltes_ist_nicht_kaeuflich_gold_teil_schon(app):
+    client = _register(app)
+    assert client.post("/me/cosmetics/bike_paint_pearl/buy").status_code == 400
+    assert client.post("/me/cosmetics/bike_paint_copper/buy").status_code == 400  # zu wenig Gold
+
+
+def test_gold_teil_kaufen_und_ans_rad(app):
+    client = _register(app)
+    from saddlequest.db.models import User
+
+    with app.state.session_factory() as s:
+        u = s.query(User).one()
+        u.gold = 200
+        s.commit()
+    bid = _bike(client)["id"]
+    assert client.put(f"/me/bikes/{bid}/look", json={"look": {"bike_paint": "bike_paint_copper"}}).status_code == 403
+    bought = client.post("/me/cosmetics/bike_paint_copper/buy")
+    assert bought.status_code == 200, bought.text
+    assert bought.json()["gold"] == 50
+    resp = client.put(f"/me/bikes/{bid}/look", json={"look": {"bike_paint": "bike_paint_copper"}})
+    assert resp.status_code == 200
+    assert resp.json()["look"]["bike_paint"] == "bike_paint_copper"
+
+
+def test_katalog_nennt_sperrgrund_und_hinweis(app):
+    client = _register(app)
+    items = {i["id"]: i for i in client.get("/me/cosmetics").json()["items"]}
+    assert items["bike_edition_neon"]["locked_reason"] == "campaign"
+    assert items["bike_edition_neon"]["unlock_hint"] == "Eine Kampagne abschließen"
+    assert items["bike_paint_chrome"]["locked_reason"] == "badge"
+    assert items["bike_paint_lime"]["finish"] == "neon"
+    assert items["bike_paint_lime"]["locked_reason"] == "gold"
+    bid = _bike(client)["id"]
+    resp = client.put(f"/me/bikes/{bid}/look", json={"look": {"bike_edition": "bike_edition_neon"}})
+    assert resp.status_code == 403

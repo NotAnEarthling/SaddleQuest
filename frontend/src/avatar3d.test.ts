@@ -25,6 +25,7 @@ import {
   sameHex,
   thumbs,
   loadBodyPreset,
+  bikeFile,
   bikeRender,
   lookFrom,
   morphKey,
@@ -467,7 +468,7 @@ describe("bikeRender (Rad-Umbau)", () => {
 
   it("liefert Materialfarben und Varianten", () => {
     const r = bikeRender({ bike_paint: "bike_paint_red", bike_tire: "bike_tire_slick" }, items);
-    expect(r).toEqual({ colors: { SQ_Paint: "#b3262d" }, variants: { tire: "slick" } });
+    expect(r).toEqual({ colors: { SQ_Paint: "#b3262d" }, finishes: {}, variants: { tire: "slick" }, edition: "standard" });
   });
 
   it("Felgen-Grafik „wie Akzent“ nimmt die Akzentfarbe", () => {
@@ -477,7 +478,22 @@ describe("bikeRender (Rad-Umbau)", () => {
 
   it("ignoriert Unbekanntes und Teile aus falschem Fach", () => {
     const r = bikeRender({ bike_paint: "bike_tire_slick", bike_tape: "gibts_nicht" }, items);
-    expect(r).toEqual({ colors: {}, variants: {} });
+    expect(r).toEqual({ colors: {}, finishes: {}, variants: {}, edition: "standard" });
+  });
+
+  it("Oberfläche und Neon-Edition", () => {
+    const more = [
+      ...items,
+      item("bike_paint_lime", "bike_paint", { hex: "#a6ff00", finish: "neon" }),
+      item("bike_edition_neon", "bike_edition", { variant: "neon" }),
+    ];
+    expect(bikeRender({ bike_paint: "bike_paint_lime" }, more)?.finishes).toEqual({ SQ_Paint: "neon" });
+    // Die Neon-Edition legt Lack und Felgen selbst fest; Akzent/Reifen bleiben wählbar
+    const neon = bikeRender({ bike_edition: "bike_edition_neon", bike_paint: "bike_paint_lime", bike_accent: "bike_accent_cyan", bike_decal: "bike_decal_accent" }, more);
+    expect(neon?.edition).toBe("neon");
+    expect(neon?.colors).toEqual({ SQ_Accent: "#1aa9d6" });
+    expect(bikeFile("bike/gravel.glb", "neon")).toBe("bike/gravel_neon.glb");
+    expect(bikeFile("bike/gravel.glb", "standard")).toBe("bike/gravel.glb");
   });
 
   it("ohne Look oder Katalog: Standard-Ausstattung (null)", () => {

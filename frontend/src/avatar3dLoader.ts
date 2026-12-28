@@ -8,6 +8,8 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
+  bikeFile,
+  BIKE_FINISH,
   blenderToThree,
   BODY_PRESETS,
   bodyInfluences,
@@ -240,6 +242,25 @@ export interface LoadOptions {
   pose?: "stand" | "editor";
 }
 
+/** Umbau-Farbe und -Oberfläche auf eine (eigene) Material-Kopie des Rads. */
+function applyBikeMaterial(mat: THREE.Material, hex: string | undefined, finish: string | undefined): void {
+  if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+  if (hex) mat.color.set(hex);
+  const f = finish ? BIKE_FINISH[finish] : undefined;
+  if (!f) return;
+  if (f.metalness !== undefined) mat.metalness = f.metalness;
+  if (f.roughness !== undefined) {
+    mat.roughness = f.roughness;
+    mat.roughnessMap = null; // die Rauheits-Karte des Lacks würde den Glanz wieder brechen
+  }
+  if (f.clearcoat !== undefined && mat instanceof THREE.MeshPhysicalMaterial) mat.clearcoat = f.clearcoat;
+  if (f.emissive !== undefined) {
+    mat.emissive.set(hex ?? mat.color);
+    mat.emissiveIntensity = f.emissive;
+  }
+  mat.needsUpdate = true;
+}
+
 export async function loadAvatar(look: AvatarLook, opts: LoadOptions = {}): Promise<Built> {
   const manifest = await loadManifest();
   const fig = manifest.figures[look.figure];
@@ -247,7 +268,7 @@ export async function loadAvatar(look: AvatarLook, opts: LoadOptions = {}): Prom
   const withBike = opts.bike !== false;
   const [base, bike, ...parts] = await Promise.all([
     loadGltf(fig.base),
-    withBike ? loadGltf(manifest.bike.file) : Promise.resolve(null),
+    withBike ? loadGltf(bikeFile(manifest.bike.file, look.bike?.edition)) : Promise.resolve(null),
     ...keys.map((k) => loadGltf(`avatar/${look.figure}/${k}.glb`)),
   ]);
   return buildAvatar(manifest, look, base, Object.fromEntries(keys.map((k, i) => [k, parts[i]])), bike, opts.pose);
@@ -418,8 +439,7 @@ export function buildAvatar(
       if (!isMesh(o) || Array.isArray(o.material)) return;
       const mat = o.material.clone();
       // Umbau-Farbe je Material (SQ_Paint, SQ_Tape …); AO (Vertex-Farbe) wirkt weiter darauf
-      const hex = look.bike?.colors[mat.name];
-      if (hex && "color" in mat && mat.color instanceof THREE.Color) mat.color.set(hex);
+      applyBikeMaterial(mat, look.bike?.colors[mat.name], look.bike?.finishes[mat.name]);
       owned.push(mat);
       o.material = mat;
       o.frustumCulled = false;

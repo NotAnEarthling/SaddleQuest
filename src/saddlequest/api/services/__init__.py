@@ -144,6 +144,7 @@ from .achievements import (  # noqa: F401
     _is_night_ride,
     _achievement_stats,
     user_achievements,
+    cosmetic_context,
     campaign_titles,
     backfill_weather,
 )
