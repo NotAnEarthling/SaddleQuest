@@ -63,7 +63,7 @@ struct SaddleQuestApp: App {
                         }
                         Button("Weiter", role: .cancel) {}
                     } message: {
-                        Text("Beim Beenden wird die Fahrt ausgewertet, danach kommt „Fahrt speichern?“.")
+                        Text("Beim Beenden wird die Fahrt ausgewertet. Passt sie zu einer Radfahrt, kommt „Fahrt speichern?“, sonst eine kurze Mitteilung.")
                     }
                 )
         }

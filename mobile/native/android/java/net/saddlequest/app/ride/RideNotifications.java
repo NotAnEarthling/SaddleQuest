@@ -63,6 +63,18 @@ public final class RideNotifications {
                 .build();
     }
 
+    /** Stille Mitteilung im Prüflauf (Android verlangt eine): noch keine Fahrt, keine Knöpfe. */
+    static Notification probing(Context context) {
+        return new NotificationCompat.Builder(context, CHANNEL_RECORDING)
+                .setSmallIcon(R.drawable.sq_ride_notify)
+                .setColor(ACCENT)
+                .setContentTitle("Prüfe, ob du Rad fährst …")
+                .setContentText("Erst bei Radtempo wird daraus eine Fahrt, sonst verschwindet das hier von selbst.")
+                .setOngoing(true)
+                .setSilent(true)
+                .build();
+    }
+
     static void updateRecording(Context context, boolean paused) {
         notify(context, RECORDING_ID, recording(context, paused));
     }
