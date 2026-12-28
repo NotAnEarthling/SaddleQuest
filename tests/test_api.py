@@ -3093,7 +3093,8 @@ def test_workout_export_fit_und_zwo(client):
     quests = client.get("/me/quests/today").json()
     export = quests["workout_export"]
     # GPS-Fahrten ohne Puls und Powermeter: nur Zeiten.
-    assert export == {"targets": ["none"], "default_target": "none", "total_min": export["total_min"]}
+    assert export["targets"] == ["none"] and export["default_target"] == "none"
+    assert export["formats"] == ["fit", "zwo", "mrc"]  # ERG nur mit gemessener FTP
     assert export["total_min"] > 0
 
     r = client.post(
@@ -3117,6 +3118,10 @@ def test_workout_export_fit_und_zwo(client):
     assert zwo.status_code == 200
     text = client.get("/workout/download", params={"t": zwo.json()["token"]}).text
     assert "<workout_file>" in text
+
+    mrc = client.post("/me/quests/today/workout", json={"format": "mrc"})
+    assert mrc.status_code == 200 and mrc.json()["filename"].endswith(".mrc")
+    assert client.post("/me/quests/today/workout", json={"format": "erg"}).status_code == 409
 
     hr = client.post("/me/quests/today/workout", json={"format": "fit", "target": "hr"})
     assert hr.status_code == 409

@@ -575,7 +575,10 @@ export type GoalKind = "race" | "climb" | "tour";
 // Workout-Export der Tagesquest (core/workout): FIT-Zielbereiche, das erste ist
 // die Empfehlung ("power" nur mit Powermeter, "hr" nur mit bekannter Schwellen-HF).
 export type WorkoutTarget = "power" | "hr" | "none";
+export type WorkoutFormat = "fit" | "zwo" | "mrc" | "erg";
 export interface WorkoutExportInfo {
+  // Dateiformate; "erg" (Watt) nur mit gemessener FTP.
+  formats?: WorkoutFormat[];
   targets: WorkoutTarget[];
   default_target: WorkoutTarget;
   total_min: number;

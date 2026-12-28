@@ -3,7 +3,7 @@
 Die Quest sagt in Spielsprache, was heute dran ist; der Radcomputer braucht es
 als Schrittfolge mit Dauer und Zielbereich: Aufwärmen, n × (Intervall, Pause),
 Ausrollen. Dieses Modul baut daraus ein neutrales ``Workout`` und schreibt es
-in zwei Formate:
+in mehrere Formate:
 
 * **FIT-Workout** (``to_fit``): das Standardformat für Radcomputer — Garmin
   Edge (Datei nach ``Garmin/NewFiles``), Wahoo ELEMNT, Hammerhead Karoo,
@@ -12,6 +12,8 @@ in zwei Formate:
 * **ZWO** (``to_zwo``): Zwift-Format, das auch viele andere Indoor-Apps lesen
   (MyWhoosh, TrainingPeaks Virtual, intervals.icu). Immer relativ zur FTP, die
   App setzt ihre eigene ein.
+* **MRC / ERG** (``to_mrc``/``to_erg``): CompuTrainer-Textformat für TrainerRoad,
+  Rouvy, Golden Cheetah, Kinomap & Co.; MRC in Prozent der FTP, ERG in Watt.
 
 Reiner Kern (Architektur-Grundsatz): Quest rein → Bytes raus, kein FastAPI,
 keine DB. Texte auf dem Gerät kommen als Schlüssel (``StepLabel``) heraus; der
@@ -453,3 +455,69 @@ def to_zwo(workout: Workout, name: str, description: str = "") -> bytes:
         "</workout_file>\n"
     )
     return xml.encode("utf-8")
+
+
+# --- ERG / MRC (Textformat, „CompuTrainer") ---------------------------------------
+# Von fast allen Indoor-Apps und Trainer-Programmen gelesen (TrainerRoad, Rouvy,
+# Golden Cheetah, Kinomap, Wahoo-App, intervals.icu …). Jede Zeile ist ein Punkt
+# „Minute  Wert"; ein Schritt sind zwei Punkte (Anfang und Ende), gleiche Werte =
+# Stufe, unterschiedliche = Rampe. MRC rechnet in Prozent der FTP, ERG in Watt.
+
+
+def _flat_steps(workout: Workout) -> list[Step]:
+    steps: list[Step] = []
+    for item in workout.items:
+        if isinstance(item, Repeat):
+            for _ in range(item.count):
+                steps.extend((item.work, item.rest))
+        else:
+            steps.append(item)
+    return steps
+
+
+def _step_levels(step: Step) -> tuple[float, float]:
+    """(Anfang, Ende) als Anteil der FTP: Aufwärmen steigt, Ausrollen fällt."""
+    low, high = step.power
+    if step.max_effort:
+        return WORKOUT_SPRINT_POWER, WORKOUT_SPRINT_POWER
+    if step.intensity is Intensity.WARMUP:
+        return low, high
+    if step.intensity is Intensity.COOLDOWN:
+        return high, low
+    mid = (low + high) / 2
+    return mid, mid
+
+
+def _computrainer(workout: Workout, name: str, *, ftp_w: float | None) -> bytes:
+    unit = "WATTS" if ftp_w else "PERCENT"
+    clean = " ".join(name.split())  # keine Zeilenumbrüche im Kopf
+    header = ["[COURSE HEADER]", "VERSION = 2", "UNITS = ENGLISH",
+              f"DESCRIPTION = {clean}", f"FILE NAME = {clean}"]
+    if ftp_w:
+        header.append(f"FTP = {round(ftp_w)}")
+    header += [f"MINUTES {unit}", "[END COURSE HEADER]", "[COURSE DATA]"]
+    rows = []
+    t = 0.0
+    for step in _flat_steps(workout):
+        start, end = _step_levels(step)
+        if ftp_w:
+            start, end = round(start * ftp_w), round(end * ftp_w)
+        else:
+            start, end = round(start * 100), round(end * 100)
+        rows.append(f"{t:.2f}\t{start}")
+        t += step.duration_s / 60
+        rows.append(f"{t:.2f}\t{end}")
+    lines = header + rows + ["[END COURSE DATA]", ""]
+    return "\r\n".join(lines).encode("utf-8")
+
+
+def to_mrc(workout: Workout, name: str) -> bytes:
+    """MRC: Leistung in Prozent der FTP, die App setzt ihre eigene FTP ein."""
+    return _computrainer(workout, name, ftp_w=None)
+
+
+def to_erg(workout: Workout, name: str, *, ftp_w: float) -> bytes:
+    """ERG: Leistung in Watt aus der FTP (für Smart-Trainer im ERG-Modus)."""
+    if ftp_w <= 0:
+        raise ValueError("ERG braucht eine FTP")
+    return _computrainer(workout, name, ftp_w=ftp_w)

@@ -2,7 +2,7 @@
 
 import { translateStandalone } from "./i18n";
 import { externalDownloadUrl } from "./lib/externalUrl";
-import type { GoalKind, WorkoutTarget,
+import type { GoalKind, WorkoutFormat, WorkoutTarget,
   Achievement,
   AdminUser,
   Appearance,
@@ -230,7 +230,7 @@ export function swapQuest(
 // Quest und legt sie unter einem kurzlebigen Token ab. `title` = der angezeigte
 // (übersetzte) Quest-Titel, `lang` = Sprache der Schrittnamen auf dem Gerät.
 export function exportWorkout(
-  format: "fit" | "zwo",
+  format: WorkoutFormat,
   target: WorkoutTarget,
   title: string,
   lang: string,

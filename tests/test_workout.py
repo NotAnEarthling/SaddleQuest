@@ -234,3 +234,39 @@ def test_zwo_intervalle_und_sprints():
     root = ET.fromstring(to_zwo(build_workout(sprint), "Sprint"))
     tags = [e.tag for e in root.find("workout")]
     assert tags.count("MaxEffort") == sprint.params["sprints"]
+
+
+# --- MRC / ERG ------------------------------------------------------------------
+
+
+def _course(data: bytes) -> tuple[list[str], list[tuple[float, float]]]:
+    text = data.decode()
+    head, rest = text.split("[COURSE DATA]")
+    body = rest.split("[END COURSE DATA]")[0]
+    points = [tuple(float(x) for x in line.split("\t")) for line in body.strip().splitlines()]
+    return head.splitlines(), points
+
+
+def test_mrc_prozent_und_gesamtdauer():
+    from saddlequest.core.workout import to_mrc
+
+    boss = _hill_boss(FormStufe.VETERAN, "x")
+    workout = build_workout(boss)
+    head, points = _course(to_mrc(workout, "Boss"))
+    assert "MINUTES PERCENT" in head
+    assert points[0][0] == 0.0
+    assert points[-1][0] == pytest.approx(workout.total_s / 60)
+    # Zeiten steigen nie rückwärts, Schwelle bei ~100 %.
+    assert all(b[0] >= a[0] for a, b in zip(points, points[1:]))
+    assert 100.0 in {p[1] for p in points}
+
+
+def test_erg_watt_aus_der_ftp_und_sprint_mit_zahl():
+    from saddlequest.core.workout import to_erg
+
+    sprint = build_workout(_sprint_ambush(FormStufe.VETERAN, "x"))
+    head, points = _course(to_erg(sprint, "Sprint", ftp_w=200))
+    assert "FTP = 200" in head and "MINUTES WATTS" in head
+    assert 300.0 in {p[1] for p in points}  # 150 % von 200 W
+    with pytest.raises(ValueError):
+        to_erg(sprint, "x", ftp_w=0)

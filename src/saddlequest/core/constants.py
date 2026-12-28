@@ -917,7 +917,7 @@ WORKOUT_VO2MAX_HR_BAND = (1.03, 1.06)
 #: Sprint [s] und Mindestpause dazwischen [min] (wie im Quest-Text).
 WORKOUT_SPRINT_S = 15
 WORKOUT_SPRINT_REST_MIN = 4
-#: Richtwert der Sprint-Leistung im Modell; ausgegeben wird er nicht (FIT: offenes
-#: Ziel, ZWO: MaxEffort — beim Vollsprint zählt „alles", keine Zahl).
+#: Sprint-Leistung für Formate, die eine Zahl brauchen (ERG/MRC). FIT lässt den
+#: Sprint offen, ZWO nutzt MaxEffort — beim Vollsprint zählt „alles".
 #: Coggan Z7 „neuromuskulär" > 150 % FTP.
 WORKOUT_SPRINT_POWER = 1.50

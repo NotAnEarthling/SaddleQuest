@@ -260,12 +260,14 @@ export const en = {
       target: { power: "Power", hr: "Heart rate", none: "Times only" },
       fit: "FIT (Garmin, Wahoo, Karoo …)",
       zwo: "ZWO (Zwift & co.)",
+      mrc: "MRC (TrainerRoad, Rouvy …)",
+      erg: "ERG (watts, smart trainer)",
       hint: {
         power: "Power targets in watts from your threshold (FTP).",
         hr: "Heart-rate targets from your threshold heart rate; in short intervals heart rate lags, so ride by feel there.",
         none: "Without heart-rate or power data the workout only sets the times; heart-rate targets appear once you've ridden with a chest strap.",
       },
-      howto: "Garmin Edge: copy the file via USB into the Garmin/NewFiles folder. Wahoo, Karoo & co.: open or import the file in the device's app. ZWO uses the indoor app's FTP.",
+      howto: "Garmin Edge: copy the file via USB into the Garmin/NewFiles folder. Wahoo, Karoo & co.: open or import the file in the device's app. ZWO and MRC use the indoor app's FTP, ERG uses your FTP in watts.",
     },
     swap: {
       label: "Doesn't fit today?",

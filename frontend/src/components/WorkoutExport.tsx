@@ -1,5 +1,5 @@
 // Tagesquest aufs Radgerät (core/workout): FIT-Workout für Radcomputer (Garmin,
-// Wahoo, Karoo, Bryton …) und ZWO für Indoor-Apps (Zwift & Co.). Der Server baut
+// Wahoo, Karoo …), ZWO/MRC/ERG für Indoor-Apps (Zwift, TrainerRoad, Rouvy …). Der Server baut
 // die Datei; hier nur Auswahl des Zielbereichs und der Download.
 //
 // Android-App (Capacitor): Der Link öffnet im System-Browser (der WebView speichert
@@ -10,7 +10,7 @@ import { useState } from "react";
 import * as api from "../api";
 import { useI18n } from "../i18n";
 import { isNative } from "../lib/geo";
-import type { WorkoutExportInfo, WorkoutTarget } from "../types";
+import type { WorkoutExportInfo, WorkoutFormat, WorkoutTarget } from "../types";
 
 export default function WorkoutExport({ info, title }: { info: WorkoutExportInfo; title: string }) {
   const { t, lang } = useI18n();
@@ -19,7 +19,9 @@ export default function WorkoutExport({ info, title }: { info: WorkoutExportInfo
   const [err, setErr] = useState<string | null>(null);
   const chosen = info.targets.includes(target) ? target : info.default_target;
 
-  async function download(format: "fit" | "zwo") {
+  const formats: WorkoutFormat[] = info.formats ?? ["fit", "zwo"];
+
+  async function download(format: WorkoutFormat) {
     setBusy(true);
     setErr(null);
     try {
@@ -64,12 +66,17 @@ export default function WorkoutExport({ info, title }: { info: WorkoutExportInfo
           ))}
         </span>
       )}
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void download("fit")}>
-        ⬇ {t("quests.workout.fit")}
-      </button>
-      <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void download("zwo")}>
-        ⬇ {t("quests.workout.zwo")}
-      </button>
+      {formats.map((f) => (
+        <button
+          key={f}
+          type="button"
+          className={`btn ${f === "fit" ? "btn-secondary" : "btn-ghost"}`}
+          disabled={busy}
+          onClick={() => void download(f)}
+        >
+          ⬇ {t(`quests.workout.${f}`)}
+        </button>
+      ))}
       <div className="sq-quest-swap-hint">
         {t(`quests.workout.hint.${chosen}`)} {t("quests.workout.howto")}
       </div>

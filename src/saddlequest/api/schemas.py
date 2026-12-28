@@ -714,6 +714,8 @@ class WorkoutExportOut(BaseModel):
     ("power" nur mit Powermeter-Fahrten, "hr" nur mit bekannter Schwellen-HF,
     "none" = nur Zeiten). `total_min`: Gesamtdauer des Workouts."""
 
+    #: Dateiformate; "erg" (Watt) nur mit gemessener FTP.
+    formats: list[Literal["fit", "zwo", "mrc", "erg"]] = ["fit", "zwo", "mrc"]
     targets: list[Literal["power", "hr", "none"]]
     default_target: Literal["power", "hr", "none"]
     total_min: int
@@ -723,7 +725,7 @@ class WorkoutExportIn(BaseModel):
     """Workout-Datei der heutigen Quest anfordern. `title` = der in der App
     angezeigte (übersetzte) Quest-Titel, `lang` = App-Sprache für die Schrittnamen."""
 
-    format: Literal["fit", "zwo"]
+    format: Literal["fit", "zwo", "mrc", "erg"]
     target: Literal["power", "hr", "none"] = "none"
     title: str = Field(default="", max_length=80)
     lang: str = Field(default="de", max_length=12)

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from ...core.quests import Quest
-from ...core.workout import StepLabel, Target, build_workout, to_fit, to_zwo
+from ...core.workout import StepLabel, Target, build_workout, to_erg, to_fit, to_mrc, to_zwo
 from ...db.models import User as UserRow
 from .progress import user_ftp_w, user_lthr
 from .quests import user_quests
@@ -84,6 +84,15 @@ def workout_targets(user: UserRow) -> WorkoutTargets:
     return WorkoutTargets(targets=targets, default=targets[0])
 
 
+def workout_formats(targets: WorkoutTargets) -> list[str]:
+    """Dateiformate: FIT (Radcomputer), ZWO/MRC (Indoor-Apps, relativ zur FTP der
+    App) und ERG (Watt) nur, wenn es eine gemessene FTP gibt."""
+    formats = ["fit", "zwo", "mrc"]
+    if Target.POWER.value in targets.targets:
+        formats.append("erg")
+    return formats
+
+
 def workout_export_info(user: UserRow, quest: Quest) -> dict | None:
     """Für QuestsOut: Exportoptionen der heutigen Quest, oder None (kein Workout)."""
     workout = build_workout(quest)
@@ -91,6 +100,7 @@ def workout_export_info(user: UserRow, quest: Quest) -> dict | None:
         return None
     targets = workout_targets(user)
     return {
+        "formats": workout_formats(targets),
         "targets": targets.targets,
         "default_target": targets.default,
         "total_min": round(workout.total_s / 60),
@@ -120,7 +130,7 @@ def export_daily_workout(
     today: date | None = None,
     now: datetime | None = None,
 ) -> WorkoutFile:
-    """Die heutige (festgeschriebene, ggf. getauschte) Quest als FIT oder ZWO."""
+    """Die heutige (festgeschriebene, ggf. getauschte) Quest als FIT, ZWO, MRC oder ERG."""
     today = today or date.today()
     quest: Quest = user_quests(user, today, session=session)["daily"]
     workout = build_workout(quest)
@@ -132,6 +142,13 @@ def export_daily_workout(
         # Die Klartext-Beschreibung gibt es nur auf Deutsch (Fallback des Kerns).
         description = quest.workout if lang.lower().startswith("de") else ""
         return WorkoutFile(to_zwo(workout, name, description), f"{stem}.zwo", "application/xml")
+    if fmt == "mrc":
+        return WorkoutFile(to_mrc(workout, name), f"{stem}.mrc", "text/plain")
+    if fmt == "erg":
+        if "erg" not in workout_formats(workout_targets(user)):
+            raise WorkoutExportError("target_unavailable")
+        content = to_erg(workout, name, ftp_w=user_ftp_w(list(user.rides)) or 0.0)
+        return WorkoutFile(content, f"{stem}.erg", "text/plain")
     if fmt != "fit":
         raise WorkoutExportError("unknown_format")
     try:
