@@ -4022,3 +4022,12 @@ th {
 .sq-guide-box ul { margin: 4px 0 0; padding-left: 18px; }
 .sq-guide-box p { margin: 4px 0 0; }
 .sq-guide-box.warn { border-color: #d9a80088; }
+.sq-workout-icu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+.sq-workout-icu input {
+  flex: 1 1 220px;
+}

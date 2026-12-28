@@ -32,9 +32,13 @@ from ..schemas import (
     AppUpdateOut,
     GpxStoreIn,
     GpxTokenOut,
+    IntervalsConnectIn,
+    IntervalsStatusOut,
     WorkoutExportIn,
+    WorkoutPushIn,
     WorkoutTokenOut,
 )
+from ...adapters.intervals_icu import IntervalsError
 
 from .common import (
     _api_error,
@@ -197,6 +201,7 @@ _WORKOUT_ERRORS = {
     "no_workout": (409, "Die heutige Quest hat keine feste Einheit zum Exportieren."),
     "unknown_format": (422, "Unbekanntes Dateiformat."),
     "unknown_target": (422, "Unbekannter Zielbereich."),
+    "intervals_not_connected": (409, "intervals.icu ist nicht verbunden."),
     "target_unavailable": (
         409,
         "Für diesen Zielbereich fehlt die Grundlage (Schwellen-HF bzw. Powermeter-Fahrten).",
@@ -250,6 +255,55 @@ def workout_download(request: Request, t: str) -> Response:
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# --- intervals.icu: Quest in den Trainingskalender (Entscheidung 28.12.2026) ----
+
+_INTERVALS_STATUS = {"auth": 400, "unreachable": 502, "rejected": 502}
+
+
+@router.put("/me/intervals", response_model=IntervalsStatusOut)
+def connect_intervals(
+    payload: IntervalsConnectIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> IntervalsStatusOut:
+    """intervals.icu per API-Schlüssel verbinden; der Schlüssel wird sofort
+    geprüft, damit „verbunden" ehrlich ist. Er kommt nie zurück."""
+    try:
+        athlete = services.connect_intervals(session, user, payload.api_key)
+    except IntervalsError as err:
+        raise _api_error(_INTERVALS_STATUS.get(err.code, 502), f"intervals_{err.code}", str(err)) from err
+    return IntervalsStatusOut(connected=True, athlete=athlete or None)
+
+
+@router.delete("/me/intervals", response_model=IntervalsStatusOut)
+def disconnect_intervals(
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> IntervalsStatusOut:
+    services.disconnect_intervals(session, user)
+    return IntervalsStatusOut(connected=False)
+
+
+@router.post("/me/quests/today/intervals", status_code=204)
+def push_workout_to_intervals(
+    payload: WorkoutPushIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Die heutige Quest als geplantes Workout in den intervals.icu-Kalender;
+    erneutes Senden ersetzt es."""
+    try:
+        services.push_daily_workout_to_intervals(
+            session, user, payload.target, payload.title, payload.lang
+        )
+    except services.WorkoutExportError as exc:
+        status, message = _WORKOUT_ERRORS.get(exc.code, (422, "Export nicht möglich."))
+        raise _api_error(status, f"workout_{exc.code}", message) from exc
+    except IntervalsError as err:
+        raise _api_error(_INTERVALS_STATUS.get(err.code, 502), f"intervals_{err.code}", str(err)) from err
+    return Response(status_code=204)
 
 
 # Kein Live-„Feld aufdecken" (mehr): Felder verdient man ausschließlich durch

@@ -137,6 +137,11 @@ class User(Base):
     #: verbunden. Read-only-Adresse (kein OAuth); wird nie an den Client zurück-
     #: gegeben, nur der Verbunden-Zustand.
     calendar_ics_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    #: Persönlicher API-Schlüssel für intervals.icu (Workout-Export in den
+    #: Trainingskalender, von dort auf Garmin, Wahoo, Coros, Karoo …). NULL =
+    #: nicht verbunden. Wie die ICS-Adresse: wird nie an den Client oder in den
+    #: Datenexport gegeben, nur der Verbunden-Zustand.
+    intervals_api_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     #: Aktive Kampagne (§10 Typ 3), höchstens eine. JSON-Zustand:
     #: {"campaign_id", "chapter_index", "chapter_started_at" (ISO),
     #: "xp_granted_chapters": [int]}. NULL = keine Kampagne aktiv. Der
