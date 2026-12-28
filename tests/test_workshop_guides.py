@@ -15,7 +15,7 @@ GUIDES = Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "wor
 
 def test_jede_katalog_aufgabe_hat_eine_anleitung():
     source = GUIDES.read_text(encoding="utf-8")
-    block = source.split("export const WORKSHOP_GUIDES", 1)[1]
+    block = source.split("export const WORKSHOP_GUIDES", 1)[1].split("\nexport ", 1)[0]
     guide_keys = set(re.findall(r"^  (\w+): \{$", block, flags=re.MULTILINE))
     catalog_keys = {f"{kind}_{task}" for kind, spec in MAINTENANCE_CATALOG.items() for task in spec["tasks"]}
     assert catalog_keys == guide_keys
