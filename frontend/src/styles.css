@@ -3640,6 +3640,31 @@ th {
 
 /* --- Werkstatt (Konzept 06.12.2026) ------------------------------------------
    iPhone zuerst: große Tippflächen, keine Tabellen. */
+/* Werkstatt-Reiter Pflege | Umbau */
+.sq-ws-tabs { display: flex; gap: 6px; }
+.sq-ws-tabs button {
+  flex: 1; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--color-neutral-300);
+  background: transparent; color: var(--color-neutral-700); font: inherit; font-weight: 600; cursor: pointer;
+}
+.sq-ws-tabs button.on { background: var(--color-accent-100); border-color: var(--color-accent); color: var(--color-accent-800); }
+/* Rad-Umbau */
+.sq-umbau { display: flex; flex-direction: column; gap: 4px; }
+.sq-umbau-stage {
+  border-radius: 18px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 100%, #16243a 0%, #0b0f19 70%);
+  box-shadow: inset 0 -2px 0 rgba(52, 217, 255, .35);
+}
+.sq-umbau-stage .sq-avatar3d-workshop { height: 340px; touch-action: none; }
+.sq-umbau-tabs { position: static; }
+.sq-umbau-chosen { font-weight: 400; color: var(--color-neutral-500); }
+.sq-umbau-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sq-umbau-chip {
+  padding: 9px 14px; border-radius: 999px; border: 1px solid var(--color-neutral-300);
+  background: transparent; color: var(--color-text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.sq-umbau-chip.on { border: 2px solid var(--color-accent); background: var(--color-accent-100); color: var(--color-accent-800); }
+.sq-umbau-chip:disabled, .sq-ced-swatch:disabled { opacity: .45; cursor: not-allowed; }
+.sq-umbau-swatch-follow { background: transparent; color: var(--color-neutral-700); font-size: 18px; }
 .sq-ws-head {
   display: flex;
   justify-content: space-between;

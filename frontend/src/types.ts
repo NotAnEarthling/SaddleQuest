@@ -14,6 +14,8 @@ export interface Bike {
   is_default: boolean;
   // Aus dem Stall genommen, aber wegen alter Fahrten behalten (§3).
   archived: boolean;
+  // Rad-Umbau: {fach: item_id} (cosmetics.BIKE_SLOTS), vom Server vollständig aufgefüllt.
+  look: Record<string, string>;
 }
 
 // Ein neues Rad (BikeIn) bzw. Änderung (BikeUpdateIn). Beim Update setzt
@@ -92,6 +94,9 @@ export interface CosmeticItem {
   owned: boolean;
   // null wenn owned; sonst "gold" (kaufbar) oder "level" (erspielbar).
   locked_reason: string | null;
+  // Rad-Umbau: Palettenfarbe (#rrggbb) bzw. Varianten-Name im Rad-Modell.
+  hex?: string | null;
+  variant?: string | null;
 }
 
 // Der Katalog aus Nutzersicht: Kontostand, Level, alle Teile mit Status.

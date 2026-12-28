@@ -6,8 +6,9 @@
 // den Fahrten (core/maintenance.py) — hier wird nichts gezählt.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import * as api from "../api";
+import BikeUmbau from "../components/BikeUmbau";
 import { useAuth } from "../hooks/useAuth";
 import { useT } from "../i18n";
 import { barColor, partName, progressText, taskTitle } from "../lib/workshop";
@@ -39,6 +40,10 @@ export default function Werkstatt() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [setupDismissed, setSetupDismissed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Reiter: Pflege (Wartung) | Umbau (Aussehen des 3D-Rads), in der Adresse (?tab=umbau)
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "umbau" ? "umbau" : "pflege";
+  const setTab = (next: "pflege" | "umbau") => setParams(next === "umbau" ? { tab: "umbau" } : {}, { replace: true });
 
   const load = useCallback(async () => {
     try {
@@ -123,105 +128,120 @@ export default function Werkstatt() {
         )}
       </section>
 
-      {error && <p className="error">{error}</p>}
+      <div className="sq-ws-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "pflege"} className={tab === "pflege" ? "on" : ""} onClick={() => setTab("pflege")}>
+          🔧 {t("workshop.tabCare")}
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "umbau"} className={tab === "umbau" ? "on" : ""} onClick={() => setTab("umbau")}>
+          🎨 {t("workshop.tabCustom")}
+        </button>
+      </div>
 
-      {feedback && (
-        <div className="sq-ws-toast" role="status">
-          <div>
-            {feedback.result.gold > 0 ? (
-              <strong className="sq-ws-gold">🪙 {t("workshop.log.gold", { gold: feedback.result.gold })}</strong>
-            ) : feedback.result.was_due && feedback.result.gold_before_cap > 0 ? (
-              <span>{t("workshop.log.capped")}</span>
-            ) : (
-              <span>{t("workshop.log.noGold")}</span>
-            )}
-            {feedback.result.replaced_km != null && (
-              <div className="reason">{t("workshop.log.replacedKm", { km: feedback.result.replaced_km })}</div>
-            )}
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy}
-            onClick={() => void undo(feedback.result.event_id)}
-          >
-            {t("workshop.log.undo")}
-          </button>
-        </div>
-      )}
+      {tab === "umbau" ? (
+        <BikeUmbau bikeId={ws.bike.id} />
+      ) : (
+        <>
+        {error && <p className="error">{error}</p>}
 
-      {ws.setup_pending && !setupDismissed && (
-        <SetupWizard
-          ws={ws}
-          busy={busy}
-          onSkip={() => setSetupDismissed(true)}
-          onSave={(entries) => void run(() => api.setupWorkshop(ws.bike.id, entries))}
-        />
-      )}
-
-      <section className="sq-ws-list">
-        {visible.map((comp) => (
-          <ComponentRow
-            key={comp.id}
-            comp={comp}
-            open={openId === comp.id}
-            busy={busy}
-            onToggle={() => setOpenId(openId === comp.id ? null : comp.id)}
-            onLog={(task, result, note, label) => void log(comp, task, result, note, label)}
-            onSnooze={(task) => void run(() => api.updateComponent(comp.id, { snooze_task: task }))}
-            onHide={() => void run(() => api.updateComponent(comp.id, { hidden: true }))}
-            onUndo={(eventId) => void undo(eventId, comp.id)}
-            onIntervals={(overrides) =>
-              void run(() => api.updateComponent(comp.id, { interval_overrides: overrides }))
-            }
-            onResetIntervals={() => void run(() => api.updateComponent(comp.id, { reset_intervals: true }))}
-            onRename={(label) => void run(() => api.updateComponent(comp.id, { label }))}
-          />
-        ))}
-      </section>
-
-      {hidden.length > 0 && (
-        <section className="sq-panel">
-          <h3 style={{ marginTop: 0 }}>{t("workshop.hiddenTitle")}</h3>
-          {hidden.map((comp) => (
-            <div key={comp.id} className="sq-ws-hidden-row">
-              <span>{partName(t, comp.kind, comp.label, comp.position)}</span>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={busy}
-                onClick={() => void run(() => api.updateComponent(comp.id, { hidden: false }))}
-              >
-                {t("workshop.show")}
-              </button>
+        {feedback && (
+          <div className="sq-ws-toast" role="status">
+            <div>
+              {feedback.result.gold > 0 ? (
+                <strong className="sq-ws-gold">🪙 {t("workshop.log.gold", { gold: feedback.result.gold })}</strong>
+              ) : feedback.result.was_due && feedback.result.gold_before_cap > 0 ? (
+                <span>{t("workshop.log.capped")}</span>
+              ) : (
+                <span>{t("workshop.log.noGold")}</span>
+              )}
+              {feedback.result.replaced_km != null && (
+                <div className="reason">{t("workshop.log.replacedKm", { km: feedback.result.replaced_km })}</div>
+              )}
             </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() => void undo(feedback.result.event_id)}
+            >
+              {t("workshop.log.undo")}
+            </button>
+          </div>
+        )}
+
+        {ws.setup_pending && !setupDismissed && (
+          <SetupWizard
+            ws={ws}
+            busy={busy}
+            onSkip={() => setSetupDismissed(true)}
+            onSave={(entries) => void run(() => api.setupWorkshop(ws.bike.id, entries))}
+          />
+        )}
+
+        <section className="sq-ws-list">
+          {visible.map((comp) => (
+            <ComponentRow
+              key={comp.id}
+              comp={comp}
+              open={openId === comp.id}
+              busy={busy}
+              onToggle={() => setOpenId(openId === comp.id ? null : comp.id)}
+              onLog={(task, result, note, label) => void log(comp, task, result, note, label)}
+              onSnooze={(task) => void run(() => api.updateComponent(comp.id, { snooze_task: task }))}
+              onHide={() => void run(() => api.updateComponent(comp.id, { hidden: true }))}
+              onUndo={(eventId) => void undo(eventId, comp.id)}
+              onIntervals={(overrides) =>
+                void run(() => api.updateComponent(comp.id, { interval_overrides: overrides }))
+              }
+              onResetIntervals={() => void run(() => api.updateComponent(comp.id, { reset_intervals: true }))}
+              onRename={(label) => void run(() => api.updateComponent(comp.id, { label }))}
+            />
           ))}
         </section>
+
+        {hidden.length > 0 && (
+          <section className="sq-panel">
+            <h3 style={{ marginTop: 0 }}>{t("workshop.hiddenTitle")}</h3>
+            {hidden.map((comp) => (
+              <div key={comp.id} className="sq-ws-hidden-row">
+                <span>{partName(t, comp.kind, comp.label, comp.position)}</span>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() => void run(() => api.updateComponent(comp.id, { hidden: false }))}
+                >
+                  {t("workshop.show")}
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
+
+        <AddCustom busy={busy} onAdd={(label, km) => void run(() => api.addComponent(ws.bike.id, { label, interval_km: km }))} />
+
+        <label className="sq-ws-reminders">
+          <input
+            type="checkbox"
+            checked={ws.reminders_enabled}
+            disabled={busy}
+            onChange={(e) => {
+              const enabled = e.currentTarget.checked;
+              void run(() => api.setWorkshopReminders(enabled));
+            }}
+          />
+          <span>
+            <strong>{t("workshop.reminders.title")}</strong>
+            <br />
+            <span className="reason">{t("workshop.reminders.hint")}</span>
+          </span>
+        </label>
+
+        <p className="reason">
+          {t("workshop.weeklyGold", { gold: ws.weekly_gold, cap: ws.weekly_gold_cap })} · {t("workshop.goldRule")}
+        </p>
+        <p className="reason">{t("workshop.honesty")}</p>
+        </>
       )}
-
-      <AddCustom busy={busy} onAdd={(label, km) => void run(() => api.addComponent(ws.bike.id, { label, interval_km: km }))} />
-
-      <label className="sq-ws-reminders">
-        <input
-          type="checkbox"
-          checked={ws.reminders_enabled}
-          disabled={busy}
-          onChange={(e) => {
-            const enabled = e.currentTarget.checked;
-            void run(() => api.setWorkshopReminders(enabled));
-          }}
-        />
-        <span>
-          <strong>{t("workshop.reminders.title")}</strong>
-          <br />
-          <span className="reason">{t("workshop.reminders.hint")}</span>
-        </span>
-      </label>
-
-      <p className="reason">
-        {t("workshop.weeklyGold", { gold: ws.weekly_gold, cap: ws.weekly_gold_cap })} · {t("workshop.goldRule")}
-      </p>
-      <p className="reason">{t("workshop.honesty")}</p>
     </>
   );
 }

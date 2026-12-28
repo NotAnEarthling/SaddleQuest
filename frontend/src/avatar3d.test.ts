@@ -25,6 +25,7 @@ import {
   sameHex,
   thumbs,
   loadBodyPreset,
+  bikeRender,
   lookFrom,
   morphKey,
   parseVariant,
@@ -36,7 +37,7 @@ import {
   COVERING_SLOTS,
   type AvatarItemInfo,
 } from "./avatar3d";
-import type { CharacterRegistry } from "./types";
+import type { CharacterRegistry, CosmeticItem } from "./types";
 
 describe("bodyInfluences (muss avatar_body.body_influences entsprechen)", () => {
   it("Mittelpunkt = Grundform: kein Morph aktiv", () => {
@@ -450,5 +451,37 @@ describe("verdeckte Haut ausdünnen (Schulter-Clipping, 02.12.2026)", () => {
 
   it("nur eng anliegende Teile verdecken Haut — nie Helm, Brille, Haare", () => {
     expect([...COVERING_SLOTS].sort()).toEqual(["bottom", "shoes", "top"]);
+  });
+});
+
+describe("bikeRender (Rad-Umbau)", () => {
+  const item = (id: string, slot: string, extra: Partial<CosmeticItem>): CosmeticItem => ({
+    id, slot, name: id, rarity: "common", source: "free", price: 0, unlock_level: 0, owned: true, locked_reason: null, ...extra,
+  });
+  const items = [
+    item("bike_paint_red", "bike_paint", { hex: "#B3262D" }),
+    item("bike_accent_cyan", "bike_accent", { hex: "#1aa9d6" }),
+    item("bike_decal_accent", "bike_decal", { hex: null }),
+    item("bike_tire_slick", "bike_tire", { variant: "slick" }),
+  ];
+
+  it("liefert Materialfarben und Varianten", () => {
+    const r = bikeRender({ bike_paint: "bike_paint_red", bike_tire: "bike_tire_slick" }, items);
+    expect(r).toEqual({ colors: { SQ_Paint: "#b3262d" }, variants: { tire: "slick" } });
+  });
+
+  it("Felgen-Grafik „wie Akzent“ nimmt die Akzentfarbe", () => {
+    const r = bikeRender({ bike_accent: "bike_accent_cyan", bike_decal: "bike_decal_accent" }, items);
+    expect(r?.colors.SQ_Decal).toBe("#1aa9d6");
+  });
+
+  it("ignoriert Unbekanntes und Teile aus falschem Fach", () => {
+    const r = bikeRender({ bike_paint: "bike_tire_slick", bike_tape: "gibts_nicht" }, items);
+    expect(r).toEqual({ colors: {}, variants: {} });
+  });
+
+  it("ohne Look oder Katalog: Standard-Ausstattung (null)", () => {
+    expect(bikeRender(null, items)).toBeNull();
+    expect(bikeRender({ bike_paint: "bike_paint_red" }, [])).toBeNull();
   });
 });
