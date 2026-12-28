@@ -1346,6 +1346,7 @@ export const en = {
     },
     taskTitles: {
       chain_lube: "Clean and lube the chain",
+      chain_lube_wax: "Re-wax the chain",
       chain_check: "Measure chain wear",
       brake_pads_check: "Check brake pads",
       tires_check: "Check tyres",
@@ -1366,6 +1367,20 @@ export const en = {
     progressMonths: "{{value}} / {{interval}} months",
     breakdown: "{{driven}} km ridden, of which {{gravel}} km gravel and {{rain}} km in rain",
     rainTriggered: "After the rain ride: lube the chain now",
+    lube: {
+      title: "Chain lubrication",
+      question: "Do you run your chain on oil or wax?",
+      intro:
+        "It makes a clear difference to wear. Until you choose, the workshop counts conservatively, as with oil.",
+      options: { oil: "Oil", drip_wax: "Drip wax", hot_wax: "Hot wax (immersion)" },
+      effect: {
+        oil: "Standard intervals for chain, cassette and chainrings.",
+        drip_wax:
+          "Wax holds less grit: chain wear check 1.5× as long, cassette and chainrings 1.25×. Re-wax as often as oil, and after rain from 5 km of wet riding.",
+        hot_wax:
+          "Hot wax is kindest to the drivetrain: chain wear check 2× as long, cassette and chainrings 1.5×, re-wax every 1.5× the distance. After rain from 5 km of wet riding, or the bare chain rusts.",
+      },
+    },
     safetyHint: "Safety-relevant: please check soon.",
     snoozed: "reminding later",
     log: {

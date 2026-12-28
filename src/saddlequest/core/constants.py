@@ -747,6 +747,43 @@ MAINTENANCE_POSITION_FACTORS: dict[str, dict[str, float]] = {
     "brake_pads": {"front": 1.0, "rear": 1.5},
 }
 
+#: Kettenschmierung je Rad (Werkstatt, 28.12.2026): Öl, Tropfwachs (Flüssigwachs
+#: aus der Flasche) oder Heißwachs (Tauchbad). Wachs bindet kaum Schmutz, darum
+#: schleifen Kette, Ritzel und Kettenblätter deutlich weniger. Ohne Angabe zählt
+#: der Antrieb wie geölt (die bisherigen, vorsichtigeren Intervalle).
+CHAIN_LUBES: tuple[str, ...] = ("oil", "drip_wax", "hot_wax")
+
+#: Faktoren aufs Katalog-Intervall (nur km/Stunden) je Schmierung und Aufgabe
+#: "bauteil.aufgabe". Quellen und warum die Werte BEWUSST vorsichtig sind:
+#: - Nachschmieren: Silca nennt 480–640 km je Heißwachs-Bad gegenüber 160–280 km
+#:   für Tropfschmierstoffe, Cyclowax ca. 300 km (bis 800 km bei gutem Wetter),
+#:   bike-x 300–400 km, TOUR hält 200 km im Alltag für realistisch. ADAC: Tropf-
+#:   wachs etwa alle 200–400 km nachpflegen, also wie Öl. Heißwachs × 1,5
+#:   (Rennrad 450 km statt 300), Tropfwachs × 1,0.
+#: - Kettenlängung: Zero Friction Cycling (Labor, misst seit Jahren unabhängig,
+#:   verkauft aber selbst Wachs) findet bei Tauchwachs rund ein Zehntel des
+#:   Verschleißes der besten Öle (Top 5 Heißwachs 0,32 % vs. Top 5 Öle 1,77 %
+#:   nach 6.000 km) und nennt ~15.000–25.000 km bis 0,5 % Längung. Dieselbe
+#:   Quelle sagt, dass Feldwerte oft nur ein Drittel bis die Hälfte der Laborwerte
+#:   erreichen, und Forenberichte sind gemischt. Darum nur × 2,0 für Heißwachs
+#:   und × 1,5 für Tropfwachs (liegt in der Mitte zwischen Öl und Tauchbad).
+#: - Kassette/Kettenblätter: verschleißen vor allem über die gelängte Kette und
+#:   Schleifschmutz — beides weniger mit Wachs. × 1,5 bzw. × 1,25.
+#: Fundierte Startwerte (PROJECT.md §8/§21), keine Endwahrheit.
+MAINTENANCE_LUBE_FACTORS: dict[str, dict[str, float]] = {
+    "oil": {},
+    "drip_wax": {"chain.lube": 1.0, "chain.check": 1.5,
+                 "cassette.check": 1.25, "chainrings.check": 1.25},
+    "hot_wax": {"chain.lube": 1.5, "chain.check": 2.0,
+                "cassette.check": 1.5, "chainrings.check": 1.5},
+}
+
+#: Wachs wäscht bei Nässe schneller aus als Öl (ADAC, bike-components; ZFC rät,
+#: nach einer nassen Fahrt neu zu wachsen, sonst rostet die blanke Kette). Darum
+#: macht bei gewachster Kette schon eine kürzere Regenstrecke [m] „nachwachsen"
+#: fällig als bei Öl (MAINTENANCE_RAIN_LUBE_M).
+MAINTENANCE_RAIN_LUBE_M_WAX = 5_000.0
+
 #: Der Katalog: Bauteil → Verschleiß-Gruppe, Sicherheitsrelevanz, Radtypen und
 #: Aufgaben. Je Aufgabe Intervalle je Radtyp: km (gefahrene bzw. effektive km),
 #: hours (Betriebsstunden = Summe moving_time), months. Fällig wird, was zuerst

@@ -3,7 +3,7 @@
 // Server (core/maintenance.py); hier wird nur daraus Text.
 
 import type { TFunc } from "../i18n";
-import type { WearState, WorkshopTask } from "../types";
+import type { ChainLube, WearState, WorkshopTask } from "../types";
 
 /** Reifen und Beläge gibt es vorn und hinten (Werkstatt-Ausbau 27.12.2026). */
 export type PartPosition = "front" | "rear";
@@ -22,7 +22,23 @@ export function partName(t: TFunc, kind: string, label?: string | null, position
   return lookup(t, `workshop.parts.${kind}`) ?? kind;
 }
 
-export function taskTitle(t: TFunc, kind: string, task: string, position?: PartPosition | null): string {
+/** Gewachste Kette (Tropf- oder Heißwachs)? */
+export function isWax(lube?: ChainLube | null): boolean {
+  return lube === "drip_wax" || lube === "hot_wax";
+}
+
+export function taskTitle(
+  t: TFunc,
+  kind: string,
+  task: string,
+  position?: PartPosition | null,
+  chainLube?: ChainLube | null,
+): string {
+  // Eine gewachste Kette wird nachgewachst, nicht geölt.
+  if (kind === "chain" && task === "lube" && isWax(chainLube)) {
+    const own = lookup(t, "workshop.taskTitles.chain_lube_wax");
+    if (own) return own;
+  }
   if (position) {
     const own = lookup(t, `workshop.taskTitlesByPosition.${kind}_${task}_${position}`);
     if (own) return own;

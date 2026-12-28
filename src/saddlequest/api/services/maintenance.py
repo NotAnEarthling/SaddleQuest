@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ...core.constants import (
+    CHAIN_LUBES,
     MAINTENANCE_CATALOG,
     MAINTENANCE_MAX_QUESTS,
     MAINTENANCE_SNOOZE_DAYS,
@@ -35,7 +36,9 @@ from ...core.maintenance import (
     effective_km,
     gold_for_entry,
     is_safety,
+    is_wax,
     needs_quest,
+    normalize_lube,
     positions,
     quest_sort_key,
     reminder_key,
@@ -95,6 +98,7 @@ def _facts(component: ComponentRow) -> ComponentFacts:
         start_offset_km=component.start_offset_km or 0.0,
         interval_overrides=component.interval_overrides,
         position=component.position,
+        chain_lube=normalize_lube(component.bike.chain_lube),
     )
 
 
@@ -271,7 +275,9 @@ def bike_workshop(session: Session, user: UserRow, bike_id: int, now: datetime |
             "bike_type": bike.bike_type,
             "is_ebike": bike.is_ebike,
             "archived": bike.archived,
+            "chain_lube": normalize_lube(bike.chain_lube),
         },
+        "chain_lubes": list(CHAIN_LUBES),
         "total_km": round(sum(r.distance_m for r in rides) / 1000.0, 1),
         "due_count": due_count,
         "top_shape": due_count == 0,
@@ -325,6 +331,7 @@ def due_overview(session: Session, user: UserRow, now: datetime | None = None) -
                                 "kind": comp.kind,
                                 "position": comp.position,
                                 "label": comp.label,
+                                "chain_lube": normalize_lube(bike.chain_lube),
                                 "safety": is_safety(comp.kind),
                                 **_task_view(comp, st, today),
                             },
@@ -616,6 +623,7 @@ def ride_wear(user: UserRow, ride_id: int, now: datetime | None = None) -> dict 
                 newly_due.append({
                     "component_id": comp.id, "kind": comp.kind, "position": comp.position,
                     "label": comp.label, "task": task,
+                    "chain_lube": normalize_lube(ride.bike.chain_lube),
                 })
     return {
         "bike_id": ride.bike.id,
@@ -679,9 +687,23 @@ def reminder_lang(accept_language: str | None) -> str:
     return "en" if first.startswith("en") else "de"
 
 
-def reminder_title(kind: str, task: str, position: str | None, label: str | None, lang: str = "de") -> str:
-    """Kurztitel einer Aufgabe für die Mitteilung, mit vorn/hinten."""
+_WAX_LUBE_TITLES = {"de": "Kette nachwachsen", "en": "Re-wax the chain"}
+
+
+def reminder_title(
+    kind: str,
+    task: str,
+    position: str | None,
+    label: str | None,
+    lang: str = "de",
+    *,
+    chain_lube: str | None = None,
+) -> str:
+    """Kurztitel einer Aufgabe für die Mitteilung, mit vorn/hinten. Gewachste
+    Ketten werden nachgewachst, nicht geölt."""
     lang = lang if lang in _TASK_TITLES else "de"
+    if (kind, task) == ("chain", "lube") and is_wax(chain_lube):
+        return _WAX_LUBE_TITLES[lang]
     pos = _POS_WORDS[lang].get(position or "", "")
     template = _TASK_TITLES[lang].get((kind, task))
     if template is None:
@@ -740,7 +762,10 @@ def reminders(
                             "task": task,
                             "state": st.state.value,
                             "safety": is_safety(comp.kind),
-                            "text": reminder_title(comp.kind, task, comp.position, comp.label, lang),
+                            "text": reminder_title(
+                                comp.kind, task, comp.position, comp.label, lang,
+                                chain_lube=bike.chain_lube,
+                            ),
                         },
                     ))
     found.sort(key=lambda kv: kv[0])
@@ -780,6 +805,17 @@ def set_reminders(session: Session, user: UserRow, enabled: bool) -> None:
     session.commit()
 
 
+def set_chain_lube(session: Session, user: UserRow, bike_id: int, lube: str | None) -> None:
+    """Kettenschmierung eines Rads setzen (Öl, Tropfwachs, Heißwachs; None = keine
+    Angabe). Wirkt auf alle Antriebs-Zähler dieses Rads, denn die werden bei jedem
+    Abruf neu gerechnet."""
+    bike = _owned_bike(user, bike_id)
+    if lube is not None and lube not in CHAIN_LUBES:
+        raise InvalidTaskError(f"Schmierung {lube!r} ist unbekannt.")
+    bike.chain_lube = lube
+    session.commit()
+
+
 __all__ = [
     "BikeNotFoundError",
     "ComponentNotFoundError",
@@ -798,5 +834,6 @@ __all__ = [
     "reminders",
     "reminder_lang",
     "reminder_title",
+    "set_chain_lube",
     "set_reminders",
 ]

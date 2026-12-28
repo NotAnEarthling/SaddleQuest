@@ -13,6 +13,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useT } from "../i18n";
 import { barColor, partName, progressText, taskTitle } from "../lib/workshop";
 import type {
+  ChainLube,
   IntervalMetrics,
   MaintenanceLogResult,
   MaintenanceResult,
@@ -177,11 +178,19 @@ export default function Werkstatt() {
           />
         )}
 
+        <ChainLubePanel
+          value={ws.bike.chain_lube}
+          options={ws.chain_lubes}
+          busy={busy}
+          onChange={(lube) => void run(() => api.setChainLube(ws.bike.id, lube))}
+        />
+
         <section className="sq-ws-list">
           {visible.map((comp) => (
             <ComponentRow
               key={comp.id}
               comp={comp}
+              chainLube={ws.bike.chain_lube}
               open={openId === comp.id}
               busy={busy}
               onToggle={() => setOpenId(openId === comp.id ? null : comp.id)}
@@ -259,8 +268,48 @@ function TaskBar({ task }: { task: WorkshopTask }) {
   );
 }
 
+/** Kette mit Öl oder Wachs? Fragt, solange nichts gewählt ist, und verlängert bei
+ *  Wachs die Intervalle von Kette, Kassette und Kettenblättern (Server rechnet). */
+function ChainLubePanel({
+  value,
+  options,
+  busy,
+  onChange,
+}: {
+  value: ChainLube | null;
+  options: ChainLube[];
+  busy: boolean;
+  onChange: (lube: ChainLube) => void;
+}) {
+  const t = useT();
+  return (
+    <section className={`sq-panel sq-ws-lube${value ? "" : " ask"}`}>
+      <h3 style={{ marginTop: 0 }}>⛓️ {t(value ? "workshop.lube.title" : "workshop.lube.question")}</h3>
+      <div className="sq-ws-chips" role="radiogroup" aria-label={t("workshop.lube.title")}>
+        {options.map((o) => (
+          <button
+            key={o}
+            type="button"
+            role="radio"
+            aria-checked={value === o}
+            className={`sq-ws-chip${value === o ? " on" : ""}`}
+            disabled={busy}
+            onClick={() => value !== o && onChange(o)}
+          >
+            {t(`workshop.lube.options.${o}`)}
+          </button>
+        ))}
+      </div>
+      <p className="reason" style={{ marginBottom: 0 }}>
+        {t(value ? `workshop.lube.effect.${value}` : "workshop.lube.intro")}
+      </p>
+    </section>
+  );
+}
+
 function ComponentRow({
   comp,
+  chainLube,
   open,
   busy,
   onToggle,
@@ -273,6 +322,7 @@ function ComponentRow({
   onRename,
 }: {
   comp: WorkshopComponent;
+  chainLube: ChainLube | null;
   open: boolean;
   busy: boolean;
   onToggle: () => void;
@@ -308,7 +358,7 @@ function ComponentRow({
           {comp.tasks.map((task) => (
             <div key={task.task} className="sq-ws-task">
               <div className="sq-ws-task-head">
-                <strong>{taskTitle(t, comp.kind, task.task, comp.position)}</strong>
+                <strong>{taskTitle(t, comp.kind, task.task, comp.position, chainLube)}</strong>
                 <span style={{ color: barColor(task.state) }}>
                   {t(`workshop.states.${task.state}`)}
                   {task.snoozed ? ` · ${t("workshop.snoozed")}` : ""}
@@ -373,7 +423,7 @@ function ComponentRow({
               {comp.events.map((ev) => (
                 <li key={ev.id}>
                   <span>
-                    {new Date(ev.done_at + "Z").toLocaleDateString()} · {taskTitle(t, comp.kind, ev.task, comp.position)} ·{" "}
+                    {new Date(ev.done_at + "Z").toLocaleDateString()} · {taskTitle(t, comp.kind, ev.task, comp.position, chainLube)} ·{" "}
                     {t(`workshop.results.${ev.result}`)}
                     {ev.gold_granted > 0 ? ` · 🪙 ${ev.gold_granted}` : ""}
                     {ev.note ? ` · ${ev.note}` : ""}
@@ -391,6 +441,7 @@ function ComponentRow({
           {editing ? (
             <IntervalForm
               comp={comp}
+              chainLube={chainLube}
               busy={busy}
               onCancel={() => setEditing(false)}
               onReset={() => {
@@ -481,12 +532,14 @@ function LogSheet({
 
 function IntervalForm({
   comp,
+  chainLube,
   busy,
   onCancel,
   onReset,
   onSubmit,
 }: {
   comp: WorkshopComponent;
+  chainLube: ChainLube | null;
   busy: boolean;
   onCancel: () => void;
   onReset: () => void;
@@ -520,7 +573,7 @@ function IntervalForm({
       </label>
       {comp.tasks.map((task) => (
         <fieldset key={task.task} className="sq-ws-fieldset">
-          <legend>{taskTitle(t, comp.kind, task.task, comp.position)}</legend>
+          <legend>{taskTitle(t, comp.kind, task.task, comp.position, chainLube)}</legend>
           {(["km", "hours", "months"] as const)
             .filter((m) => task.catalog_interval[m] != null || task.interval[m] != null)
             .map((m) => (

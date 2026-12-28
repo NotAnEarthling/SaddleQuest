@@ -36,6 +36,7 @@ import type { GoalKind, WorkoutTarget,
   IntervalMetrics,
   MaintenanceLogResult,
   MaintenanceResult,
+  ChainLube,
   MaintenanceTask,
   RideWear,
   Workshop,
@@ -1039,6 +1040,10 @@ export function addComponent(
 /** Werkstatt-Erinnerungen aufs Handy an/aus (die Apps fragen sie selbst ab). */
 export function setWorkshopReminders(enabled: boolean): Promise<void> {
   return sendNoContent("/me/workshop/reminders", "PUT", { enabled });
+}
+
+export function setChainLube(bikeId: number, chainLube: ChainLube | null): Promise<void> {
+  return sendNoContent(`/me/bikes/${bikeId}/workshop/chain-lube`, "PUT", { chain_lube: chainLube });
 }
 
 export function setupWorkshop(

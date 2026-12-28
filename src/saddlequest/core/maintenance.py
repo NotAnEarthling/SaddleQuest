@@ -21,14 +21,17 @@ from datetime import datetime
 from enum import Enum
 
 from .constants import (
+    CHAIN_LUBES,
     INDOOR_WEAR_FACTORS,
     MAINTENANCE_CATALOG,
     MAINTENANCE_DUE_SHARE,
     MAINTENANCE_GOLD,
     MAINTENANCE_GOLD_MIN_CATALOG_SHARE,
+    MAINTENANCE_LUBE_FACTORS,
     MAINTENANCE_OVERDUE_SHARE,
     MAINTENANCE_POSITION_FACTORS,
     MAINTENANCE_RAIN_LUBE_M,
+    MAINTENANCE_RAIN_LUBE_M_WAX,
     MAINTENANCE_REPLACE_GOLD,
     MAINTENANCE_SOON_SHARE,
     MAINTENANCE_WORN_SOON_FACTOR,
@@ -82,6 +85,8 @@ class ComponentFacts:
     #: "front"/"rear" bei Reifen und Belägen (s. MAINTENANCE_POSITION_FACTORS),
     #: sonst None.
     position: str | None = None
+    #: Kettenschmierung des Rads (CHAIN_LUBES), None = nicht angegeben (wie Öl).
+    chain_lube: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +140,29 @@ def position_factor(kind: str, position: str | None) -> float:
     return float(MAINTENANCE_POSITION_FACTORS.get(kind, {}).get(position, 1.0))
 
 
+def normalize_lube(lube: str | None) -> str | None:
+    """Gültige Kettenschmierung oder None (unbekannte Werte zählen wie keine Angabe)."""
+    return lube if lube in CHAIN_LUBES else None
+
+
+def is_wax(lube: str | None) -> bool:
+    return normalize_lube(lube) in ("drip_wax", "hot_wax")
+
+
+def lube_factor(kind: str, task: str, lube: str | None) -> float:
+    """Faktor aufs Katalog-Intervall je Kettenschmierung (1,0 bei Öl/ohne Angabe
+    und für alle Teile außerhalb des Antriebs)."""
+    lube = normalize_lube(lube)
+    if lube is None:
+        return 1.0
+    return float(MAINTENANCE_LUBE_FACTORS.get(lube, {}).get(f"{kind}.{task}", 1.0))
+
+
+def rain_lube_threshold_m(lube: str | None) -> float:
+    """Ab so viel Regen [m] auf einer Fahrt ist das Nachschmieren sofort fällig."""
+    return MAINTENANCE_RAIN_LUBE_M_WAX if is_wax(lube) else MAINTENANCE_RAIN_LUBE_M
+
+
 def component_tasks(kind: str) -> list[str]:
     return list(catalog_entry(kind)["tasks"].keys())
 
@@ -173,10 +201,14 @@ def effective_km(ride: RideWear, wear_group: str) -> float:
 
 
 def catalog_interval(
-    kind: str, task: str, bike_type: str, position: str | None = None
+    kind: str,
+    task: str,
+    bike_type: str,
+    position: str | None = None,
+    chain_lube: str | None = None,
 ) -> dict[str, float]:
-    """Katalog-Intervall einer Aufgabe für Radtyp und Position. Der Positions-
-    Faktor gilt nur für Strecke und Stunden; Monate (Gummi altert vorn wie
+    """Katalog-Intervall einer Aufgabe für Radtyp, Position und Kettenschmierung.
+    Die Faktoren gelten nur für Strecke und Stunden; Monate (Gummi altert vorn wie
     hinten) bleiben."""
     intervals = catalog_entry(kind)["tasks"][task]["intervals"]
     if bike_type in intervals:
@@ -185,7 +217,7 @@ def catalog_interval(
         # Teil, das der Radtyp normalerweise nicht hat (z. B. Tubeless am Rennrad):
         # das erste vorhandene Intervall.
         base = dict(next(iter(intervals.values())))
-    factor = position_factor(kind, position)
+    factor = position_factor(kind, position) * lube_factor(kind, task, chain_lube)
     if factor == 1.0:
         return base
     return {m: (v * factor if m in ("km", "hours") else v) for m, v in base.items()}
@@ -228,6 +260,7 @@ def task_status(
 
     km_driven = km_eff = km_gravel = km_rain = hours = 0.0
     rain_triggered = False
+    rain_threshold = rain_lube_threshold_m(component.chain_lube)
     for ride in rides:
         if not (since <= ride.start_time < until):
             continue
@@ -240,7 +273,7 @@ def task_status(
         km_gravel += km * min(gravel_share, 1.0)
         km_rain += (ride.rain_m or 0.0) / 1000.0
         hours += (ride.moving_time_s or 0.0) / 3600.0
-        if task_spec.get("rain_trigger") and (ride.rain_m or 0.0) >= MAINTENANCE_RAIN_LUBE_M:
+        if task_spec.get("rain_trigger") and (ride.rain_m or 0.0) >= rain_threshold:
             rain_triggered = True
 
     first_interval = last is None
@@ -249,7 +282,9 @@ def task_status(
         km_eff += component.start_offset_km
 
     days = max((until - since).total_seconds() / 86400.0, 0.0)
-    catalog_iv = catalog_interval(component.kind, task, component.bike_type, component.position)
+    catalog_iv = catalog_interval(
+        component.kind, task, component.bike_type, component.position, component.chain_lube
+    )
     overrides = (component.interval_overrides or {}).get(task)
     interval = {m: float(v) for m, v in (overrides or catalog_iv).items() if v}
     if last is not None and last.result == "worn_soon":

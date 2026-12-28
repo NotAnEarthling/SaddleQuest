@@ -15,6 +15,7 @@ from ...db.models import User
 from ...db.session import get_session
 from .. import services
 from ..schemas import (
+    ChainLubeIn,
     ComponentIn,
     ComponentUpdateIn,
     MaintenanceEventIn,
@@ -74,6 +75,21 @@ def put_workshop_reminders(
     session: Session = Depends(get_session),
 ) -> None:
     services.set_workshop_reminders(session, user, payload.enabled)
+
+
+@router.put("/me/bikes/{bike_id}/workshop/chain-lube", status_code=204)
+def put_chain_lube(
+    bike_id: int,
+    payload: ChainLubeIn,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Kette mit Öl, Tropfwachs oder Heißwachs? Verlängert bei Wachs die Intervalle
+    von Kette, Kassette und Kettenblättern (core/maintenance.lube_factor)."""
+    try:
+        services.set_chain_lube(session, user, bike_id, payload.chain_lube)
+    except services.BikeNotFoundError as err:
+        raise _not_found(err, "bike_not_found", id=bike_id) from err
 
 
 @router.post("/me/bikes/{bike_id}/workshop/setup", status_code=204)
