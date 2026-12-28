@@ -19,7 +19,7 @@
     "@react-three/fiber": "^9.8.2",
     "@types/leaflet.markercluster": "^1.5.6",
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3",
+    "leaflet.markercluster": "^2.0.0",
     "maplibre-gl": "^6.23.1",
     "pmtiles": "^4.5.0",
     "protomaps-themes-base": "^4.5.0",
