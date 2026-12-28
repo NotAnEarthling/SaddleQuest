@@ -3986,16 +3986,17 @@ th {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
   gap: 10px;
 }
+/* Bild links, Text daneben (Wunsch 28.12.2026: „mit Text daneben“) */
 .sq-guide-steps li {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  padding: 10px 10px 12px;
+  gap: 12px;
+  padding: 10px 12px 10px 10px;
   border-radius: 10px;
   background: var(--card);
   border: 1.5px solid var(--card-edge);
@@ -4003,7 +4004,7 @@ th {
 .sq-guide-steps li.mark-bad { border-color: #e0313155; }
 .sq-guide-steps li.mark-warn { border-color: #d9a80066; }
 .sq-guide-steps li.mark-ok { border-color: #2f9e4455; }
-.sq-guide-steps p { margin: 0; font-size: 13px; line-height: 1.35; }
+.sq-guide-steps p { margin: 0; font-size: 14px; line-height: 1.4; }
 .sq-guide-num {
   position: absolute;
   top: 6px;
