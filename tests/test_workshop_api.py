@@ -360,3 +360,27 @@ def test_erinnerungen_fuers_handy(app):
     off = client.get("/me/workshop/reminders").json()
     assert off["enabled"] is False and off["items"] == []
     assert client.get(f"/me/bikes/{bike}/workshop").json()["reminders_enabled"] is False
+
+
+def test_kettenschmierung_wachs_verlaengert_intervalle(app):
+    client, uid = _register(app)
+    bike = _bike_id(client)
+    ws = client.get(f"/me/bikes/{bike}/workshop").json()
+    assert ws["bike"]["chain_lube"] is None
+    assert ws["chain_lubes"] == ["oil", "drip_wax", "hot_wax"]
+    before = next(t for t in _comp(ws, "chain")["tasks"] if t["task"] == "check")
+
+    resp = client.put(f"/me/bikes/{bike}/workshop/chain-lube", json={"chain_lube": "hot_wax"})
+    assert resp.status_code == 204, resp.text
+    ws = client.get(f"/me/bikes/{bike}/workshop").json()
+    assert ws["bike"]["chain_lube"] == "hot_wax"
+    after = next(t for t in _comp(ws, "chain")["tasks"] if t["task"] == "check")
+    assert after["interval"]["km"] == before["interval"]["km"] * 2
+    pads = next(t for t in _comp(ws, "brake_pads")["tasks"] if t["task"] == "check")
+    assert pads["interval"] == pads["catalog_interval"]
+
+    bad = client.put(f"/me/bikes/{bike}/workshop/chain-lube", json={"chain_lube": "fett"})
+    assert bad.status_code == 422
+    other, _ = _register(app, "eve")
+    assert other.put(f"/me/bikes/{bike}/workshop/chain-lube", json={"chain_lube": "oil"}).status_code == 404
+    assert client.put(f"/me/bikes/{bike}/workshop/chain-lube", json={"chain_lube": None}).status_code == 204

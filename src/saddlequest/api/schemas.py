@@ -1683,6 +1683,13 @@ class ComponentIn(BaseModel):
     position: Literal["front", "rear"] | None = None
 
 
+class ChainLubeIn(BaseModel):
+    """Kettenschmierung eines Rads: "oil", "drip_wax", "hot_wax" oder null (keine
+    Angabe, zählt wie Öl)."""
+
+    chain_lube: Literal["oil", "drip_wax", "hot_wax"] | None = None
+
+
 class WorkshopRemindersIn(BaseModel):
     """Werkstatt-Erinnerungen aufs Handy an/aus."""
 

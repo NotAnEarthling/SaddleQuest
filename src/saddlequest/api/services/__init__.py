@@ -235,4 +235,5 @@ from .maintenance import (  # noqa: F401
     reminders as workshop_reminders,
     reminder_lang,
     set_reminders as set_workshop_reminders,
+    set_chain_lube,
 )

@@ -760,8 +760,19 @@ export interface WorkshopComponent {
   previous_lifetimes_km: number[];
 }
 
+/** Kettenschmierung je Rad (Werkstatt 28.12.2026); null = noch nicht angegeben (zählt wie Öl). */
+export type ChainLube = "oil" | "drip_wax" | "hot_wax";
+
 export interface Workshop {
-  bike: { id: number; name: string; bike_type: string; is_ebike: boolean; archived: boolean };
+  bike: {
+    id: number;
+    name: string;
+    bike_type: string;
+    is_ebike: boolean;
+    archived: boolean;
+    chain_lube: ChainLube | null;
+  };
+  chain_lubes: ChainLube[];
   total_km: number;
   due_count: number;
   top_shape: boolean;
@@ -780,6 +791,7 @@ export interface WorkshopQuest extends WorkshopTask {
   kind: string;
   position: "front" | "rear" | null;
   label: string | null;
+  chain_lube: ChainLube | null;
   safety: boolean;
 }
 
@@ -813,5 +825,6 @@ export interface RideWear {
     position: "front" | "rear" | null;
     label: string | null;
     task: MaintenanceTask;
+    chain_lube: ChainLube | null;
   }[];
 }

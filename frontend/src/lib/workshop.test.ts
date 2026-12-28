@@ -25,5 +25,7 @@ describe("Werkstatt vorn/hinten", () => {
     expect(taskTitle(t, "tires", "check", "rear")).toBe("Hinterreifen prüfen");
     expect(taskTitle(t, "brake_pads", "check", "front")).toBe("Bremsbeläge vorn prüfen");
     expect(taskTitle(t, "chain", "lube")).toBe("Kette reinigen und ölen");
+    expect(taskTitle(t, "chain", "lube", null, "hot_wax")).toBe("Kette nachwachsen");
+    expect(taskTitle(t, "chain", "lube", null, "oil")).toBe("Kette reinigen und ölen");
   });
 });

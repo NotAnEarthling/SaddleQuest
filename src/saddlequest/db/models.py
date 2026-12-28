@@ -326,6 +326,10 @@ class Bike(Base):
     #: (docs/charakter.md). NULL/leer = Standard-Ausstattung. Reine Ausdrucks-
     #: Ökonomie (§11): ändert nie Physik oder Wertung, die hängen an `bike_type`.
     look: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    #: Kettenschmierung (Werkstatt, 28.12.2026): "oil", "drip_wax", "hot_wax"
+    #: (core.constants.CHAIN_LUBES). NULL = noch nicht gefragt, zählt wie Öl. Wachs
+    #: verlängert Kette-, Kassetten- und Kettenblatt-Intervalle (core/maintenance).
+    chain_lube: Mapped[str | None] = mapped_column(String(16), nullable=True, default=None)
 
     user: Mapped[User] = relationship(back_populates="bikes")
     #: Fahrten auf diesem Rad. KEIN Cascade-Delete: Ein Rad wird archiviert, nicht
