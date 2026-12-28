@@ -34,6 +34,16 @@ enum AutoRide {
     static let automotiveStop: TimeInterval = 3 * 60
     /// Fixes, die ungenauer sind, verwerfen (wie MAX_ACCURACY_M der Web-Aufzeichnung).
     static let maxAccuracyM: Double = 50
+    /// Prüflauf (28.12.2026: Fußweg zum Einkauf wurde als Fahrt aufgezeichnet):
+    /// Meldet der Sensor Radfahren, muss das GPS binnen dieser Zeit Radtempo zeigen.
+    static let probeWindow: TimeInterval = 3 * 60
+    /// Radtempo für den Prüflauf (10,8 km/h): zügiges Gehen kommt auf ~6 km/h.
+    static let probeSpeedMps: Double = 3.0
+    /// So viele saubere Fixes mit Radtempo bestätigen die Fahrt (oder einmal die
+    /// Ortsveränderung über ≥ 30 s), damit ein einzelner GPS-Sprung nicht reicht.
+    static let probeFixes = 5
+    /// Nach einem verworfenen Prüflauf so lange keinen neuen starten (spart Akku beim Gehen).
+    static let probeCooldown: TimeInterval = 2 * 60
     /// Notbremse: länger zeichnet die App am Stück nicht auf.
     static let maxDuration: TimeInterval = 8 * 3600
     /// Unbeantwortete Fahrten nach so vielen Tagen wegwerfen.

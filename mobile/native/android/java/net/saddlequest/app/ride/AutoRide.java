@@ -60,6 +60,18 @@ public final class AutoRide {
     public static final long AUTOMOTIVE_STOP_MS = 3 * 60_000L;
     /** Ungenauere Fixes verwerfen (wie MAX_ACCURACY_M der Web-Aufzeichnung). */
     public static final double MAX_ACCURACY_M = 50;
+    /**
+     * Prüflauf (wie iOS, 28.12.2026: ein Fußweg zum Einkauf wurde als Fahrt aufgezeichnet):
+     * Meldet die Erkennung „auf dem Rad“, muss das GPS binnen dieser Zeit Radtempo zeigen,
+     * sonst wird still verworfen.
+     */
+    public static final long PROBE_WINDOW_MS = 3 * 60_000L;
+    /** Radtempo für den Prüflauf (10,8 km/h): zügiges Gehen kommt auf ~6 km/h. */
+    public static final double PROBE_SPEED_MPS = 3.0;
+    /** So viele saubere Fixes mit Radtempo bestätigen die Fahrt (oder einmal die Ortsveränderung über ≥ 30 s). */
+    public static final int PROBE_FIXES = 5;
+    /** Nach einem verworfenen Prüflauf so lange keinen neuen starten (spart Akku beim Gehen). */
+    public static final long PROBE_COOLDOWN_MS = 2 * 60_000L;
     /** Notbremse: länger zeichnet die App am Stück nicht auf. */
     public static final long MAX_DURATION_MS = 8 * 3600_000L;
     /** Anteil der Trackpunkte, die einen Pulswert in der Nähe haben müssen (wie iOS WatchData). */

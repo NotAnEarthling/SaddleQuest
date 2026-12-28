@@ -50,7 +50,8 @@ public class RideTransitionReceiver extends BroadcastReceiver {
             if (RideRecorderService.isRunning()) {
                 context.startService(new Intent(context, RideRecorderService.class).setAction(forward));
             } else if (RideRecorderService.ACTION_CYCLING.equals(forward)
-                    && RideDetection.ready(context) && !manualRecordingActive(context)) {
+                    && RideDetection.ready(context) && !manualRecordingActive(context)
+                    && !RideRecorderService.probeCoolingDown()) {
                 try {
                     ContextCompat.startForegroundService(context,
                             new Intent(context, RideRecorderService.class).setAction(RideRecorderService.ACTION_CYCLING));

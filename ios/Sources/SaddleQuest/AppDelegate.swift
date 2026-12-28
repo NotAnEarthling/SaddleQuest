@@ -23,7 +23,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        // .list: auch bei offener App in der Mitteilungszentrale liegen lassen
+        // (sonst ist z. B. „Keine Radfahrt erkannt“ nach ein paar Sekunden weg).
+        [.banner, .list, .sound]
     }
 
     func userNotificationCenter(
@@ -45,7 +47,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             default:
                 // Nur angetippt (Knöpfe gibt es erst beim Gedrückthalten):
                 // In der App direkt fragen.
-                RideDetector.shared.askStop = RideDetector.shared.recording
+                RideDetector.shared.askStop = RideDetector.shared.recording && !RideDetector.shared.isProbing
             }
             return
         }

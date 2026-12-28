@@ -62,6 +62,11 @@ public class RideRecorderService extends Service {
     private static final long WATCHDOG_MS = 30_000L;
     private static volatile boolean running;
     private static volatile boolean paused;
+    /** Stiller Prüflauf: Erkennung meldet Radfahren, das GPS muss es noch bestätigen. */
+    private static volatile boolean probing;
+    /** Letzter verworfener Prüflauf (Sperre gegen ständiges Neustarten beim Gehen). */
+    private static volatile long probeFailedAt;
+    private int probeHits;
 
     private final List<AutoRide.Point> points = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -124,6 +129,16 @@ public class RideRecorderService extends Service {
         return running && paused;
     }
 
+    /** Läuft eine bestätigte Fahrt (nicht nur der stille Prüflauf)? */
+    public static boolean isRecording() {
+        return running && !probing;
+    }
+
+    /** Gerade erst ist ein Prüflauf gescheitert: noch keinen neuen starten. */
+    static boolean probeCoolingDown() {
+        return System.currentTimeMillis() - probeFailedAt < AutoRide.PROBE_COOLDOWN_MS;
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -134,6 +149,9 @@ public class RideRecorderService extends Service {
         // Zwischengespeicherte Fahrt (App beendet, Absturz)? Noch nicht vorbei → fortsetzen.
         OpenRide open = OpenRide.load(this);
         long resumePause = 0;
+        // Neu erkannt (nichts fortzusetzen): erst still prüfen, ob es wirklich Radtempo ist.
+        probing = open == null || open.isOver(now);
+        probeHits = 0;
         if (open != null && !open.isOver(now)) {
             points.addAll(open.points);
             startedAt = open.startedAt;
@@ -153,11 +171,16 @@ public class RideRecorderService extends Service {
     private void goForeground() {
         RideNotifications.ensureChannels(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(RideNotifications.RECORDING_ID, RideNotifications.recording(this, false),
+            startForeground(RideNotifications.RECORDING_ID, foregroundNotification(),
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         } else {
-            startForeground(RideNotifications.RECORDING_ID, RideNotifications.recording(this, false));
+            startForeground(RideNotifications.RECORDING_ID, foregroundNotification());
         }
+    }
+
+    /** Android verlangt beim Vordergrund-Dienst eine Mitteilung, auch im Prüflauf (dort still, ohne Knöpfe). */
+    private android.app.Notification foregroundNotification() {
+        return probing ? RideNotifications.probing(this) : RideNotifications.recording(this, false);
     }
 
     /**
@@ -201,7 +224,9 @@ public class RideRecorderService extends Service {
         String action = intent != null ? intent.getAction() : null;
         long now = System.currentTimeMillis();
         if (ACTION_STOP.equals(action)) {
-            finish(true, intent.getBooleanExtra(EXTRA_MANUAL, true));
+            // Im Prüflauf gibt es noch keine Fahrt: still verwerfen.
+            if (probing) abandonProbe();
+            else finish(true, intent.getBooleanExtra(EXTRA_MANUAL, true));
         } else if (ACTION_PAUSE.equals(action)) {
             if (!finished && pausedAt == 0) {
                 enterPause(now);
@@ -252,10 +277,12 @@ public class RideRecorderService extends Service {
             // Zweiter Weg (wie iOS): echte Ortsveränderung gegenüber dem letzten genauen
             // Punkt (≥ 30 s alt), falls das Gerät kein verlässliches Tempo meldet.
             boolean displaced = false;
+            double displacedV = -1;
             if (loc.getAccuracy() <= AutoRide.TRUSTED_ACCURACY_M) {
                 if (moveRef != null && p.t - moveRef.t >= AutoRide.DISPLACEMENT_MS) {
                     double v = AutoRide.haversineM(moveRef, p) / ((p.t - moveRef.t) / 1000.0);
                     displaced = v >= AutoRide.MOVING_SPEED_MPS;
+                    displacedV = v;
                     moveRef = p;
                 } else if (moveRef == null) {
                     moveRef = p;
@@ -263,6 +290,13 @@ public class RideRecorderService extends Service {
             }
             if ((speedOk || displaced) && !inVehicle) {
                 lastActive = Math.max(lastActive, loc.getTime());
+            }
+            if (probing && !inVehicle) {
+                // Radtempo laut GPS: sauberes Tempo je Fix, oder die Ortsveränderung über ≥ 30 s
+                // (zählt gleich voll, weil sie über viele Fixes gemittelt ist).
+                if (trustedSpeed(loc) && loc.getSpeed() >= AutoRide.PROBE_SPEED_MPS) probeHits++;
+                if (displacedV >= AutoRide.PROBE_SPEED_MPS) probeHits = AutoRide.PROBE_FIXES;
+                if (probeHits >= AutoRide.PROBE_FIXES) confirmProbe();
             }
         }
         persistIfDue();
@@ -279,8 +313,26 @@ public class RideRecorderService extends Service {
         return loc.getAccuracy() <= AutoRide.TRUSTED_ACCURACY_NO_SPEED_ACC_M;
     }
 
+    /** GPS hat Radtempo gezeigt: Aus dem Prüflauf wird eine richtige Fahrt (Punkte bleiben). */
+    private void confirmProbe() {
+        probing = false;
+        probeFailedAt = 0;
+        RideNotifications.updateRecording(this, false);
+        persistNow();
+    }
+
+    /** Kein Radtempo im Prüflauf (Gehen, Einkaufswagen, Fehlalarm): still verwerfen. */
+    private void abandonProbe() {
+        probeFailedAt = System.currentTimeMillis();
+        finish(false);
+    }
+
     private void checkEnd(long now) {
         if (finished) return;
+        if (probing) {
+            if (now - startedAt >= AutoRide.PROBE_WINDOW_MS) abandonProbe();
+            return;
+        }
         boolean inCar = vehicleSince != 0 && now - vehicleSince >= AutoRide.AUTOMOTIVE_STOP_MS;
         boolean tooLong = now - startedAt >= AutoRide.MAX_DURATION_MS + AutoRide.MAX_PAUSE_MS;
         if (inCar || tooLong) {
@@ -335,7 +387,8 @@ public class RideRecorderService extends Service {
     /** Höchstens alle 15 s schreiben (wie iOS): genug, dass beim Beenden der App fast nichts fehlt. */
     private void persistIfDue() {
         long now = System.currentTimeMillis();
-        if (finished || now - lastPersist < AutoRide.PERSIST_EVERY_MS) return;
+        // Im Prüflauf nichts speichern: Nach einem Neustart soll daraus keine Fahrt werden.
+        if (finished || probing || now - lastPersist < AutoRide.PERSIST_EVERY_MS) return;
         lastPersist = now;
         OpenRide.save(this, points, startedAt, lastActive, pausedAt);
     }
@@ -413,6 +466,7 @@ public class RideRecorderService extends Service {
         stopBarometer();
         running = false;
         paused = false;
+        probing = false;
         handler.removeCallbacks(watchdog);
         if (fused != null) fused.removeLocationUpdates(callback);
         super.onDestroy();

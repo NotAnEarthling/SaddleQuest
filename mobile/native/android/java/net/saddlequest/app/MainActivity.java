@@ -107,7 +107,7 @@ public class MainActivity extends BridgeActivity {
 
     /** Dialog „Fahrt läuft“: Beenden / Pausieren (bzw. Weiterfahren) / Weiter. */
     private void showRideRunning() {
-        if (isFinishing() || !RideRecorderService.isRunning()) {
+        if (isFinishing() || !RideRecorderService.isRecording()) {
             maybeAsk();
             return;
         }
@@ -117,7 +117,7 @@ public class MainActivity extends BridgeActivity {
                 .setTitle(paused ? "Fahrt pausiert ⏸" : "Fahrt läuft 🚲")
                 .setMessage(paused
                         ? "Die Fahrt geht von selbst weiter, sobald du losfährst."
-                        : "SaddleQuest zeichnet gerade deine Fahrt auf. Am Ende fragt die App, ob sie gespeichert werden soll.")
+                        : "SaddleQuest zeichnet gerade deine Fahrt auf. Beim Beenden wird sie ausgewertet: Passt sie zu einer Radfahrt, fragt die App, ob sie gespeichert werden soll, sonst kommt eine kurze Mitteilung.")
                 .setPositiveButton("Weiter", null)
                 .setNegativeButton("Beenden", (d, w) -> startService(new Intent(this, RideRecorderService.class)
                         .setAction(RideRecorderService.ACTION_STOP)))

@@ -13,9 +13,13 @@ import UIKit
 ///    Nutzers 18.12.: lieber das, als dass der Anfang fehlt). Dazu als Netz die
 ///    „wesentliche Standortänderung": Sie startet die App wieder, falls iOS sie
 ///    beendet hat.
-/// 2. Meldet der Bewegungssensor „Radfahren" (CoreMotion, auf dem Gerät),
-///    beginnt die Aufzeichnung.
-/// 3. Wenn ja: GPS-Aufzeichnung im Hintergrund (blaue Anzeige oben).
+/// 2. Meldet der Bewegungssensor „Radfahren" (CoreMotion, auf dem Gerät) und
+///    nicht zugleich „Gehen"/„Laufen", beginnt ein stiller Prüflauf: GPS läuft,
+///    aber ohne Mitteilung. Erst wenn das GPS in `AutoRide.probeWindow` echtes
+///    Radtempo zeigt, wird daraus eine Fahrt; sonst wird er still verworfen.
+///    Grund (28.12.2026): Der Sensor meldete bei einem Einkauf zu Fuß „Radfahren".
+/// 3. Bestätigt: GPS-Aufzeichnung im Hintergrund (blaue Anzeige oben), die
+///    Punkte des Prüflaufs bleiben drin (Fahrtbeginn fehlt nicht).
 /// 4. Fünf Minuten ohne Bewegung: Mitteilung „Pausieren oder beenden?". Pause
 ///    = sparsam orten, weiter ab 150 m Abstand oder wenn der Sensor wieder
 ///    Radfahren meldet, Ende nach 2 h. Ohne Antwort Ende nach 30 min Stillstand.
@@ -35,6 +39,8 @@ final class RideDetector: NSObject, ObservableObject {
     /// Nutzer hat auf die Aufzeichnungs-Mitteilung getippt: App fragt nach.
     @Published var askStop = false
     var isPaused: Bool { pausedAt != nil }
+    /// Stiller Prüflauf: für den Nutzer läuft noch keine Fahrt.
+    var isProbing: Bool { probing }
 
     private let location = CLLocationManager()
     private let motion = CMMotionActivityManager()
@@ -60,6 +66,11 @@ final class RideDetector: NSObject, ObservableObject {
     private var pauseAnchor: CLLocation?
     /// Wann die Frage „Pausieren oder beenden?" kam (nil = noch nicht gefragt).
     private var askedPauseAt: Date?
+    /// Stiller Prüflauf: Sensor meldet Radfahren, das GPS muss es noch bestätigen.
+    private var probing = false
+    private var probeHits = 0
+    /// Letzter verworfener Prüflauf (Sperre gegen ständiges Neustarten beim Gehen).
+    private var probeFailedAt: Date?
 
     var enabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
     /// Wurde der Nutzer schon einmal gefragt, ob er das will?
@@ -142,11 +153,22 @@ final class RideDetector: NSObject, ObservableObject {
         } else {
             automotiveSince = nil
         }
-        if activity.cycling && !activity.stationary && activity.confidence != .low {
+        if Self.looksLikeCycling(activity) {
             lastActive = now
-            if !recording { beginRecording() } else if pausedAt != nil { resumeFromPause() }
+            if !recording { startProbe() } else if pausedAt != nil { resumeFromPause() }
         }
         if recording { checkEnd(now: now) }
+    }
+
+    /// „Radfahren" nur, wenn der Sensor nicht zugleich Gehen/Laufen/Stehen meldet.
+    private static func looksLikeCycling(_ a: CMMotionActivity) -> Bool {
+        a.cycling && !a.walking && !a.running && !a.stationary && a.confidence != .low
+    }
+
+    /// Prüflauf starten, außer gerade erst ist einer gescheitert.
+    private func startProbe() {
+        if let failed = probeFailedAt, Date().timeIntervalSince(failed) < AutoRide.probeCooldown { return }
+        beginRecording(probe: true)
     }
 
     /// Von iOS geweckt (wesentliche Standortänderung): Fährt man gerade Rad?
@@ -158,9 +180,9 @@ final class RideDetector: NSObject, ObservableObject {
         motion.queryActivityStarting(from: since, to: Date(), to: .main) { [weak self] activities, _ in
             MainActor.assumeIsolated {
                 if let self, let last = activities?.last(where: { $0.confidence != .low && !$0.unknown }),
-                   last.cycling {
+                   Self.looksLikeCycling(last) {
                     self.lastActive = Date()
-                    self.beginRecording()
+                    self.startProbe()
                 }
                 UIApplication.shared.endBackgroundTask(task)
             }
@@ -188,9 +210,11 @@ final class RideDetector: NSObject, ObservableObject {
         }
     }
 
-    private func beginRecording(resume: Bool = false) {
+    private func beginRecording(resume: Bool = false, probe: Bool = false) {
         guard !recording else { return }
         recording = true
+        probing = probe
+        probeHits = 0
         if !resume {
             points = []
             startedAt = Date()
@@ -201,11 +225,12 @@ final class RideDetector: NSObject, ObservableObject {
         location.pausesLocationUpdatesAutomatically = false
         if location.authorizationStatus == .authorizedAlways {
             location.allowsBackgroundLocationUpdates = true
-            location.showsBackgroundLocationIndicator = true
+            // Im Prüflauf noch keine blaue Anzeige: Es ist ja noch keine Fahrt.
+            location.showsBackgroundLocationIndicator = !probe
         }
         location.startUpdatingLocation()
         startAltimeter(continuing: resume)
-        RideNotifications.recordingStarted()
+        if !probe { RideNotifications.recordingStarted() }
         // Falls im Stand keine Fixes mehr kommen: trotzdem regelmäßig aufs Ende prüfen.
         watchdog = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkEnd(now: Date()) }
@@ -234,10 +259,12 @@ final class RideDetector: NSObject, ObservableObject {
             // Zweiter Weg: echte Ortsveränderung gegenüber dem letzten genauen
             // Punkt (≥ 30 s alt), falls das Gerät kein verlässliches Tempo meldet.
             var displaced = false
+            var displacedV: Double?
             if loc.horizontalAccuracy <= 25 {
                 if let ref = moveRef, loc.timestamp.timeIntervalSince(ref.timestamp) >= 30 {
                     let v = loc.distance(from: ref) / loc.timestamp.timeIntervalSince(ref.timestamp)
                     displaced = v >= AutoRide.movingSpeedMps
+                    displacedV = v
                     moveRef = loc
                 } else if moveRef == nil {
                     moveRef = loc
@@ -246,13 +273,39 @@ final class RideDetector: NSObject, ObservableObject {
             if (trustedSpeed || displaced) && !inVehicle {
                 lastActive = max(lastActive ?? loc.timestamp, loc.timestamp)
             }
+            if probing && !inVehicle {
+                // Radtempo laut GPS: sauberes Tempo je Fix, oder die Ortsveränderung
+                // über ≥ 30 s (zählt gleich voll, weil sie über viele Fixes gemittelt ist).
+                if loc.speedAccuracy >= 0 && loc.speedAccuracy <= 2.5 && loc.horizontalAccuracy <= 25
+                    && loc.speed >= AutoRide.probeSpeedMps {
+                    probeHits += 1
+                }
+                if let v = displacedV, v >= AutoRide.probeSpeedMps { probeHits = AutoRide.probeFixes }
+                if probeHits >= AutoRide.probeFixes { confirmProbe() }
+            }
         }
         persistIfDue()
         checkEnd(now: Date())
     }
 
+    /// GPS hat Radtempo gezeigt: Aus dem Prüflauf wird eine richtige Fahrt.
+    private func confirmProbe() {
+        probing = false
+        probeFailedAt = nil
+        if location.authorizationStatus == .authorizedAlways {
+            location.showsBackgroundLocationIndicator = true
+        }
+        RideNotifications.recordingStarted()
+        persistNow()
+    }
+
     private func checkEnd(now: Date) {
         guard recording else { return }
+        if probing {
+            // Kein Radtempo in der Prüfzeit (Gehen, Einkaufswagen, Sensor-Irrtum): still verwerfen.
+            if now.timeIntervalSince(startedAt ?? now) >= AutoRide.probeWindow { abandonProbe() }
+            return
+        }
         let inCar = automotiveSince.map { now.timeIntervalSince($0) >= AutoRide.automotiveStop } ?? false
         let tooLong = now.timeIntervalSince(startedAt ?? now) >= AutoRide.maxDuration + AutoRide.maxPause
         if inCar || tooLong { finish(); return }
@@ -320,7 +373,9 @@ final class RideDetector: NSObject, ObservableObject {
     }
 
     /// Höchstens alle 15 s schreiben: genug, dass beim Beenden der App fast nichts fehlt.
+    /// Im Prüflauf nichts: Nach einem Neustart soll daraus keine Fahrt werden.
     private func persistIfDue() {
+        guard !probing else { return }
         let now = Date()
         if let last = lastPersist, now.timeIntervalSince(last) < 15 { return }
         lastPersist = now
@@ -336,8 +391,31 @@ final class RideDetector: NSObject, ObservableObject {
         finish(manual: true)
     }
 
+    /// Prüflauf ohne Radtempo: alles verwerfen, ohne Mitteilung, zurück in den Wartemodus.
+    private func abandonProbe() {
+        probeFailedAt = Date()
+        stopRecording()
+        points = []
+        lastActive = nil
+        automotiveSince = nil
+        startedAt = nil
+    }
+
     private func finish(manual: Bool = false) {
+        if probing {
+            // Noch keine bestätigte Fahrt (z. B. von Hand beendet): still verwerfen.
+            abandonProbe()
+            return
+        }
+        stopRecording()
+        finishTrack(manual: manual)
+    }
+
+    /// Aufzeichnung abschalten und zurück in den Wartemodus (Punkte bleiben).
+    private func stopRecording() {
         recording = false
+        probing = false
+        probeHits = 0
         lastPersist = nil
         moveRef = nil
         pausedAt = nil
@@ -357,6 +435,9 @@ final class RideDetector: NSObject, ObservableObject {
             location.stopUpdatingLocation()
             location.allowsBackgroundLocationUpdates = false
         }
+    }
+
+    private func finishTrack(manual: Bool) {
         // Wartezeit am Ende (Stehen, Auto) abschneiden: Die Fahrt endet mit der letzten Bewegung.
         let end = lastActive ?? Date()
         // Von Hand beendet: alles nehmen (Herumstehen am Ende zählt in der
