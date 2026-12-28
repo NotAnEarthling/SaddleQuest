@@ -4,7 +4,7 @@ Bewusst op.add_column statt batch_alter_table: Ein Batch-Neubau von users
 verliert den Ausdrucks-Index uq_users_username_lower.
 
 Revision ID: 70ee211b5b51
-Revises: 892930dd7bed
+Revises: b4d2f81c6e3a
 Create Date: 2026-12-28 14:30:18.701776
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '70ee211b5b51'
-down_revision: Union[str, Sequence[str], None] = '892930dd7bed'
+down_revision: Union[str, Sequence[str], None] = 'b4d2f81c6e3a'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
