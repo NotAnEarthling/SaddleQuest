@@ -1351,6 +1351,7 @@ export const de = {
     },
     taskTitles: {
       chain_lube: "Kette reinigen und ölen",
+      chain_lube_wax: "Kette nachwachsen",
       chain_check: "Kettenlängung messen",
       brake_pads_check: "Bremsbeläge prüfen",
       tires_check: "Reifen prüfen",
@@ -1371,6 +1372,20 @@ export const de = {
     progressMonths: "{{value}} / {{interval}} Monate",
     breakdown: "{{driven}} km gefahren, davon {{gravel}} km Schotter und {{rain}} km Regen",
     rainTriggered: "Nach der Regenfahrt: jetzt Kette pflegen",
+    lube: {
+      title: "Kettenschmierung",
+      question: "Fährst du die Kette mit Öl oder Wachs?",
+      intro:
+        "Das macht beim Verschleiß einen deutlichen Unterschied. Bis du etwas wählst, rechnet die Werkstatt vorsichtig wie mit Öl.",
+      options: { oil: "Öl", drip_wax: "Tropfwachs", hot_wax: "Heißwachs (Tauchbad)" },
+      effect: {
+        oil: "Standard-Intervalle für Kette, Kassette und Kettenblätter.",
+        drip_wax:
+          "Wachs bindet weniger Schmutz: Kettenlängung 1,5× so lange, Kassette und Kettenblätter 1,25×. Nachwachsen so oft wie Öl, nach Regen schon ab 5 km Nässe.",
+        hot_wax:
+          "Heißwachs schont den Antrieb am meisten: Kettenlängung 2× so lange, Kassette und Kettenblätter 1,5×, nachwachsen alle 1,5× so viele km. Nach Regen schon ab 5 km Nässe, sonst rostet die blanke Kette.",
+      },
+    },
     safetyHint: "Sicherheitsrelevant: bitte bald nachsehen.",
     snoozed: "erinnert später",
     log: {

@@ -11,9 +11,11 @@ from saddlequest.core.maintenance import (
     RideWear,
     WearState,
     apply_weekly_cap,
+    catalog_interval,
     default_kinds,
     effective_km,
     gold_for_entry,
+    lube_factor,
     needs_quest,
     quest_sort_key,
     task_status,
@@ -307,3 +309,48 @@ def test_kettenpflege_ohne_regen_erinnert_nicht():
     st = task_status(comp("chain"), "lube", [ride(i, 100) for i in range(3)], [], NOW)
     assert st.state in (WearState.DUE, WearState.OVERDUE)
     assert reminder_key(1, "lube", st, last_event_id=None) is None
+
+
+# --- Kettenschmierung (Wachs oder Öl, 28.12.2026) ---------------------------------
+
+
+def test_ohne_angabe_und_oel_bleibt_katalog():
+    base = catalog_interval("chain", "check", "road")
+    assert catalog_interval("chain", "check", "road", chain_lube=None) == base
+    assert catalog_interval("chain", "check", "road", chain_lube="oil") == base
+    assert catalog_interval("chain", "check", "road", chain_lube="quatsch") == base
+
+
+def test_heisswachs_verlaengert_antrieb_aber_nicht_bremsen():
+    assert catalog_interval("chain", "check", "road", chain_lube="hot_wax") == {"km": 3000}
+    assert catalog_interval("chain", "lube", "road", chain_lube="hot_wax") == {"km": 450}
+    assert catalog_interval("cassette", "check", "road", chain_lube="hot_wax") == {"km": 12000}
+    assert catalog_interval("chainrings", "check", "mtb", chain_lube="hot_wax") == {"km": 12000}
+    assert lube_factor("brake_pads", "check", "hot_wax") == 1.0
+    assert lube_factor("tires", "check", "hot_wax") == 1.0
+
+
+def test_tropfwachs_liegt_zwischen_oel_und_heisswachs():
+    oil = catalog_interval("chain", "check", "gravel")["km"]
+    drip = catalog_interval("chain", "check", "gravel", chain_lube="drip_wax")["km"]
+    hot = catalog_interval("chain", "check", "gravel", chain_lube="hot_wax")["km"]
+    assert oil < drip < hot
+    # Nachschmieren: Tropfwachs so oft wie Öl.
+    assert catalog_interval("chain", "lube", "gravel", chain_lube="drip_wax") == {"km": 200}
+
+
+def test_gewachste_kette_zaehlt_langsamer_bis_faellig():
+    rides = [ride(i, 100) for i in range(12)]  # 1.200 km Gravel, trocken
+    oil = task_status(comp("chain"), "check", rides, [], NOW)
+    wax = task_status(comp("chain", chain_lube="hot_wax"), "check", rides, [], NOW)
+    assert oil.state in (WearState.DUE, WearState.OVERDUE)
+    assert wax.state == WearState.OK
+    assert wax.catalog_share == pytest.approx(oil.catalog_share / 2)
+
+
+def test_wachs_wird_schon_bei_kuerzerem_regen_faellig():
+    rides = [ride(0, 30, rain_km=6)]
+    oil = task_status(comp("chain"), "lube", rides, [], NOW)
+    wax = task_status(comp("chain", chain_lube="drip_wax"), "lube", rides, [], NOW)
+    assert not oil.rain_triggered
+    assert wax.rain_triggered and needs_quest(wax)
