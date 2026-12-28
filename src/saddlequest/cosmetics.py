@@ -7,8 +7,10 @@ neue Teile = ein Eintrag hier + (später) die Grafik des Designers. Das Datenmod
 
 Drei Bezugsquellen (`source`):
 - ``free``   — von Anfang an jedem verfügbar (Starter-Look).
-- ``earned`` — durch echtes Spielen freigeschaltet (hier: ab Charakter-Level
-  ``unlock_level``). Unkäuflich — das ist der Stolz-Teil.
+- ``earned`` — durch echtes Spielen freigeschaltet: ab Charakter-Level
+  ``unlock_level``, ab einer Abzeichen-Stufe (``unlock_badge``/``unlock_tier``)
+  oder nach abgeschlossenen Kampagnen (``unlock_campaigns``). Unkäuflich — das
+  ist der Stolz-Teil.
 - ``gold``   — im Shop für ``price`` Gold kaufbar (weiche Währung, kein Zufall).
 
 Der Katalog ist rein (keine FastAPI/DB-Abhängigkeit) und damit gut testbar.
@@ -16,8 +18,10 @@ Der Katalog ist rein (keine FastAPI/DB-Abhängigkeit) und damit gut testbar.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+
+from .core.achievements import ACHIEVEMENTS, TIER_ORDER
 
 #: Slots, die den Wert „keiner" (item_id=None, ausgeblendet) tragen dürfen.
 #: Bei ``lens`` heißt „keiner": das Originalglas des jeweiligen Brillenmodells.
@@ -42,6 +46,14 @@ class CosmeticItem:
     hex: str | None = None
     #: Rad-Umbau: Varianten-Name im Rad-Modell (SQ_V_<slot>_<variant>, art/3d/bike_gravel.py).
     variant: str | None = None
+    #: Rad-Umbau: Oberfläche über die Farbe hinaus — "chrome" | "pearl" | "neon" (leuchtet)
+    #: | None (Material wie im Modell). Die App setzt daraus Metall/Rauheit/Leuchten.
+    finish: str | None = None
+    #: Erspielt über ein Abzeichen (core/achievements.py-id) ab dieser Stufe (Tier-Wert).
+    unlock_badge: str | None = None
+    unlock_tier: str | None = None
+    #: Erspielt nach so vielen abgeschlossenen Kampagnen (CampaignRecord).
+    unlock_campaigns: int = 0
 
 
 #: Der Katalog. Jede Basis-Slot hat mindestens ein kostenloses Teil, damit ein
@@ -133,6 +145,47 @@ CATALOG: tuple[CosmeticItem, ...] = (
     CosmeticItem("bike_tirewall_black", "bike_tirewall", "Schwarze Flanke", "common", "free", hex="#1e1e1f"),
     CosmeticItem("bike_brake_disc", "bike_brake", "Scheibenbremse", "common", "free", variant="disc"),
     CosmeticItem("bike_brake_rim", "bike_brake", "Felgenbremse", "common", "free", variant="rim"),
+    # Griffgummis der Brems-Schalt-Griffe (SQ_Hood). Hebelfarbe folgt mit eigenem
+    # Material aus Blender (Schritt 4) — die Hebel teilen sich heute SQ_Carbon.
+    CosmeticItem("bike_hood_black", "bike_hood", "Schwarz", "common", "free", hex="#1e1f22"),
+    CosmeticItem("bike_hood_grey", "bike_hood", "Grau", "common", "free", hex="#55585e"),
+    CosmeticItem("bike_hood_white", "bike_hood", "Weiß", "common", "free", hex="#e4e3de"),
+    CosmeticItem("bike_hood_brown", "bike_hood", "Braun", "common", "free", hex="#6b4a2f"),
+    CosmeticItem("bike_hood_violet", "bike_hood", "Neon-Violett", "rare", "gold", price=120, hex="#b16bff"),
+    # Ausgabe: Standard oder die Neon-Edition (eigenes Modell bike/gravel_neon.glb:
+    # dunkler Lack, leuchtende Felgen-Bögen) — Belohnung fürs erste Kampagnen-Finale.
+    CosmeticItem("bike_edition_standard", "bike_edition", "Standard", "common", "free"),
+    CosmeticItem("bike_edition_neon", "bike_edition", "Neon-Edition", "epic", "earned", variant="neon",
+                 unlock_campaigns=1),
+    # --- Rad-Umbau Schritt 2: erspielt (Level/Abzeichen) und Gold --------------------
+    # Preisstufen wie die Garderobe (rare 120–150, epic 200–300; PROJECT.md §11).
+    CosmeticItem("bike_paint_pearl", "bike_paint", "Perlmutt", "rare", "earned", hex="#e9e4f0",
+                 finish="pearl", unlock_level=5),
+    CosmeticItem("bike_paint_chrome", "bike_paint", "Chrom-Effekt", "epic", "earned", hex="#c9ced6",
+                 finish="chrome", unlock_badge="distance", unlock_tier="gold"),
+    CosmeticItem("bike_paint_storm", "bike_paint", "Sturm", "rare", "earned", hex="#3d4a5c",
+                 unlock_badge="rain", unlock_tier="silber"),
+    CosmeticItem("bike_paint_earth", "bike_paint", "Erdton", "rare", "earned", hex="#7a5a3a",
+                 unlock_badge="gravel", unlock_tier="bronze"),
+    CosmeticItem("bike_paint_racing_green", "bike_paint", "Racing-Grün", "rare", "gold", price=120,
+                 hex="#1f4d36"),
+    CosmeticItem("bike_paint_violet", "bike_paint", "Violett metallic", "rare", "gold", price=150,
+                 hex="#5b2d8c"),
+    CosmeticItem("bike_paint_copper", "bike_paint", "Kupfer metallic", "rare", "gold", price=150,
+                 hex="#9a5b34"),
+    CosmeticItem("bike_paint_lime", "bike_paint", "Limette-Neon", "epic", "gold", price=300,
+                 hex="#a6ff00", finish="neon"),
+    CosmeticItem("bike_accent_gold", "bike_accent", "Gold", "rare", "earned", hex="#d4a72c",
+                 unlock_level=3),
+    CosmeticItem("bike_accent_pink", "bike_accent", "Pink", "rare", "gold", price=120, hex="#ff3ea5"),
+    CosmeticItem("bike_accent_violet", "bike_accent", "Violett", "rare", "gold", price=120, hex="#b16bff"),
+    CosmeticItem("bike_accent_lime", "bike_accent", "Limette", "rare", "gold", price=120, hex="#a6ff00"),
+    CosmeticItem("bike_tape_neon_cyan", "bike_tape", "Leuchtend Cyan", "epic", "earned", hex="#34d9ff",
+                 finish="neon", unlock_level=8),
+    CosmeticItem("bike_tape_neon_pink", "bike_tape", "Leuchtend Pink", "epic", "gold", price=200,
+                 hex="#ff3ea5", finish="neon"),
+    CosmeticItem("bike_decal_glow", "bike_decal", "Leuchtfelgen (wie Akzent)", "epic", "gold", price=250,
+                 finish="neon"),
 )
 
 #: Fächer des Rad-Umbaus (Reihenfolge = Reiter in der Werkstatt) und ihr Standard-Teil.
@@ -147,6 +200,8 @@ BIKE_LOOK_DEFAULTS: dict[str, str] = {
     "bike_tire": "bike_tire_gravel",
     "bike_tirewall": "bike_tirewall_tan",
     "bike_brake": "bike_brake_disc",
+    "bike_hood": "bike_hood_black",
+    "bike_edition": "bike_edition_standard",
 }
 BIKE_SLOTS: tuple[str, ...] = tuple(BIKE_LOOK_DEFAULTS)
 
@@ -165,12 +220,28 @@ def get_item_by_id(item_id: str) -> CosmeticItem | None:
     return _BY_ID.get(item_id)
 
 
-def is_owned(item: CosmeticItem, unlocked: Iterable[str], level: int) -> bool:
+def _tier_rank(tier: str | None) -> int:
+    """Bronze = 1 … Diamant = 5; None/unbekannt = 0 (noch keine Stufe)."""
+    for i, t in enumerate(TIER_ORDER, start=1):
+        if t.value == tier:
+            return i
+    return 0
+
+
+def is_owned(
+    item: CosmeticItem,
+    unlocked: Iterable[str],
+    level: int,
+    badges: Mapping[str, str | None] | None = None,
+    campaigns: int = 0,
+) -> bool:
     """Besitzt der Nutzer dieses Teil?
 
     - ``free``   → immer.
     - gekauft    → wenn die id in ``unlocked`` steht (mit Gold freigeschaltet).
-    - ``earned`` → wenn das Charakter-Level ``unlock_level`` erreicht ist.
+    - ``earned`` → wenn ALLE seine Bedingungen erfüllt sind: Charakter-Level
+      ``unlock_level``, Abzeichen-Stufe (``badges``: id → erreichte Stufe) und
+      Zahl abgeschlossener Kampagnen.
     - ``gold``   → nur, wenn schon gekauft (sonst gesperrt, kaufbar im Shop).
     """
     if item.source == "free":
@@ -178,8 +249,41 @@ def is_owned(item: CosmeticItem, unlocked: Iterable[str], level: int) -> bool:
     if item.id in set(unlocked):
         return True
     if item.source == "earned":
-        return level >= item.unlock_level
+        if level < item.unlock_level or campaigns < item.unlock_campaigns:
+            return False
+        if item.unlock_badge:
+            reached = (badges or {}).get(item.unlock_badge)
+            return _tier_rank(reached) >= _tier_rank(item.unlock_tier)
+        return True
     return False
+
+
+_BADGE_NAME = {a.id: a.name for a in ACHIEVEMENTS}
+_TIER_LABEL = {"bronze": "Bronze", "silber": "Silber", "gold": "Gold", "platin": "Platin", "diamant": "Diamant"}
+
+
+def locked_reason(item: CosmeticItem) -> str:
+    """Warum ein (nicht besessenes) Teil gesperrt ist: gold | level | badge | campaign."""
+    if item.source == "gold":
+        return "gold"
+    if item.unlock_badge:
+        return "badge"
+    if item.unlock_campaigns:
+        return "campaign"
+    return "level"
+
+
+def unlock_hint(item: CosmeticItem) -> str | None:
+    """Kurzer deutscher Hinweis, wie man ein erspielbares Teil bekommt (Shop/Umbau)."""
+    if item.source != "earned":
+        return None
+    if item.unlock_badge:
+        name = _BADGE_NAME.get(item.unlock_badge, item.unlock_badge)
+        return f"Abzeichen „{name}“ in {_TIER_LABEL.get(item.unlock_tier or '', item.unlock_tier)}"
+    if item.unlock_campaigns:
+        n = item.unlock_campaigns
+        return "Eine Kampagne abschließen" if n == 1 else f"{n} Kampagnen abschließen"
+    return f"Ab Level {item.unlock_level}"
 
 
 def sanitize_bike_look(raw: object) -> dict[str, str]:

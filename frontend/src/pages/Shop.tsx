@@ -19,10 +19,20 @@ const SLOT_LABEL: Record<string, string> = {
   shoes: "Schuhe",
   beard: "Bart",
   hair: "Haare",
+  bike_edition: "Rad · Ausgabe",
+  bike_paint: "Rad · Rahmenlack",
+  bike_accent: "Rad · Akzentfarbe",
+  bike_tape: "Rad · Lenkerband",
+  bike_hood: "Rad · Griffgummis",
+  bike_decal: "Rad · Felgen-Grafik",
 };
 // Nur Slots mit etwas zum Freischalten (Gold/erspielbar) — freie Basis-Slots
 // (Haut, Augen, Nase …) gehören in die Umkleide, nicht in den Shop.
-const SLOT_ORDER = ["helmet", "glasses", "lens", "top", "bottom", "shoes", "beard", "hair"];
+const SLOT_ORDER = [
+  "helmet", "glasses", "lens", "top", "bottom", "shoes", "beard", "hair",
+  // Rad-Umbau: nur die besonderen Teile (die Gratis-Grundausstattung steht in der Werkstatt)
+  "bike_edition", "bike_paint", "bike_accent", "bike_tape", "bike_hood", "bike_decal",
+];
 
 const RARITY_COLOR: Record<string, string> = {
   common: "var(--color-neutral-500)",
@@ -53,7 +63,12 @@ export default function Shop() {
     try {
       await api.buyCosmetic(item.id);
       setCos(await api.getCosmetics());
-      setMsg({ ok: true, text: `„${item.name}" freigeschaltet — anlegen kannst du es im Charakter-Editor.` });
+      setMsg({
+        ok: true,
+        text: item.slot.startsWith("bike_")
+          ? `„${item.name}" freigeschaltet — ans Rad kommt es in der Werkstatt unter „Umbau".`
+          : `„${item.name}" freigeschaltet — anlegen kannst du es im Charakter-Editor.`,
+      });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -62,7 +77,10 @@ export default function Shop() {
   }
 
   const bySlot: Record<string, CosmeticItem[]> = {};
-  for (const it of cos.items) (bySlot[it.slot] ??= []).push(it);
+  for (const it of cos.items) {
+    if (it.slot.startsWith("bike_") && it.source === "free") continue;
+    (bySlot[it.slot] ??= []).push(it);
+  }
   const slots = SLOT_ORDER.filter((s) => bySlot[s]?.length);
 
   return (
@@ -98,6 +116,12 @@ export default function Shop() {
             {bySlot[slot].map((it) => (
               <div key={it.id} className="sq-shop-item">
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {it.hex && (
+                    <span
+                      aria-hidden="true"
+                      style={{ width: 18, height: 18, borderRadius: "50%", background: it.hex, border: "1px solid rgba(255,255,255,.3)", flex: "0 0 auto" }}
+                    />
+                  )}
                   <span style={{ fontWeight: 700 }}>{it.name}</span>
                   <span
                     style={{
@@ -124,7 +148,7 @@ export default function Shop() {
                       🔓 Für {it.price} Gold
                     </button>
                   ) : (
-                    <span style={{ color: "var(--color-neutral-600)" }}>🔒 Ab Level {it.unlock_level}</span>
+                    <span style={{ color: "var(--color-neutral-600)" }}>🔒 {it.unlock_hint ?? `Ab Level ${it.unlock_level}`}</span>
                   )}
                 </div>
               </div>
@@ -134,8 +158,9 @@ export default function Shop() {
       ))}
 
       <p className="reason">
-        Gold verdienst du künftig fürs Fahren. Erspielbare Teile (🔒 Level) lösen sich beim
-        Aufsteigen von selbst und sind bewusst nicht käuflich.
+        Gold verdienst du mit Quests, Kampagnen und der Pflege in der Werkstatt. Erspielbare Teile
+        (🔒 Level, Abzeichen, Kampagne) lösen sich durch echtes Fahren von selbst und sind bewusst
+        nicht käuflich.
       </p>
     </>
   );

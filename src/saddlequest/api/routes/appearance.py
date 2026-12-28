@@ -66,8 +66,7 @@ def set_appearance(
     inhaltliche Prüfung dazu: „keiner" nur für nullbare Slots, jedes gewählte Teil
     muss es im Katalog geben UND dem Nutzer gehören (§ Ausdrucks-Ökonomie: man kann
     nur anlegen, was man frei/erspielt/gekauft hat)."""
-    level = services.user_level(user)
-    unlocked = set(user.unlocked_cosmetics or [])
+    ctx = services.cosmetic_context(session, user)
     for slot, value in payload.slots.items():
         if value.item_id is None:
             if slot not in cosmetics.NULLABLE_SLOTS:
@@ -78,7 +77,7 @@ def set_appearance(
             raise _api_error(
                 422, "unknown_cosmetic", f"Unbekanntes Teil {value.item_id} für Slot {slot}."
             )
-        if not cosmetics.is_owned(item, unlocked, level):
+        if not cosmetics.is_owned(item, **ctx):
             raise _api_error(403, "cosmetic_locked", f"{item.name} ist noch nicht freigeschaltet.")
 
     user.appearance = {slot: value.model_dump() for slot, value in payload.slots.items()}
@@ -90,14 +89,16 @@ def set_appearance(
 
 
 @router.get("/me/cosmetics", response_model=CosmeticsOut)
-def list_cosmetics(user: User = Depends(get_current_user)) -> CosmeticsOut:
+def list_cosmetics(
+    user: User = Depends(get_current_user), session: Session = Depends(get_session)
+) -> CosmeticsOut:
     """Der Kosmetik-Katalog aus Nutzersicht: Kontostand, Level und jedes Teil mit
     Besitz-/Sperr-Status. Grundlage für Umkleide + Shop (frei/erspielbar/kaufbar)."""
-    level = services.user_level(user)
-    unlocked = set(user.unlocked_cosmetics or [])
+    ctx = services.cosmetic_context(session, user)
+    level = ctx["level"]
     items = []
     for item in cosmetics.CATALOG:
-        owned = cosmetics.is_owned(item, unlocked, level)
+        owned = cosmetics.is_owned(item, **ctx)
         items.append(
             CosmeticItemOut(
                 id=item.id,
@@ -108,9 +109,11 @@ def list_cosmetics(user: User = Depends(get_current_user)) -> CosmeticsOut:
                 price=item.price,
                 unlock_level=item.unlock_level,
                 owned=owned,
-                locked_reason=None if owned else ("gold" if item.source == "gold" else "level"),
+                locked_reason=None if owned else cosmetics.locked_reason(item),
+                unlock_hint=cosmetics.unlock_hint(item),
                 hex=item.hex,
                 variant=item.variant,
+                finish=item.finish,
             )
         )
     return CosmeticsOut(gold=user.gold or 0, level=level, items=items)
@@ -162,15 +165,14 @@ def set_bike_look(
     bike = next((b for b in user.bikes if b.id == bike_id and not b.archived), None)
     if bike is None:
         raise _api_error(404, "bike_not_found", "Dieses Rad gibt es nicht.", id=bike_id)
-    level = services.user_level(user)
-    unlocked = set(user.unlocked_cosmetics or [])
+    ctx = services.cosmetic_context(session, user)
     for slot, item_id in payload.look.items():
         if slot not in cosmetics.BIKE_LOOK_DEFAULTS:
             raise _api_error(422, "unknown_slot", f"Unbekanntes Fach {slot}.")
         item = cosmetics.get_item(slot, item_id)
         if item is None:
             raise _api_error(422, "unknown_cosmetic", f"Unbekanntes Teil {item_id} für {slot}.")
-        if not cosmetics.is_owned(item, unlocked, level):
+        if not cosmetics.is_owned(item, **ctx):
             raise _api_error(403, "cosmetic_locked", f"{item.name} ist noch nicht freigeschaltet.")
     bike.look = cosmetics.sanitize_bike_look(payload.look)
     session.commit()

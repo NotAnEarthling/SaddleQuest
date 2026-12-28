@@ -161,7 +161,7 @@ function Tile({ img, swatch, label, on, onClick, lock, disabled }: {
 }
 
 const lockLabel = (it: CosmeticItem) =>
-  it.owned ? undefined : it.locked_reason === "gold" ? `🪙 ${it.price}` : `🔒 Lvl ${it.unlock_level}`;
+  it.owned ? undefined : it.locked_reason === "gold" ? `🪙 ${it.price}` : it.locked_reason === "level" ? `🔒 Lvl ${it.unlock_level}` : "🔒";
 
 export default function CharacterEditor() {
   const navigate = useNavigate();

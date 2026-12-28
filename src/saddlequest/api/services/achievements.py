@@ -180,3 +180,21 @@ def backfill_weather(session, user: UserRow, cache_dir: Path) -> dict:
     if updated:
         session.commit()
     return {"updated": updated, "skipped": skipped}
+
+
+def cosmetic_context(session, user: UserRow) -> dict:
+    """Alles, was `cosmetics.is_owned` über den Nutzer wissen muss (als kwargs):
+    gekaufte Teile, Level, erreichte Abzeichen-Stufen und abgeschlossene Kampagnen.
+    Die Abzeichen werden nur ausgewertet, wenn der Katalog ein Teil daran knüpft."""
+    from ... import cosmetics
+    from .progress import user_level
+
+    badges: dict[str, str | None] = {}
+    if any(i.unlock_badge for i in cosmetics.CATALOG):
+        badges = {p.id: p.tier for p in evaluate_achievements(_achievement_stats(session, user))}
+    return {
+        "unlocked": set(user.unlocked_cosmetics or []),
+        "level": user_level(user),
+        "badges": badges,
+        "campaigns": len(user.campaign_records),
+    }

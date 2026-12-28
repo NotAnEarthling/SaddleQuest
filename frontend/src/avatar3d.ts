@@ -221,10 +221,27 @@ export interface AvatarLook {
 }
 
 // ---------------------------------------------------------------- Rad-Umbau
-/** Was der Lader am Rad ändert: Materialfarben (Name im GLB → #rrggbb) + sichtbare Varianten. */
+/** Was der Lader am Rad ändert: Materialfarben (Name im GLB → #rrggbb), Oberflächen,
+ *  sichtbare Varianten und die Ausgabe (Standard- oder Neon-Modell). */
 export interface BikeRender {
   colors: Record<string, string>;
+  /** Material → "chrome" | "pearl" | "neon" (BIKE_FINISH). */
+  finishes: Record<string, string>;
   variants: Record<string, string>;
+  edition: "standard" | "neon";
+}
+
+/** Oberfläche → Material-Werte (three.js MeshStandard/Physical). Metall ≥ 0,5 bekommt in
+ *  lib/gfx3d volle Umgebungsspiegelung — Chrom soll genau das. */
+export const BIKE_FINISH: Record<string, { metalness?: number; roughness?: number; clearcoat?: number; emissive?: number }> = {
+  chrome: { metalness: 1, roughness: 0.12, clearcoat: 1 },
+  pearl: { metalness: 0.35, roughness: 0.22, clearcoat: 1 },
+  neon: { emissive: 0.6 },
+};
+
+/** Datei der Ausgabe: bike/gravel.glb → bike/gravel_neon.glb. */
+export function bikeFile(base: string, edition: BikeRender["edition"] | undefined): string {
+  return edition === "neon" ? base.replace(/\.glb$/, "_neon.glb") : base;
 }
 
 /** Umbau-Fach (cosmetics.BIKE_SLOTS) → Material im Rad-Modell (art/3d/bike_gravel.py materials()). */
@@ -235,7 +252,10 @@ const BIKE_MATERIAL: Record<string, string> = {
   bike_saddle: "SQ_Saddle",
   bike_decal: "SQ_Decal",
   bike_tirewall: "SQ_Tanwall",
+  bike_hood: "SQ_Hood",
 };
+/** Fächer, die die Neon-Edition selbst festlegt (dunkler Lack, Leucht-Felgen, schwarze Flanke). */
+const NEON_FIXED = new Set(["bike_paint", "bike_decal", "bike_tirewall"]);
 /** Umbau-Fach → Varianten-Slot im Modell (SQ_V_<slot>_<variante>). */
 const BIKE_VARIANT_SLOT: Record<string, string> = { bike_wheel: "wheel", bike_tire: "tire", bike_brake: "brake" };
 
@@ -243,19 +263,30 @@ const BIKE_VARIANT_SLOT: Record<string, string> = { bike_wheel: "wheel", bike_ti
 export function bikeRender(look: Record<string, string> | null | undefined, items: readonly CosmeticItem[]): BikeRender | null {
   if (!look || items.length === 0) return null;
   const byId = new Map(items.map((i) => [i.id, i]));
+  const ok = (slot: string) => {
+    const item = byId.get(look[slot]);
+    return item && item.slot === slot ? item : undefined;
+  };
+  const edition = ok("bike_edition")?.variant === "neon" ? "neon" : "standard";
   const colors: Record<string, string> = {};
+  const finishes: Record<string, string> = {};
   const variants: Record<string, string> = {};
-  for (const [slot, id] of Object.entries(look)) {
-    const item = byId.get(id);
-    if (!item || item.slot !== slot) continue;
+  for (const slot of Object.keys(look)) {
+    const item = ok(slot);
+    if (!item || (edition === "neon" && NEON_FIXED.has(slot))) continue;
     const mat = BIKE_MATERIAL[slot];
     if (mat && item.hex) colors[mat] = item.hex.toLowerCase();
+    if (mat && item.finish) finishes[mat] = item.finish;
     const vslot = BIKE_VARIANT_SLOT[slot];
     if (vslot && item.variant) variants[vslot] = item.variant;
   }
-  // Felgen-Grafik „wie Akzent“ trägt keine eigene Farbe → nimmt die Akzentfarbe
-  if (look.bike_decal && byId.get(look.bike_decal)?.hex == null && colors.SQ_Accent) colors.SQ_Decal = colors.SQ_Accent;
-  return { colors, variants };
+  // Felgen-Grafik „wie Akzent“ trägt keine eigene Farbe → nimmt die (gewählte) Akzentfarbe
+  const decal = edition === "standard" ? ok("bike_decal") : undefined;
+  if (decal && decal.hex == null) {
+    const accent = colors.SQ_Accent ?? ok("bike_accent")?.hex?.toLowerCase();
+    if (accent) colors.SQ_Decal = accent;
+  }
+  return { colors, finishes, variants, edition };
 }
 
 /** Wie eine Glastönung in 3D aussieht + Farbfeld für die Editor-Kachel (cosmetics.py lens_*). */

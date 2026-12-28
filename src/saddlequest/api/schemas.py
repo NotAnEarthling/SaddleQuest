@@ -1301,11 +1301,15 @@ class CosmeticItemOut(BaseModel):
     unlock_level: int = 0
     #: Besitzt der Nutzer das Teil schon?
     owned: bool = False
-    #: Wenn nicht: warum gesperrt — "gold" (kaufbar) oder "level" (erspielbar).
+    #: Wenn nicht: warum gesperrt — "gold" (kaufbar) oder erspielbar über
+    #: "level", "badge" (Abzeichen-Stufe) bzw. "campaign" (Kampagnen-Abschluss).
     locked_reason: str | None = None
-    #: Rad-Umbau: Palettenfarbe (#rrggbb) bzw. Varianten-Name im Rad-Modell.
+    #: Erspielbare Teile: wie man sie bekommt („Ab Level 5", „Abzeichen … in Gold").
+    unlock_hint: str | None = None
+    #: Rad-Umbau: Palettenfarbe (#rrggbb), Varianten-Name im Rad-Modell, Oberfläche.
     hex: str | None = None
     variant: str | None = None
+    finish: str | None = None
 
 
 class CosmeticsOut(BaseModel):
