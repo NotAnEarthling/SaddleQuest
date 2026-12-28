@@ -28,7 +28,7 @@ from ..db.models import (
 )
 
 #: Felder, die NIE in den Export gehören (Geheimnisse, keine Nutzerdaten).
-_SECRET_USER_FIELDS = {"password_hash", "calendar_ics_url"}
+_SECRET_USER_FIELDS = {"password_hash", "calendar_ics_url", "intervals_api_key"}
 
 
 def _plain(value: Any) -> Any:
@@ -50,6 +50,7 @@ def collect_user_data(session: Session, user: User) -> dict[str, Any]:
     """Alle personenbezogenen Daten eines Kontos als JSON-fähiges dict."""
     user_data = _row(user, _SECRET_USER_FIELDS)
     user_data["calendar_connected"] = bool(user.calendar_ics_url)
+    user_data["intervals_connected"] = bool(user.intervals_api_key)
 
     rides = []
     for ride in sorted(user.rides, key=lambda r: r.start_time):

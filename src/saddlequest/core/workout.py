@@ -521,3 +521,58 @@ def to_erg(workout: Workout, name: str, *, ftp_w: float) -> bytes:
     if ftp_w <= 0:
         raise ValueError("ERG braucht eine FTP")
     return _computrainer(workout, name, ftp_w=ftp_w)
+
+
+# --- intervals.icu-Textformat -------------------------------------------------------
+# intervals.icu beschreibt Workouts als Text: je Schritt eine Zeile
+# „- <Text> <Dauer> <Ziel>", Wiederholungen als „Nx"-Zeile vor ihrem Block,
+# Blöcke durch Leerzeilen getrennt. Ziele relativ zur Schwelle, die intervals.icu
+# selbst kennt: „95-105%" (FTP) oder „94-102% LTHR" (Schwellen-HF). Daraus baut
+# intervals.icu das Gerät-Workout für Garmin, Wahoo, Coros, Karoo …
+
+
+def _icu_duration(seconds: int) -> str:
+    minutes, secs = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    parts = [f"{hours}h" if hours else "", f"{minutes}m" if minutes else "", f"{secs}s" if secs else ""]
+    return "".join(parts) or "0s"
+
+
+def _icu_pct(band: Band) -> str:
+    low, high = (round(f * 100) for f in band)
+    return f"{low}%" if low == high else f"{low}-{high}%"
+
+
+def _icu_step(step: Step, labels: Mapping[StepLabel, str], target: Target) -> str:
+    cue = " ".join(labels[step.label].split())
+    duration = _icu_duration(step.duration_s)
+    if target is Target.HR and step.hr is not None and not step.max_effort:
+        goal = f"{_icu_pct(step.hr)} LTHR"
+    elif step.intensity in (Intensity.WARMUP, Intensity.COOLDOWN):
+        start, end = _step_levels(step)
+        goal = f"ramp {round(start * 100)}-{round(end * 100)}%"
+    else:
+        goal = _icu_pct(step.power)
+    return f"- {cue} {duration} {goal}"
+
+
+def to_intervals_text(
+    workout: Workout, labels: Mapping[StepLabel, str], *, target: Target, note: str = ""
+) -> str:
+    """Workout als intervals.icu-Beschreibung. ``target`` HR → Pulsbereiche (%
+    LTHR), sonst Leistung (% FTP); Vollsprints immer als Leistung. ``note`` steht
+    als Freitext oben (z. B. die Quest-Erklärung)."""
+    blocks: list[str] = []
+    if note.strip():
+        # Freitext darf nicht wie ein Schritt aussehen.
+        blocks.append("\n".join(line.lstrip("- ").strip() for line in note.strip().splitlines()))
+    for item in workout.items:
+        if isinstance(item, Repeat):
+            blocks.append(
+                f"{item.count}x\n"
+                f"{_icu_step(item.work, labels, target)}\n"
+                f"{_icu_step(item.rest, labels, target)}"
+            )
+        else:
+            blocks.append(_icu_step(item, labels, target))
+    return "\n\n".join(blocks) + "\n"

@@ -12,8 +12,18 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from ...core.quests import Quest
-from ...core.workout import StepLabel, Target, build_workout, to_erg, to_fit, to_mrc, to_zwo
+from ...core.workout import (
+    StepLabel,
+    Target,
+    build_workout,
+    to_erg,
+    to_fit,
+    to_intervals_text,
+    to_mrc,
+    to_zwo,
+)
 from ...db.models import User as UserRow
+from . import extern
 from .progress import user_ftp_w, user_lthr
 from .quests import user_quests
 
@@ -104,6 +114,7 @@ def workout_export_info(user: UserRow, quest: Quest) -> dict | None:
         "targets": targets.targets,
         "default_target": targets.default,
         "total_min": round(workout.total_s / 60),
+        "intervals_connected": bool(user.intervals_api_key),
     }
 
 
@@ -168,3 +179,52 @@ def export_daily_workout(
         created=now or datetime.now(UTC),
     )
     return WorkoutFile(content, f"{stem}.fit", "application/vnd.ant.fit")
+
+
+# --- intervals.icu (Entscheidung des Nutzers 28.12.2026) ------------------------
+# Für Radcomputer ohne Datei-Import: Die Quest geht als geplantes Workout in den
+# intervals.icu-Kalender, intervals.icu reicht sie an die Geräte weiter.
+
+
+def connect_intervals(session, user: UserRow, api_key: str) -> str:
+    """Schlüssel prüfen (wirft IntervalsError) und speichern; gibt den
+    Athletennamen zurück."""
+    name = extern.intervals_check_key(api_key)
+    user.intervals_api_key = api_key
+    session.commit()
+    return name
+
+
+def disconnect_intervals(session, user: UserRow) -> None:
+    user.intervals_api_key = None
+    session.commit()
+
+
+def push_daily_workout_to_intervals(
+    session, user: UserRow, target: str, title: str, lang: str, today: date | None = None
+) -> None:
+    """Die heutige Quest als geplantes Workout an intervals.icu senden.
+
+    Ziele relativ zur Schwelle, die intervals.icu für den Nutzer kennt (FTP bzw.
+    LTHR dort). Erneutes Senden am selben Tag ersetzt das Workout (upsert)."""
+    if not user.intervals_api_key:
+        raise WorkoutExportError("intervals_not_connected")
+    today = today or date.today()
+    quest: Quest = user_quests(user, today, session=session)["daily"]
+    workout = build_workout(quest)
+    if workout is None:
+        raise WorkoutExportError("no_workout")
+    try:
+        tgt = Target(target)
+    except ValueError as exc:
+        raise WorkoutExportError("unknown_target") from exc
+    # Die Quest-Erklärung gibt es als Klartext nur auf Deutsch (Fallback des Kerns).
+    note = quest.workout if lang.lower().startswith("de") else ""
+    description = to_intervals_text(workout, _labels(lang), target=tgt, note=note)
+    extern.intervals_push_workout(
+        user.intervals_api_key,
+        today,
+        title.strip() or quest.title,
+        description,
+        f"saddlequest-{today.isoformat()}",
+    )

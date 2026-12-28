@@ -267,6 +267,16 @@ export const en = {
         hr: "Heart-rate targets from your threshold heart rate; in short intervals heart rate lags, so ride by feel there.",
         none: "Without heart-rate or power data the workout only sets the times; heart-rate targets appear once you've ridden with a chest strap.",
       },
+      icu: {
+        connect: "Connect intervals.icu",
+        send: "Send to intervals.icu",
+        sent: "Added to your intervals.icu calendar. From there it reaches your connected devices (Garmin, Wahoo, Coros, Karoo; iGPSPORT and Bryton via an add-on tool). Sending again replaces it.",
+        disconnect: "Disconnect intervals.icu",
+        connected: "Connected {{name}}",
+        keyPlaceholder: "intervals.icu API key",
+        save: "Connect",
+        keyHint: "For bike computers without file import: find your API key on intervals.icu under Settings → Developer Settings:",
+      },
       howto: "Garmin Edge: copy the file via USB into the Garmin/NewFiles folder. Wahoo, Karoo & co.: open or import the file in the device's app. ZWO and MRC use the indoor app's FTP, ERG uses your FTP in watts.",
     },
     swap: {

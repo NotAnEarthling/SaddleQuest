@@ -72,6 +72,8 @@ def _hermetic_network(monkeypatch):
     monkeypatch.setattr(services.extern, "fetch_relief", _kein_netz)
     monkeypatch.setattr(services.extern, "fetch_ways", _kein_netz)
     monkeypatch.setattr(services.extern, "fetch_forecast", lambda *a, **k: [])
+    monkeypatch.setattr(services.extern, "intervals_check_key", _kein_netz)
+    monkeypatch.setattr(services.extern, "intervals_push_workout", _kein_netz)
     # Mail-Versand (Registrierung/Verifizierung/Passwort-Reset, §17): ohne
     # RESEND_API_KEY würde send_mail ohnehin sofort mit MailError abbrechen
     # (abgefangen, nur geloggt) — dieser Patch macht das explizit und lässt
@@ -3174,3 +3176,43 @@ def test_workout_export_mit_brustgurt_pulsziele(client):
             if isinstance(frame, fitdecode.FitDataMessage) and frame.name == "workout_step":
                 types.add(frame.get_value("target_type"))
     assert "heart_rate" in types
+
+
+def test_intervals_verbinden_senden_trennen(client, monkeypatch):
+    """intervals.icu: Schlüssel wird geprüft und nie zurückgegeben; die Quest geht
+    als Text-Workout mit fester external_id je Tag raus; trennen löscht ihn."""
+    from datetime import date as _date
+
+    from saddlequest.adapters.intervals_icu import IntervalsError
+
+    user = _create_user(client)
+    _pass_onboarding(client, user["id"])
+    assert client.get("/me/quests/today").json()["workout_export"]["intervals_connected"] is False
+    assert client.post("/me/quests/today/intervals", json={}).status_code == 409
+
+    def falscher_schluessel(key):
+        raise IntervalsError("auth", "abgelehnt")
+
+    monkeypatch.setattr(services.extern, "intervals_check_key", falscher_schluessel)
+    assert client.put("/me/intervals", json={"api_key": "falsch123"}).status_code == 400
+
+    monkeypatch.setattr(services.extern, "intervals_check_key", lambda key: "Max Muster")
+    r = client.put("/me/intervals", json={"api_key": "  geheim12345  "})
+    assert r.status_code == 200 and r.json() == {"connected": True, "athlete": "Max Muster"}
+    quests = client.get("/me/quests/today").json()
+    assert quests["workout_export"]["intervals_connected"] is True
+    assert "geheim12345" not in client.get("/auth/me").text
+
+    sent = []
+    monkeypatch.setattr(
+        services.extern, "intervals_push_workout", lambda *args: sent.append(args)
+    )
+    r = client.post("/me/quests/today/intervals", json={"target": "power", "title": "Boss"})
+    assert r.status_code == 204, r.text
+    key, day, name, description, external_id = sent[0]
+    assert key == "geheim12345" and name == "Boss" and day == _date.today()
+    assert external_id == f"saddlequest-{_date.today().isoformat()}"
+    assert "- " in description and "%" in description
+
+    assert client.delete("/me/intervals").json()["connected"] is False
+    assert client.post("/me/quests/today/intervals", json={}).status_code == 409

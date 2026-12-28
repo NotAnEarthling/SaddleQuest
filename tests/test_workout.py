@@ -270,3 +270,64 @@ def test_erg_watt_aus_der_ftp_und_sprint_mit_zahl():
     assert 300.0 in {p[1] for p in points}  # 150 % von 200 W
     with pytest.raises(ValueError):
         to_erg(sprint, "x", ftp_w=0)
+
+
+# --- intervals.icu --------------------------------------------------------------
+
+
+def test_intervals_text_puls_und_leistung():
+    from saddlequest.core.workout import to_intervals_text
+
+    boss = _hill_boss(FormStufe.VETERAN, "x")
+    count, minutes = boss.intervals
+    text = to_intervals_text(build_workout(boss), LABELS, target=Target.HR, note="- Hinweis")
+    blocks = text.strip().split("\n\n")
+    assert blocks[0] == "Hinweis"  # Freitext ohne Schritt-Strich
+    assert blocks[2].splitlines() == [
+        f"{count}x",
+        f"- threshold {minutes}m 94-102% LTHR",
+        f"- easy {minutes}m 65-80% LTHR",
+    ]
+    sprint = to_intervals_text(build_workout(_sprint_ambush(FormStufe.VETERAN, "x")), LABELS,
+                               target=Target.HR)
+    assert "- sprint 15s 150%" in sprint  # Sprint immer als Leistung
+    power = to_intervals_text(build_workout(_zone2(FormStufe.VETERAN, "x", minutes=90)), LABELS,
+                              target=Target.POWER)
+    assert "- warmup 10m ramp 50-70%" in power
+    assert "- endurance 1h15m 56-75%" in power
+
+
+def test_intervals_adapter_auth_und_upsert(monkeypatch):
+    """Basic-Auth mit Benutzer API_KEY, Athlet 0, Bulk-Upsert mit external_id."""
+    import base64
+    import json
+    from datetime import date
+
+    from saddlequest.adapters import intervals_icu
+
+    seen = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b"[]"
+
+    def fake_urlopen(req, timeout):
+        seen["url"] = req.full_url
+        seen["auth"] = req.get_header("Authorization")
+        seen["body"] = json.loads(req.data)
+        return _Resp()
+
+    monkeypatch.setattr(intervals_icu.urllib.request, "urlopen", fake_urlopen)
+    intervals_icu.push_planned_workout("k3y", date(2026, 12, 28), "Boss", "- 5m 95%", "sq-1")
+    assert seen["url"].endswith("/athlete/0/events/bulk?upsert=true")
+    assert base64.b64decode(seen["auth"].split()[1]) == b"API_KEY:k3y"
+    event = seen["body"][0]
+    assert event["category"] == "WORKOUT" and event["type"] == "Ride"
+    assert event["start_date_local"] == "2026-12-28T00:00:00"
+    assert event["external_id"] == "sq-1"

@@ -719,6 +719,8 @@ class WorkoutExportOut(BaseModel):
     targets: list[Literal["power", "hr", "none"]]
     default_target: Literal["power", "hr", "none"]
     total_min: int
+    #: intervals.icu verbunden? Dann kann die App die Quest dorthin senden.
+    intervals_connected: bool = False
 
 
 class WorkoutExportIn(BaseModel):
@@ -727,6 +729,35 @@ class WorkoutExportIn(BaseModel):
 
     format: Literal["fit", "zwo", "mrc", "erg"]
     target: Literal["power", "hr", "none"] = "none"
+    title: str = Field(default="", max_length=80)
+    lang: str = Field(default="de", max_length=12)
+
+
+class IntervalsConnectIn(BaseModel):
+    """intervals.icu verbinden: persönlicher API-Schlüssel (Einstellungen →
+    Developer Settings). Wird geprüft und nie zurückgegeben."""
+
+    api_key: str = Field(min_length=8, max_length=128)
+
+    @field_validator("api_key")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        v = value.strip()
+        if not v or any(c.isspace() for c in v):
+            raise ValueError("Der API-Schlüssel enthält Leerzeichen.")
+        return v
+
+
+class IntervalsStatusOut(BaseModel):
+    connected: bool
+    #: Name des intervals.icu-Athleten (nur direkt nach dem Verbinden).
+    athlete: str | None = None
+
+
+class WorkoutPushIn(BaseModel):
+    """Tagesquest an intervals.icu senden; Felder wie beim Datei-Export."""
+
+    target: Literal["power", "hr", "none"] = "power"
     title: str = Field(default="", max_length=80)
     lang: str = Field(default="de", max_length=12)
 

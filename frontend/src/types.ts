@@ -582,6 +582,8 @@ export interface WorkoutExportInfo {
   targets: WorkoutTarget[];
   default_target: WorkoutTarget;
   total_min: number;
+  // intervals.icu verbunden? Dann gibt es „An intervals.icu senden".
+  intervals_connected?: boolean;
 }
 
 // Saisonziel mit heutiger Phase (core/season_goal).

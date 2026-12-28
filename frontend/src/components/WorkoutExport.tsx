@@ -20,6 +20,23 @@ export default function WorkoutExport({ info, title }: { info: WorkoutExportInfo
   const chosen = info.targets.includes(target) ? target : info.default_target;
 
   const formats: WorkoutFormat[] = info.formats ?? ["fit", "zwo"];
+  const [icuConnected, setIcuConnected] = useState(Boolean(info.intervals_connected));
+  const [icuOpen, setIcuOpen] = useState(false);
+  const [icuKey, setIcuKey] = useState("");
+  const [icuMsg, setIcuMsg] = useState<string | null>(null);
+
+  async function icu(action: () => Promise<void>) {
+    setBusy(true);
+    setErr(null);
+    setIcuMsg(null);
+    try {
+      await action();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function download(format: WorkoutFormat) {
     setBusy(true);
@@ -77,6 +94,73 @@ export default function WorkoutExport({ info, title }: { info: WorkoutExportInfo
           ⬇ {t(`quests.workout.${f}`)}
         </button>
       ))}
+      {icuConnected ? (
+        <>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() =>
+              void icu(async () => {
+                await api.pushWorkoutToIntervals(chosen, title, lang);
+                setIcuMsg(t("quests.workout.icu.sent"));
+              })
+            }
+          >
+            📅 {t("quests.workout.icu.send")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            onClick={() =>
+              void icu(async () => {
+                await api.disconnectIntervals();
+                setIcuConnected(false);
+              })
+            }
+          >
+            {t("quests.workout.icu.disconnect")}
+          </button>
+        </>
+      ) : (
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setIcuOpen((o) => !o)}>
+          📅 {t("quests.workout.icu.connect")}
+        </button>
+      )}
+      {!icuConnected && icuOpen && (
+        <form
+          className="sq-workout-icu"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void icu(async () => {
+              const res = await api.connectIntervals(icuKey);
+              setIcuConnected(res.connected);
+              setIcuKey("");
+              setIcuOpen(false);
+              setIcuMsg(t("quests.workout.icu.connected", { name: res.athlete ?? "" }));
+            });
+          }}
+        >
+          <input
+            type="password"
+            autoComplete="off"
+            placeholder={t("quests.workout.icu.keyPlaceholder")}
+            value={icuKey}
+            onChange={(e) => setIcuKey(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary" disabled={busy || icuKey.trim().length < 8}>
+            {t("quests.workout.icu.save")}
+          </button>
+          <div className="sq-quest-swap-hint">
+            {t("quests.workout.icu.keyHint")}{" "}
+            <a href="https://intervals.icu/settings" target="_blank" rel="noopener noreferrer">
+              intervals.icu/settings
+            </a>
+          </div>
+        </form>
+      )}
+      {icuMsg && <div className="sq-quest-swap-hint">✓ {icuMsg}</div>}
       <div className="sq-quest-swap-hint">
         {t(`quests.workout.hint.${chosen}`)} {t("quests.workout.howto")}
       </div>

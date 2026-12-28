@@ -271,6 +271,16 @@ export const de = {
         hr: "Zielbereiche als Puls aus deiner Schwellen-HF; bei kurzen Intervallen hinkt der Puls hinterher, dann zählt das Gefühl.",
         none: "Ohne Puls- oder Wattdaten gibt das Workout nur die Zeiten vor; Puls kommt, sobald du mit Brustgurt gefahren bist.",
       },
+      icu: {
+        connect: "Mit intervals.icu verbinden",
+        send: "An intervals.icu senden",
+        sent: "Im intervals.icu-Kalender eingetragen. Von dort kommt es auf deine verbundenen Geräte (Garmin, Wahoo, Coros, Karoo; iGPSPORT und Bryton per Zusatz-Tool). Nochmal senden ersetzt es.",
+        disconnect: "intervals.icu trennen",
+        connected: "Verbunden {{name}}",
+        keyPlaceholder: "API-Schlüssel von intervals.icu",
+        save: "Verbinden",
+        keyHint: "Für Radcomputer ohne Datei-Import: Den API-Schlüssel findest du bei intervals.icu unter Einstellungen → Developer Settings:",
+      },
       howto: "Garmin Edge: Datei per USB in den Ordner Garmin/NewFiles kopieren. Wahoo, Karoo & Co.: Datei in der App des Geräts öffnen oder importieren. ZWO und MRC rechnen mit der FTP der Indoor-App, ERG mit deiner FTP in Watt.",
     },
     swap: {
