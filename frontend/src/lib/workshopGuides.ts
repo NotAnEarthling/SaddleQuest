@@ -12,6 +12,7 @@
 // im Zweifel gilt die Anleitung des Herstellers — das steht auch in der App.
 
 import type { PictoMark, PictoName, ToolName } from "../components/WorkshopPicto";
+import type { Spot } from "../components/WorkshopScene";
 import type { ChainLube } from "../types";
 
 export type GuideLang = "de" | "en";
@@ -19,6 +20,8 @@ export type Kit = "home" | "pro";
 type L = Record<GuideLang, string>;
 
 export interface GuideStep {
+  /** Wo am Rad der Mensch arbeitet (Szene); das Piktogramm zeigt das Detail in der Lupe. */
+  at: Spot;
   pic: PictoName;
   mark?: PictoMark;
   kit?: Kit;
@@ -105,6 +108,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     ],
     steps: [
       {
+        at: "bars",
         pic: "standBike",
         text: {
           de: "Rad an die Wand lehnen oder in den Montageständer. Vorn aufs große Kettenblatt schalten.",
@@ -112,6 +116,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "chainDirty",
         lube: ["oil", "drip_wax"],
         text: {
@@ -120,6 +125,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "chainWash",
         kit: "home",
         lube: ["oil", "drip_wax"],
@@ -129,6 +135,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "chainWash",
         kit: "pro",
         lube: ["oil", "drip_wax"],
@@ -138,6 +145,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "none",
         pic: "clock",
         lube: ["oil", "drip_wax"],
         text: {
@@ -146,6 +154,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "chainDrip",
         lube: ["oil"],
         text: {
@@ -154,6 +163,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "chainDrip",
         lube: ["drip_wax"],
         text: {
@@ -162,11 +172,13 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "shiftGears",
         lube: ["oil", "drip_wax"],
         text: { de: "Einmal durch alle Gänge schalten, damit es überall hinkommt.", en: "Shift through all gears so it gets everywhere." },
       },
       {
+        at: "chain",
         pic: "chainWipe",
         mark: "ok",
         lube: ["oil"],
@@ -176,6 +188,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "none",
         pic: "dryOvernight",
         lube: ["drip_wax"],
         text: {
@@ -184,6 +197,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "quickLink",
         lube: ["hot_wax"],
         text: {
@@ -192,6 +206,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "degrease",
         lube: ["hot_wax"],
         text: {
@@ -200,6 +215,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "waxPot",
         mark: "warn",
         lube: ["hot_wax"],
@@ -209,6 +225,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "none",
         pic: "hangCool",
         lube: ["hot_wax"],
         text: {
@@ -217,6 +234,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "quickLink",
         mark: "ok",
         lube: ["hot_wax"],
@@ -226,6 +244,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "discNoOil",
         mark: "bad",
         text: {
@@ -248,6 +267,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.ruler, T.chainGauge, T.rag, T.pliers, T.linkPliers],
     steps: [
       {
+        at: "bars",
         pic: "standBike",
         text: {
           de: "Vorn aufs große Kettenblatt schalten, damit die Kette oben gespannt ist. Kurz abwischen.",
@@ -255,6 +275,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "rulerChain",
         kit: "home",
         text: {
@@ -263,6 +284,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "rulerChain",
         mark: "bad",
         kit: "home",
@@ -272,6 +294,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "chain",
         pic: "chainGauge",
         kit: "pro",
         text: {
@@ -280,6 +303,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "quickLink",
         text: {
           de: "Neue Kette: gleich viele Glieder wie die alte, passendes Kettenschloss (Laufrichtung beachten).",
@@ -303,6 +327,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.flashlight, T.allen, T.pliers, T.card, T.tireLever, T.spirit, T.rag, T.gloves],
     steps: [
       {
+        at: "frontBrake",
         pic: "caliperLook",
         text: {
           de: "Scheibenbremse: Mit der Lampe von oben in den Bremssattel schauen. Wie viel Belag ist noch auf jeder Seite?",
@@ -310,6 +335,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "padRemove",
         text: {
           de: "Genauer: Laufrad raus, Sicherungssplint oder -schraube lösen, Beläge nach oben/unten herausziehen.",
@@ -317,6 +343,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "padCard",
         mark: "bad",
         kit: "home",
@@ -326,6 +353,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "padCard",
         mark: "bad",
         kit: "pro",
@@ -335,6 +363,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "padsOil",
         mark: "bad",
         text: {
@@ -343,6 +372,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "discEdge",
         text: {
           de: "Scheibe prüfen: Spürst du am Rand eine deutliche Stufe? Mindestdicke steht auf der Scheibe (meist um 1,5 mm).",
@@ -350,6 +380,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "pistonPush",
         text: {
           de: "Neue Beläge: Kolben mit Reifenheber oder Plastikkarte gerade zurückdrücken. Nie Schraubendreher oder Metall.",
@@ -357,6 +388,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "spirit",
         text: {
           de: "Beläge einsetzen, Splint sichern. Scheibe mit Spiritus abwischen. Finger weg von der Bremsfläche.",
@@ -364,6 +396,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "ride",
         pic: "bedIn",
         mark: "warn",
         text: {
@@ -372,6 +405,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontWheel",
         pic: "rimPad",
         text: {
           de: "Felgenbremse: Sind die Rillen im Belag weg, tauschen. Steinchen und Alusplitter mit dem Zahnstocher herauspulen.",
@@ -391,6 +425,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.pump, T.flashlight, T.screwdriver, T.tireLever],
     steps: [
       {
+        at: "valve",
         pic: "pumpGauge",
         text: {
           de: "Luftdruck prüfen. Der erlaubte Bereich steht auf der Reifenflanke, das Felgen-Maximum auf der Felge (wichtig bei Hookless).",
@@ -398,6 +433,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontWheel",
         pic: "wheelSpin",
         text: {
           de: "Rad langsam drehen und die Lauffläche ansehen, mit der Handy-Lampe.",
@@ -405,6 +441,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "rearWheel",
         pic: "tireShard",
         text: {
           de: "Glassplitter, Steinchen, Dornen vorsichtig mit Zahnstocher oder kleinem Schraubendreher herauspulen.",
@@ -412,6 +449,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontWheel",
         pic: "sidewall",
         mark: "bad",
         text: {
@@ -420,6 +458,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "rearWheel",
         pic: "tireWear",
         text: {
           de: "Verschleiß: Sind die kleinen Löcher (Verschleißanzeiger) weg, die Mitte flach oder die Stollen rund, tauschen.",
@@ -427,6 +466,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontWheel",
         pic: "tireSeat",
         text: {
           de: "Die feine Linie am Reifenrand muss rundum gleich weit über der Felge sitzen.",
@@ -449,6 +489,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.sealant, T.pliers, T.valveTool, T.zipTie, T.pump, T.tireLever, T.rag, T.gloves],
     steps: [
       {
+        at: "valve",
         pic: "valveDown",
         text: {
           de: "Rad so drehen, dass das Ventil auf 4 oder 8 Uhr steht (die Milch sammelt sich unten). Luft ablassen.",
@@ -456,6 +497,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "valve",
         pic: "valveCore",
         kit: "home",
         text: {
@@ -464,11 +506,13 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "valve",
         pic: "valveCore",
         kit: "pro",
         text: { de: "Ventileinsatz mit dem Ventileinsatz-Dreher herausdrehen.", en: "Remove the valve core with a valve core tool." },
       },
       {
+        at: "valve",
         pic: "zipDip",
         kit: "home",
         text: {
@@ -477,6 +521,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontWheel",
         pic: "zipDip",
         kit: "pro",
         text: {
@@ -485,6 +530,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "valve",
         pic: "sealantIn",
         text: {
           de: "Milch schütteln und einfüllen, grob: Rennrad 20–30 ml, Gravel 40–60 ml, MTB 60–100 ml je Reifen. Menge laut Flasche.",
@@ -492,6 +538,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "valve",
         pic: "pumpGauge",
         text: {
           de: "Ventileinsatz wieder rein, aufpumpen. Verklebten Einsatz vorher mit Wasser abspülen.",
@@ -499,6 +546,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontWheel",
         pic: "shakeSpread",
         mark: "ok",
         text: {
@@ -521,10 +569,12 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.rag, T.brush, T.flashlight, T.cassetteTool, T.torque],
     steps: [
       {
+        at: "cassette",
         pic: "chainWash",
         text: { de: "Kassette sauber machen, damit du die Zähne sehen kannst.", en: "Clean the cassette so you can see the teeth." },
       },
       {
+        at: "cassette",
         pic: "cogWear",
         mark: "bad",
         text: {
@@ -533,6 +583,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "ride",
         pic: "chainSkip",
         mark: "bad",
         text: {
@@ -541,6 +592,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "cassetteTool",
         kit: "pro",
         text: {
@@ -567,6 +619,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.rag, T.flashlight, T.allen, T.torque],
     steps: [
       {
+        at: "crank",
         pic: "cogWear",
         mark: "bad",
         text: {
@@ -575,6 +628,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "ride",
         pic: "chainSkip",
         text: {
           de: "Rutscht oder springt eine neue Kette auf dem Blatt, ist es verschlissen.",
@@ -582,6 +636,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "crank",
         pic: "chainringBolts",
         kit: "home",
         text: {
@@ -590,6 +645,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "crank",
         pic: "torque",
         kit: "pro",
         text: {
@@ -609,6 +665,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.flashlight, T.oil, T.rag, T.allen, T.cableCutter],
     steps: [
       {
+        at: "bars",
         pic: "shiftGears",
         text: {
           de: "Durchschalten: Schaltet es träge, springt verzögert oder kommt der Hebel schlecht zurück, reibt oder dehnt sich der Zug.",
@@ -616,6 +673,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "cableFray",
         mark: "bad",
         text: {
@@ -624,6 +682,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frame",
         pic: "housingKink",
         mark: "bad",
         text: {
@@ -632,6 +691,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frame",
         pic: "cableOil",
         text: {
           de: "Freiliegende Zugstücke abwischen und einen Hauch Öl auf den Zug.",
@@ -639,6 +699,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "barrelAdjust",
         text: {
           de: "Neuer Zug längt sich anfangs: nach ca. 100 km an der Einstellschraube (am Schaltwerk/Hebel) von Hand nachstellen.",
@@ -646,6 +707,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frame",
         pic: "electric",
         text: {
           de: "Elektronische Schaltung: Akku laden, Stecker fest. Hydraulische Bremse: Leitung auf Knicke und Tropfen prüfen.",
@@ -661,6 +723,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.bleedKit, T.bleedBlock, T.gloves, T.rag, T.spirit, T.allen, T.notebook],
     steps: [
       {
+        at: "bars",
         pic: "leverPull",
         mark: "warn",
         text: {
@@ -669,6 +732,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "leak",
         text: {
           de: "Am Sattel und an den Anschlüssen nach Tropfen suchen. Undicht: Werkstatt.",
@@ -676,6 +740,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "fluidLabel",
         mark: "warn",
         text: {
@@ -684,6 +749,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "padRemove",
         text: {
           de: "Handschuhe an. Laufrad und Beläge raus, Entlüftungsklotz in den Sattel. DOT greift Lack an: sofort abwischen.",
@@ -691,6 +757,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "bleed",
         text: {
           de: "Hebel waagerecht. Mit dem Kit frische Flüssigkeit von unten (Sattel) nach oben (Hebel) drücken, bis keine Blasen mehr kommen.",
@@ -698,6 +765,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontBrake",
         pic: "spirit",
         text: {
           de: "Alles verschließen, sauber abwischen, Beläge rein. Druckpunkt prüfen, dann einbremsen.",
@@ -720,6 +788,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.rag, T.shockPump, T.zipTie, T.flashlight, T.notebook],
     steps: [
       {
+        at: "fork",
         pic: "forkWipe",
         text: {
           de: "Nach jeder Fahrt: Standrohre und Dichtungen mit einem weichen Lappen abwischen.",
@@ -727,6 +796,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "fork",
         pic: "forkWipe",
         mark: "bad",
         text: {
@@ -735,6 +805,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "fork",
         pic: "forkSag",
         text: {
           de: "Negativfederweg (Sag): Kabelbinder ans Standrohr, vorsichtig draufsetzen, absteigen. Der Abstand zeigt den Sag. Luftdruck laut Tabelle auf der Gabel.",
@@ -742,6 +813,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "headset",
         pic: "frontRock",
         text: {
           de: "Vorderbremse ziehen, Rad vor und zurück schieben. Klackt es in der Gabel, hat sie Spiel: Service.",
@@ -749,6 +821,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bench",
         pic: "manual",
         kit: "pro",
         text: {
@@ -775,6 +848,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.allen, T.torque, T.rag],
     steps: [
       {
+        at: "headset",
         pic: "frontRock",
         text: {
           de: "Steuersatz: Vorderbremse ziehen, Hand oben an den Steuersatz, Rad vor und zurück schieben. Klacken = Spiel.",
@@ -782,6 +856,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "barTurn",
         text: {
           de: "Vorderrad anheben, Lenker langsam drehen. Rau, hakelig oder rastet in der Mitte ein = Lager defekt.",
@@ -789,6 +864,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "crank",
         pic: "crankWiggle",
         text: {
           de: "Tretlager: Kurbel seitlich zum Rahmen hin und weg ziehen. Spiel? Kette abnehmen und Kurbel drehen: läuft es rau?",
@@ -796,6 +872,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "rearWheel",
         pic: "hubWobble",
         text: {
           de: "Naben: Laufrad oben fassen und seitlich wackeln. Spiel? Drehen lassen: rauscht oder knirscht es?",
@@ -803,6 +880,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "none",
         pic: "listen",
         text: {
           de: "Knarzen ist oft gar nicht das Lager: zuerst Pedale, Sattelstütze, Steckachsen und Kettenblattschrauben prüfen.",
@@ -810,6 +888,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "headset",
         pic: "boltTurn",
         text: {
           de: "Steuersatz-Spiel: Vorbauklemmung lösen, obere Schraube leicht nachziehen bis das Spiel weg ist, Vorbau ausrichten, Klemmung fest.",
@@ -817,6 +896,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "headset",
         pic: "torque",
         kit: "pro",
         text: {
@@ -837,6 +917,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.soap, T.bucket, T.brush, T.rag, T.flashlight, T.allen, T.torque, T.pump, T.oil, T.wax],
     steps: [
       {
+        at: "frame",
         pic: "wash",
         text: {
           de: "Rad waschen: Eimer, Spülmittel, Bürste. Kein Hochdruckreiniger auf Lager und Dichtungen.",
@@ -844,6 +925,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frame",
         pic: "frameCrack",
         mark: "bad",
         text: {
@@ -852,6 +934,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frontWheel",
         pic: "axle",
         text: {
           de: "Steckachsen und Schnellspanner: fest und richtig geschlossen?",
@@ -859,6 +942,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "rearWheel",
         pic: "spokeSqueeze",
         text: {
           de: "Speichen paarweise zusammendrücken: alle etwa gleich straff? Rad drehen: eiert es an der Bremse?",
@@ -866,6 +950,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "cassette",
         pic: "hanger",
         text: {
           de: "Von hinten schauen: Schaltwerk und Schaltauge senkrecht unter der Kassette? Schief = Schaltung springt.",
@@ -873,6 +958,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "saddle",
         pic: "seatpost",
         text: {
           de: "Sattelstütze herausziehen, säubern, neu fetten (Carbon: Montagepaste statt Fett), Höhe markieren und wieder rein.",
@@ -880,6 +966,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "boltTurn",
         kit: "home",
         text: {
@@ -888,6 +975,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "torque",
         kit: "pro",
         text: {
@@ -896,6 +984,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "bars",
         pic: "light",
         text: {
           de: "Licht, Reflektoren und Klingel prüfen. Lenkerband oder Griffe noch in Ordnung?",
@@ -903,6 +992,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "none",
         pic: "notebook",
         mark: "ok",
         text: {
@@ -923,6 +1013,7 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
     tools: [T.flashlight, T.rag, T.allen, T.notebook],
     steps: [
       {
+        at: "bench",
         pic: "manual",
         text: {
           de: "Anleitung des Herstellers suchen (oft als PDF auf der Hersteller-Seite). Dort stehen Intervalle und Grenzwerte.",
@@ -930,14 +1021,17 @@ export const WORKSHOP_GUIDES: Record<string, WorkshopGuide> = {
         },
       },
       {
+        at: "frame",
         pic: "eyeCheck",
         text: { de: "Ansehen: Risse, Verschleiß, Rost, Lockeres?", en: "Look: cracks, wear, rust, anything loose?" },
       },
       {
+        at: "frame",
         pic: "boltTurn",
         text: { de: "Befestigung prüfen, Funktion testen.", en: "Check the mounting, test that it works." },
       },
       {
+        at: "none",
         pic: "notebook",
         text: {
           de: "Was dir auffällt, beim Eintragen als Notiz festhalten. So siehst du später, wie es sich entwickelt.",

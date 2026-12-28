@@ -7,7 +7,8 @@ import { useState } from "react";
 import { useI18n } from "../i18n";
 import { guideLang, hasKitChoice, visibleSteps, visibleTools, type Kit, type WorkshopGuide } from "../lib/workshopGuides";
 import type { ChainLube } from "../types";
-import { Picto, ToolPicto } from "./WorkshopPicto";
+import { ToolPicto } from "./WorkshopPicto";
+import { WorkshopScene } from "./WorkshopScene";
 
 const KIT_KEY = "sq_ws_kit";
 const LUBES: ChainLube[] = ["oil", "drip_wax", "hot_wax"];
@@ -91,7 +92,7 @@ export default function WorkshopGuideView({
         {steps.map((s, i) => (
           <li key={`${s.pic}-${i}`} className={s.mark ? `mark-${s.mark}` : undefined}>
             <span className="sq-guide-num">{i + 1}</span>
-            <Picto name={s.pic} mark={s.mark} />
+            <WorkshopScene spot={s.at} pic={s.pic} mark={s.mark} />
             <p>{s.text[gl]}</p>
           </li>
         ))}

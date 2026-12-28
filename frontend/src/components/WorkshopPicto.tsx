@@ -1064,3 +1064,10 @@ export function ToolPicto({ name, size = 48 }: { name: ToolName; size?: number }
     </svg>
   );
 }
+
+/** Nur der Bildinhalt (64×64-Raster), zum Einbetten in größere Szenen. */
+export function pictoContent(name: PictoName): ReactNode {
+  return SCENES[name];
+}
+
+export { Cog as PictoCog, Disc as PictoDisc, Mark as PictoMarkGlyph };

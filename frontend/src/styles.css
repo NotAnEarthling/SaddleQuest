@@ -3986,8 +3986,8 @@ th {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
 }
 .sq-guide-steps li {
   position: relative;
@@ -4009,9 +4009,12 @@ th {
   top: 6px;
   left: 8px;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 26px;
+  line-height: 1;
 }
 .sq-picto { display: block; flex: none; }
+.sq-scene { display: block; width: 100%; height: auto; aspect-ratio: 160 / 100; }
+.sq-guide-steps li p { align-self: stretch; }
 .sq-picto-ok { color: #2f9e44; }
 .sq-picto-bad { color: #e03131; }
 .sq-picto-warn { color: #d9a800; }
