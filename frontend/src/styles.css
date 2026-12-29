@@ -3640,6 +3640,11 @@ th {
 
 /* --- Werkstatt (Konzept 06.12.2026) ------------------------------------------
    iPhone zuerst: große Tippflächen, keine Tabellen. */
+/* Hinweis nach Teiletausch: Aussehen im Umbau nachziehen */
+.sq-ws-customize {
+  display: inline-block; margin-top: 6px; padding: 0; border: 0; background: none;
+  color: var(--color-accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;
+}
 /* Werkstatt-Reiter Pflege | Umbau */
 .sq-ws-tabs { display: flex; gap: 6px; }
 .sq-ws-tabs button {

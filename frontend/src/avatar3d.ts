@@ -456,8 +456,8 @@ export const CLOTHING_PALETTE: { id: string; label: string; hex: string }[] = [
 ];
 
 /** Worauf die Kamera springt, wenn eine Kategorie offen ist. */
-/** "bike" = Rad-Umbau in der Werkstatt (ganzes Rad, Figur hält es). */
-export type EditorFocus = "full" | "head" | "torso" | "legs" | "feet" | "bike";
+/** "bike…" = Rad-Umbau in der Werkstatt: ganzes Rad samt Figur bzw. Cockpit, Vorderrad, Bremse. */
+export type EditorFocus = "full" | "head" | "torso" | "legs" | "feet" | "bike" | "bike_cockpit" | "bike_wheel" | "bike_brake";
 
 export interface EditorTab {
   key: "body" | "hair" | "beard" | OutfitSlot;

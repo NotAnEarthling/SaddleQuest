@@ -1440,6 +1440,7 @@ export const en = {
       noGold: "Logged. No gold, because the task wasn't due through riding yet.",
       capped: "Weekly cap for maintenance gold reached.",
       undo: "Undo",
+      customize: "Change it on your 3D bike too?",
       replacedKm: "Your old part lasted {{km}} km.",
     },
     later: "Remind me later",

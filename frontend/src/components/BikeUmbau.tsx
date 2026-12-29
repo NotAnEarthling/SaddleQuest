@@ -19,14 +19,15 @@ import Avatar3D from "./Avatar3D";
 import { useAvatarLook } from "../hooks/useAvatarLook";
 import { useAuth } from "../hooks/useAuth";
 import { useT } from "../i18n";
+import type { EditorFocus } from "../avatar3d";
 import type { CosmeticItem } from "../types";
 
-/** Reiter → Fächer (Reihenfolge = Anzeige). */
-const GROUPS: { key: string; icon: string; slots: string[] }[] = [
-  { key: "frame", icon: "🚲", slots: ["bike_edition", "bike_paint", "bike_accent"] },
-  { key: "cockpit", icon: "🎗️", slots: ["bike_tape", "bike_hood", "bike_saddle"] },
-  { key: "wheels", icon: "⭕", slots: ["bike_wheel", "bike_decal", "bike_tire", "bike_tirewall"] },
-  { key: "brakes", icon: "🛑", slots: ["bike_brake"] },
+/** Reiter → Fächer (Reihenfolge = Anzeige) und worauf die Kamera fährt. */
+const GROUPS: { key: string; icon: string; slots: string[]; focus: EditorFocus }[] = [
+  { key: "frame", icon: "🚲", slots: ["bike_edition", "bike_paint", "bike_accent"], focus: "bike" },
+  { key: "cockpit", icon: "🎗️", slots: ["bike_tape", "bike_hood", "bike_saddle"], focus: "bike_cockpit" },
+  { key: "wheels", icon: "⭕", slots: ["bike_wheel", "bike_decal", "bike_tire", "bike_tirewall"], focus: "bike_wheel" },
+  { key: "brakes", icon: "🛑", slots: ["bike_brake"], focus: "bike_brake" },
 ];
 /** Fächer, die die Neon-Edition selbst festlegt (avatar3d.ts NEON_FIXED). */
 const NEON_FIXED = new Set(["bike_paint", "bike_decal", "bike_tirewall"]);
@@ -38,14 +39,14 @@ function lockTag(o: CosmeticItem): string {
   return o.locked_reason === "gold" ? `🪙 ${o.price}` : "🔒";
 }
 
-export default function BikeUmbau({ bikeId }: { bikeId: number }) {
+export default function BikeUmbau({ bikeId, initialGroup }: { bikeId: number; initialGroup?: string }) {
   const t = useT();
   const { reload } = useAuth();
   const [items, setItems] = useState<CosmeticItem[] | null>(null);
   const [gold, setGold] = useState(0);
   const [look, setLook] = useState<Record<string, string> | null>(null);
   const [saved, setSaved] = useState<Record<string, string> | null>(null);
-  const [group, setGroup] = useState(GROUPS[0].key);
+  const [group, setGroup] = useState(GROUPS.some((g) => g.key === initialGroup) ? initialGroup! : GROUPS[0].key);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [buying, setBuying] = useState(false);
@@ -149,7 +150,7 @@ export default function BikeUmbau({ bikeId }: { bikeId: number }) {
   return (
     <section className="sq-umbau">
       <div className="sq-umbau-stage">
-        <Avatar3D look={avatarLook} variant="workshop" />
+        <Avatar3D look={avatarLook} variant="workshop" focus={current.focus} />
         <span className="sq-umbau-gold" title={t("workshop.custom.goldTitle")}>
           🪙 {gold}
         </span>

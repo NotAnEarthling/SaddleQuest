@@ -32,7 +32,12 @@ function fehlerText(err: unknown): string {
 
 interface Feedback {
   result: MaintenanceLogResult;
+  /** Echtes Teil getauscht, das der Umbau kennt → Reiter im Umbau, den der Hinweis öffnet. */
+  customize?: string;
 }
+
+/** Werkstatt-Teil (core/maintenance) → Umbau-Reiter, in dem man sein Aussehen nachzieht. */
+const CUSTOMIZE_GROUP: Record<string, string> = { tires: "wheels" };
 
 export default function Werkstatt() {
   const { bikeId } = useParams();
@@ -47,7 +52,8 @@ export default function Werkstatt() {
   // Reiter: Pflege (Wartung) | Umbau (Aussehen des 3D-Rads), in der Adresse (?tab=umbau)
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "umbau" ? "umbau" : "pflege";
-  const setTab = (next: "pflege" | "umbau") => setParams(next === "umbau" ? { tab: "umbau" } : {}, { replace: true });
+  const setTab = (next: "pflege" | "umbau", group?: string) =>
+    setParams(next === "umbau" ? { tab: "umbau", ...(group ? { fach: group } : {}) } : {}, { replace: true });
 
   const load = useCallback(async () => {
     try {
@@ -81,7 +87,8 @@ export default function Werkstatt() {
       api.logMaintenance(comp.id, { task, result, note: note || undefined, new_label: newLabel || undefined }),
     );
     if (out) {
-      setFeedback({ result: out });
+      // Echtes Teil getauscht → einmal anbieten, das 3D-Rad nachzuziehen (nie automatisch)
+      setFeedback({ result: out, customize: result === "replaced" ? CUSTOMIZE_GROUP[comp.kind] : undefined });
       if (out.new_component_id) setOpenId(out.new_component_id);
       void reload();
     }
@@ -124,7 +131,16 @@ export default function Werkstatt() {
         </button>
         {error && <p className="error">{error}</p>}
         {feedback && (
-          <FeedbackToast feedback={feedback} busy={busy} onUndo={() => void undo(feedback.result.event_id, openComp.id)} />
+          <FeedbackToast
+            feedback={feedback}
+            busy={busy}
+            onUndo={() => void undo(feedback.result.event_id, openComp.id)}
+            onCustomize={(g) => {
+              setFeedback(null);
+              openPart(null);
+              setTab("umbau", g);
+            }}
+          />
         )}
         <ComponentRow
           comp={openComp}
@@ -180,13 +196,21 @@ export default function Werkstatt() {
       </div>
 
       {tab === "umbau" ? (
-        <BikeUmbau bikeId={ws.bike.id} />
+        <BikeUmbau bikeId={ws.bike.id} initialGroup={params.get("fach") ?? undefined} />
       ) : (
         <>
         {error && <p className="error">{error}</p>}
 
         {feedback && (
-          <FeedbackToast feedback={feedback} busy={busy} onUndo={() => void undo(feedback.result.event_id)} />
+          <FeedbackToast
+            feedback={feedback}
+            busy={busy}
+            onUndo={() => void undo(feedback.result.event_id)}
+            onCustomize={(g) => {
+              setFeedback(null);
+              setTab("umbau", g);
+            }}
+          />
         )}
 
         {ws.setup_pending && !setupDismissed && (
@@ -776,7 +800,17 @@ function AddCustom({ busy, onAdd }: { busy: boolean; onAdd: (label: string, km?:
   );
 }
 
-function FeedbackToast({ feedback, busy, onUndo }: { feedback: Feedback; busy: boolean; onUndo: () => void }) {
+function FeedbackToast({
+  feedback,
+  busy,
+  onUndo,
+  onCustomize,
+}: {
+  feedback: Feedback;
+  busy: boolean;
+  onUndo: () => void;
+  onCustomize: (group: string) => void;
+}) {
   const t = useT();
   return (
     <div className="sq-ws-toast" role="status">
@@ -790,6 +824,11 @@ function FeedbackToast({ feedback, busy, onUndo }: { feedback: Feedback; busy: b
               )}
               {feedback.result.replaced_km != null && (
                 <div className="reason">{t("workshop.log.replacedKm", { km: feedback.result.replaced_km })}</div>
+              )}
+              {feedback.customize && (
+                <button type="button" className="sq-ws-customize" onClick={() => onCustomize(feedback.customize!)}>
+                  🎨 {t("workshop.log.customize")}
+                </button>
               )}
             </div>
             <button

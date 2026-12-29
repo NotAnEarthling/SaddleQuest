@@ -1445,6 +1445,7 @@ export const de = {
       noGold: "Eingetragen. Kein Gold, weil die Aufgabe noch nicht durch Fahren fällig war.",
       capped: "Wochen-Deckel für Wartungs-Gold erreicht.",
       undo: "Rückgängig",
+      customize: "Auch am 3D-Rad ändern?",
       replacedKm: "Dein altes Teil hielt {{km}} km.",
     },
     later: "Später erinnern",
